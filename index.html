@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GIE · Game Interaction Engine</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <!-- Left: the game — 3D character driven purely by Game Events -->
+      <section id="stage">
+        <canvas id="three-canvas"></canvas>
+        <div id="hud">
+          <div id="hud-state" class="hud-badge">IDLE</div>
+          <div id="hud-events"></div>
+        </div>
+        <div id="banner"></div>
+      </section>
+
+      <!-- Right: the human — webcam + skeleton overlay + live signals -->
+      <aside id="inspector">
+        <header>
+          <h1>GIE</h1>
+          <p class="subtitle">Game Interaction Engine</p>
+        </header>
+
+        <div id="cam-wrap">
+          <video id="webcam" playsinline muted></video>
+          <canvas id="overlay-canvas"></canvas>
+          <div id="cam-status" class="cam-status">摄像头未启动</div>
+        </div>
+
+        <div id="cam-controls" style="display:flex;gap:10px;">
+          <button id="start-btn" class="primary">▶ 启动摄像头</button>
+          <button id="stop-btn" class="primary" style="background:linear-gradient(180deg,#ff6b6b,#c0392b);color:#fff;" disabled>⏹ 停止摄像头</button>
+        </div>
+        <a href="/src/games/fat-fighter/index.html" id="game-link" class="primary" style="display:block;text-align:center;text-decoration:none;margin-top:0;background:linear-gradient(135deg,#ffd166,#ff6b9d);color:#1a0a2e;">🥊 肥宅格斗</a>
+
+        <div class="panel">
+          <h2>识别信号 · Motion</h2>
+          <div class="meter"><label>整体速度</label><div class="bar"><i id="m-speed"></i></div></div>
+          <div class="meter"><label>左手速度</label><div class="bar"><i id="m-lhand"></i></div></div>
+          <div class="meter"><label>右手速度</label><div class="bar"><i id="m-rhand"></i></div></div>
+          <div class="meter"><label>腿部活跃</label><div class="bar"><i id="m-legs"></i></div></div>
+          <div class="meter"><label>重心高度</label><div class="bar"><i id="m-com"></i></div></div>
+        </div>
+
+        <div class="panel">
+          <h2>动作说明</h2>
+          <ul id="legend">
+            <li><b>跳跃 Jump</b> — 原地向上跳</li>
+            <li><b>直拳 Punch</b> — 左/右手快速向前出拳</li>
+            <li><b>上勾拳 Uppercut</b> — 手从低处向上猛击</li>
+            <li><b>摆拳 Hook</b> — 手横向大弧线扫击</li>
+            <li><b>格挡 Block</b> — 双手举至面前保持防御姿态</li>
+            <li><b>闪避 Dodge</b> — 头部快速侧移或下潜</li>
+            <li><b>转身 Turn</b> — 肩膀一前一后旋转身体</li>
+            <li><b>挥剑 Slash</b> — 手臂大幅对角线挥砍</li>
+            <li><b>突刺 Stab</b> — 双手一起向前猛推</li>
+            <li><b>踢腿 Kick</b> — 单腿快速抬起踢出</li>
+            <li><b>跑步 Running</b> — 原地快速交替抬腿</li>
+            <li><b>行走 Walking</b> — 原地缓慢踏步</li>
+            <li><b>挥手 Wave</b> — 举手左右挥动</li>
+            <li><b>蹲下 Squat</b> — 身体下蹲</li>
+          </ul>
+        </div>
+
+        <div class="panel">
+          <h2>Pipeline</h2>
+          <div class="pipeline">
+            Camera → <b>MediaPipe</b> → Human Runtime → Motion → Recognizer → <b>Game Event</b> → Three
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

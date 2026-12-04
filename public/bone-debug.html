@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+<head><title>Bone Discovery</title></head>
+<body>
+  <h2>RobotExpressive.glb Bone Discovery</h2>
+  <pre id="out">Loading...</pre>
+  <script type="importmap">
+  { "imports": { "three": "/node_modules/three/build/three.module.js",
+    "three/addons/": "/node_modules/three/examples/jsm/" } }
+  </script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    const out = document.getElementById('out');
+    const log = (s) => { out.textContent += s + '\n'; };
+    const gltf = await new GLTFLoader().loadAsync('/models/RobotExpressive.glb');
+    const bones = [];
+    gltf.scene.traverse((obj) => {
+      if (obj instanceof THREE.Bone) bones.push(obj.name);
+    });
+    log('=== BONES (' + bones.length + ') ===');
+    for (const b of bones) log('  ' + b);
+    log('');
+    log('=== ANIMATION CLIPS (' + gltf.animations.length + ') ===');
+    for (const a of gltf.animations) log('  ' + a.name + '  (' + a.duration.toFixed(2) + 's)');
+    log('');
+    log('=== SCENE ROOT ===');
+    log('  ' + gltf.scene.name);
+    log('  children: ' + gltf.scene.children.length);
+    log('');
+    log('=== MESHES ===');
+    gltf.scene.traverse((obj) => {
+      if (obj.isMesh) {
+        log('  ' + obj.name + '  morphTargets: ' + (obj.morphTargetDictionary ? Object.keys(obj.morphTargetDictionary).join(', ') : 'none'));
+      }
+    });
+  </script>
+</body>
+</html>

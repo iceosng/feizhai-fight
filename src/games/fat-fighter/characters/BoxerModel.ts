@@ -1,0 +1,269 @@
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { sculptFace, sculptHair, sculptHoodie, sculptMitten, sculptQuiff, sculptShoe, type BoxerStyle } from './BoxerSculptures';
+import { mold } from './softMesh';
+
+const PALETTES = {
+  player: { skin: 0xf2b98d, hair: 0x25334a, top: 0x369e92, pants: 0x2a364d, trim: 0xc7fff1, glove: 0x56cdb9, cuff: 0x285c63 },
+  rival: { skin: 0xe9a97c, hair: 0x553332, top: 0xdf6641, pants: 0x56313d, trim: 0xffd390, glove: 0xff8050, cuff: 0x952f28 },
+  boss: { skin: 0xe5a27d, hair: 0xf3d1eb, top: 0x7140a0, pants: 0x3a2859, trim: 0xffdb71, glove: 0xc36ed5, cuff: 0x66316f }
+};
+
+export function sculptor() {
+  const sphere = new THREE.SphereGeometry(1, 24, 16);
+  const materials = new Map<number, THREE.MeshStandardMaterial>();
+  const material = (color: number) => {
+    let result = materials.get(color);
+    if (!result) {
+      result = new THREE.MeshPhysicalMaterial({ color, roughness: 0.49, clearcoat: 0.25, clearcoatRoughness: 0.43 });
+      materials.set(color, result);
+    }
+    return result;
+  };
+  return {
+    part(parent: THREE.Object3D, geometry: THREE.BufferGeometry, color: number, x: number, y: number, z: number) {
+      const mesh = new THREE.Mesh(geometry, material(color));
+      mesh.position.set(x, y, z);
+      parent.add(mesh);
+      return mesh;
+    },
+    oval(parent: THREE.Object3D, color: number, x: number, y: number, z: number, sx: number, sy: number, sz: number) {
+      const mesh = new THREE.Mesh(sphere, material(color));
+      mesh.position.set(x, y, z);
+      mesh.scale.set(sx, sy, sz);
+      parent.add(mesh);
+      return mesh;
+    },
+    box(parent: THREE.Object3D, color: number, x: number, y: number, z: number, w: number, h: number, d: number, radius: number) {
+      const mesh = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, radius), material(color));
+      mesh.position.set(x, y, z);
+      parent.add(mesh);
+      return mesh;
+    },
+    piping(parent: THREE.Object3D, color: number, points: readonly (readonly [number, number, number])[], radius: number) {
+      const curve = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+      const seam = new THREE.Mesh(new THREE.TubeGeometry(curve, points.length * 3, radius, 6, false), material(color));
+      parent.add(seam);
+      return seam;
+    }
+  };
+}
+
+export function boxingGlove(kit: ReturnType<typeof sculptor>, side: number, color: number, cuff: number, trim: number): THREE.Group {
+  const glove = new THREE.Group();
+  kit.part(glove, sculptMitten(side), color, 0, 0, 0);
+  kit.part(glove, mold([[-0.238, 0.10, 0.106], [-0.221, 0.144, 0.149], [-0.168, 0.157, 0.157],
+    [-0.107, 0.145, 0.145], [-0.091, 0.122, 0.129]], { roundness: 0.66 }), cuff, 0, 0, -0.036);
+  kit.piping(glove, trim, [[-0.083, -0.174, 0.112], [0, -0.181, 0.13], [0.081, -0.174, 0.11]], 0.014);
+  kit.piping(glove, trim, [[-side * 0.109, 0.191, 0.278], [-side * 0.029, 0.216, 0.291],
+    [side * 0.061, 0.203, 0.298], [side * 0.117, 0.159, 0.300]], 0.011);
+  return glove;
+}
+
+export function connectGlove(
+  kit: ReturnType<typeof sculptor>, parent: THREE.Group, glove: THREE.Group,
+  shoulder: THREE.Vector3, sleeve: number, forearm: number, side: number, size = 1
+): () => void {
+  const upper = kit.oval(parent, sleeve, 0, 0, 0, 0.21 * size, 1, 0.20 * size);
+  const lower = kit.oval(parent, forearm, 0, 0, 0, 0.14 * size, 1, 0.138 * size);
+  const elbow = new THREE.Vector3();
+  const wrist = new THREE.Vector3();
+  const segment = new THREE.Vector3();
+  const up = new THREE.Vector3(0, 1, 0);
+  function align(mesh: THREE.Mesh, from: THREE.Vector3, to: THREE.Vector3): void {
+    segment.subVectors(to, from);
+    mesh.position.copy(from).lerp(to, 0.5);
+    mesh.scale.y = segment.length() * 0.5 + 0.105 * size;
+    mesh.quaternion.setFromUnitVectors(up, segment.normalize());
+  }
+  return () => {
+    wrist.copy(glove.position);
+    wrist.y -= 0.105;
+    wrist.z -= 0.13;
+    const bend = THREE.MathUtils.clamp(1 - shoulder.distanceTo(wrist) * 0.7, 0.14, 0.65);
+    elbow.copy(shoulder).lerp(wrist, 0.48);
+    elbow.x += side * bend * 0.20;
+    elbow.y -= bend * 0.38;
+    align(upper, shoulder, elbow);
+    align(lower, elbow, wrist);
+  };
+}
+
+export interface BoxerModel {
+  root: THREE.Group;
+  body: THREE.Group;
+  gloves: THREE.Group[];
+  gloveRest: THREE.Vector3[];
+  feet: THREE.Group[];
+  legs: THREE.Group[];
+  footRest: THREE.Vector3[];
+  head: THREE.Group;
+  connectArms: () => void;
+  deform(amount: number, faceAmount: number): void;
+  expression(time: number, impact: number, joy?: boolean): void;
+}
+
+export function createBoxer(style: BoxerStyle): BoxerModel {
+  const c = PALETTES[style];
+  const kit = sculptor();
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  const head = new THREE.Group();
+  const feet: THREE.Group[] = [];
+  const legs: THREE.Group[] = [];
+  root.add(body);
+  body.add(head);
+  const pale = 0xffead6;
+  const ink = 0x271c2a;
+  const width = style === 'player' ? 1 : 1.13;
+  if (style === 'boss') body.scale.set(1.13, 1.14, 1.13);
+  if (style === 'rival') body.scale.set(1.05, 0.96, 1.1);
+
+  kit.oval(body, c.pants, 0, 0.72, 0, 0.48 * width, 0.24, 0.34);
+  const hoodie = kit.part(body, sculptHoodie(width), c.top, 0, 0, 0);
+  kit.piping(body, c.cuff, [
+    [-0.245 * width, 1.459, 0.167], [-0.29 * width, 1.578, -0.02], [-0.17 * width, 1.64, -0.18],
+    [0, 1.66, -0.229], [0.17 * width, 1.64, -0.18], [0.29 * width, 1.578, -0.02], [0.245 * width, 1.459, 0.167]
+  ], 0.060);
+  kit.piping(body, c.cuff, [
+    [-0.397 * width, 0.804, 0.152], [-0.272 * width, 0.799, 0.284], [0, 0.793, 0.343],
+    [0.272 * width, 0.799, 0.284], [0.397 * width, 0.804, 0.152]
+  ], 0.025);
+
+  for (const side of [-1, 1]) {
+    const x = side * 0.25 * width;
+    const leg = new THREE.Group();
+    leg.position.set(x, 0.66, 0);
+    body.add(leg);
+    legs.push(leg);
+    kit.oval(leg, c.pants, 0, -0.14, 0, 0.215, 0.27, 0.22);
+    kit.oval(leg, c.skin, 0, -0.315, 0.045, 0.147, 0.12, 0.159);
+    const boot = new THREE.Group();
+    boot.position.set(x, 0, side * 0.055);
+    boot.rotation.y = side * 0.17;
+    body.add(boot);
+    feet.push(boot);
+    kit.part(boot, sculptShoe(true), pale, 0, 0, 0);
+    kit.part(boot, sculptShoe(false), c.cuff, 0, 0, 0);
+    kit.piping(boot, c.top, [[-0.139, 0.15, 0.203], [-0.098, 0.15, 0.343], [0.012, 0.15, 0.373],
+      [0.126, 0.156, 0.301], [0.157, 0.158, 0.191]], 0.014);
+    for (let lace = 0; lace < 3; lace++) {
+      const z = 0.20 - lace * 0.049;
+      const y = 0.251 + lace * 0.03;
+      kit.piping(boot, c.trim, [[-0.066, y - 0.013, z], [0, y, z + 0.012], [0.066, y - 0.013, z]], 0.012);
+    }
+  }
+
+  if (style === 'player') {
+    kit.piping(body, c.cuff, [[0, 0.824, 0.373], [0, 0.956, 0.445], [0, 1.106, 0.458],
+      [0, 1.267, 0.38], [0, 1.409, 0.283], [0, 1.484, 0.237]], 0.015);
+    kit.box(body, c.trim, 0, 1.340, 0.343, 0.05, 0.073, 0.025, 0.011).rotation.x = -0.48;
+    for (const side of [-1, 1]) {
+      kit.piping(body, c.trim, [[side * 0.15, 1.508, 0.218], [side * 0.174, 1.43, 0.286],
+        [side * 0.178, 1.351, 0.325], [side * 0.202, 1.296, 0.342]], 0.013);
+      kit.oval(body, 0xffda83, side * 0.202, 1.282, 0.342, 0.018, 0.029, 0.016);
+    }
+    kit.oval(body, 0xffda83, -0.24, 1.24, 0.392, 0.092, 0.08, 0.043);
+    for (const x of [-0.267, -0.213]) kit.oval(body, ink, x, 1.249, 0.435, 0.012, 0.018, 0.010);
+  } else {
+    const depth = 0.045 + 0.39 * width;
+    kit.oval(body, c.cuff, 0, 1.17, depth, 0.205, 0.188, 0.032);
+    if (style === 'rival') {
+      kit.oval(body, pale, 0, 1.16, depth + 0.031, 0.137, 0.092, 0.022);
+      kit.oval(body, pale, -0.006, 1.216, depth + 0.034, 0.066, 0.05, 0.016);
+      for (const x of [-0.034, 0.034]) kit.oval(body, ink, x, 1.174, depth + 0.053, 0.013, 0.018, 0.007);
+      kit.oval(body, 0xe88979, 0, 1.146, depth + 0.053, 0.023, 0.012, 0.007);
+    } else {
+      const bolt = new THREE.Shape();
+      bolt.moveTo(0.04, 0.12);
+      bolt.lineTo(-0.09, -0.012);
+      bolt.lineTo(-0.012, -0.012);
+      bolt.lineTo(-0.045, -0.13);
+      bolt.lineTo(0.098, 0.021);
+      bolt.lineTo(0.019, 0.021);
+      bolt.closePath();
+      kit.part(body, new THREE.ShapeGeometry(bolt), c.trim, 0, 1.17, depth + 0.033);
+    }
+  }
+
+  head.position.set(0, 1.99, 0.075);
+  head.scale.set(1.14, 1.13, 1.13);
+  const face = kit.part(head, sculptFace(width), c.skin, 0, 0, 0);
+  kit.part(head, sculptHair(width, style), c.hair, 0, 0, 0);
+  kit.part(head, sculptQuiff(style), c.hair, 0, 0, 0);
+  if (style === 'rival') {
+    kit.piping(head, c.trim, [[-0.523 * width, 0.178, 0.050], [-0.386 * width, 0.194, 0.285],
+      [0, 0.217, 0.410], [0.391 * width, 0.177, 0.315], [0.536 * width, 0.148, 0.037]], 0.039);
+    kit.piping(head, c.trim, [[0.411, 0.208, 0.342], [0.495, 0.244, 0.259], [0.539, 0.282, 0.149]], 0.029);
+    kit.piping(head, 0xff9478, [[0.425, 0.187, 0.352], [0.49, 0.158, 0.291], [0.558, 0.13, 0.237]], 0.025);
+  } else {
+    const shine = style === 'boss' ? 0xffe1f2 : 0x495c75;
+    kit.piping(head, shine, [[-0.312, 0.451, 0.286], [-0.27, 0.537, 0.247], [-0.206, 0.593, 0.198], [-0.146, 0.612, 0.167]], 0.013);
+    kit.piping(head, shine, [[-0.226, 0.448, 0.361], [-0.198, 0.513, 0.302], [-0.155, 0.552, 0.267]], 0.011);
+  }
+  const eyes: THREE.Group[] = [];
+  for (const side of [-1, 1]) {
+    kit.oval(head, c.skin, side * 0.506 * width, -0.067, 0.016, 0.12, 0.153, 0.105);
+    kit.oval(head, 0xe3967a, side * 0.547 * width, -0.063, 0.088, 0.052, 0.076, 0.033);
+    const eye = new THREE.Group();
+    eye.position.set(side * 0.184 * width, 0.007 + side * 0.009, 0.419);
+    eye.rotation.z = side * 0.09;
+    head.add(eye);
+    eyes.push(eye);
+    if (style === 'boss') {
+      kit.oval(eye, c.trim, 0, 0.01, -0.027, 0.184, 0.132, 0.066);
+      kit.oval(eye, 0x53296d, 0, 0.01, 0.017, 0.160, 0.11, 0.061);
+    }
+    const lens = style === 'boss' ? 0.063 : 0.011;
+    kit.oval(eye, 0xfff9ea, 0, 0, lens, 0.125, style === 'rival' ? 0.091 : 0.108, 0.036);
+    kit.oval(eye, ink, side * 0.004, -0.001, lens + 0.03, 0.055, 0.078, 0.023);
+    kit.oval(eye, 0xffffff, -0.018, 0.031, lens + 0.049, 0.018, 0.022, 0.009);
+    kit.oval(eye, 0xf4bfae, 0.023, -0.026, lens + 0.047, 0.008, 0.01, 0.006);
+    kit.oval(head, c.hair, eye.position.x, 0.151, 0.420, 0.104, 0.025, 0.026).rotation.z = side * 0.11;
+    const cheekX = side * 0.325 * width;
+    kit.oval(head, 0xf09283, cheekX, -0.122, 0.385, 0.112, 0.062, 0.032).rotation.y = side * 0.38;
+    for (let i = 0; i < 3; i++) kit.oval(head, 0xffad92, cheekX + side * i * 0.026, -0.124 + i * 0.012, 0.415 - i * 0.008, 0.01, 0.009, 0.005);
+  }
+  kit.oval(head, c.skin, 0, -0.092, 0.452, 0.075, 0.06, 0.063);
+  const grin = new THREE.Group();
+  grin.position.set(0.015, -0.213, 0.441);
+  grin.rotation.z = style === 'rival' ? -0.17 : 0.17;
+  head.add(grin);
+  kit.oval(grin, ink, 0, 0, 0, 0.151, 0.078, 0.031);
+  kit.oval(grin, pale, -0.013, 0.033, 0.026, 0.108, 0.026, 0.013);
+  kit.box(grin, pale, style === 'rival' ? 0.049 : -0.045, 0.011, 0.030, 0.047, 0.047, 0.018, 0.01);
+  kit.oval(grin, 0xf47b86, 0.031, -0.039, 0.024, 0.074, 0.026, 0.013);
+  const ouch = kit.oval(head, ink, 0, -0.213, 0.449, 0.078, 0.095, 0.036);
+  ouch.visible = false;
+
+  const gloves = [-1, 1].map((side) => {
+    const glove = boxingGlove(kit, side, c.glove, c.cuff, c.trim);
+    glove.position.set(side * 0.59 * width, 1.39 - side * 0.07, 0.48);
+    glove.rotation.z = side * -0.29;
+    body.add(glove);
+    return glove;
+  });
+  const armLinks = gloves.map((glove, index) => {
+    const side = index === 0 ? -1 : 1;
+    return connectGlove(kit, body, glove, new THREE.Vector3(side * 0.48 * width, 1.43, 0.015), c.top, c.skin, side);
+  });
+  armLinks.forEach((link) => link());
+  return {
+    root, body, head, gloves, feet, legs,
+    gloveRest: gloves.map((glove) => glove.position.clone()),
+    footRest: feet.map((foot) => foot.position.clone()),
+    connectArms: () => armLinks.forEach((link) => link()),
+    deform(amount, faceAmount) {
+      hoodie.morphTargetInfluences![0] = amount;
+      face.morphTargetInfluences![0] = faceAmount;
+    },
+    expression(time, impact, joy = false) {
+      const blink = Math.pow(Math.max(0, Math.cos(time * 1.56 - 2.35)), 110);
+      const squeezed = Math.max(blink * 0.91, impact * 0.72, joy ? 0.61 : 0);
+      for (const eye of eyes) eye.scale.y = 1 - squeezed;
+      grin.visible = impact < 0.42;
+      ouch.visible = !grin.visible;
+      head.scale.set(1.14 + impact * 0.11, 1.13 - impact * 0.11, 1.13);
+    }
+  };
+}

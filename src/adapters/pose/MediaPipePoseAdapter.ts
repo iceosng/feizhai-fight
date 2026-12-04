@@ -1,0 +1,88 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// MediaPipe Pose Adapter (Bible Part 8)
+//
+// The ONLY file in the codebase allowed to import @mediapipe/*. It turns
+// MediaPipe's 33 BlazePose landmarks into a GIE PoseSample (canonical joints).
+// Everything above the adapter is pose-provider agnostic.
+// ─────────────────────────────────────────────────────────────────────────────
+
+import { PoseLandmarker } from '@mediapipe/tasks-vision';
+import type { JointName, Vec3 } from '../../core/types';
+import { JOINT_NAMES } from '../../core/types';
+import type { PoseSample } from '../../core/runtime/HumanRuntime';
+import { resolveVisionFiles } from './visionFiles';
+
+// GIE joint name → MediaPipe BlazePose landmark index.
+const LM: Record<JointName, number> = {
+  nose: 0,
+  left_eye: 2, right_eye: 5,
+  left_ear: 7, right_ear: 8,
+  left_shoulder: 11, right_shoulder: 12,
+  left_elbow: 13, right_elbow: 14,
+  left_wrist: 15, right_wrist: 16,
+  left_hip: 23, right_hip: 24,
+  left_knee: 25, right_knee: 26,
+  left_ankle: 27, right_ankle: 28,
+  left_heel: 29, right_heel: 30,
+  left_foot: 31, right_foot: 32
+};
+
+export interface MediaPipeAdapterOptions {
+  /** Path to the pose_landmarker .task model (served from /public/models by default). */
+  modelPath?: string;
+  /** Optional base URL for a custom MediaPipe vision WASM runtime. */
+  wasmBase?: string;
+  /** 'lite' | 'full' | 'heavy' delegate quality vs speed hint (uses GPU when available). */
+  delegate?: 'GPU' | 'CPU';
+}
+
+const DEFAULTS = {
+  modelPath: '/models/pose_landmarker_lite.task',
+  delegate: 'GPU'
+} as const;
+
+export class MediaPipePoseAdapter {
+  readonly source = 'mediapipe';
+  private landmarker: PoseLandmarker | null = null;
+  private frame = 0;
+  private opts: MediaPipeAdapterOptions & { modelPath: string; delegate: 'GPU' | 'CPU' };
+
+  constructor(options: MediaPipeAdapterOptions = {}) {
+    this.opts = { ...DEFAULTS, ...options };
+  }
+
+  async init(): Promise<void> {
+    const fileset = await resolveVisionFiles(this.opts.wasmBase);
+    this.landmarker = await PoseLandmarker.createFromOptions(fileset, {
+      baseOptions: { modelAssetPath: this.opts.modelPath, delegate: this.opts.delegate },
+      runningMode: 'VIDEO',
+      numPoses: 1,
+      minPoseDetectionConfidence: 0.5,
+      minPosePresenceConfidence: 0.5,
+      minTrackingConfidence: 0.5
+    });
+  }
+
+  /** Run detection on the current video frame. Returns null when no person is found. */
+  detect(video: HTMLVideoElement, timestampMs: number): PoseSample | null {
+    if (!this.landmarker) throw new Error('MediaPipePoseAdapter.init() must be awaited first');
+    const result = this.landmarker.detectForVideo(video, timestampMs);
+    const pose = result.landmarks?.[0];
+    if (!pose || pose.length < 33) return null;
+
+    const joints = {} as PoseSample['joints'];
+    for (const name of JOINT_NAMES) {
+      const lm = pose[LM[name]];
+      const raw: Vec3 = { x: lm.x, y: lm.y, z: lm.z ?? 0 };
+      const confidence = typeof lm.visibility === 'number' && lm.visibility > 0 ? lm.visibility : 0.85;
+      joints[name] = { raw, confidence };
+    }
+
+    return { source: this.source, timestamp: timestampMs, frame: this.frame++, joints };
+  }
+
+  dispose(): void {
+    this.landmarker?.close();
+    this.landmarker = null;
+  }
+}

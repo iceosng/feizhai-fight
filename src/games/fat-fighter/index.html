@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#141b24" />
+    <title>肥宅格斗 · Fat Otaku Fighter</title>
+  </head>
+  <body>
+    <main id="game" data-phase="menu" data-mode="touch">
+      <canvas id="arena-canvas" aria-label="3D 格斗擂台"></canvas>
+      <canvas id="fight-effects" aria-hidden="true"></canvas>
+      <header class="top-nav">
+        <a class="back-link" href="../../../index.html" aria-label="返回 GIE 演示首页"><span aria-hidden="true">‹</span> GIE</a>
+      </header>
+
+      <div id="hud">
+        <div id="hp-row">
+          <div class="hp-group">
+            <div class="hp-name" id="player-name">你</div>
+            <div class="hp-bar"><div class="hp-fill player" id="player-hp"></div></div>
+          </div>
+          <div id="round-badge">1 / 3</div>
+          <div class="hp-group right">
+            <div class="hp-name" id="npc-name">肥宅勇士</div>
+            <div class="hp-bar"><div class="hp-fill npc" id="npc-hp"></div></div>
+          </div>
+        </div>
+        <div id="combo"></div>
+        <div id="floats"></div>
+        <div id="dialogue"></div>
+        <div id="banner-overlay"><div id="banner-text"></div></div>
+        <div id="telegraph">
+          <span class="telegraph-icon" aria-hidden="true">!</span>
+          <span class="telegraph-text">注意！</span>
+        </div>
+        <div id="counter-prompt" hidden>现在反击</div>
+        <div id="tracking-wait" role="status" hidden>等摄像头识别后继续</div>
+      </div>
+
+      <div id="cam-mini" hidden>
+        <video id="webcam" playsinline muted></video>
+        <canvas id="skeleton-canvas"></canvas>
+      </div>
+      <aside id="gesture-demo" aria-label="手势动作分解" hidden>
+        <p id="gesture-demo-caption"></p>
+        <canvas id="gesture-demo-canvas" width="600" height="260" aria-hidden="true"></canvas>
+      </aside>
+
+      <section id="intro-screen" aria-labelledby="title">
+        <div class="intro-heading">
+          <h1 id="title">肥宅<span>格斗</span></h1>
+          <p class="subtitle">FAT OTAKU FIGHTER</p>
+        </div>
+        <div class="intro-actions">
+          <p id="start-error" role="status"></p>
+          <button id="start-btn" class="primary-button" type="button" data-mode="touch"><span>触屏开打</span><span class="button-arrow" aria-hidden="true">→</span></button>
+          <button class="camera-button" type="button" data-mode="hand">双手前摄</button>
+          <button class="camera-button" type="button" data-mode="hand" data-practice>手势练习</button>
+          <button class="body-button" type="button" data-mode="body">全身体感</button>
+        </div>
+      </section>
+
+      <section id="action-panel" aria-label="战斗操作" hidden>
+        <p id="input-notice" aria-live="polite"></p>
+        <section id="hand-practice" hidden>
+          <strong id="practice-prompt" role="status"></strong>
+          <p id="practice-hint"></p>
+          <p id="practice-result"></p>
+          <button id="practice-replay" type="button">再看一遍</button>
+          <button id="practice-fight" type="button">进入实战</button>
+        </section>
+        <div id="touch-pad" aria-label="触屏操作区">
+          <div class="control"><span aria-hidden="true">·</span><strong>打脸</strong><small>轻点</small></div>
+          <div class="control"><span aria-hidden="true">↔</span><strong>闪避</strong><small>横滑</small></div>
+          <div class="control"><span aria-hidden="true">↕</span><strong>上勾 / 肚皮</strong><small>上 / 下划</small></div>
+          <div class="control"><span aria-hidden="true">◉</span><strong>格挡</strong><small>长按</small></div>
+        </div>
+        <div id="camera-panel" hidden>
+          <div>
+            <strong id="camera-status">把一只手举进画面</strong>
+            <small id="camera-hands" class="hand-guide"></small>
+            <small class="hand-guide">左右手各自轻捏出拳 · 横划闪避 · 两手同时捏住格挡</small>
+            <details class="hand-guide">
+              <summary>查看完整招式</summary>
+              <small>张手上划上勾，下划打肚皮 · 捏住横划出摆拳</small>
+              <small>双手张开靠拢出震波，向外拉开弹飞</small>
+              <small>一手捏住，另一手画圈出旋风拳</small>
+              <small>一手捏住，另一手向左或右移并稳住走路，回中即停</small>
+              <small>卡命中时机格挡可招架 · 反击后换手追拳</small>
+            </details>
+            <span id="pinch-meter" class="hand-guide" aria-hidden="true"><i></i></span>
+            <small class="body-guide">出拳攻击 · 侧移闪避 · 举手持续格挡</small>
+          </div>
+          <button id="switch-touch" type="button">改用触屏</button>
+        </div>
+        <p class="keyboard-guide">空格打脸　↑ 上勾　↓ 打肚皮　← → 闪避　Shift 格挡</p>
+      </section>
+
+      <section id="victory-screen" class="hidden">
+        <div class="result-card">
+          <h1>全部通关！</h1>
+          <div id="victory-stats"></div>
+          <button id="restart-btn" class="primary-button" type="button"><span>再来一局</span><span class="button-arrow" aria-hidden="true">→</span></button>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

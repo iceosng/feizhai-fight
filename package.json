@@ -1,0 +1,25 @@
+{
+  "name": "gie",
+  "version": "0.5.0",
+  "private": true,
+  "type": "module",
+  "description": "Game Interaction Engine — camera-driven human interaction that drives a 3D character (boxing / running / jumping).",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test:smoke": "npx esbuild test/smoke.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/smoke.mjs && node node_modules/.cache/smoke.mjs",
+    "test:fighter": "npx esbuild test/fatfighter.smoke.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/ff.mjs && node node_modules/.cache/ff.mjs"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "^0.10.14",
+    "three": "^0.160.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.160.0",
+    "puppeteer-core": "^25.3.0",
+    "typescript": "^5.4.5",
+    "vite": "^8.1.4"
+  }
+}
