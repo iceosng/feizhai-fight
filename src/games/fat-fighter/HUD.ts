@@ -3,11 +3,16 @@
 // banners, telegraph warning, screen shake.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import type { OpponentCue } from './Combat';
+import './fight-readability.css';
+
 export class HUD {
   private $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
   private gameEl = this.$('game');
   private playerHp = this.$('player-hp');
+  private playerHpValue = this.$('player-hp-value');
+  private npcHpValue = this.$('npc-hp-value');
   private npcHp = this.$('npc-hp');
   private playerName = this.$('player-name');
   private npcName = this.$('npc-name');
@@ -23,6 +28,47 @@ export class HUD {
 
   private dialogueTimer = 0;
   private bannerTimer = 0;
+  private bannerDone?: () => void;
+  private skip = this.$<HTMLButtonElement>('skip-dialogue');
+
+  private readonly opponentCue = document.createElement('div');
+  private readonly opponentCueTitle = document.createElement('strong');
+  private readonly opponentCueDetail = document.createElement('span');
+  private readonly opponentCueMeter = document.createElement('i');
+
+  constructor() {
+    this.opponentCue.id = 'opponent-cue';
+    this.opponentCue.hidden = true;
+    this.opponentCue.setAttribute('role', 'status');
+    this.opponentCue.setAttribute('aria-atomic', 'true');
+    this.opponentCueTitle.id = 'opponent-cue-title';
+    this.opponentCueDetail.id = 'opponent-cue-detail';
+    this.opponentCueMeter.setAttribute('aria-hidden', 'true');
+    this.opponentCue.append(this.opponentCueTitle, this.opponentCueDetail, this.opponentCueMeter);
+    this.npcHp.closest('.hp-group')?.append(this.opponentCue);
+  }
+
+  setOpponentCue(cue?: OpponentCue): void {
+    const el = this.opponentCue;
+    if (!cue) {
+      if (!el.hidden) {
+        el.hidden = true;
+        delete this.gameEl.dataset.opponentCue;
+      }
+      return;
+    }
+    if (this.opponentCueTitle.textContent !== cue.title) this.opponentCueTitle.textContent = cue.title;
+    if (this.opponentCueDetail.textContent !== cue.detail) this.opponentCueDetail.textContent = cue.detail;
+    if (el.dataset.tone !== cue.tone) el.dataset.tone = cue.tone;
+    this.opponentCueMeter.hidden = cue.remaining === undefined;
+    if (cue.remaining !== undefined) {
+      this.opponentCueMeter.style.setProperty('--cue-remaining', Math.min(1, Math.max(0,cue.remaining)).toFixed(3));
+    }
+    if (el.hidden) {
+      el.hidden = false;
+      this.gameEl.dataset.opponentCue = 'true';
+    }
+  }
 
   setNames(player: string, npc: string): void {
     this.playerName.textContent = player;
@@ -33,12 +79,18 @@ export class HUD {
     this.roundBadge.textContent = label;
   }
 
-  setPlayerHp(ratio: number): void {
-    this.playerHp.style.width = `${Math.max(0, ratio) * 100}%`;
+  setPlayerHp(current: number, max: number): void {
+    this.setHp(this.playerHp, this.playerHpValue, current, max);
   }
 
-  setNpcHp(ratio: number): void {
-    this.npcHp.style.width = `${Math.max(0, ratio) * 100}%`;
+  setNpcHp(current: number, max: number): void {
+    this.setHp(this.npcHp, this.npcHpValue, current, max);
+  }
+
+  private setHp(bar: HTMLElement, number: HTMLElement, current: number, max: number): void {
+    bar.style.width = `${Math.max(0, current / max) * 100}%`;
+    const value = `${current} / ${max}`;
+    if (number.textContent !== value) number.textContent = value;
   }
 
   setCombo(count: number): void {
@@ -64,27 +116,42 @@ export class HUD {
     window.setTimeout(() => el.remove(), 1200);
   }
 
-  dialogue(text: string, duration = 2500): void {
+  dialogue(text: string, duration = 2500, cue = 'generic'): void {
     this.dialogueEl.textContent = text;
+    this.dialogueEl.dataset.cue = cue;
     this.dialogueEl.classList.add('show');
     window.clearTimeout(this.dialogueTimer);
     this.dialogueTimer = window.setTimeout(() => this.dialogueEl.classList.remove('show'), duration);
   }
 
-  banner(text: string, duration = 1400): Promise<void> {
+  banner(text: string, duration = 1400, skipVoice?: () => void): Promise<void> {
+    this.dismissBanner();
     this.bannerText.textContent = text;
     this.bannerOverlay.classList.add('show');
-    window.clearTimeout(this.bannerTimer);
+    this.skip.hidden = !skipVoice;
+    this.skip.onclick = skipVoice ? () => {
+      skipVoice();
+      this.skip.blur();
+      this.dismissBanner();
+    } : null;
     return new Promise((resolve) => {
-      this.bannerTimer = window.setTimeout(() => {
-        this.bannerOverlay.classList.remove('show');
-        resolve();
-      }, duration);
+      this.bannerDone = resolve;
+      this.bannerTimer = window.setTimeout(() => this.dismissBanner(), duration);
     });
   }
 
-  showTelegraph(text: string): void {
+  private dismissBanner(): void {
+    window.clearTimeout(this.bannerTimer);
+    this.bannerOverlay.classList.remove('show');
+    this.skip.hidden = true;
+    this.skip.onclick = null;
+    this.bannerDone?.();
+    this.bannerDone = undefined;
+  }
+
+  showTelegraph(text: string, signature = false): void {
     this.telegraphText.textContent = text;
+    this.telegraphEl.classList.toggle('signature', signature);
     this.telegraphEl.classList.add('show');
   }
 

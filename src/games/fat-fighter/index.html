@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#141b24" />
-    <title>肥宅格斗 · Fat Otaku Fighter</title>
+    <title>肥宅格斗 · 成为自己</title>
   </head>
   <body>
     <main id="game" data-phase="menu" data-mode="touch">
@@ -12,24 +12,26 @@
       <canvas id="fight-effects" aria-hidden="true"></canvas>
       <header class="top-nav">
         <a class="back-link" href="../../../index.html" aria-label="返回 GIE 演示首页"><span aria-hidden="true">‹</span> GIE</a>
+        <button id="voice-toggle" type="button" aria-pressed="true" aria-label="角色配音">配音：开</button>
       </header>
 
       <div id="hud">
         <div id="hp-row">
           <div class="hp-group">
             <div class="hp-name" id="player-name">你</div>
-            <div class="hp-bar"><div class="hp-fill player" id="player-hp"></div></div>
+            <div class="hp-bar"><div class="hp-fill player" id="player-hp"></div><span class="hp-value" id="player-hp-value"></span></div>
           </div>
-          <div id="round-badge">1 / 3</div>
+          <div id="round-badge">1 / 21</div>
           <div class="hp-group right">
-            <div class="hp-name" id="npc-name">肥宅勇士</div>
-            <div class="hp-bar"><div class="hp-fill npc" id="npc-hp"></div></div>
+            <div class="hp-name" id="npc-name">外卖巨人</div>
+            <div class="hp-bar"><div class="hp-fill npc" id="npc-hp"></div><span class="hp-value" id="npc-hp-value"></span></div>
           </div>
         </div>
         <div id="combo"></div>
         <div id="floats"></div>
         <div id="dialogue"></div>
         <div id="banner-overlay"><div id="banner-text"></div></div>
+        <button id="skip-dialogue" type="button" hidden>跳过对白</button>
         <div id="telegraph">
           <span class="telegraph-icon" aria-hidden="true">!</span>
           <span class="telegraph-text">注意！</span>
@@ -40,36 +42,35 @@
 
       <div id="cam-mini" hidden>
         <video id="webcam" playsinline muted></video>
-        <canvas id="skeleton-canvas"></canvas>
+        <canvas id="skeleton-canvas" aria-hidden="true"></canvas>
+        <span class="preview-label hand-guide">手指骨架</span>
+        <span class="preview-label body-guide">身体骨架</span>
       </div>
-      <aside id="gesture-demo" aria-label="手势动作分解" hidden>
-        <p id="gesture-demo-caption"></p>
-        <canvas id="gesture-demo-canvas" width="600" height="260" aria-hidden="true"></canvas>
-      </aside>
-
       <section id="intro-screen" aria-labelledby="title">
         <div class="intro-heading">
           <h1 id="title">肥宅<span>格斗</span></h1>
-          <p class="subtitle">FAT OTAKU FIGHTER</p>
+          <p class="subtitle">成为自己 · 21 关习惯挑战</p>
         </div>
         <div class="intro-actions">
           <p id="start-error" role="status"></p>
-          <button id="start-btn" class="primary-button" type="button" data-mode="touch"><span>触屏开打</span><span class="button-arrow" aria-hidden="true">→</span></button>
-          <button class="camera-button" type="button" data-mode="hand">双手前摄</button>
-          <button class="camera-button" type="button" data-mode="hand" data-practice>手势练习</button>
-          <button class="body-button" type="button" data-mode="body">全身体感</button>
+          <button id="open-walk" class="camera-button" type="button"><strong>走进战役地图</strong><small>从家门口走到日落天台</small></button>
+          <button id="open-check-in" class="check-in-entry" type="button" aria-haspopup="dialog">
+            <span>21 关签到地图</span><strong id="check-in-count">已签到 0 / 21</strong>
+          </button>
+          <label id="chapter-choice">选择关卡 <select id="chapter-select" aria-label="选择已解锁关卡"></select></label>
+          <button id="view-look" class="camera-button" type="button" hidden>查看我的造型</button>
+          <button id="start-btn" class="primary-button" type="button" data-mode="touch"><span>键盘 / 触屏开打</span><span class="button-arrow" aria-hidden="true">→</span></button>
+          <div class="camera-mode-grid" aria-label="选择体感模式">
+            <button class="camera-button mode-card" type="button" data-mode="hand"><strong>双手模式</strong><small>坐着也能玩 · 捏合、滑动</small></button>
+            <button class="camera-button mode-card" type="button" data-mode="body"><strong>全身模式</strong><small>先检查入镜 · 角色实时跟随你</small></button>
+          </div>
+          <button id="open-training" class="camera-button training-entry" type="button"><span>动作教学</span><small>逐招示范 · 可单独练</small></button>
+          <button id="open-body-training" class="camera-button training-entry body-training-entry" type="button"><span>先练全身动作</span><small>看 3D 出招 · 打训练靶</small></button>
         </div>
       </section>
 
       <section id="action-panel" aria-label="战斗操作" hidden>
         <p id="input-notice" aria-live="polite"></p>
-        <section id="hand-practice" hidden>
-          <strong id="practice-prompt" role="status"></strong>
-          <p id="practice-hint"></p>
-          <p id="practice-result"></p>
-          <button id="practice-replay" type="button">再看一遍</button>
-          <button id="practice-fight" type="button">进入实战</button>
-        </section>
         <div id="touch-pad" aria-label="触屏操作区">
           <div class="control"><span aria-hidden="true">·</span><strong>打脸</strong><small>轻点</small></div>
           <div class="control"><span aria-hidden="true">↔</span><strong>闪避</strong><small>横滑</small></div>
@@ -79,7 +80,7 @@
         <div id="camera-panel" hidden>
           <div>
             <strong id="camera-status">把一只手举进画面</strong>
-            <small id="camera-hands" class="hand-guide"></small>
+            <small id="camera-hands"></small>
             <small class="hand-guide">左右手各自轻捏出拳 · 横划闪避 · 两手同时捏住格挡</small>
             <details class="hand-guide">
               <summary>查看完整招式</summary>
@@ -90,18 +91,166 @@
               <small>卡命中时机格挡可招架 · 反击后换手追拳</small>
             </details>
             <span id="pinch-meter" class="hand-guide" aria-hidden="true"><i></i></span>
-            <small class="body-guide">出拳攻击 · 侧移闪避 · 举手持续格挡</small>
+            <small class="body-guide">走动：双脚入镜，慢慢往一侧移重心并停一拍，回中就停；快速侧闪不是走路。</small>
+            <small class="body-guide">站稳后轻抬膝，停一拍算抬膝，伸脚算前踢。出招后落脚再来。普通命中固定伤害，防住再打可反击加伤。</small>
           </div>
           <button id="switch-touch" type="button">改用触屏</button>
+        </div>
+        <div id="fight-walk-controls" aria-label="擂台移动">
+          <button type="button" data-fight-step="-1" aria-label="按住向左移动">← 左移 [A]</button>
+          <button type="button" data-fight-step="1" aria-label="按住向右移动">右移 [D] →</button>
+          <button type="button" id="fight-back">返回选关</button>
         </div>
         <p class="keyboard-guide">空格打脸　↑ 上勾　↓ 打肚皮　← → 闪避　Shift 格挡</p>
       </section>
 
+      <section id="walk-world" aria-labelledby="walk-title" tabindex="-1" hidden>
+        <header class="walk-heading">
+          <div><small>成为自己 · 21 关</small><h1 id="walk-title">习惯之路</h1><p><span id="walk-count"></span> · <span id="walk-district"></span></p></div>
+          <button id="walk-back" type="button">返回首页</button>
+        </header>
+        <aside class="walk-map-panel" aria-label="路线小地图">
+          <canvas id="walk-minimap" width="148" height="114" aria-hidden="true"></canvas>
+          <small><span>●</span> 下一关　白点：你</small>
+        </aside>
+        <p id="walk-message" role="status"></p>
+        <div class="walk-foot">
+          <div class="walk-directions" aria-label="地图移动">
+            <button data-walk-key="KeyW" aria-label="向前走" type="button">↑</button>
+            <button data-walk-key="KeyA" aria-label="向左走" type="button">←</button>
+            <button data-walk-key="KeyS" aria-label="向后走" type="button">↓</button>
+            <button data-walk-key="KeyD" aria-label="向右走" type="button">→</button>
+          </div>
+          <div class="walk-gate">
+            <strong id="walk-venue"></strong>
+            <p id="walk-gate-detail"></p>
+            <div class="walk-options">
+              <label>对战操作
+                <select id="walk-mode" aria-label="进关后的对战操作">
+                  <option value="touch">触屏 / 键盘</option>
+                  <option value="hand">双手模式</option>
+                  <option value="body">全身模式</option>
+                </select>
+              </label>
+              <button id="walk-enter" type="button">发起挑战 [E]</button>
+            </div>
+            <small class="walk-key-hints">地图用方向键 / WASD 或左侧按钮走路，靠近对手按 E。体感模式在开打后生效。</small>
+          </div>
+        </div>
+      </section>
+
+      <section id="action-training" aria-labelledby="training-title" hidden>
+        <div class="training-shell">
+          <header class="training-header">
+            <div><p>练习室 · 不计关卡进度</p><h1 id="training-title">动作教学</h1></div>
+            <button id="training-exit" type="button">返回首页</button>
+          </header>
+          <div id="training-modes" role="group" aria-label="选择教学方式">
+            <button type="button" data-training-mode="touch" aria-pressed="true">触屏 / 键盘</button>
+            <button type="button" data-training-mode="hand" aria-pressed="false">双手模式</button>
+            <button type="button" data-training-mode="body" aria-pressed="false">全身模式</button>
+          </div>
+          <p id="training-mode-guide"></p>
+          <div class="training-layout">
+            <nav class="lesson-list" aria-label="选择动作">
+              <p id="training-count"></p><div id="lesson-buttons"></div>
+            </nav>
+            <article class="lesson-card" aria-labelledby="lesson-title">
+              <header class="lesson-header"><div><small id="lesson-number"></small><h2 id="lesson-title"></h2></div>
+                <span id="practice-prompt" role="status"></span></header>
+              <figure id="body-training-figure" hidden>
+                <figcaption><strong id="practice-stage-label">3D 慢速示范</strong><span id="practice-target-hp">训练靶 60 / 60</span></figcaption>
+                <p id="practice-quick-step"></p>
+                <div id="body-training-stage" role="img" aria-label="3D 角色与不还手的训练靶"></div>
+                <p id="practice-stage-result" role="status"></p>
+              </figure>
+              <div class="lesson-visuals">
+                <figure id="gesture-demo">
+                  <p id="gesture-demo-caption"></p>
+                  <canvas id="gesture-demo-canvas" width="600" height="260" aria-hidden="true"></canvas>
+                </figure>
+                <div id="training-camera-slot" hidden><small id="training-hand-status" hidden></small><small id="training-body-status" hidden></small></div>
+              </div>
+              <ol id="lesson-steps"></ol>
+              <p id="practice-hint" role="status"></p>
+              <p id="practice-result" role="status" hidden></p>
+              <div id="training-touch-slot"></div>
+              <div class="lesson-actions">
+                <button id="practice-replay" type="button">重播示范</button>
+                <button id="training-camera" type="button" hidden>开启摄像头跟练</button>
+                <button id="practice-again" type="button" hidden>再练一次</button>
+                <button id="practice-next" type="button">下一个动作 →</button>
+              </div>
+              <details id="body-fight-guide" hidden><summary>进关卡后怎么打？</summary>
+                <ol>
+                  <li>先出一记左直拳或右直拳，等角色收招再打。不要比手劲，屏幕显示命中才扣血。</li>
+                  <li>对手举手预警时，按文字提示举手格挡或侧闪。看到「现在反击」再出拳，伤害更高。</li>
+                  <li>遇到护盾或招牌技，先读提示。写「格挡无效」就按方向闪；脚没入镜时优先用拳。</li>
+                </ol>
+                <button id="practice-enter-fight" type="button">用全身模式试打第一关</button>
+              </details>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <p id="chapter-guide" hidden></p>
+      <p id="hero-growth" aria-live="polite">造型 0/21 · 宽松连帽衫</p>
+      <dialog id="check-in-map" aria-labelledby="check-in-title">
+        <form method="dialog"><button id="close-check-in" type="submit" aria-label="关闭签到地图" autofocus>×</button></form>
+        <h2 id="check-in-title">21 关签到地图</h2>
+        <p id="check-in-map-count">已签到 0 / 21</p>
+        <p class="check-in-rule">首次通关才盖章，前一关通过才解锁后一关。不按日期锁关，一天可以挑战多关。</p>
+        <div id="check-in-grid"></div>
+        <p class="check-in-rule">已通关可以重玩，不重复计数。没打完可以下次继续。</p>
+        <div class="save-actions">
+          <button type="button" id="save-export">导出签到备份</button>
+          <button type="button" id="save-pick">恢复签到备份</button>
+          <input id="save-file" type="file" accept=".json,application/json" hidden>
+        </div>
+        <p id="save-status" role="status">签到存在这个浏览器里；换电脑或清理浏览器前，先导出备份。</p>
+        <div id="save-confirm" hidden>
+          <p id="save-summary"></p>
+          <button type="button" id="save-apply">确认替换签到</button>
+          <button type="button" id="save-cancel">取消</button>
+        </div>
+      </dialog>
+      <dialog id="camera-check" aria-labelledby="camera-check-title">
+        <header><h2 id="camera-check-title">开打前检查</h2><button type="button" id="camera-check-cancel" aria-label="关闭检查">×</button></header>
+        <p id="camera-check-instruction"></p>
+        <div id="camera-check-preview"></div>
+        <p id="camera-check-status" role="status" aria-live="polite">等待摄像头</p>
+        <p id="camera-check-legs"></p>
+        <p class="camera-local-note">摄像头画面在本机浏览器处理。本游戏不录制、不上传画面。</p>
+        <div class="camera-check-buttons">
+          <button type="button" id="camera-check-go" disabled>准备好了，开打</button>
+          <button type="button" id="camera-check-touch">不用相机，键盘开打</button>
+          <button type="button" id="camera-check-retry" hidden>重试摄像头</button>
+        </div>
+      </dialog>
+      <section id="mirror-screen" aria-labelledby="mirror-title" hidden>
+        <header><p>第五幕 · 天台</p><h1 id="mirror-title">成为自己</h1></header>
+        <div id="mirror-ready">
+          <p>放下拳头，看看镜子里的自己。</p>
+          <button id="mirror-continue" class="camera-button" type="button">看见自己</button>
+        </div>
+        <div id="outfit-options" hidden>
+          <p id="outfit-status" role="status"></p>
+          <div class="look-buttons">
+            <button data-look="original" type="button">保持原样</button>
+            <button data-look="cool" type="button">夜行霓虹</button>
+            <button data-look="bright" type="button">晨光绚彩</button>
+          </div>
+          <button id="back-chapters" type="button">返回选关</button>
+        </div>
+      </section>
       <section id="victory-screen" class="hidden">
         <div class="result-card">
           <h1>全部通关！</h1>
           <div id="victory-stats"></div>
-          <button id="restart-btn" class="primary-button" type="button"><span>再来一局</span><span class="button-arrow" aria-hidden="true">→</span></button>
+          <p id="defeat-quote"></p>
+          <button id="restart-btn" class="primary-button" type="button"><span>重试本关</span><span class="button-arrow" aria-hidden="true">→</span></button>
+          <button id="defeat-menu" class="camera-button" type="button">返回选关</button>
         </div>
       </section>
     </main>

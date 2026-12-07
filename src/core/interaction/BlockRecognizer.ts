@@ -10,6 +10,9 @@ export class BlockRecognizer implements Recognizer {
   readonly name = 'rule.block';
   private trigger = new Trigger(600);
   private holdFrames = 0;
+  private raisedAt: number | null = null;
+  private leftAt: number | null = null;
+  private holding = false;
 
   recognize(human: Human, motion: Motion): RecognitionResult | null {
     const now = human.skeleton.timestamp;
@@ -29,12 +32,20 @@ export class BlockRecognizer implements Recognizer {
 
     const inGuard = bothRaised && handsClose && bothSlow;
 
-    if (inGuard) this.holdFrames = Math.min(7, this.holdFrames + 1);
-    else this.holdFrames = Math.max(0, this.holdFrames - 2);
-
-    // Need to hold guard for a few frames to distinguish from transitions
-    const active = this.holdFrames >= 5;
-    const rearm = this.holdFrames < 2;
+    // Real elapsed time keeps the same guard feel on 15 and 60 FPS cameras.
+    if (inGuard) {
+      this.raisedAt ??= now;
+      this.leftAt = null;
+      this.holdFrames = Math.min(7, this.holdFrames + 1);
+      if (this.holdFrames >= 2 && now - this.raisedAt >= 130) this.holding = true;
+    } else {
+      this.leftAt ??= now;
+      this.raisedAt = null;
+      this.holdFrames = 0;
+      if (now - this.leftAt >= 50) this.holding = false;
+    }
+    const active = this.holding;
+    const rearm = !active;
 
     if (this.trigger.update(now, active, rearm)) {
       return {
@@ -48,11 +59,14 @@ export class BlockRecognizer implements Recognizer {
   }
 
   isHolding(): boolean {
-    return this.holdFrames >= 5;
+    return this.holding;
   }
 
   reset(): void {
     this.trigger.reset();
     this.holdFrames = 0;
+    this.raisedAt = null;
+    this.leftAt = null;
+    this.holding = false;
   }
 }

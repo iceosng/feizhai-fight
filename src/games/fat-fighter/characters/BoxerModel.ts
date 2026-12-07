@@ -21,6 +21,7 @@ export function sculptor() {
     return result;
   };
   return {
+    material,
     part(parent: THREE.Object3D, geometry: THREE.BufferGeometry, color: number, x: number, y: number, z: number) {
       const mesh = new THREE.Mesh(geometry, material(color));
       mesh.position.set(x, y, z);
@@ -60,12 +61,24 @@ export function boxingGlove(kit: ReturnType<typeof sculptor>, side: number, colo
   return glove;
 }
 
+// Cuff opening in the mitten mesh's own coordinates, not the arm parent's.
+const CUFF_OPENING = new THREE.Vector3(0, -.130, -.009);
+export function cuffPoint(glove: THREE.Object3D, target = new THREE.Vector3()): THREE.Vector3 {
+  return target.copy(CUFF_OPENING).multiply(glove.scale).applyQuaternion(glove.quaternion).add(glove.position);
+}
+export function pinCuff(glove: THREE.Object3D, wrist: THREE.Vector3, offset = new THREE.Vector3()): void {
+  offset.copy(CUFF_OPENING).multiply(glove.scale).applyQuaternion(glove.quaternion);
+  glove.position.copy(wrist).sub(offset);
+}
+
 export function connectGlove(
   kit: ReturnType<typeof sculptor>, parent: THREE.Group, glove: THREE.Group,
   shoulder: THREE.Vector3, sleeve: number, forearm: number, side: number, size = 1
-): () => void {
+): (trackedElbow?: THREE.Vector3) => void {
   const upper = kit.oval(parent, sleeve, 0, 0, 0, 0.21 * size, 1, 0.20 * size);
   const lower = kit.oval(parent, forearm, 0, 0, 0, 0.14 * size, 1, 0.138 * size);
+  upper.name = `upper-arm-${side}`;
+  lower.name = `forearm-${side}`;
   const elbow = new THREE.Vector3();
   const wrist = new THREE.Vector3();
   const segment = new THREE.Vector3();
@@ -76,34 +89,38 @@ export function connectGlove(
     mesh.scale.y = segment.length() * 0.5 + 0.105 * size;
     mesh.quaternion.setFromUnitVectors(up, segment.normalize());
   }
-  return () => {
-    wrist.copy(glove.position);
-    wrist.y -= 0.105;
-    wrist.z -= 0.13;
+  return (trackedElbow) => {
+    cuffPoint(glove, wrist);
     const bend = THREE.MathUtils.clamp(1 - shoulder.distanceTo(wrist) * 0.7, 0.14, 0.65);
     elbow.copy(shoulder).lerp(wrist, 0.48);
     elbow.x += side * bend * 0.20;
     elbow.y -= bend * 0.38;
+    if (trackedElbow) elbow.copy(trackedElbow);
     align(upper, shoulder, elbow);
     align(lower, elbow, wrist);
   };
 }
 
+export type OutfitColors = Partial<Record<'top' | 'pants' | 'trim' | 'cuff' | 'glove', number>>;
+
 export interface BoxerModel {
+  setOutfit(colors: OutfitColors): void;
+  setGrowthDetails?(phase: number, variant?: 'original' | 'cool' | 'bright'): void;
   root: THREE.Group;
   body: THREE.Group;
   gloves: THREE.Group[];
   gloveRest: THREE.Vector3[];
   feet: THREE.Group[];
   legs: THREE.Group[];
+  attackShins: THREE.Object3D[];
   footRest: THREE.Vector3[];
   head: THREE.Group;
-  connectArms: () => void;
+  connectArms: (elbows?: readonly THREE.Vector3[]) => void;
   deform(amount: number, faceAmount: number): void;
   expression(time: number, impact: number, joy?: boolean): void;
 }
 
-export function createBoxer(style: BoxerStyle): BoxerModel {
+export function createBoxer(style: BoxerStyle, outfit: OutfitColors = {}): BoxerModel {
   const c = PALETTES[style];
   const kit = sculptor();
   const root = new THREE.Group();
@@ -111,6 +128,7 @@ export function createBoxer(style: BoxerStyle): BoxerModel {
   const head = new THREE.Group();
   const feet: THREE.Group[] = [];
   const legs: THREE.Group[] = [];
+  const attackShins: THREE.Object3D[] = [];
   root.add(body);
   body.add(head);
   const pale = 0xffead6;
@@ -138,6 +156,11 @@ export function createBoxer(style: BoxerStyle): BoxerModel {
     legs.push(leg);
     kit.oval(leg, c.pants, 0, -0.14, 0, 0.215, 0.27, 0.22);
     kit.oval(leg, c.skin, 0, -0.315, 0.045, 0.147, 0.12, 0.159);
+    if (style === 'player') {
+      const shin = kit.oval(body, c.pants, 0, 0, 0, 0.133, 0.5, 0.132);
+      shin.visible = false;
+      attackShins.push(shin);
+    }
     const boot = new THREE.Group();
     boot.position.set(x, 0, side * 0.055);
     boot.rotation.y = side * 0.17;
@@ -190,7 +213,7 @@ export function createBoxer(style: BoxerStyle): BoxerModel {
   head.scale.set(1.14, 1.13, 1.13);
   const face = kit.part(head, sculptFace(width), c.skin, 0, 0, 0);
   kit.part(head, sculptHair(width, style), c.hair, 0, 0, 0);
-  kit.part(head, sculptQuiff(style), c.hair, 0, 0, 0);
+  const quiff = kit.part(head, sculptQuiff(style), c.hair, 0, 0, 0);
   if (style === 'rival') {
     kit.piping(head, c.trim, [[-0.523 * width, 0.178, 0.050], [-0.386 * width, 0.194, 0.285],
       [0, 0.217, 0.410], [0.391 * width, 0.177, 0.315], [0.536 * width, 0.148, 0.037]], 0.039);
@@ -240,6 +263,7 @@ export function createBoxer(style: BoxerStyle): BoxerModel {
     const glove = boxingGlove(kit, side, c.glove, c.cuff, c.trim);
     glove.position.set(side * 0.59 * width, 1.39 - side * 0.07, 0.48);
     glove.rotation.z = side * -0.29;
+    glove.name = `glove-${side}`;
     body.add(glove);
     return glove;
   });
@@ -248,11 +272,76 @@ export function createBoxer(style: BoxerStyle): BoxerModel {
     return connectGlove(kit, body, glove, new THREE.Vector3(side * 0.48 * width, 1.43, 0.015), c.top, c.skin, side);
   });
   armLinks.forEach((link) => link());
+  const varsity = new THREE.Group();
+  const piping = new THREE.Group();
+  const pins = new THREE.Group();
+  const sweep = new THREE.Group();
+  const glimmer = new THREE.Group();
+  const shades = new THREE.Group();
+  if (style === 'player') {
+    body.add(varsity, piping, pins); head.add(sweep, glimmer, shades);
+    for (const sign of [-1, 1]) {
+      // Raised jacket lapels and stitched chest panels, not only a color change.
+      const lapel = new THREE.Shape();
+      lapel.moveTo(sign * 0.08, 0);
+      lapel.lineTo(sign * 0.38, 0.22);
+      lapel.lineTo(sign * 0.21, -0.26);
+      lapel.closePath();
+      const shape = new THREE.ShapeGeometry(lapel);
+      kit.part(varsity, shape, c.cuff, 0, 1.33, 0.416).material.side = THREE.DoubleSide;
+      kit.piping(piping, c.trim, [[sign * 0.48,1.31,0.24],[sign * 0.4,1.15,0.38],[sign * 0.28,1.03,0.44]], 0.018);
+      kit.piping(piping, c.trim, [[sign * 0.40,0.92,0.27],[sign * 0.31,0.87,0.35],[sign * 0.22,0.89,0.39]], 0.013);
+    }
+    kit.oval(pins, 0xffd58a, -0.32, 1.33, 0.438, 0.065, 0.06, 0.025);
+    kit.box(pins, 0xffeacc, -0.32, 1.33, 0.458, 0.081, 0.021, 0.029, 0.008).rotation.z = Math.PI / 4;
+    kit.box(pins, 0xffeacc, -0.32, 1.33, 0.458, 0.081, 0.021, 0.029, 0.008).rotation.z = -Math.PI / 4;
+    for (let i = 0; i < 3; i++) {
+      kit.oval(sweep, c.hair, -0.17 + i * 0.16, 0.37 + i * 0.021, 0.30 - i * 0.03, 0.29, 0.085, 0.113)
+        .rotation.set(0.1, 0.23, 0.47);
+    }
+    kit.piping(sweep, 0x91afcf, [[-0.34,0.40,0.37],[-0.17,0.49,0.36],[0.06,0.53,0.32]], 0.017);
+    kit.box(glimmer, 0xfff0ba, 0.43, 0.30, 0.29, 0.23, 0.040, 0.034, 0.015).rotation.z = -0.35;
+    kit.box(glimmer, 0xffb2dd, 0.44, 0.38, 0.27, 0.21, 0.040, 0.034, 0.015).rotation.z = -0.35;
+    for (const side of [-1, 1]) {
+      const star = new THREE.Shape();
+      for (let i = 0; i < 8; i++) {
+        const d = i % 2 === 0 ? 0.071 : 0.024;
+        const x = Math.sin(i * Math.PI / 4) * d;
+        const y = Math.cos(i * Math.PI / 4) * d;
+        if (i === 0) star.moveTo(x, y); else star.lineTo(x, y);
+      }
+      star.closePath();
+      kit.part(glimmer, new THREE.ShapeGeometry(star), 0xffdb81, 0.52 * side, -0.18, 0.17).material.side = THREE.DoubleSide;
+      kit.oval(shades, 0x4298cb, side * 0.19, 0.32, 0.375, 0.19, 0.075, 0.025).rotation.z = -0.27 * side;
+      kit.oval(shades, 0x293852, side * 0.19, 0.32, 0.394, 0.158, 0.051, 0.020).rotation.z = -0.27 * side;
+    }
+    kit.box(shades, 0x4298cb, 0, 0.311, 0.380, 0.11, 0.023, 0.022, 0.008);
+  }
+  const setGrowthDetails = (phase: number, variant: 'original' | 'cool' | 'bright' = 'original') => {
+    if (style !== 'player') return;
+    const t = Math.max(0, Math.min(1, phase / 13));
+    varsity.visible = phase >= 4;
+    piping.visible = phase >= 7;
+    pins.visible = phase >= 10;
+    sweep.visible = phase >= 6;
+    glimmer.visible = phase >= 13 && variant === 'bright';
+    shades.visible = phase >= 13 && variant === 'cool';
+    quiff.scale.set(1 + t * 0.23, 1 - t * 0.46, 1);
+    quiff.rotation.z = -t * 0.26;
+    sweep.scale.setScalar(0.82 + t * 0.18);
+    grin.rotation.z = 0.17 - t * 0.23;
+  };
+  setGrowthDetails(0);
+  const outfitKeys = ['top', 'pants', 'trim', 'cuff', 'glove'] as const;
+  const setOutfit = (colors: OutfitColors) => {
+    for (const key of outfitKeys) kit.material(c[key]).color.setHex(colors[key] ?? c[key]);
+  };
+  setOutfit(outfit);
   return {
-    root, body, head, gloves, feet, legs,
+    setOutfit, setGrowthDetails, root, body, head, gloves, feet, legs, attackShins,
     gloveRest: gloves.map((glove) => glove.position.clone()),
     footRest: feet.map((foot) => foot.position.clone()),
-    connectArms: () => armLinks.forEach((link) => link()),
+    connectArms: (elbows) => armLinks.forEach((link,i) => link(elbows?.[i])),
     deform(amount, faceAmount) {
       hoodie.morphTargetInfluences![0] = amount;
       face.morphTargetInfluences![0] = faceAmount;

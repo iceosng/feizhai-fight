@@ -3,7 +3,8 @@ import { resolveVisionFiles } from '../../adapters/pose/visionFiles';
 import type { FighterInput } from './TouchInput';
 import { DualHandControls } from './DualHandControls';
 import type { HandSample } from './HandControls';
-import { sampleHand } from './HandLandmarks';
+import { HAND_BONES, sampleHand } from './HandLandmarks';
+import { HandIdentity, type HandCandidate } from './HandIdentity';
 
 export async function startHandCamera(
   video: HTMLVideoElement,
@@ -29,6 +30,7 @@ export async function startHandCamera(
   let raf = 0;
   let videoTime = -1;
   let lastFrame = -Infinity;
+  const identity = new HandIdentity();
   const controls = new DualHandControls(input, onTracking, onPrepare);
 
   function frame(now: number): void {
@@ -41,7 +43,7 @@ export async function startHandCamera(
         onError(err);
         return;
       }
-    } else if (now - lastFrame > 330) {
+    } else if (now - lastFrame > 145) {
       controls.update({}, now);
       onHands({});
       ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -58,25 +60,38 @@ export async function startHandCamera(
     }
     ctx.clearRect(0, 0, width, height);
     const samples: Partial<Record<'left' | 'right', HandSample>> = {};
-    for (const [index, hand] of capture.landmarks.entries()) {
+    const candidates = capture.landmarks.flatMap((hand, index) => {
       const sample = width > 0 ? sampleHand(hand, capture.worldLandmarks?.[index], height / width) : null;
-      if (!sample) continue;
-      const label = capture.handedness?.[index]?.[0]?.categoryName;
-      const side = label === 'Left' ? 'left' : label === 'Right' ? 'right' : sample.x < 0.5 ? 'left' : 'right';
-      if (samples[side]) continue;
+      if (!sample) return [];
+      const category = capture.handedness?.[index]?.[0];
+      const label = category?.categoryName === 'Left' ? 'left' : category?.categoryName === 'Right' ? 'right' : undefined;
+      return [{ hand, sample, label, certainty: category?.score } satisfies HandCandidate & { hand: typeof hand }];
+    });
+    const assigned = identity.assign(candidates, now);
+    for (const side of ['left', 'right'] as const) {
+      const match = assigned[side];
+      if (!match) continue;
+      const { hand, sample } = match;
       samples[side] = sample;
-
-      ctx.fillStyle = sample.pinch < 0.38 ? '#ff9259' : side === 'left' ? '#a3f5dd' : '#b2c8ff';
-      ctx.strokeStyle = ctx.fillStyle;
-      ctx.lineWidth = Math.max(1, width * 0.004);
+      ctx.strokeStyle = ctx.fillStyle = sample.pose === 'uncertain' ? '#c9bdaa'
+        : side === 'left' ? '#a3f5dd' : '#b2c8ff';
+      ctx.lineWidth = Math.max(1, width * 0.0036);
       ctx.beginPath();
-      ctx.moveTo(hand[4].x * width, hand[4].y * height);
-      ctx.lineTo(hand[8].x * width, hand[8].y * height);
+      for (const [a, b] of HAND_BONES) {
+        ctx.moveTo(hand[a].x * width, hand[a].y * height);
+        ctx.lineTo(hand[b].x * width, hand[b].y * height);
+      }
       ctx.stroke();
-      for (const point of [hand[4], hand[8]]) {
+      for (const [i, point] of hand.entries()) {
         ctx.beginPath();
-        ctx.arc(point.x * width, point.y * height, width * 0.013, 0, 2 * Math.PI);
+        const pinching = sample.pose === 'pinch' && (i === 4 || i === 8);
+        if (pinching) {
+          ctx.save();
+          ctx.fillStyle = '#ff9259';
+        }
+        ctx.arc(point.x * width, point.y * height, width * (pinching ? 0.009 : 0.005), 0, 2 * Math.PI);
         ctx.fill();
+        if (pinching) ctx.restore();
       }
     }
     controls.update(samples, now);

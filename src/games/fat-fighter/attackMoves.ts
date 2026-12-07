@@ -20,7 +20,7 @@ export function specialMove(name: string): 'clap' | 'spread' | 'circle' | undefi
 
 export function hitZone(name: string): HitZone {
   if (name.startsWith('uppercut_') || name.startsWith('spread_')) return 'chin';
-  if (name.startsWith('body_') || name.startsWith('clap_') || name === 'stab') return 'belly';
+  if (name.startsWith('knee_') || name.startsWith('body_') || name.startsWith('clap_') || name === 'stab') return 'belly';
   if (name.startsWith('kick_')) return 'feet';
   return 'face';
 }

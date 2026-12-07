@@ -2,13 +2,18 @@ import type { FighterInput } from './TouchInput';
 
 const HAND_GUARD_MS = 230;
 const TRACK_LOSS_MS = 330;
+const MAX_GESTURE_GAP_MS = 145;
 const PINCH_CLOSE = 0.32;
+
+export type HandPose = 'open' | 'pinch' | 'neutral' | 'other' | 'uncertain';
 
 export interface HandSample {
   pinch: number;
   x: number;
   y: number;
   palm: number;
+  // Camera samples always carry pose; raw synthetic input can omit it.
+  pose?: HandPose;
 }
 
 interface HandFeedback {
@@ -31,6 +36,7 @@ interface SwipeReturn {
 
 export class HandControls {
   private last: HandSample | null = null;
+  private interrupted = false;
   private lastSeen = -Infinity;
   private firstSeen = 0;
   private tracked = false;
@@ -57,11 +63,24 @@ export class HandControls {
   update(sample: HandSample | null, now: number): void {
     const gap = now - this.lastSeen;
     if (gap >= TRACK_LOSS_MS) this.reset();
-    if (!sample) return;
+    if (!sample) {
+      // Brief occlusion can keep the global tracking session alive, but it cannot
+      // complete a pinch or swipe: opening when the hand reappears isn't a jab.
+      if (!this.interrupted) {
+        this.interrupted = true;
+        this.openSeen = false;
+        this.positions.length = 0;
+        this.swipeReturn = null;
+      }
+      // An already active guard can bridge a fleeting occlusion; a pending
+      // pinch cannot. Never keep the guard across a real tracking gap.
+      if (!this.guarding || gap > MAX_GESTURE_GAP_MS) this.clearPinch();
+      return;
+    }
 
     const movement = this.last ? Math.hypot(this.last.x - sample.x, this.last.y - sample.y) : 0;
     const jump = this.last && movement > Math.max(0.13, this.palm * 1.55) * Math.max(1, gap / 72);
-    if (!this.last || gap > 145 || jump) {
+    if (!this.last || this.interrupted || gap > MAX_GESTURE_GAP_MS || jump) {
       this.firstSeen = now;
       this.pinch = sample.pinch;
       this.x = sample.x;
@@ -69,11 +88,12 @@ export class HandControls {
       this.palm = sample.palm;
       this.positions.length = 0;
       this.swipeReturn = null;
-      if (!this.guarding || jump) {
+      if (!this.guarding || jump || gap > MAX_GESTURE_GAP_MS) {
         this.clearPinch();
         this.openSeen = false;
       }
     }
+    this.interrupted = false;
     this.last = sample;
     this.lastSeen = now;
     const dt = Math.min(gap, 90);
@@ -88,12 +108,22 @@ export class HandControls {
       this.feedback.ready(true);
     }
 
-    if (this.pinchSince !== null || (sample.pinch < PINCH_CLOSE && this.openSeen)) {
+    if (sample.pose === 'uncertain' || sample.pose === 'other') {
+      this.openSeen = false;
+      this.positions.length = 0;
+      this.swipeReturn = null;
+      this.clearPinch();
+      return;
+    }
+    if (this.pinchSince !== null || (sample.pinch < PINCH_CLOSE && this.openSeen
+      && (sample.pose === undefined || sample.pose === 'pinch'))) {
       this.processPinch(sample.pinch, now);
       return;
     }
-    if (sample.pinch >= 0.41) this.openSeen = true;
-    if (this.pinch > 0.36) this.processSwipe(now, movement, dt);
+    const open = sample.pose === undefined || sample.pose === 'open';
+    if (open && sample.pinch >= 0.41) this.openSeen = true;
+    if (open && this.pinch > 0.36) this.processSwipe(now, movement, dt);
+    else this.positions.length = 0;
   }
 
   reset(): void {
@@ -103,6 +133,7 @@ export class HandControls {
     this.openSeen = false;
     this.lastSeen = -Infinity;
     this.last = null;
+    this.interrupted = false;
     this.swipeReturn = null;
     this.positions.length = 0;
   }

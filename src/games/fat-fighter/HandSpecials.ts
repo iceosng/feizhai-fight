@@ -32,8 +32,9 @@ export class HandSpecials {
     }
 
     const { left, right } = hands;
+    const isOpen = (h: HandSample) => (h.pose === undefined || h.pose === 'open') && h.pinch >= 0.48;
     const modifier = left && right && pinches.left !== pinches.right && !chord
-      ? pinches.left ? 'left' : 'right' : undefined;
+      && isOpen(pinches.left ? right : left) ? pinches.left ? 'left' : 'right' : undefined;
     if (modifier !== this.modifier) {
       this.loop.length = 0;
       this.walkOrigin = undefined;
@@ -82,7 +83,7 @@ export class HandSpecials {
       return { reserve: !!modifier, consumed };
     }
 
-    if (!left || !right || left.pinch < 0.48 || right.pinch < 0.48) {
+    if (!left || !right || !isOpen(left) || !isOpen(right)) {
       this.pairs.length = 0;
       return { consumed };
     }

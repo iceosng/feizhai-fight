@@ -31,6 +31,9 @@ npm run dev
 | `npm run typecheck` | 仅 `tsc --noEmit` |
 | `npm run test:smoke` | 无摄像头的**核心管线冒烟测试**：用合成姿态驱动 runtime→motion→recognizer，打印触发的事件 |
 | `npm run test:fighter` | 无摄像头的**格斗游戏战斗逻辑测试**：合成 GameEvent 驱动 Combat，断言伤害/KO/闪避 |
+| `npm run test:motion` | 动作识别、动画命中和反击的回放测试 |
+| `npm run test:campaign` | 21 关规则以及存档校验 |
+| `npm run test:browser` | 生产构建的 Chromium 战役端到端测试。先执行 build，设置 CHROME_BIN 指向 Chrome/Chromium |
 
 ---
 
@@ -39,16 +42,18 @@ npm run dev
 一个用 GIE 搭建的搞笑体感格斗游戏，展示「Game 只接 GameEvent」的解耦设计。
 
 - **入口**：主 demo 首页点「🥊 肥宅格斗」按钮，或直接访问 `/src/games/fat-fighter/index.html`。
-- **玩法**：三关闯关 —— **肥宅勇士 → 珍珠奶茶 → 三个月后的你**。对手出拳前显示预警倒计时，闪避或格挡成功后可以趁收招打出一次加伤反击。
+- **玩法**：「成为自己」21 关战役。格挡或闪避后抓反击窗口，不同关卡有不同规则。失败重试本关，通关后自动解锁下一关；浏览器会记住进度和结局中选好的造型。每首次通过一关，主角的身形、站姿、发型或衣着都会发生变化；对手各有模型，场地也跟着换。
+- **3D 战役地图「习惯之路」**：从首页进地图，用 WASD、方向键或屏幕方向按钮穿过五片街区。真实对手分布在 21 个地点：第一关在自家门外，第二关要经过玄关、拐弯进卧室。在各处靠近对手后按 E 或点「发起挑战」，进入使用原有战斗规则的对战视角。可选触屏、双手或全身体感对战；首次胜利盖章并解锁下一关，非最终关胜利后回到刚才的位置。原来的快捷选关仍在。
 - **触屏**：在底部操作区轻点打脸、上划用上勾拳击飞、下划打肚皮、横划闪避、长按格挡。桌面也可以使用空格、方向键和 Shift。
-- **摄像头**：选择「双手前摄」进入实战，或选择「手势练习」跟着肥仔的示范学 14 个动作。左右手分别捏放出拳，双手捏住格挡。走路时一手捏住，另一手张开并向左或右移动后稳住，回中或松手即可停下。全身体感还支持踢腿。持续失去追踪时战斗暂停，识别恢复后继续。摄像头模式需要 HTTPS 或本机 localhost。
+- **摄像头**：选择「双手模式」或「全身模式」进入实战。双手模式独立运行 MediaPipe Hand Landmarker（每手 21 点），用手指形状、手掌位移及深度信息区分捏合、张掌和握拳；全身模式独立运行 Pose Landmarker，用身体骨架判断动作，不识别捏指。左右手分别捏放出拳，双手捏住格挡。走路时一手捏住，另一手张开并向左或右移动后稳住，回中或松手即可停下。全身体感还支持踢腿。持续失去追踪时战斗暂停，识别恢复后继续。摄像头模式需要 HTTPS 或本机 localhost。
+- **动作教学**：首页单独进入，不用挑战关卡。触屏 / 键盘 6 招、双手模式 14 招、全身模式 8 招；每招带准备、执行、收回分解示范。可任意点选、重播、跟练，识别结果不计入签到。需要跟练时才开启摄像头。
 - **架构**：三种输入共用 `Game` 和 `Combat`，原创 3D 公仔角色和擂台由 Three.js 渲染。全身体感模式通过 GIE 的事件总线接入。
 
 ```
 src/games/fat-fighter/
-├── main.ts / Game.ts / Combat.ts / Arena.ts / HUD.ts / dialogue.ts
+├── main.ts / Game.ts / Combat.ts / Campaign.ts / Arena.ts / HUD.ts
 ├── fighters/  PlayerFighter.ts · NpcFighter.ts
-└── characters/ FatGuy.ts · MilkTea.ts · FatSelf.ts
+└── characters/ Obstacle.ts · MilkTea.ts · BoxerModel.ts
 ```
 
 ---
@@ -163,4 +168,24 @@ await gie.start(videoElement);
 - `npm run test:smoke` ✅（合成姿态触发 17 个事件：`idle → jump → punch_right → running → squat → hook_left → uppercut_right → dodge → block → turn_left → turn_neutral → kick_right` 等）
 - GLB 动画/表情名与适配器映射一致：`Idle/Walking/Running/Jump/Punch/Wave/Sitting/Dance/ThumbsUp` + `Angry/Surprised/Sad` ✅
 
+生产构建后可设 `CHROME_BIN` 再执行 `npm run test:training`，覆盖逐招示范、触屏与键盘、摄像输入回调、权限后的跟练状态以及签到隔离。
+
+`npm run test:motion` 包括 21 点形状、双手身份连续性和动作回放。
+如要验证真实 MediaPipe 模型，下载 Google 的 [双手](https://storage.googleapis.com/mediapipe-assets/right_hands.jpg)、[握拳](https://storage.googleapis.com/mediapipe-assets/fist.jpg)、[全身](https://storage.googleapis.com/mediapipe-assets/pose.jpg) 静态测试图，保持文件名，然后设定 `HAND_FIXTURES` 和 `CHROME_BIN` 运行 `npm run test:hand-camera`。这项测试把图片当摄像头画面传给真实模型；不是对真人运动的识别率测评。
+
+构建后执行 `npm run test:world`（设置 `CHROME_BIN`）：浏览器验证实体墙碰撞、进入卧室、走通 21 个遭遇点和支路、锁关、过关／失败返回地图及手机方向键。设置 `WALK_ROUTE_REPEATS=10` 可重复遍历 10 轮。
+
 完整设计见 [`docs/Project-Bible.md`](./docs/Project-Bible.md)。
+
+「成为自己」关卡对话收录在 `src/games/fat-fighter/StageTalk.ts`：开场、进攻、被反击、命中玩家、成功、失败和重试独立轮换。预警方向和机制提示不从台词库读取。
+
+### 普通话角色配音
+
+战役使用预生成的 `public/voices/*.mp3`，没有运行时语音服务，右上角配音按钮可开关。独立试玩包附有音频；如只应用源码补丁，再将试玩包里的 `game/voices/` 复制到源码的 `public/voices/`。如需调整台词后重渲染，使用 `scripts/render-campaign-voices.py`。音频由 [Sherpa-ONNX AISHELL-3 多说话人模型](https://k2-fsa.github.io/sherpa/onnx/tts/pretrained_models/vits.html) 本地合成，使用多个基础音色及角色音高、语速和音效。训练语料来源：[OpenSLR AISHELL-3](https://www.openslr.org/93/)。
+生产构建后可设 `CHROME_BIN` 再执行 `npm run test:voice`，验证本地音频解码、21 关开场、失败/重试/双角色胜利对话和静音。
+
+漫画配音使用同一套普通话多说话人模型，在词组停顿处加入不同节奏和音高的演出变化，以及少量原创电子拟音。长胜利对白可以跳过；即便跳过，本关进度也已保存。
+
+21 天是战役主题，不是时间锁。前 12 关保留，新八关接在楼梯间之后；第 21 关仍在落日天台。上一版的进度会接续到相同的未通关关卡；已打通旧版的玩家从第 13 关继续，原选造型会保留到新结局。失败只重试当前关，不会清空已过的天数。
+
+签到地图记录首胜：赢本关自动盖章并开放下一关。失败不盖章，重打旧关不重复计数；不受本机日期限制。记录保存在本机浏览器。

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { FightEffects } from './FightEffects';
 import { gymBackdrop, ringCanvas } from './arenaArt';
+import { buildScenery, type Scenery } from './StageScenery';
 
 export class Arena {
   renderer!: THREE.WebGLRenderer;
@@ -13,7 +14,81 @@ export class Arena {
   private liftTarget = 0;
   private shadows: THREE.Mesh[] = [];
   private cornerSignals: THREE.MeshBasicMaterial[] = [];
-  private backdrop!: THREE.Mesh;
+  private backdrop!: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  private gymTexture!: THREE.Texture;
+  private rooftopTexture?: THREE.CanvasTexture;
+  private portrait = false;
+  private legacy!: THREE.Group;
+  private scenery?: Scenery;
+  private stageId?: string;
+  private sceneryTime = 0;
+  private frame?: THREE.Group;
+
+  setChapter(color: number, rooftop = false, portrait = false, stageId?: string): void {
+    this.portrait = portrait;
+    this.shadows[1].visible = !portrait;
+    const id = stageId ?? (rooftop ? 'future' : undefined);
+    if (this.stageId !== id) {
+      if (this.scenery) {
+        this.scene.remove(this.scenery.root);
+        this.scenery.dispose();
+      }
+      this.scenery = id ? buildScenery(id) : undefined;
+      if (this.scenery) this.scene.add(this.scenery.root);
+      this.stageId = id;
+      this.sceneryTime = 0;
+    }
+    this.legacy.visible = !this.scenery;
+    if (this.scenery) {
+      this.scene.background = new THREE.Color(this.scenery.tone.sky);
+      this.scene.fog = new THREE.FogExp2(this.scenery.tone.mist, 0.033);
+    } else {
+      this.scene.background = null;
+      this.scene.fog = new THREE.FogExp2(0x171d27, 0.033);
+      this.backdrop.material.map = rooftop ? this.getRooftop() : this.gymTexture;
+      this.backdrop.material.color.setHex(rooftop ? 0xffffff : color).lerp(new THREE.Color(0xffffff), 0.70);
+    }
+    if (!this.frame) {
+      this.frame = new THREE.Group();
+      const gold = new THREE.MeshStandardMaterial({ color: 0xffd08a, emissive: 0x483361, roughness: 0.35 });
+      for (const side of [-1, 1]) {
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(0.082, 2.75, 0.08), gold);
+        beam.position.set(side * 0.92, 1.42, -0.30);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.08, 0.08), gold);
+        cap.position.set(0, 1.42 + side * 1.34, -0.30);
+        this.frame.add(beam, cap);
+      }
+      const silver = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 2.64),
+        new THREE.MeshBasicMaterial({ color: 0x6388bf, transparent: true, opacity: 0.32, depthWrite: false }));
+      silver.position.set(0, 1.42, -0.35);
+      this.frame.add(silver);
+      this.scene.add(this.frame);
+    }
+    this.frame.visible = portrait;
+    this.updateCamera();
+  }
+
+  private getRooftop(): THREE.CanvasTexture {
+    if (this.rooftopTexture) return this.rooftopTexture;
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024; canvas.height = 512;
+    const ctx = canvas.getContext('2d')!;
+    const glow = ctx.createLinearGradient(0, 0, 0, 520);
+    glow.addColorStop(0, '#151c42'); glow.addColorStop(0.55, '#764d76'); glow.addColorStop(1, '#faa37d');
+    ctx.fillStyle = glow; ctx.fillRect(0, 0, 1024, 512);
+    ctx.fillStyle = '#ffdfb0'; ctx.beginPath(); ctx.arc(672, 270, 70, 0, Math.PI * 2); ctx.fill();
+    for (let b = 0; b < 28; b++) {
+      const x = b * 38, y = 295 + (b * 127 % 115);
+      ctx.fillStyle = b % 2 ? '#29304b' : '#252943'; ctx.fillRect(x, y, 36, 512 - y);
+      ctx.fillStyle = '#e7b78d';
+      for (let r = y + 15; r < 465; r += 18) if ((r + b) % 4) {
+        ctx.fillRect(x + 7, r, 4, 6); ctx.fillRect(x + 20, r, 4, 6);
+      }
+    }
+    this.rooftopTexture = new THREE.CanvasTexture(canvas);
+    this.rooftopTexture.colorSpace = THREE.SRGBColorSpace;
+    return this.rooftopTexture;
+  }
 
   signalDodge(direction?: 'left' | 'right'): void {
     this.cornerSignals.forEach((lamp, index) => lamp.color.setHex(
@@ -40,7 +115,10 @@ export class Arena {
     this.addLight(0xffe5c6, 3.3, -3, 6, 5);
     this.addLight(0x7fc7ff, 1.9, -5, 2, -3);
     this.addLight(0xff7343, 2.1, 5, 4, -3);
+    this.legacy = new THREE.Group();
+    this.scene.add(this.legacy);
     this.buildRing();
+    this.gymTexture = this.backdrop.material.map!;
     this.resize();
     this.updateCamera();
     window.addEventListener('resize', () => this.resize());
@@ -53,10 +131,10 @@ export class Arena {
   }
 
   private buildRing(): void {
-    const mesh = (geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number) => {
+    const mesh = <G extends THREE.BufferGeometry, M extends THREE.Material>(geometry: G, material: M, x: number, y: number, z: number) => {
       const item = new THREE.Mesh(geometry, material);
       item.position.set(x, y, z);
-      this.scene.add(item);
+      this.legacy.add(item);
       return item;
     };
     const standard = (color: number) => new THREE.MeshStandardMaterial({ color, roughness: 0.78 });
@@ -98,7 +176,8 @@ export class Arena {
       arrow.lineTo(-0.04 * side, 0.18);
       arrow.closePath();
       lamp.side = THREE.DoubleSide;
-      mesh(new THREE.ShapeGeometry(arrow), lamp, side * 2.25, 1.05, -2.55);
+      const signal = mesh(new THREE.ShapeGeometry(arrow), lamp, side * 2.25, 1.05, -2.55);
+      this.scene.add(signal);
     }
     this.signalDodge();
     for (let index = 0; index < 3; index++) {
@@ -132,6 +211,7 @@ export class Arena {
     for (const x of [-1.65, 1.65]) {
       const shadow = mesh(new THREE.PlaneGeometry(2.78, 1.84), new THREE.MeshBasicMaterial({ map: shadowTexture, transparent: true, depthWrite: false }), x, 0.016, 0.115);
       shadow.rotation.x = -Math.PI / 2;
+      this.scene.add(shadow);
       this.shadows.push(shadow);
     }
   }
@@ -154,7 +234,7 @@ export class Arena {
   }
 
   updateCamera(): void {
-    const viewHeight = Math.max(3.66, 5.95 / this.camera.aspect);
+    const viewHeight = this.portrait ? Math.max(3.45, 3.2 / this.camera.aspect) : Math.max(3.66, 5.95 / this.camera.aspect);
     const distance = (viewHeight + this.cameraLift * 0.31) / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
     const shakeX = (Math.random() - 0.5) * this.shakeAmount;
     const shakeY = (Math.random() - 0.5) * this.shakeAmount;
@@ -178,6 +258,7 @@ export class Arena {
       this.shakeAmount = this.shakeAmount > 0.004 ? this.shakeAmount * Math.exp(-dt * 18) : 0;
       this.updateCamera();
     }
+    if (!this.effects.reducedMotion.matches) this.scenery?.update(this.sceneryTime += dt);
     this.renderer.render(this.scene, this.camera);
     this.effects.render(this.camera, dt);
   }
@@ -186,7 +267,7 @@ export class Arena {
     if (!this.effects.reducedMotion.matches) this.shakeAmount = Math.max(this.shakeAmount, amount * 0.5);
   }
 
-  private resize(): void {
+  resize(): void {
     const { clientWidth, clientHeight } = this.canvas;
     if (!clientWidth || !clientHeight) return;
     this.renderer.setSize(clientWidth, clientHeight, false);

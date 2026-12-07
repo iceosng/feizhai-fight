@@ -1,0 +1,39 @@
+/* This chip is attached to the opponent's health bar, never the dialogue area. */
+.hp-group.right:has(#opponent-cue) { position: relative; }
+#opponent-cue {
+  position: absolute;
+  z-index: 3;
+  right: 0;
+  top: calc(100% + 6px);
+  width: max-content;
+  max-width: min(100%, 305px);
+  padding: 5px 8px 6px;
+  border: 1px solid #9bb6cf8f;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #141f31f2;
+  color: #e9f2ff;
+  text-align: left;
+  line-height: 1.23;
+}
+#opponent-cue strong, #opponent-cue span { display: block; }
+#opponent-cue strong { font-size: clamp(10px, 2.7vw, 13px); font-weight: 850; }
+#opponent-cue span { margin-top: 3px; color: #e5e7ee; font-size: clamp(10px, 2.5vw, 12px); }
+#opponent-cue[data-tone="shield"] { border-color: #efbb71; color: #ffe0a4; }
+#opponent-cue[data-tone="open"], #opponent-cue[data-tone="heal"] { border-color: #7ce1b2; color: #b9f4d4; }
+#opponent-cue i {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: currentColor;
+  transform: scaleX(var(--cue-remaining, 1));
+  transform-origin: left;
+}
+/* The cue replaces the generic rule line only while a more useful cue exists. */
+#game[data-opponent-cue][data-phase="fight"] #chapter-guide { display: none; }
+#game[data-opponent-cue][data-phase="fight"] :is(#telegraph, #counter-prompt, #tracking-wait) {
+  top: max(24%, calc(180px + env(safe-area-inset-top)));
+}
+@media (max-width: 1050px) {
+  #game[data-opponent-cue][data-phase="fight"] > #cam-mini { top: max(32%, calc(225px + env(safe-area-inset-top))); }
+}

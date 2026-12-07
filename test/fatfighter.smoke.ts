@@ -144,6 +144,41 @@ for (const [move, zone, damage] of [['hook', 'face', 14], ['clap', 'belly', 19],
   assert.equal(combat.npcMaxHp - combat.npcHp, damage);
 }
 
+// The combat clock is tied to glove contact, even when a frame crosses the counter deadline.
+for (const [delay, expected] of [[1249, true], [1250, false], [1260, false]] as const) {
+  combat.startRound(0, 0);
+  combat.update(2000);
+  combat.onPlayerDodge(ev('gesture', 'dodge', { direction: 'right' }), 3000);
+  combat.update(3100);
+  assert(combat.counterRemaining() > 0);
+  combat.onPlayerAttack(ev('attack', 'punch_left'), 3100 + delay);
+  assert.equal(hitCounter, expected, 'counter must use the actual contact frame clock');
+}
+combat.startRound(0, 0);
+combat.update(2000);
+combat.onPlayerDodge(ev('gesture', 'dodge', { direction: 'right' }), 3000);
+combat.clearDefenseInput();
+combat.update(3100);
+assert(combat.playerHp < combat.playerMaxHp, 'tracking reset must not replay stale dodges');
+combat.startRound(0, 0);
+combat.update(2000);
+combat.setPlayerGuard(true, 3000);
+combat.clearDefenseInput();
+combat.update(3100);
+assert.equal(combat.counterRemaining(), 0, 'tracking reset must not leave a held guard');
+for (const direction of ['up', 'down']) {
+  combat.startRound(0, 0);
+  combat.update(2000);
+  combat.onPlayerDodge(ev('gesture', 'dodge', { direction }), 3000);
+  combat.update(3100);
+  assert.equal(combat.playerHp, combat.playerMaxHp, 'vertical dodge counts in either direction');
+}
+for (const confidence of [0.51, 0.84, 1]) {
+  combat.startRound(0, 0);
+  combat.onPlayerAttack({ ...ev('attack', 'punch_left'), confidence });
+  assert.equal(combat.npcMaxHp - combat.npcHp, 8, 'accepted input has consistent damage across input methods');
+}
+
 // Drive the same hand input used by the camera with deterministic samples.
 const gestures: string[] = [];
 const controls = new HandControls({

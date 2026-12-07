@@ -17,16 +17,19 @@ export class DodgeRecognizer implements Recognizer {
   recognize(human: Human, motion: Motion): RecognitionResult | null {
     const now = human.skeleton.timestamp;
     const j = human.skeleton.joints;
-    const dt = this.prevTime > 0 ? Math.max((now - this.prevTime) / 1000, 1 / 120) : 0;
+    const dt = this.hasPrev && now > this.prevTime && now - this.prevTime <= 180
+      ? Math.max((now - this.prevTime) / 1000, 1 / 120) : 0;
 
     // Track nose (head) lateral movement for slip detection
     const noseX = j.nose.position.x;
     const noseY = j.nose.position.y;
 
     let lateralSpeed = 0;
+    let deltaX = 0;
     let dropSpeed = 0;
     if (this.hasPrev && dt > 0) {
-      lateralSpeed = Math.abs(noseX - this.prevComX) / dt;
+      deltaX = noseX - this.prevComX;
+      lateralSpeed = Math.abs(deltaX) / dt;
       dropSpeed = -(noseY - this.prevComY) / dt; // positive = dropping
     }
     this.prevComX = noseX;
@@ -43,11 +46,11 @@ export class DodgeRecognizer implements Recognizer {
     const rearm = lateralSpeed < 0.5 && dropSpeed < 0.5;
 
     if (this.trigger.update(now, active, rearm)) {
-      const direction = isDuck ? 'down' : (noseX > 0 ? 'right' : 'left');
+      const direction = isDuck ? 'down' : (deltaX > 0 ? 'right' : 'left');
       return {
         type: 'gesture',
         name: 'dodge',
-        confidence: clamp01((lateralSpeed + dropSpeed) / 5),
+        confidence: clamp01((lateralSpeed + Math.max(0, dropSpeed)) / 5),
         payload: { direction, lateralSpeed, dropSpeed }
       };
     }

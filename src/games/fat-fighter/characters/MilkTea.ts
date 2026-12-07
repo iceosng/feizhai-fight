@@ -5,7 +5,7 @@ import { sculptShoe } from './BoxerSculptures';
 import { mold, withSquish } from './softMesh';
 
 export class MilkTea extends NpcFighter {
-  readonly displayName = '珍珠奶茶';
+  readonly displayName: string = '珍珠奶茶';
   protected override hitHeights = { face: 1.49, chin: 1.25, belly: 0.90, feet: 0.25 };
   private straw = new THREE.Group();
   private gloves: THREE.Group[] = [];

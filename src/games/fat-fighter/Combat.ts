@@ -5,14 +5,35 @@
 import type { GameEvent } from '../../core/types';
 import { hitZone, LAUNCH_SECONDS, type HitZone } from './attackMoves';
 import { ROUND_DIALOGUES, pick } from './dialogue';
+import type { Stage, Beat } from './Campaign';
+import { canEvade, signatureBeat, signatureFor, type SkillAttack, type SignatureCast } from './Signatures';
 
+/** Read-only combat status for the opponent health HUD. */
+export interface OpponentCue {
+  title: string;
+  detail: string;
+  tone: 'neutral' | 'shield' | 'open' | 'heal';
+  remaining?: number;
+}
+
+const CLOCK_OPENING_MS = 1450;
+
+export interface HealthChange {
+  side: 'player' | 'npc';
+  before: number;
+  after: number;
+  max: number;
+  delta: number;
+  reason: string;
+}
 export type CombatCallback = {
+  onHealthChange?: (change: HealthChange) => void;
   onPlayerDamage: (dmg: number, isCrit: boolean, text: string) => void;
-  onNpcDamage: (dmg: number, isCrit: boolean, text: string, counter: boolean, zone: HitZone) => void;
+  onNpcDamage: (dmg: number, isCrit: boolean, text: string, counter: boolean, zone: HitZone, bonus?: string) => void;
   onPlayerDodge: (text: string) => void;
   onPlayerBlock: (text: string) => void;
-  onNpcTelegraph: (text: string, duration: number) => void;
-  onNpcStrike: () => void;
+  onNpcTelegraph: (text: string, duration: number, cast?: SignatureCast) => void;
+  onNpcStrike: (cast?: SignatureCast) => void;
   onNpcInterrupted: () => void;
   onNpcAttackLand: (dmg: number, text: string) => void;
   onNpcMiss: (text: string) => void;
@@ -56,8 +77,13 @@ const DAMAGE_TABLE: Record<string, number> = {
   uppercut_left: 16, uppercut_right: 16,
   slash_left: 18, slash_right: 18,
   kick_left: 12, kick_right: 12,
+  knee_left: 14, knee_right: 14,
   stab: 15
 };
+
+export function moveBaseDamage(name: string, body: boolean): number {
+  return body && (name === 'kick_left' || name === 'kick_right') ? 16 : DAMAGE_TABLE[name] ?? 0;
+}
 
 export class Combat {
   private cfg!: RoundConfig;
@@ -73,37 +99,78 @@ export class Combat {
   private comboTimer = 0;
 
   private now = 0;
+  private roundStartedAt = 0;
   private npcAttackTimer = 0;
   private npcTelegraphing = false;
   private npcTelegraphStart = 0;
   private dodges: { at: number; direction: unknown }[] = [];
   private guards: { from: number; to: number; canParry: boolean }[] = [];
   private patternIndex = 0;
-  private attack: (typeof ATTACK_PATTERNS)[number][number] = ATTACK_PATTERNS[0][0];
+  private regularResolved = 0;
+  private nextSignatureAt = 0;
+  private signaturePhase = 0;
+  private casts = 0;
+  private attack: SkillAttack = ATTACK_PATTERNS[0][0];
   private playerGuard = false;
   private counterStart = -Infinity;
   private counterDuration = 0;
   private counterJab: { name: string; until: number } | null = null;
   private active = false;
+  private bodyMode = false;
+
+  setBodyMode(active: boolean): void { this.bodyMode = active; }
+  private stage?: Stage;
+  private gateOpen = false;
+  private echoUsed = false;
+  private lastMove = '';
+  private nextChargeAt = Infinity;
+  private defended = 0;
+  private warmHits = 0;
+  private streakMark = false;
+  private rapidLeft = 0;
+  private lastMissed?: Beat;
+  private repeatMissed = false;
+  private get dialogue() { return ROUND_DIALOGUES[this.stage?.body ?? this.round] ?? ROUND_DIALOGUES[2]; }
+
+  private changeHealth(side: HealthChange['side'], delta: number, reason: string): number {
+    const before = side === 'player' ? this.playerHp : this.npcHp;
+    const max = side === 'player' ? this.playerMaxHp : this.npcMaxHp;
+    const after = Math.min(max, Math.max(0, before + delta));
+    if (side === 'player') this.playerHp = after;
+    else this.npcHp = after;
+    if (after !== before) this.cb.onHealthChange?.({ side, before, after, max, delta: after - before, reason });
+    return Math.abs(after - before);
+  }
 
   constructor(cb: CombatCallback) {
     this.cb = cb;
   }
 
-  startRound(round: number, now = performance.now()): void {
+  startRound(round: number, now = performance.now(), stage?: Stage): void {
+    if (stage?.id !== this.stage?.id) this.lastMissed = undefined;
+    this.stage = stage;
     this.round = round;
-    this.cfg = ROUND_CONFIGS[Math.min(round, ROUND_CONFIGS.length - 1)];
+    this.cfg = stage ? { round, npcMaxHp: stage.hp, playerMaxHp: 120,
+      npcAttackInterval: stage.interval, npcBlockChance: 0 } : ROUND_CONFIGS[Math.min(round, ROUND_CONFIGS.length - 1)];
+    this.gateOpen = false;
+    this.echoUsed = false;
+    this.lastMove = '';
+    this.nextChargeAt = now + 4000;
+    this.defended = this.warmHits = this.rapidLeft = 0;
+    this.streakMark = false;
+    this.repeatMissed = !!this.lastMissed && stage?.rule === 'rematch';
     this.playerHp = this.cfg.playerMaxHp;
     this.playerMaxHp = this.cfg.playerMaxHp;
     this.npcHp = this.cfg.npcMaxHp;
     this.npcMaxHp = this.cfg.npcMaxHp;
     this.combo = 0;
-    this.now = now;
+    this.now = this.roundStartedAt = now;
     this.npcAttackTimer = this.now + 2000; // grace period at start
     this.npcTelegraphing = false;
     this.dodges = [];
     this.guards = this.playerGuard ? [{ from: now, to: Infinity, canParry: false }] : [];
-    this.patternIndex = 0;
+    this.patternIndex = this.regularResolved = this.signaturePhase = this.casts = 0;
+    this.nextSignatureAt = now + 5200;
     this.counterStart = -Infinity;
     this.counterDuration = 0;
     this.counterJab = null;
@@ -115,7 +182,7 @@ export class Combat {
   }
 
   /** Call every frame with current time (ms). Drives the NPC attack rhythm and
-   *  is the single source of truth for Combat's clock (`this.now`). */
+   *  uses the shared fight clock (`this.now`). */
   update(now: number): void {
     this.now = now;
     if (!this.active) return;
@@ -125,6 +192,12 @@ export class Combat {
     if (this.combo > 0 && now - this.comboTimer > 2000) {
       this.combo = 0;
       this.cb.onCombo(0);
+    }
+
+    if (this.stage?.rule === 'rally' && this.npcHp < this.npcMaxHp && now >= this.nextChargeAt) {
+      const healed = this.changeHealth('npc', 6, '插电回血');
+      this.nextChargeAt = now + 1700;
+      this.cb.onDialogue(`省电插线 · 回血 +${healed}`);
     }
 
     // NPC attack cycle
@@ -139,20 +212,69 @@ export class Combat {
 
     // NPC low-hp taunt
     if (this.npcHp > 0 && this.npcHp < this.npcMaxHp * 0.3 && Math.random() < 0.002) {
-      const d = ROUND_DIALOGUES[this.round];
-      if (d) this.cb.onDialogue(pick(d.npcLowHp));
+      const d = this.dialogue;
+      if (!this.stage) this.cb.onDialogue(pick(d.npcLowHp));
     }
   }
 
   /** Player lands an attack (from GIE event). */
-  onPlayerAttack(event: GameEvent): void {
+  onPlayerAttack(event: GameEvent, contactAt = this.now): void {
     if (!this.active || this.npcHp <= 0) return;
+    // A move earns its counter bonus at physical contact, not the previous frame or recognition time.
+    this.now = Math.max(this.now, contactAt);
 
-    const baseDmg = DAMAGE_TABLE[event.name] ?? 10;
+    const body = this.bodyMode || event.payload.input === 'body';
+    const baseDmg = moveBaseDamage(event.name, body);
+    if (!baseDmg) return;
+    // Refresh combo state at the impact clock, including when a slow frame spans expiry.
+    if (body && this.combo && this.now - this.comboTimer > 2000) {
+      this.combo = 0;
+      this.cb.onCombo(0);
+    }
     const zone = hitZone(event.name);
     const opensCounter = this.counterRemaining() > 0;
     const followUp = this.counterJab?.name === event.name && this.now <= this.counterJab.until;
     const counter = opensCounter || followUp;
+    const rule = this.stage?.rule;
+    const family = event.name.replace(/_(left|right)$/, '');
+    let denied = '';
+    const classOf = (move: string) => move === 'punch' ? 'light' : 'heavy';
+    if (rule === 'change' && this.lastMove && classOf(family) === classOf(this.lastMove)) {
+      denied = family === 'punch' ? '同款售罄 · 换重招' : '又按重招 · 换普通直拳';
+    }
+    if (rule === 'spare' && !this.gateOpen) {
+      this.gateOpen = true;
+      denied = '第一球打掉挡板 · 追击！';
+    }
+    if (rule === 'manual' && this.defended < 2) denied = `先防住再打 · ${this.defended}/2`;
+    if (rule === 'warmup' && this.warmHits < 2) {
+      this.warmHits++;
+      denied = `楼层灯 ${this.warmHits}/2 · 继续打！`;
+    }
+    if (rule === 'clock' && this.now - this.roundStartedAt > CLOCK_OPENING_MS && !counter) denied = '护盾重启 · 先防再打';
+    if (rule === 'jab' && !this.gateOpen && family !== 'punch') denied = '满分牌还在 · 用普通直拳';
+    if (rule === 'decoy' && this.npcTelegraphing && (!this.attack.cast || this.attack.fake)) denied = '这是纸人 · 等对手出手';
+    if (rule === 'patience' && !counter) denied = '门神在等你抢攻 · 先防住';
+    if (rule === 'guard' && !this.gateOpen) denied = '用格挡接住一次包裹';
+    if (rule === 'mirror' && family === this.lastMove && !counter) denied = '镜像看穿了 · 换招或反击';
+    if (rule === 'trap' && this.combo >= 2 && this.now - this.comboTimer <= 900) {
+      const penalty = this.changeHealth('player', -Math.min(9, this.playerHp - 1), '连打触发陷阱');
+      if (penalty) this.cb.onPlayerDamage(penalty, false, '陷阱');
+      this.combo = 0;
+      this.cb.onCombo(0);
+      denied = '加码陷阱 · 两拳后停一拍';
+    }
+    if (denied) {
+      this.cb.onNpcDamage(0, false, denied, false, zone);
+      return;
+    }
+    if (rule === 'jab') this.gateOpen = true;
+    const stamped = rule === 'stamps' && this.combo > 0 && this.now - this.comboTimer <= 2000
+      && this.lastMove && this.lastMove !== family;
+    const charged = rule === 'streak' && this.streakMark;
+    this.streakMark = false;
+    this.lastMove = family;
+    this.nextChargeAt = this.now + 4000;
     this.counterJab = null;
     if (opensCounter) {
       this.counterDuration = 0;
@@ -172,17 +294,37 @@ export class Combat {
     const comboMultiplier = 1 + Math.min(this.combo - 1, 8) * 0.12;
 
     // Crit chance (slightly higher)
-    const isCrit = Math.random() < 0.18 + this.combo * 0.025;
+    const isCrit = !body && Math.random() < 0.18 + this.combo * 0.025;
     const critMultiplier = isCrit ? 2.0 : 1;
 
-    const dmg = Math.round(baseDmg * comboMultiplier * critMultiplier * event.confidence * (counter ? 1.5 : 1));
-    this.npcHp = Math.max(0, this.npcHp - dmg);
+    const bonus = [counter ? '反击' : '', stamped ? '换招加伤' : charged ? '印记加伤' : '', isCrit ? '暴击' : '']
+      .filter(Boolean).join('＋');
+    const potential = Math.round(baseDmg * (body ? 1 : comboMultiplier) * critMultiplier * (counter ? 1.5 : 1) * (stamped || charged ? 1.35 : 1));
+    const dmg = this.changeHealth('npc', -potential, bonus || '命中');
     if (zone === 'chin' && dmg > 0) this.interruptForLaunch();
+    if (rule === 'echo' && !this.echoUsed && this.npcHp > 0 && this.npcHp <= this.npcMaxHp / 2) {
+      this.echoUsed = true;
+      this.counterDuration = 0;
+      this.counterJab = null;
+      this.npcAttackTimer = this.now + 260;
+      if (this.npcTelegraphing && !this.attack.cast) {
+        this.npcTelegraphing = false;
+        this.cb.onNpcInterrupted();
+      }
+      this.patternIndex = 1;
+    }
 
-    const d = ROUND_DIALOGUES[this.round];
+    if (rule === 'showoff' && !this.echoUsed && this.npcHp > 0 && this.npcHp <= this.npcMaxHp / 2) {
+      this.echoUsed = true;
+      this.rapidLeft = 3;
+      this.npcAttackTimer = Math.min(this.npcAttackTimer, this.now + 360);
+      this.cb.onDialogue('高光连播 · 小心连续追击！');
+    }
+    const d = this.dialogue;
     const text = counter ? '漂亮的反击！' : isCrit ? pick(d.criticals) : pick(d.playerHit);
-    this.cb.onNpcDamage(dmg, isCrit, text, counter, zone);
+    this.cb.onNpcDamage(dmg, isCrit, text, counter, zone, bonus);
     this.cb.onCombo(this.combo);
+    if (stamped || charged) this.cb.onDialogue(stamped ? '换招盖章 · 加伤！' : '继续印记 · 加伤！');
 
     if (this.npcHp <= 0) {
       this.active = false;
@@ -196,7 +338,7 @@ export class Combat {
     this.dodges = this.dodges.filter((dodge) => dodge.at >= at - 1500);
     this.dodges.push({ at, direction: event.payload.direction });
     if (this.npcTelegraphing) {
-      const d = ROUND_DIALOGUES[this.round];
+      const d = this.dialogue;
       this.cb.onPlayerDodge(pick(d.playerDodge));
     }
   }
@@ -218,9 +360,16 @@ export class Combat {
     }
   }
 
+  /** Drop queued input state when tracking is lost or the input device changes. */
+  clearDefenseInput(): void {
+    this.dodges = [];
+    this.guards = [];
+    this.playerGuard = false;
+  }
+
   private interruptForLaunch(): void {
     this.npcAttackTimer = Math.max(this.npcAttackTimer, this.now + LAUNCH_SECONDS * 1000 + 350);
-    if (!this.npcTelegraphing) return;
+    if (!this.npcTelegraphing || this.attack.cast) return;
     this.npcTelegraphing = false;
     this.cb.onNpcInterrupted();
   }
@@ -228,20 +377,58 @@ export class Combat {
   private startNpcTelegraph(now: number): void {
     this.npcTelegraphing = true;
     this.npcTelegraphStart = now;
-    const pattern = ATTACK_PATTERNS[this.round];
-    this.attack = pattern[this.patternIndex++ % pattern.length];
-    this.cb.onNpcTelegraph(this.attack.text, this.attack.duration);
+    const skill = signatureFor(this.stage?.id);
+    const scripted = this.repeatMissed || this.rapidLeft > 0 || (this.stage?.rule === 'echo' && this.echoUsed && this.patternIndex === 1);
+    if (skill && (this.signaturePhase > 0 || (!scripted && this.regularResolved >= 1 && now >= this.nextSignatureAt))) {
+      if (!this.signaturePhase) this.casts++;
+      const reverse = this.casts % 2 === 0 && ['dispense','reverse','reflect','beam'].includes(skill.pattern);
+      this.attack = signatureBeat(skill, this.signaturePhase, reverse);
+      this.signaturePhase = this.attack.cast!.final ? 0 : this.signaturePhase + 1;
+      if (!this.signaturePhase) this.nextSignatureAt = now + 7200;
+    } else {
+      const pattern = this.stage?.beats ?? ATTACK_PATTERNS[Math.min(this.round, 2)];
+      const next = pattern[this.patternIndex++ % pattern.length];
+      this.attack = this.repeatMissed && this.lastMissed
+        ? { ...this.lastMissed, text: '重放 · ' + this.lastMissed.text } : next;
+      this.repeatMissed = false;
+      if (this.rapidLeft > 0) {
+        this.rapidLeft--;
+        this.attack = { ...this.attack, text: '连播 · ' + this.attack.text, duration: Math.max(610, this.attack.duration - 210) };
+      }
+    }
+    this.cb.onNpcTelegraph(this.attack.text, this.attack.duration, this.attack.cast);
   }
 
   private resolveNpcAttack(contact: number, now: number): void {
     this.npcTelegraphing = false;
-    this.cb.onNpcStrike();
+    const cast = this.attack.cast;
+    if (this.attack.fake) {
+      this.npcAttackTimer = now + (cast ? 350 : 180);
+      this.cb.onNpcInterrupted();
+      return;
+    }
+    if (!cast) this.regularResolved++;
+    this.cb.onNpcStrike(cast);
     this.npcAttackTimer = now + this.cfg.npcAttackInterval * (0.8 + Math.random() * 0.4);
-    const d = ROUND_DIALOGUES[this.round];
+    if (this.rapidLeft > 0) this.npcAttackTimer = now + 420;
+    if (cast && !cast.final) this.npcAttackTimer = now + 440;
+    if (cast?.final) this.npcAttackTimer = Math.max(this.npcAttackTimer, now + 1550);
+    const d = this.dialogue;
     const dodgedInWindow = this.dodges.some(({ at, direction }) => at <= contact && contact - at <= 350
-      && (direction === this.attack.direction || direction === 'down'));
-    const guardsAtContact = this.guards.filter(({ from, to }) => from <= contact && contact < to);
+      && canEvade(this.attack, direction));
+    const guardsAtContact = cast?.phase.defense === 'side' ? [] : this.guards.filter(({ from, to }) => from <= contact && contact < to);
 
+    if (dodgedInWindow || guardsAtContact.length) {
+      if (this.stage?.rule === 'manual' && this.defended < 2) {
+        this.defended++;
+        this.cb.onDialogue(this.defended === 2 ? '两次防守完成 · 可以开打！' : '记一笔防守 · 1/2');
+      }
+      if (this.stage?.rule === 'streak') {
+        this.streakMark = true;
+        this.cb.onDialogue('留下印记 · 下一击加伤');
+      }
+    }
+    if (cast) this.counterJab = null;
     if (dodgedInWindow) {
       this.counterStart = now;
       this.counterDuration = this.attack.recovery;
@@ -250,24 +437,39 @@ export class Combat {
     }
 
     if (guardsAtContact.length) {
+      if (this.stage?.rule === 'guard' && !this.gateOpen) {
+        this.gateOpen = true;
+        this.cb.onDialogue('接住了 · 护盾解除');
+      }
       if (guardsAtContact.some(({ from, canParry }) => canParry && contact - from <= 115)) {
         this.counterStart = now;
-        this.counterDuration = this.attack.recovery + 300;
+        this.counterDuration = this.attack.recovery ? this.attack.recovery + 300 : 0;
         this.cb.onPlayerParry?.();
         return;
       }
-      const reduced = Math.round(this.attack.damage * 0.3);
-      this.playerHp = Math.max(0, this.playerHp - reduced);
+      const reduced = this.changeHealth('player', -Math.round(this.attack.damage * (cast?.skill.chip ?? .3)), '格挡减伤');
       this.cb.onPlayerBlock(pick(d.playerBlock));
-      this.cb.onPlayerDamage(reduced, false, '');
+      this.cb.onPlayerDamage(reduced, false, '格挡');
       this.counterStart = now;
       this.counterDuration = Math.round(this.attack.recovery * 0.78);
       this.combo = 0;
       this.cb.onCombo(0);
     } else {
+      if (this.stage?.rule === 'heal') {
+        const healed = this.changeHealth('npc', 12, '打中你回血');
+        if (healed) this.cb.onDialogue(`被窝领主回血 +${healed}`);
+      }
+      if (this.stage?.rule === 'rematch' && !cast) {
+        this.lastMissed = this.attack;
+        this.repeatMissed = !this.attack.text.startsWith('重放 · ');
+        this.lastMissed = { ...this.lastMissed, text: this.lastMissed.text.replace(/^重放 · /, '') };
+      }
+      if (this.stage?.rule === 'spare') this.gateOpen = false;
       // Full hit
-      const dmg = this.attack.damage + Math.round(Math.random() * 6);
-      this.playerHp = Math.max(0, this.playerHp - dmg);
+      // Getting hit ends an earlier opening; an old counter must not leak through this hit.
+      this.counterDuration = 0;
+      this.counterJab = null;
+      const dmg = this.changeHealth('player', -(this.attack.damage + (this.bodyMode || cast ? 0 : Math.round(Math.random() * 6))), cast?.skill.name ?? '被对手命中');
       this.cb.onNpcAttackLand(dmg, pick(d.npcHit));
       this.combo = 0;
       this.cb.onCombo(0);
@@ -284,11 +486,41 @@ export class Combat {
     return this.npcTelegraphing ? Math.max(0, 1 - (this.now - this.npcTelegraphStart) / this.attack.duration) : 0;
   }
   dodgeWindowOpen(): boolean {
-    return this.npcTelegraphing && this.npcTelegraphStart + this.attack.duration - this.now <= 350;
+    return this.npcTelegraphing && !this.attack.fake && this.npcTelegraphStart + this.attack.duration - this.now <= 350;
   }
   dodgeDirection(): 'left' | 'right' | undefined {
-    return this.dodgeWindowOpen() ? this.attack.direction : undefined;
+    return this.dodgeWindowOpen() && this.attack.cast?.phase.defense !== 'hold' ? this.attack.direction : undefined;
   }
+  opponentCue(): OpponentCue | undefined {
+    if (!this.active || !this.stage) return undefined;
+    const { id, rule } = this.stage;
+    const counter = this.counterRemaining();
+    if (rule === 'clock') {
+      const elapsed = this.now - this.roundStartedAt;
+      if (elapsed <= CLOCK_OPENING_MS) return {
+        tone: 'open', title: '开局可打', detail: '趁护盾启动前出拳', remaining: 1 - elapsed / CLOCK_OPENING_MS
+      };
+      if (counter > 0) return {
+        tone: 'open', title: '护盾暂开', detail: '现在反击，时间到会关盾', remaining: counter
+      };
+      if (this.counterJab && this.now <= this.counterJab.until) return {
+        tone: 'open', title: '换手追击', detail: this.counterJab.name === 'punch_left' ? '现在只接左直拳' : '现在只接右直拳',
+        remaining: (this.counterJab.until - this.now) / 680
+      };
+      return { tone: 'shield', title: '护盾挡伤害', detail: '先格挡或闪开，再反击' };
+    }
+    if (rule === 'guard') return this.gateOpen
+      ? { tone: 'open', title: '已破盾', detail: '本回合可以直接打' }
+      : { tone: 'shield', title: '护盾挡伤害', detail: '格挡接住一次包裹；闪避不破盾' };
+    if (rule === 'heal') return {
+      tone: 'heal', title: '被他打中会回血', detail: '格挡或闪开，别让他回满'
+    };
+    if (id === 'delivery') return counter > 0
+      ? { tone: 'open', title: '对手露出破绽', detail: '现在出拳，反击伤害更高', remaining: counter }
+      : { tone: 'neutral', title: '可直接出拳', detail: '看见预警先防，再趁机反击' };
+    return undefined;
+  }
+
   counterRemaining(): number {
     return this.counterDuration > 0 ? Math.max(0, 1 - (this.now - this.counterStart) / this.counterDuration) : 0;
   }

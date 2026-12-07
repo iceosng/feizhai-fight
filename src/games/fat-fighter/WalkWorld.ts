@@ -1,0 +1,320 @@
+import * as T from 'three';
+import { CAMPAIGN, checkInStatus, checkInTotal, type Progress } from './Campaign';
+import { heroAppearance, growthLevel } from './HeroGrowth';
+import { createBoxer } from './characters/BoxerModel';
+import { DISTRICTS, IN_BOUNDS, SIDE_PATHS, WALK_LINKS, WALK_ROUTE, nearGate, gateUnlocks } from './WalkRoute';
+import { MapNeighborhood } from './MapNeighborhood';
+import { campaignOpponent } from './characters/Obstacle';
+import type { NpcFighter } from './fighters/NpcFighter';
+
+const el = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
+const MOVE: Record<string, readonly [number, number]> = {
+  KeyA: [-1,0], ArrowLeft: [-1,0], KeyD: [1,0], ArrowRight: [1,0],
+  KeyW: [0,-1], ArrowUp: [0,-1], KeyS: [0,1], ArrowDown: [0,1]
+};
+const READY = 0xffd082, DONE = 0xa7f1d1, LOCKED = 0x9ca8c0;
+
+export class WalkWorld {
+  readonly scene = new T.Scene();
+  readonly camera = new T.OrthographicCamera(-10,10,9,-9,0.1,100);
+  readonly screen = el('walk-world');
+  private map = el<HTMLCanvasElement>('walk-minimap');
+  private buttons = [...this.screen.querySelectorAll<HTMLButtonElement>('[data-walk-key]')];
+  private enter = el<HTMLButtonElement>('walk-enter');
+  private readonly neighborhood: MapNeighborhood;
+  private readonly residents = new Map<number,NpcFighter>();
+  private readonly arrows: T.Mesh[] = [];
+  private rig = createBoxer('player');
+  private avatar = new T.Group();
+  private shadow = new T.Mesh(new T.CircleGeometry(0.54,18),new T.MeshBasicMaterial({color:0x253b48,transparent:true,opacity:0.29,depthWrite:false}));
+  private keys = new Set<string>();
+  private pointers = new Map<number,string>();
+  private progress!: Progress;
+  private view = new T.Vector2();
+  private at = new T.Vector2();
+  private heading = 0.35;
+  private stride = 0;
+  private sway = 0;
+  private focusKey = '';
+  private miniTick = 0;
+  private active = false;
+  private toast: number | undefined;
+
+  constructor(private onEnter:(stage:number)=>void, private onClose:()=>void) {
+    this.scene.background = new T.Color(0x9ca7c9);
+    this.scene.fog = new T.Fog(0x9ca7c9,28,58);
+    this.scene.add(new T.HemisphereLight(0xffe7d9,0x66829f,2.0));
+    const sun = new T.DirectionalLight(0xffedca,2.15);
+    sun.position.set(-8,15,9); this.scene.add(sun);
+    this.neighborhood = new MapNeighborhood(this.scene);
+    const glow = new T.MeshBasicMaterial({ color: 0xffe2a3, transparent: true, opacity: 0.60, toneMapped: false, depthWrite: false });
+    const geometry = new T.CircleGeometry(0.105, 5);
+    for(let i=0;i<38;i++){
+      const dot = new T.Mesh(geometry,glow);
+      dot.rotation.x=-Math.PI/2;
+      dot.visible=false;
+      this.scene.add(dot);this.arrows.push(dot);
+    }
+    this.rig.root.scale.setScalar(0.77);
+    this.avatar.add(this.rig.root,this.shadow);
+    this.shadow.rotation.x = -Math.PI/2;
+    this.shadow.position.y = 0.024;
+    this.scene.add(this.avatar);
+    this.enter.addEventListener('click',()=>this.tryEnter());
+    el('walk-back').addEventListener('click',()=>this.onClose());
+    window.addEventListener('keydown',this.keyDown);
+    window.addEventListener('keyup',e=>this.keys.delete(e.code));
+    window.addEventListener('blur',()=>this.resetInput());
+    document.addEventListener('visibilitychange',()=>{if (document.hidden) this.resetInput();});
+    for (const btn of this.buttons) {
+      btn.addEventListener('pointerdown', e=>{
+        if (!this.active || this.screen.dataset.busy==='true' || e.button !== 0) return;
+        e.preventDefault();
+        btn.setPointerCapture(e.pointerId);
+        this.pointers.set(e.pointerId,btn.dataset.walkKey!);
+        btn.dataset.held = 'true';
+      });
+      for (const tag of ['pointerup','pointercancel','lostpointercapture']) btn.addEventListener(tag,e=>{
+        this.pointers.delete((e as PointerEvent).pointerId);
+        delete btn.dataset.held;
+      });
+      // An assistive-tech click can also move without holding a pointer.
+      btn.addEventListener('click',e=>{
+        if (e.detail === 0 && this.active) {
+          this.tryMove(MOVE[btn.dataset.walkKey!][0]*0.72,MOVE[btn.dataset.walkKey!][1]*0.72);
+        }
+      });
+    }
+  }
+
+  show(progress:Progress, stage = 0, note = ''): void {
+    const gate = WALK_ROUTE[stage] ?? WALK_ROUTE[0];
+    this.progress = progress;
+    this.active = true;
+    this.resetInput();
+    this.at.set(gate.spawn.x,gate.spawn.z);
+    this.view.copy(this.at);
+    this.heading = Math.PI;
+    this.stride = this.sway = 0;
+    const style = heroAppearance(growthLevel(progress),progress.look);
+    this.rig.setOutfit(style.outfit);
+    this.rig.setGrowthDetails?.(style.t*13,progress.look);
+    this.rig.body.scale.set(style.silhouette,style.posture,style.depth);
+    this.neighborhood.markers.forEach((visual,i)=>{
+      const status=checkInStatus(progress,i);
+      const color=status==='ready'?READY:status==='stamped'?DONE:LOCKED;
+      visual.light.color.setHex(color);
+      visual.halo.color.setHex(color);
+      visual.halo.opacity=status==='ready'?0.88:status==='stamped'?0.36:0.40;
+      visual.beacon.visible=status==='ready';
+    });
+    this.updateTrail();
+    this.screen.hidden = false;
+    this.screen.focus({preventScroll:true});
+    el('walk-count').textContent = `已签到 ${checkInTotal(progress)} / 21`;
+    this.setBusy(false);
+    this.updateFocus(true);
+    this.message(note);
+    this.drawMap();
+  }
+
+  hide(): void {
+    this.active = false;
+    this.resetInput();
+    window.clearTimeout(this.toast);
+    this.screen.hidden = true;
+  }
+
+  setBusy(busy:boolean):void {
+    this.screen.dataset.busy = String(busy);
+    el<HTMLButtonElement>('walk-back').disabled = busy;
+    el<HTMLSelectElement>('walk-mode').disabled = busy;
+    if (busy) this.resetInput();
+    this.updateFocus(true);
+  }
+
+  message(note:string):void {
+    window.clearTimeout(this.toast);
+    el('walk-message').textContent = note;
+    if (note) this.toast = window.setTimeout(()=>{ el('walk-message').textContent = ''; },5500);
+  }
+
+  update(dt:number,width:number,height:number):void {
+    if (!this.active) return;
+    let x=0,z=0;
+    if (this.screen.dataset.busy !== 'true') for (const key of new Set([...this.keys,...this.pointers.values()])) {
+      x += MOVE[key]?.[0] ?? 0; z += MOVE[key]?.[1] ?? 0;
+    }
+    x=Math.sign(x); z=Math.sign(z);
+    const norm=Math.hypot(x,z);
+    const oldX=this.at.x,oldZ=this.at.y;
+    if (norm) this.tryMove(x/norm*5.65*dt,z/norm*5.65*dt);
+    const distance=Math.hypot(this.at.x-oldX,this.at.y-oldZ);
+    const movement=distance>1e-4;
+    this.sway += ((movement?1:0)-this.sway)*(1-Math.exp(-12*dt));
+    if (movement) {
+      this.stride += distance*6.6;
+      const to=Math.atan2(this.at.x-oldX,this.at.y-oldZ);
+      this.heading += Math.atan2(Math.sin(to-this.heading),Math.cos(to-this.heading))*(1-Math.exp(-14*dt));
+    }
+    this.avatar.position.set(this.at.x,0,this.at.y);
+    this.rig.root.rotation.y=this.heading;
+    const stride=Math.sin(this.stride)*this.sway;
+    this.rig.root.position.y=Math.abs(stride)*0.04;
+    this.rig.legs.forEach((leg,i)=>{leg.rotation.x=(i===0?1:-1)*stride*0.54;});
+    this.rig.feet.forEach((foot,i)=>{
+      const rest=this.rig.footRest[i]; const step=(i===0?1:-1)*stride;
+      foot.position.set(rest.x,rest.y+Math.max(0,step)*0.10,rest.z+step*0.22);
+    });
+    this.rig.gloves.forEach((glove,i)=>{
+      const side=i===0?-1:1;
+      glove.position.set(side*0.60,0.91+side*stride*0.04,0.20+side*stride*0.16);
+      glove.rotation.z=-side*0.15;
+    });
+    this.rig.connectArms();
+    this.view.lerp(this.at,1-Math.exp(-7*dt));
+    const aspect=width/Math.max(1,height);
+    const half=aspect<0.77?7.3:8.1;
+    if (Math.abs(this.camera.right-half*aspect)>0.01 || this.camera.top!==half) {
+      this.camera.left=-half*aspect; this.camera.right=half*aspect;
+      this.camera.top=half; this.camera.bottom=-half;
+      this.camera.updateProjectionMatrix();
+    }
+    const lookX=T.MathUtils.clamp(this.view.x,-16.5,16.5);
+    this.camera.position.set(lookX,13.0,this.view.y+14.2);
+    this.camera.lookAt(lookX,0,this.view.y-1.1);
+    this.updateFocus();
+    this.updateResidents(dt);
+    let districtSite=WALK_ROUTE[0],best=Infinity;
+    for (const site of WALK_ROUTE) {
+      const d=Math.hypot(site.x-this.at.x,site.z-this.at.y);
+      if(d<best){best=d;districtSite=site;}
+    }
+    const inHome=this.at.x>-15.1 && this.at.x<-2.15 && this.at.y<1.05 && this.at.y>-12.87;
+    const district=inHome?(this.at.y<-5.23 && this.at.x>-8.99?'家里 · 卧室':'家里 · 玄关与客厅')
+      : DISTRICTS[districtSite.row].label;
+    const districtLabel=el('walk-district');
+    if (districtLabel.textContent!==district) districtLabel.textContent=district;
+    const marker=this.neighborhood.markers[this.progress.next];
+    if(marker.beacon.visible)marker.beacon.rotation.y+=dt*1.8;
+    this.miniTick+=dt;
+    if (this.miniTick>=0.06) {this.miniTick=0;this.drawMap();}
+    this.screen.dataset.avatarX=this.at.x.toFixed(2);
+    this.screen.dataset.avatarZ=this.at.y.toFixed(2);
+  }
+
+  private keyDown=(e:KeyboardEvent)=>{
+    if (!this.active || this.screen.dataset.busy==='true' || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.target instanceof Element && e.target.closest('select')) return;
+    if (MOVE[e.code]) {e.preventDefault();this.keys.add(e.code);}
+    else if (e.code==='KeyE' && !e.repeat) {e.preventDefault();this.tryEnter();}
+    else if (e.code==='Escape' && !e.repeat) this.onClose();
+  };
+
+  private tryEnter():void {
+    if (!this.active || this.screen.dataset.busy==='true') return;
+    const gate=this.nearby();
+    if (gate && gateUnlocks(this.progress,gate)) this.onEnter(gate.index);
+    else if (gate) this.message(`第 ${gate.index+1} 关还没开。先打赢第 ${gate.index} 关。`);
+    else this.message('走近对手再挑战。');
+  }
+
+  private resetInput():void {
+    this.keys.clear(); this.pointers.clear();
+    this.buttons.forEach(btn=>delete btn.dataset.held);
+  }
+
+  private tryMove(dx:number,dz:number):void {
+    const valid=(x:number,z:number)=>this.neighborhood.walkable(x,z)&&WALK_ROUTE.every(g=>Math.hypot(g.x-x,g.z-z)>0.58);
+    const x=T.MathUtils.clamp(this.at.x+dx,IN_BOUNDS.minX,IN_BOUNDS.maxX);
+    const z=T.MathUtils.clamp(this.at.y+dz,IN_BOUNDS.minZ,IN_BOUNDS.maxZ);
+    if (valid(x,this.at.y)) this.at.x=x;
+    if (valid(this.at.x,z)) this.at.y=z;
+  }
+
+  private updateFocus(force=false):void {
+    if (!this.active) return;
+    const gate=this.nearby();
+    const busy=this.screen.dataset.busy==='true';
+    const status=gate?checkInStatus(this.progress,gate.index):'away';
+    const key=`${gate?.index ?? -1}:${status}:${busy}`;
+    if (this.focusKey===key&&!force) return;
+    this.focusKey=key;
+    this.screen.dataset.near=gate?String(gate.index+1):'';
+    this.screen.dataset.gateState=status;
+    this.enter.disabled=busy || !gateUnlocks(this.progress,gate);
+    const target=this.progress.cleared?'你已通关，可自由重打。':`沿地上的金色脚印，去${WALK_ROUTE[this.progress.next].place}。`;
+    el('walk-venue').textContent=gate?`第 ${gate.index+1} 关 · ${gate.place}`:'沿路寻找下一位对手';
+    el('walk-gate-detail').textContent=gate
+      ? status==='locked'?`未解锁 · 需先通过第 ${gate.index} 关`:`${CAMPAIGN[gate.index].name} · ${status==='ready'?'待挑战':'已签到，可重打'}`
+      : target;
+    this.enter.textContent=busy?'正在进入…':status==='locked'?'关卡未解锁':'发起挑战 [E]';
+  }
+
+  private nearby() {
+    const here={x:this.at.x,z:this.at.y};
+    return nearGate(here,site=>this.neighborhood.canSee(here,site));
+  }
+
+  private updateTrail():void {
+    this.arrows.forEach(dot=>dot.visible=false);
+    if(this.progress.cleared||this.progress.next===0)return;
+    const path=WALK_LINKS[this.progress.next-1];
+    let index=0;
+    for(let i=1;i<path.length;i++){
+      const a=path[i-1],b=path[i];
+      const length=Math.hypot(b.x-a.x,b.z-a.z);
+      for(let step=0.33;step<length && index<this.arrows.length;step+=0.69){
+        const x=T.MathUtils.lerp(a.x,b.x,step/length),z=T.MathUtils.lerp(a.z,b.z,step/length);
+        if(!this.neighborhood.walkable(x,z,0.15))continue;
+        const dot=this.arrows[index++];
+        dot.position.set(x,0.148,z);dot.visible=true;
+      }
+    }
+  }
+
+  private updateResidents(dt:number):void {
+    for(const site of WALK_ROUTE){
+      const distance=Math.hypot(this.at.x-site.x,this.at.y-site.z);
+      let npc=this.residents.get(site.index);
+      if(!npc && distance<=15.5){
+        npc=campaignOpponent(CAMPAIGN[site.index],site.index);
+        npc.init(this.scene);this.residents.set(site.index,npc);
+      }
+      if(!npc)continue;
+      npc.model.visible=distance<=16.5;
+      if(!npc.model.visible)continue;
+      npc.update(dt);
+      npc.model.position.x=site.x;
+      npc.model.position.z=site.z;
+      // Both residents face their own approach, not a common row of doors.
+      npc.model.rotation.y=Math.atan2(site.spawn.x-site.x,site.spawn.z-site.z);
+    }
+  }
+
+  private drawMap():void {
+    const ctx=this.map.getContext('2d')!;
+    const w=this.map.width,h=this.map.height;
+    const px=(x:number)=>11+(x-IN_BOUNDS.minX)/(IN_BOUNDS.maxX-IN_BOUNDS.minX)*(w-22);
+    const py=(z:number)=>9+(z-IN_BOUNDS.minZ)/(IN_BOUNDS.maxZ-IN_BOUNDS.minZ)*(h-18);
+    ctx.clearRect(0,0,w,h);
+    ctx.lineJoin='round';ctx.lineCap='round';
+    ctx.fillStyle='#724f62';ctx.fillRect(px(-15.1),py(-12.87),px(-2.15)-px(-15.1),py(1.05)-py(-12.87));
+    const lines=[...SIDE_PATHS,...WALK_LINKS];
+    for(const [i,line] of lines.entries()){
+      const selected=!this.progress.cleared&&i===SIDE_PATHS.length+this.progress.next-1&&this.progress.next>0;
+      ctx.lineWidth=selected?2.45:i<SIDE_PATHS.length?1.05:1.62;
+      ctx.strokeStyle=selected?'#ffca78':i<SIDE_PATHS.length?'#4e7b78':'#70829b';
+      ctx.beginPath();
+      line.forEach((p,j)=>j?ctx.lineTo(px(p.x),py(p.z)):ctx.moveTo(px(p.x),py(p.z)));
+      ctx.stroke();
+    }
+    for(const g of WALK_ROUTE){
+      const status=checkInStatus(this.progress,g.index);
+      ctx.fillStyle=status==='ready'?'#ffca78':status==='stamped'?'#76d9b8':'#8191a8';
+      ctx.beginPath();ctx.arc(px(g.x),py(g.z),status==='ready'?5.6:3.7,0,Math.PI*2);ctx.fill();
+    }
+    ctx.fillStyle='#fff';ctx.strokeStyle='#24334c';ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(px(this.at.x),py(this.at.y),4.25,0,Math.PI*2);ctx.fill();ctx.stroke();
+  }
+}

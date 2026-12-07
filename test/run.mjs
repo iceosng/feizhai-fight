@@ -1,0 +1,22 @@
+import { rolldown } from 'rolldown';
+import { mkdir } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+import { resolve } from 'node:path';
+const suites = {
+  smoke: ['smoke'],
+  fighter: ['fatfighter.smoke'],
+  motion: ['hand-landmarks.motion', 'recognition.motion', 'animation.motion', 'extended.motion', 'body-combat.motion', 'body-diverse.motion'],
+  'beta-save': ['beta-save.motion'],
+  'body-random': ['body-random100.motion'],
+  campaign: ['campaign.motion', 'health-campaign.motion', 'signatures.motion']
+};
+const suite = suites[process.argv[2]];
+if (!suite) throw new Error('Unknown test suite');
+await mkdir('node_modules/.cache/gie', { recursive: true });
+for (const entry of suite) {
+  const bundle = await rolldown({ input: `test/${entry}.ts`, platform: 'node', external: ['three'] });
+  const file = `node_modules/.cache/gie/${entry}.mjs`;
+  await bundle.write({ file, format: 'esm' });
+  await bundle.close();
+  await import(pathToFileURL(resolve(file)).href);
+}

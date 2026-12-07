@@ -1,8 +1,14 @@
+import { VoicePlayer } from './VoicePlayer';
+import { CAMPAIGN_KEY, LOOKS, SAVE_VERSION, checkInTotal, readProgress, type Look, type Progress } from './Campaign';
+import { decodeBackup, encodeBackup, MAX_BACKUP_BYTES } from './BetaSave';
 import './styles.css';
 
 import type { GameEvent } from '../../core/types';
 import { Arena } from './Arena';
-import { Game, type PracticeMove } from './Game';
+import { WalkWorld } from './WalkWorld';
+import { checkInStatus } from './Campaign';
+import { Game } from './Game';
+import { LESSONS, avatarMove, bodyLessonAction, drawControl, type TrainingMode } from './ActionLessons';
 import { HUD } from './HUD';
 import { bindTouchInput, type FighterInput } from './TouchInput';
 import { PUNCH_MOVES } from './attackMoves';
@@ -28,35 +34,72 @@ const touchPad = element('touch-pad');
 const actionPanel = element('action-panel');
 const notice = element('input-notice');
 const restart = element<HTMLButtonElement>('restart-btn');
-const practicePanel = element('hand-practice');
+const training = element('action-training');
+const trainingEntry = element<HTMLButtonElement>('open-training');
+const walkEntry = element<HTMLButtonElement>('open-walk');
+const arenaCanvas = element<HTMLCanvasElement>('arena-canvas');
+const effectsCanvas = element<HTMLCanvasElement>('fight-effects');
+const trainingStage = element('body-training-stage');
+const practiceButtons = ['practice-replay','practice-again'].map(id => element<HTMLButtonElement>(id));
+const practiceButtonAnchors = practiceButtons.map(btn => { const anchor=document.createComment('practice button'); btn.before(anchor); return anchor; });
+const arenaAnchor = document.createComment('arena mount');
+arenaCanvas.before(arenaAnchor);
+const stageLabel = element('practice-stage-label');
+const stageResult = element('practice-stage-result');
+const targetHp = element('practice-target-hp');
+const practiceAgain = element<HTMLButtonElement>('practice-again');
+let practiceHp = 60;
+let practiceLanding = false;
+const bodyPractice = () => practice && trainingMode === 'body';
+function mountTrainingArena(enabled: boolean): void {
+  element('body-training-figure').hidden = !enabled;
+  element('body-fight-guide').hidden = !enabled;
+  practiceAgain.hidden = !enabled;
+  if (enabled) {
+    trainingStage.append(arenaCanvas,effectsCanvas);
+    targetHp.after(...practiceButtons, trainingCamera);
+  } else {
+    arenaAnchor.after(arenaCanvas,effectsCanvas);
+    cameraControlAnchor.after(trainingCamera);
+    practiceButtons.forEach((btn,i) => practiceButtonAnchors[i].after(btn));
+  }
+  requestAnimationFrame(() => arena.resize());
+}
+
+const trainingModes = [...training.querySelectorAll<HTMLButtonElement>('[data-training-mode]')];
+const trainingCamera = element<HTMLButtonElement>('training-camera');
+const cameraControlAnchor = document.createComment('camera control mount');
+trainingCamera.before(cameraControlAnchor);
+const trainingCameraSlot = element('training-camera-slot');
+const trainingHandStatus = element('training-hand-status');
+const trainingBodyStatus = element('training-body-status');
+const trainingTouchSlot = element('training-touch-slot');
+const lessonButtons = element('lesson-buttons');
+const lessonSteps = element('lesson-steps');
 const practicePrompt = element('practice-prompt');
 const practiceHint = element('practice-hint');
 const practiceResult = element('practice-result');
 const practiceReplay = element<HTMLButtonElement>('practice-replay');
-const handDemo = element('gesture-demo');
+const practiceNext = element<HTMLButtonElement>('practice-next');
 const handDemoCaption = element('gesture-demo-caption');
 const handDemoCanvas = element<HTMLCanvasElement>('gesture-demo-canvas').getContext('2d')!;
-const exercises = [
-  ['jab-left', '左刺拳', '左手轻捏后松开'], ['jab-right', '右直拳', '右手轻捏后松开'],
-  ['guard', '格挡', '双手同时捏住'], ['left', '向左闪避', '张手向左划'], ['right', '向右闪避', '张手向右划'],
-  ['uppercut', '上勾拳', '张手向上划'], ['belly', '打肚皮', '张手向下划'],
-  ['hook-left', '左摆拳', '左手捏住并横划'], ['hook-right', '右摆拳', '右手捏住并横划'],
-  ['clap', '合掌震波', '两手张开，快速靠拢，留一条缝'],
-  ['spread', '弹簧弹飞', '两手靠近停一下，再同时向外拉开'],
-  ['circle', '旋风拳', '一手捏住不动，另一手张开画一整圈'],
-  ['walk-left', '往左走', '一手捏住，另一手张开往左移并稳住'],
-  ['walk-right', '往右走', '一手捏住，另一手张开往右移并稳住']
-] as const satisfies readonly [PracticeMove, string, string][];
 let practice = false;
+let trainingMode: TrainingMode = 'touch';
 let showingDemo = false;
 let practiceStep = 0;
-let practiceMisses = 0;
-let promptAt = 0;
-let practiceWalk: { action: 'walk-left' | 'walk-right'; started: number; elapsed: number } | null = null;
-const practiceTimes: number[] = [];
+let practicePassed = false;
+let practiceWalk: { action: 'walk-left' | 'walk-right'; elapsed: number } | null = null;
+let passes = new Set<string>();
+let cameraTicket = 0;
+let cameraPending = false;
 
-const arena = new Arena(element<HTMLCanvasElement>('arena-canvas'), element<HTMLCanvasElement>('fight-effects'));
-const game = new Game(arena, new HUD());
+const arena = new Arena(arenaCanvas, effectsCanvas);
+new ResizeObserver(() => { if (rendering && bodyPractice()) arena.resize(); }).observe(trainingStage);
+const voice = new VoicePlayer(element<HTMLButtonElement>('voice-toggle'), root);
+const game = new Game(arena, new HUD(), (label, cue) => {
+  // Hand/touch inputs already report their resolved gesture at the input entry.
+  if (mode === 'body') inputFeedback(label, cue);
+}, voice);
 let mode: Mode = 'touch';
 let stream: MediaStream | undefined;
 let closeCameraInput: (() => void) | undefined;
@@ -67,6 +110,59 @@ let rendering = false;
 let noticeTimer = 0;
 let inputReady = true;
 
+let world: WalkWorld | undefined;
+let walkingWorld = false;
+
+function openWorld(stage?: number, note = ''): void {
+  if (!rendering || walkingWorld) return;
+  useTouch();
+  world ??= new WalkWorld((index) => { void enterWorldStage(index); }, () => closeWorld());
+  walkingWorld = true;
+  root.dataset.world = 'true';
+  intro.hidden = true;
+  actionPanel.hidden = true;
+  world.show(game.campaignProgress, stage ?? (game.campaignProgress.cleared ? 0 : game.campaignProgress.next), note);
+  arena.resize();
+}
+
+function leaveWorld(): void {
+  if (!walkingWorld) return;
+  walkingWorld = false;
+  world?.hide();
+  delete root.dataset.world;
+  arena.resize();
+}
+
+function closeWorld(): void {
+  leaveWorld();
+  intro.hidden = false;
+  walkEntry.focus();
+}
+
+async function enterWorldStage(index:number): Promise<void> {
+  if (!walkingWorld || !world || checkInStatus(game.campaignProgress,index) === 'locked') return;
+  world.setBusy(true);
+  const preferred = element<HTMLSelectElement>('walk-mode').value as Mode;
+  voice.unlock();
+  try {
+    const selected = preferred==='touch' ? preferred : await runCameraCheck(preferred);
+    if (!selected) return;
+    applyRoundMode(selected);
+    leaveWorld();
+    actionPanel.hidden = false;
+    await game.startWorldStage(index);
+  } catch (error) {
+    console.error('World stage launch failed', error);
+    useTouch();
+    if (!walkingWorld) openWorld(index);
+    world.message('这一关没能打开，请重试。');
+  } finally {
+    if(walkingWorld) world.setBusy(false);
+  }
+}
+
+game.onWorldWin = (index, first) => openWorld(index, first ? `已签到 · 第 ${index+2} 关已解锁，跟着脚印走！` : '重打成功 · 这关已经盖过章。');
+
 function isFighting(): boolean {
   return inputReady && root.dataset.phase === 'fight';
 }
@@ -75,65 +171,236 @@ const makeEvent = (type: GameEvent['type'], name: string, payload = {}, timestam
   type, name, payload, humanId: 'player', confidence: 1, timestamp
 });
 
+const lesson = () => LESSONS[trainingMode][practiceStep];
+const trainingGuides: Record<TrainingMode, string> = {
+  touch: '不需要摄像头。用触屏或键盘跟练。',
+  hand: '只看手：坐着也能玩。让整只手从手指尖到手腕都入镜，不用站起来。',
+  body: '先看 3D 示范。开摄像头后，角色会跟着你动；等「轮到你了」再跟练。腿招要等双脚入镜。训练靶不还手、不计关卡进度。'
+};
+
 function showPracticePrompt(): void {
-  const exercise = exercises[practiceStep];
-  const stage = showingDemo ? '肥仔示范' : inputReady ? '轮到你了' : '等手部入镜';
-  practicePrompt.textContent = exercise
-    ? `${practiceStep + 1} / ${exercises.length} · ${stage} · ${exercise[1]}` : '练习完成';
-  practiceHint.textContent = exercise ? (!showingDemo && !inputReady ? '张开一只手进入画面' : exercise[2]) : '';
-  practicePanel.classList.toggle('demonstrating', showingDemo);
-  practiceReplay.hidden = !exercise;
+  const noCamera = trainingMode !== 'touch' && !stream;
+  if (bodyPractice()) {
+    stageLabel.textContent = showingDemo ? '3D 慢速示范' : !inputReady ? '训练靶 · 等待入镜' : '训练靶 · 由你出招';
+    practiceAgain.disabled = showingDemo || !inputReady || practiceLanding;
+  }
+  practicePrompt.textContent = showingDemo ? '正在示范' : practicePassed ? '识别成功'
+    : noCamera ? '仅看示范' : !inputReady ? '等待入镜' : practiceLanding ? '正在出招' : '轮到你了';
+  training.dataset.stepState = showingDemo ? 'demo' : practicePassed ? 'passed' : 'ready';
   practiceReplay.disabled = showingDemo;
-  handDemo.hidden = !exercise || !practice;
-  promptAt = performance.now();
+  practiceHint.textContent = showingDemo ? '先看一次示范，示范时不会计入练习。'
+    : practicePassed ? '可以再练一次，也可以选下一个动作。'
+    : noCamera ? '可以直接看任何动作。要跟练时，再开启摄像头。'
+    : !inputReady ? trainingMode === 'hand' ? '张开手掌，让手腕和手指完整入镜。' : '请正对镜头，让肩膀、髋部和手腕入镜。'
+    : bodyPractice() ? '照着第 2 步做。出招后收回，等训练靶显示命中。' : '照着第 2 步做；只判定当前这一个动作。';
 }
 
 function demonstratePracticeMove(): void {
-  const exercise = exercises[practiceStep];
-  showingDemo = !!exercise;
+  if (!practice) return;
+  const current = lesson();
+  const move = avatarMove(current[0]);
+  practicePassed = false;
+  practiceLanding = false;
+  practiceWalk = null;
+  if (bodyPractice()) stageResult.textContent = '看角色怎样准备、出招和收回。';
+  game.setPlayerWalk(0);
+  practiceResult.hidden = true;
+  showingDemo = true;
   showPracticePrompt();
-  if (!exercise) return;
-  const { frames, trigger, release } = gestureDemo(exercise[0]);
-  const lastFrame = frames[frames.length - 1][0];
-  const settle = exercise[0] === 'uppercut' || exercise[0] === 'spread' ? 1.53 : 0.98;
-  const duration = Math.max(lastFrame + 0.32, trigger + settle);
-  game.demonstrate(exercise[0], { trigger, release, duration }, (seconds) => {
-    const caption = drawGesture(handDemoCanvas, frames, seconds);
+  const demo = trainingMode === 'hand' ? gestureDemo(move) : null;
+  const trigger = demo?.trigger ?? 0.95;
+  const release = demo?.release ?? (move === 'guard' ? 1.96 : undefined);
+  const duration = demo ? Math.max(demo.frames[demo.frames.length - 1][0] + 0.25, trigger + 1.12) : 2.4;
+  game.demonstrate(move, { trigger, release, duration }, (seconds) => {
+    let caption: string;
+    if (trainingMode === 'hand' && demo) caption = drawGesture(handDemoCanvas, demo.frames, seconds);
+    else {
+      drawControl(handDemoCanvas, trainingMode === 'body' ? 'body' : 'touch', current, seconds);
+      caption = seconds < 0.35 ? '① 准备' : seconds < 1.50 ? '② 执行动作' : '③ 收回 / 松开';
+    }
+    const highlighted = seconds < trigger * 0.42 ? 0 : seconds < duration * 0.72 ? 1 : 2;
+    [...lessonSteps.children].forEach((step, index) => step.classList.toggle('active-step', index === highlighted));
     if (handDemoCaption.textContent !== caption) handDemoCaption.textContent = caption;
   }, () => {
     showingDemo = false;
-    drawGesture(handDemoCanvas, frames, 0);
-    handDemoCaption.textContent = '照着刚才的动作做';
+    [...lessonSteps.children].forEach((step, index) => step.classList.toggle('active-step', index === 1));
+    handDemoCaption.textContent = '示范结束 · 可随时重播';
+    if (bodyPractice()) stageResult.textContent = stream ? '照示范做一次，靶子被打中会显示扣血。' : '只看示范也可以；开启摄像头后才能跟练。';
     showPracticePrompt();
+    if (trainingMode === 'touch' && (training.contains(document.activeElement) || document.activeElement === document.body)) {
+      touchPad.focus({ preventScroll: true });
+    }
   });
 }
 
-function recordPractice(action: string, at = performance.now()): boolean {
+function selectLesson(index: number): void {
+  practiceStep = index;
+  const [, , , steps] = lesson();
+  const lessons = LESSONS[trainingMode];
+  element('lesson-number').textContent = `动作 ${index + 1} / ${lessons.length}`;
+  element('lesson-title').textContent = lesson()[1];
+  if (bodyPractice()) element('practice-quick-step').textContent = `这样做：${steps[1]}`;
+  lessonSteps.replaceChildren(...steps.map((text, i) => {
+    const item = document.createElement('li');
+    const title = document.createElement('strong');
+    title.textContent = ['准备', '这样做', '收回'][i];
+    item.append(title, document.createTextNode(text));
+    return item;
+  }));
+  [...lessonButtons.querySelectorAll('button')].forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
+  practiceNext.textContent = index + 1 < lessons.length ? '下一个动作 →' : '回到第一个动作 ↺';
+  demonstratePracticeMove();
+}
+
+function markPracticePasses(): void {
+  const rows = LESSONS[trainingMode];
+  const count = rows.filter(([id]) => passes.has(`${trainingMode}:${id}`)).length;
+  element('training-count').textContent = `本次识别 ${count} / ${rows.length}`;
+  [...lessonButtons.querySelectorAll('button')].forEach((button, index) => {
+    const done = passes.has(`${trainingMode}:${rows[index][0]}`);
+    button.dataset.done = String(done);
+    button.setAttribute('aria-label', rows[index][1] + (done ? '，本次已识别' : ''));
+  });
+}
+
+function recordPractice(action: string): boolean {
   if (!practice) return false;
-  if (showingDemo || !inputReady || practiceStep >= exercises.length) return true;
-  if (action === exercises[practiceStep][0]) {
-    practiceTimes.push(Math.max(0, at - promptAt));
-    practiceStep++;
-    const average = Math.round(practiceTimes.reduce((sum, time) => sum + time, 0) / practiceTimes.length);
-    practiceResult.textContent = `通过 ${practiceStep}/${exercises.length} · 动作不符 ${practiceMisses} 次 · 平均用时 ${average} ms`;
-    demonstratePracticeMove();
+  if (showingDemo || practicePassed || !inputReady) return true;
+  practiceResult.hidden = false;
+  const current = lesson();
+  if (action === current[0]) {
+    practicePassed = true;
+    practiceResult.dataset.result = 'pass';
+    practiceResult.textContent = `✓ 已识别「${current[1]}」`;
+    passes.add(`${trainingMode}:${action}`);
+    markPracticePasses();
+    showPracticePrompt();
   } else {
-    practiceMisses++;
-    const recognized = exercises.find(([id]) => id === action)?.[1] ?? action;
-    practiceResult.textContent = `识别成「${recognized}」 · 这关要做「${exercises[practiceStep][1]}」`;
+    const recognized = LESSONS[trainingMode].find(([id]) => id === action)?.[1] ?? action;
+    practiceResult.dataset.result = 'retry';
+    practiceResult.textContent = `识别成「${recognized}」。这次要做「${current[1]}」：${current[3][1]}`;
   }
   return true;
 }
 
-function finishPractice(): void {
+function pickTrainingMode(selected: TrainingMode): void {
+  cameraTicket++;
+  cameraPending = false;
+  useTouch();
+  trainingMode = selected;
+  training.dataset.trainingMode = selected;
+  mode = selected;
+  root.dataset.mode = mode;
+  game.setBodyMode(mode === 'body');
+  game.setInputReady(selected === 'touch');
+  mountTrainingArena(mode === 'body');
+  practiceHp = 60;
+  targetHp.textContent = '训练靶 60 / 60';
+  inputReady = selected === 'touch';
+  video.srcObject = null;
+  cameraPreview.hidden = true;
+  trainingCameraSlot.hidden = true;
+  trainingHandStatus.hidden = selected !== 'hand';
+  trainingHandStatus.textContent = '';
+  trainingBodyStatus.hidden = selected !== 'body';
+  trainingBodyStatus.textContent = '';
+  element('training-mode-guide').textContent = trainingGuides[selected];
+  touchPad.hidden = selected !== 'touch';
+  trainingCamera.hidden = selected === 'touch';
+  trainingCamera.disabled = false;
+  trainingCamera.textContent = '开启摄像头跟练';
+  trainingModes.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.trainingMode === selected)));
+  lessonButtons.replaceChildren(...LESSONS[selected].map(([, label, symbol], i) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    const sign = document.createElement('span');
+    sign.textContent = symbol;
+    sign.setAttribute('aria-hidden', 'true');
+    button.append(sign, document.createTextNode(label));
+    button.dataset.lesson = LESSONS[selected][i][0];
+    button.addEventListener('click', () => selectLesson(i));
+    return button;
+  }));
+  markPracticePasses();
+  selectLesson(0);
+}
+
+function openTraining(initial: TrainingMode = 'touch'): void {
+  if (!rendering || !intro.querySelector('#start-btn:not(:disabled)')) return;
+  practice = true;
+  passes = new Set();
+  intro.hidden = true;
+  training.hidden = false;
+  root.dataset.training = 'true';
+  trainingTouchSlot.append(touchPad);
+  touchPad.tabIndex = 0;
+  trainingCameraSlot.append(cameraPreview);
+  pickTrainingMode(initial);
+  element('training-exit').focus();
+}
+
+function closeTraining(): void {
   if (!practice) return;
-  practice = false;
-  showingDemo = false;
+  cameraTicket++;
+  cameraPending = false;
+  practice = showingDemo = practicePassed = false;
   practiceWalk = null;
-  game.setPlayerWalk(0);
-  practicePanel.hidden = true;
-  handDemo.hidden = true;
-  void game.startGame();
+  practiceLanding = false;
+  game.stopDemonstration();
+  game.clearTrainingStrike();
+  mountTrainingArena(false);
+  useTouch();
+  touchPad.removeAttribute('tabindex');
+  cameraPanel.before(touchPad);
+  actionPanel.before(cameraPreview);
+  training.hidden = true;
+  delete root.dataset.training;
+  intro.hidden = false;
+  trainingEntry.focus();
+}
+
+async function enableTrainingCamera(): Promise<void> {
+  if (!practice || trainingMode === 'touch' || cameraPending) return;
+  if (stream) {
+    stopCamera();
+    inputReady = false;
+    practiceLanding = false;
+    game.setInputReady(false);
+    practiceWalk = null;
+    cameraPreview.hidden = trainingCameraSlot.hidden = true;
+    trainingCamera.textContent = '开启摄像头跟练';
+    showPracticePrompt();
+    return;
+  }
+  cameraPending = true;
+  const ticket = ++cameraTicket;
+  trainingCamera.disabled = true;
+  trainingCamera.textContent = '正在开启摄像头…';
+  practiceResult.hidden = true;
+  try {
+    await startCamera(trainingMode, () => practice && cameraTicket === ticket);
+    if (!practice || cameraTicket !== ticket) return;
+    cameraPreview.hidden = trainingCameraSlot.hidden = false;
+    trainingCamera.textContent = '关闭摄像头';
+    if (bodyPractice() && !showingDemo) stageResult.textContent = '照示范做一次，打中训练靶会显示扣血。';
+    showPracticePrompt();
+  } catch (error) {
+    if (!practice || cameraTicket !== ticket) return;
+    stopCamera();
+    inputReady = false;
+    practiceResult.hidden = false;
+    practiceResult.dataset.result = 'retry';
+    practiceResult.textContent = error instanceof DOMException && error.name === 'NotAllowedError'
+      ? '未获得摄像头权限。允许权限后可重试，也可以继续看示范。'
+      : '摄像头未能启动。请重试，或切换触屏 / 键盘。';
+    trainingCamera.textContent = '重试开启摄像头';
+    showPracticePrompt();
+  } finally {
+    if (cameraTicket === ticket) {
+      cameraPending = false;
+      trainingCamera.disabled = false;
+    }
+  }
 }
 
 const input: FighterInput = {
@@ -154,7 +421,7 @@ const input: FighterInput = {
     inputFeedback(trackedSide && move === 'jab' ? (side === 'left' ? '左刺拳' : '右直拳') : label, move === 'jab' ? 'punch' : 'heavy');
   },
   dodge(direction, at = performance.now()) {
-    if (recordPractice(direction, at)) return;
+    if (recordPractice(direction)) return;
     const now = performance.now();
     if (!isFighting() || now - lastDodge < 460) return;
     lastDodge = now;
@@ -164,7 +431,8 @@ const input: FighterInput = {
   guard(held, at = performance.now()) {
     if (held && !inputReady) return;
     if (practice) {
-      if (held) recordPractice('guard', at);
+      if (held && bodyPractice() && !showingDemo && !practicePassed && lesson()[0] === 'guard') game.practiceDefense('guard');
+      if (held) recordPractice('guard');
       return;
     }
     game.setPlayerGuard(held, at);
@@ -174,10 +442,15 @@ const input: FighterInput = {
   },
   walk(direction) {
     if (practice) {
-      if (showingDemo || !inputReady || practiceStep >= exercises.length) return;
-      game.setPlayerWalk(direction);
-      practiceWalk = direction ? { action: direction < 0 ? 'walk-left' : 'walk-right', started: performance.now(), elapsed: 0 } : null;
-      if (practiceWalk) practiceResult.textContent = direction < 0 ? '已识别往左走，稳住' : '已识别往右走，稳住';
+      if (showingDemo || practicePassed || !inputReady) return;
+      const action = direction < 0 ? 'walk-left' : 'walk-right';
+      if (!direction || lesson()[0] !== action) {
+        practiceWalk = null;
+        if (direction) recordPractice(action);
+        return;
+      }
+      if (practiceWalk?.action !== action) practiceWalk = { action, elapsed: 0 };
+      practiceHint.textContent = '方向对了，继续稳住片刻。';
     } else {
       game.setPlayerWalk(isFighting() ? direction : 0);
       if (direction && isFighting()) inputFeedback(direction < 0 ? '往左走' : '往右走', 'status');
@@ -197,16 +470,22 @@ function inputFeedback(label: string, action: string): void {
 
 function render(): void {
   const dt = arena.tick();
+  if (walkingWorld && world) {
+    world.update(dt, arenaCanvas.clientWidth, arenaCanvas.clientHeight);
+    arena.renderer.render(world.scene,world.camera);
+    requestAnimationFrame(render);
+    return;
+  }
   game.update(dt);
   if (practiceWalk) {
     practiceWalk.elapsed += dt;
     if (practiceWalk.elapsed >= 0.38) {
       const walk = practiceWalk;
       practiceWalk = null;
-      recordPractice(walk.action, walk.started);
+      recordPractice(walk.action);
     }
   }
-  arena.render(dt);
+  if (!practice || bodyPractice()) arena.render(dt);
   requestAnimationFrame(render);
 }
 
@@ -219,10 +498,20 @@ function stopCamera(): void {
   overlay.getContext('2d')?.clearRect(0, 0, overlay.width, overlay.height);
 }
 
+function clearRecognitionFeedback(): void {
+  nextPunchAt = lastDodge = -Infinity;
+  window.clearTimeout(noticeTimer);
+  delete root.dataset.action;
+  notice.textContent = '';
+}
+
 function useTouch(): void {
+  game.setInputReady(false);
   stopCamera();
+  clearRecognitionFeedback();
   mode = 'touch';
   root.dataset.mode = mode;
+  game.setBodyMode(false);
   cameraPanel.hidden = true;
   cameraPreview.hidden = true;
   touchPad.hidden = false;
@@ -235,37 +524,170 @@ function useTouch(): void {
   delete root.dataset.tracking;
 }
 
-async function startCamera(cameraMode: 'hand' | 'body'): Promise<void> {
+const cameraCheck=element<HTMLDialogElement>('camera-check');
+const checkGo=element<HTMLButtonElement>('camera-check-go');
+const checkRetry=element<HTMLButtonElement>('camera-check-retry');
+const checkStatus=element('camera-check-status');
+const checkLegs=element('camera-check-legs');
+let cameraCancel: (()=>void)|undefined;
+
+function showCheckTracking(ready:boolean):void {
+  if(!cameraCheck.open||cameraCheck.dataset.state==='error'||(cameraCheck.dataset.state==='loading'&&!ready))return;
+  checkGo.disabled=!ready;
+  cameraCheck.dataset.state=ready?'ready':'waiting';
+  const body=cameraCheck.dataset.mode==='body';
+  const message=ready?(body?'身体已入镜，可以开打。':'识别到手部，可以开打。')
+    :(body?'还没看清身体。正对镜头，让双肩和髋部入镜。':'举起一只张开的手，让手指和手腕完整入镜。');
+  if(checkStatus.textContent!==message)checkStatus.textContent=message;
+}
+function cameraErrorText(error:unknown):string {
+  if(error instanceof DOMException) {
+    if(error.name==='NotAllowedError'||error.name==='SecurityError')return '摄像头权限未开启。可以允许后重试，或不用相机直接开打。';
+    if(error.name==='NotFoundError'||error.name==='OverconstrainedError')return '没有找到可用摄像头。接好设备后重试，或不用相机直接开打。';
+    if(error.name==='NotReadableError'||error.name==='AbortError')return '摄像头打不开。关闭占用摄像头的应用后重试，或不用相机直接开打。';
+  }
+  return '摄像头或识别资源没能启动。可以重试，或直接用键盘 / 触屏开打。';
+}
+function showCheckError(message:string):void {
+  cameraCheck.dataset.state='error';
+  checkStatus.textContent=message;
+  checkLegs.textContent='';
+  checkGo.disabled=true;
+  checkRetry.hidden=false;
+}
+function runCameraCheck(selected: 'body'|'hand'):Promise<Mode|null> {
+  return new Promise(resolve=>{
+    let active=true, attempt=0;
+    mode=selected;
+    root.dataset.mode=mode;
+    cameraCheck.dataset.mode=mode;
+    element('camera-check-title').textContent=mode==='body'?'全身模式 · 入镜检查':'双手模式 · 入镜检查';
+    element('camera-check-instruction').textContent=mode==='body'
+      ?'先留出一步空间，正对镜头站稳。能看到脚才可用腿招和体感走动；也能按 A / D 移动。'
+      :'把手放在镜头前，先张开一只手。还没准备好也可以直接改用键盘。';
+    element('camera-check-preview').append(cameraPreview);
+    cameraPreview.hidden=true;
+    cameraCheck.showModal();
+    const cancelBtn=element('camera-check-cancel'), touchBtn=element('camera-check-touch');
+    const finish=(choice:Mode|null)=>{
+      if(!active)return;
+      active=false;
+      cameraCancel=undefined;
+      checkGo.removeEventListener('click',go);
+      checkRetry.removeEventListener('click',open);
+      cancelBtn.removeEventListener('click',cancel);
+      touchBtn.removeEventListener('click',touch);
+      cameraCheck.removeEventListener('cancel',escape);
+      if(choice!==selected) useTouch();
+      actionPanel.before(cameraPreview);
+      cameraCheck.close();
+      resolve(choice);
+    };
+    const go=()=>{if(!checkGo.disabled&&inputReady)finish(selected);};
+    const cancel=()=>finish(null);
+    const touch=()=>finish('touch');
+    const escape=(event:Event)=>{event.preventDefault();cancel();};
+    async function open():Promise<void> {
+      const id=++attempt;
+      stopCamera();
+      inputReady=false;
+      game.setInputReady(false);
+      checkGo.disabled=true;
+      checkRetry.hidden=true;
+      checkLegs.textContent='';
+      cameraCheck.dataset.state='loading';
+      checkStatus.textContent='正在打开摄像头，请留意浏览器的权限提示…';
+      try {
+        await startCamera(selected,()=>active&&id===attempt);
+        if(!active||id!==attempt)return;
+        cameraPreview.hidden=false;
+        cameraCheck.dataset.state='waiting';
+        showCheckTracking(inputReady);
+      } catch(error) {
+        if(!active||id!==attempt)return;
+        stopCamera();
+        cameraPreview.hidden=true;
+        showCheckError(cameraErrorText(error));
+      }
+    }
+    cameraCancel=cancel;
+    cancelBtn.addEventListener('click',cancel);
+    touchBtn.addEventListener('click',touch);
+    checkGo.addEventListener('click',go);
+    cameraCheck.addEventListener('cancel',escape);
+    checkRetry.addEventListener('click',open);
+    void open();
+  });
+}
+function applyRoundMode(selected:Mode):void {
+  if(selected==='touch')useTouch();
+  mode=selected;
+  root.dataset.mode=mode;
+  game.setBodyMode(mode==='body');
+  touchPad.hidden=mode!=='touch';
+  cameraPanel.hidden=cameraPreview.hidden=mode==='touch';
+}
+
+async function startCamera(cameraMode: 'hand' | 'body', stillActive = () => true): Promise<void> {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('摄像头需要在 HTTPS 或本机 localhost 下使用');
-  stream = await navigator.mediaDevices.getUserMedia({
+  const currentStream = await navigator.mediaDevices.getUserMedia({
     video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
     audio: false
   });
-  const currentStream = stream;
-  video.srcObject = stream;
+  if (!stillActive()) {
+    currentStream.getTracks().forEach(track => track.stop());
+    return;
+  }
+  stream = currentStream;
+  video.srcObject = currentStream;
   await video.play();
+  if (!stillActive()) return;
   function updateTracking(tracked: boolean): void {
     inputReady = tracked;
     game.setInputReady(tracked);
     root.dataset.tracking = tracked ? 'ready' : 'waiting';
     trackingWait.hidden = tracked;
-    trackingWait.textContent = cameraMode === 'hand' ? '张开一只手，识别后继续' : '肩膀和髋部入镜后继续';
+    trackingWait.textContent = cameraMode === 'hand' ? '张开一只手，识别后继续' : '请正面朝向摄像头，让肩膀和髋部入镜';
     cameraStatus.textContent = tracked
       ? cameraMode === 'hand' ? '已识别到手部' : '已识别到身体'
       : cameraMode === 'hand' ? '把一只手举进画面' : '请站进摄像头画面';
-    if (!tracked) input.guard(false);
-    if (!tracked) practiceWalk = null;
+    if (!tracked) {
+      releaseFightWalk();
+      practiceLanding = false;
+      if (bodyPractice() && !showingDemo) stageResult.textContent = '暂时没看清。站回镜头中央，等「轮到你了」。';
+      input.guard(false);
+      practiceWalk = null;
+      clearRecognitionFeedback();
+      cameraHands.textContent = '';
+      pinchMeter.style.setProperty('--pinch', '0');
+    }
     if (practice) showPracticePrompt();
+    if(cameraCheck.open)showCheckTracking(tracked);
   }
   updateTracking(false);
   cameraHands.textContent = '';
   pinchMeter.style.setProperty('--pinch', '0');
 
   const cameraEnded = () => {
+    if (stream !== currentStream) return;
+    if(cameraCheck.open) {
+      stopCamera();
+      inputReady=false;
+      game.setInputReady(false);
+      cameraPreview.hidden=true;
+      showCheckError('摄像头连接已断开。接好后重试，或改用键盘 / 触屏开打。');
+      return;
+    }
+    if (practice) {
+      stopCamera();
+      inputReady = false;
+      cameraPreview.hidden = trainingCameraSlot.hidden = true;
+      trainingCamera.textContent = '重新开启摄像头';
+      showPracticePrompt();
+      return;
+    }
     useTouch();
     inputFeedback('已切换至触屏', 'status');
-    if (!intro.hidden) return;
-    finishPractice();
   };
 
   const dispose = cameraMode === 'hand'
@@ -274,12 +696,49 @@ async function startCamera(cameraMode: 'hand' | 'body'): Promise<void> {
         if (!practice || !showingDemo) game.setPlayerPreparation(progress);
         if (inputReady) cameraStatus.textContent = progress >= 1 ? '双手格挡中' : progress > 0 ? '捏合已识别' : '已识别到手部';
       }, cameraEnded, (hands) => {
-        const label = (sample?: HandSample) => !sample ? '未入镜' : sample.pinch < 0.38 ? '已捏合' : '已张开';
+        const label = (sample?: HandSample) => !sample ? '未稳定'
+          : sample.pose === 'pinch' ? '捏合' : sample.pose === 'open' ? '张开'
+          : sample.pose === 'uncertain' ? '看不清' : sample.pose ? '未张开' : sample.pinch < 0.38 ? '捏合' : '张开';
         const status = `左手${label(hands.left)} · 右手${label(hands.right)}`;
         if (cameraHands.textContent !== status) cameraHands.textContent = status;
+        if (practice && trainingHandStatus.textContent !== status) trainingHandStatus.textContent = status;
       })
-    : await (await import('./BodyCamera')).startBodyCamera(video, overlay, game, updateTracking, input.guard);
-  if (stream !== currentStream) {
+    : await (await import('./BodyCamera')).startBodyCamera(video, overlay, game, updateTracking, input.guard, event => {
+        if (!practice) return false;
+        const action = bodyLessonAction(event);
+        if (!action || showingDemo || practicePassed || !inputReady || practiceLanding) return true;
+        if (event.type !== 'attack' || action !== lesson()[0]) {
+          if (action === lesson()[0]) game.practiceDefense(action);
+          recordPractice(action);
+          return true;
+        }
+        if (!practiceHp) {
+          practiceHp = 60;
+          targetHp.textContent = '训练靶 60 / 60';
+        }
+        if (game.practiceStrike(event, damage => {
+          practiceLanding = false;
+          const actual = Math.min(practiceHp, damage);
+          practiceHp -= actual;
+          targetHp.textContent = `训练靶 ${practiceHp} / 60`;
+          stageResult.textContent = `命中！训练靶 -${actual}${practiceHp ? '' : ' · 再练会重置靶子'}`;
+          recordPractice(action);
+          practiceResult.textContent = `✓ 「${lesson()[1]}」命中训练靶，扣 ${actual} 点`;
+        })) {
+          practiceLanding = true;
+          stageResult.textContent = '动作已识别，正在判定训练靶命中…';
+          showPracticePrompt();
+        } else stageResult.textContent = '上一招还没收完。回到准备姿势，再做一次。';
+        return true;
+      }, status => {
+        const text = status === 'ready' ? '腿脚就绪 · 前踢 16 / 抬膝 14'
+          : status === 'stand' ? '双脚着地，站稳一下' : '退后一点，让双膝和鞋都入镜';
+        cameraHands.textContent = text;
+        if (practice) trainingBodyStatus.textContent = text;
+        if(cameraCheck.open)checkLegs.textContent=status==='ready'?'双脚就绪：腿招和体感走动可用。'
+          :status==='stand'?'已看到双脚，双脚落地站稳片刻。':'脚没入镜：仍可用上半身出招；腿招和体感走动暂不可用。';
+      });
+  if (!stillActive() || stream !== currentStream) {
     dispose();
     throw new Error('摄像头连接已结束');
   }
@@ -292,28 +751,18 @@ async function start(selected: Mode, button: HTMLButtonElement): Promise<void> {
   const labelNode = button.firstElementChild ?? button;
   const label = labelNode.textContent;
   startError.textContent = '';
+  trainingEntry.disabled = walkEntry.disabled = true;
   startButtons.forEach((control) => { control.disabled = true; });
   labelNode.textContent = selected === 'touch' ? '进入擂台…' : '正在启动摄像头…';
   try {
     if (!rendering) throw new Error('当前浏览器无法打开 3D 擂台');
-    if (selected !== 'touch') await startCamera(selected);
-    mode = selected;
-    root.dataset.mode = mode;
-    touchPad.hidden = mode !== 'touch';
-    cameraPanel.hidden = cameraPreview.hidden = mode === 'touch';
+    const chosen=selected==='touch'?selected:await runCameraCheck(selected);
+    if(!chosen)return;
+    applyRoundMode(chosen);
     intro.hidden = true;
     actionPanel.hidden = false;
     button.blur();
-    if (button.hasAttribute('data-practice')) {
-      practice = true;
-      practiceStep = practiceMisses = 0;
-      practiceTimes.length = 0;
-      practiceResult.textContent = '';
-      practicePanel.hidden = false;
-      demonstratePracticeMove();
-    } else {
-      await game.startGame();
-    }
+    await game.startGame();
   } catch (err) {
     useTouch();
     if (err instanceof DOMException && err.name === 'NotAllowedError') {
@@ -326,33 +775,169 @@ async function start(selected: Mode, button: HTMLButtonElement): Promise<void> {
     intro.hidden = false;
     actionPanel.hidden = true;
   } finally {
+    trainingEntry.disabled = walkEntry.disabled = false;
     startButtons.forEach((control) => { control.disabled = false; });
     labelNode.textContent = label;
   }
 }
 
 for (const button of startButtons) {
-  button.addEventListener('click', () => void start(button.dataset.mode as Mode, button));
+  button.addEventListener('click', () => { voice.unlock(); void start(button.dataset.mode as Mode, button); });
 }
+const backToChapters = () => {
+  const at = game.activeWorldStage;
+  releaseFightWalk();
+  useTouch();
+  game.returnToMenu();
+  if (at !== undefined) openWorld(at);
+};
+walkEntry.addEventListener('click', () => openWorld());
+const checkInMap = element<HTMLDialogElement>('check-in-map');
+element('open-check-in').addEventListener('click', () => checkInMap.showModal());
+const saveFile=element<HTMLInputElement>('save-file'),saveStatus=element('save-status');
+const saveConfirm=element('save-confirm');
+const RESTORED='fat-fighter.check-in.restore-notice';
+let pendingSave:{progress:Progress;original:string|null}|undefined;
+let importTicket=0;
+function clearPendingSave():void { pendingSave=undefined;saveConfirm.hidden=true; }
+element('save-export').addEventListener('click',()=>{
+  const progress=game.campaignProgress;
+  const file=new Blob([encodeBackup(progress)],{type:'application/json;charset=utf-8'});
+  const url=URL.createObjectURL(file),link=document.createElement('a');
+  link.href=url;
+  link.download=`肥宅格斗-签到-${checkInTotal(progress)}关-${new Date().toISOString().slice(0,10)}.json`;
+  document.body.append(link);link.click();link.remove();
+  window.setTimeout(()=>URL.revokeObjectURL(url),1500);
+  saveStatus.textContent='备份已请求下载，保存好 JSON 文件。';
+});
+element('save-pick').addEventListener('click',()=>{clearPendingSave();saveFile.value='';saveFile.click();});
+saveFile.addEventListener('change',async()=>{
+  const id=++importTicket;
+  clearPendingSave();
+  const file=saveFile.files?.[0];
+  if(!file)return;
+  try {
+    if(file.size>MAX_BACKUP_BYTES)throw Error('备份文件过大。请选游戏导出的 JSON 文件。');
+    const progress=decodeBackup(await file.text());
+    if(id!==importTicket||!checkInMap.open)return;
+    const original=localStorage.getItem(CAMPAIGN_KEY);
+    const from=checkInTotal(readProgress(original)),to=checkInTotal(progress);
+    pendingSave={progress,original};
+    element('save-summary').textContent=`当前已签到 ${from} 关，备份已签到 ${to} 关。${to<from?'备份较旧，确认会减少当前进度。':'确认后用备份替换本机签到和造型。'}`;
+    saveStatus.textContent='请先核对进度，确认前不会改动当前签到。';
+    saveConfirm.hidden=false;
+  } catch(error) {
+    if(id===importTicket&&checkInMap.open)saveStatus.textContent=error instanceof Error?error.message:'备份无法读取。';
+  }
+});
+element('save-cancel').addEventListener('click',()=>{clearPendingSave();saveStatus.textContent='已取消，当前进度没有改动。';});
+element('save-apply').addEventListener('click',()=>{
+  if(!pendingSave||!checkInMap.open)return;
+  const {progress,original}=pendingSave;
+  try {
+    if(localStorage.getItem(CAMPAIGN_KEY)!==original) {
+      clearPendingSave();
+      saveStatus.textContent='另一标签页的签到已更新。请刷新后重新选备份。';
+      return;
+    }
+    localStorage.setItem(CAMPAIGN_KEY,JSON.stringify({...progress,version:SAVE_VERSION}));
+    try { sessionStorage.setItem(RESTORED,String(checkInTotal(progress))); } catch { /* Optional notice. */ }
+    location.reload();
+  } catch {
+    saveStatus.textContent='浏览器不允许保存，未能恢复签到。';
+  }
+});
+checkInMap.addEventListener('close',()=>{importTicket++;clearPendingSave();});
+
+element('view-look').addEventListener('click', () => game.showSavedLook());
+element('mirror-continue').addEventListener('click', () => game.continueFromMirror());
+element('back-chapters').addEventListener('click', backToChapters);
+element('defeat-menu').addEventListener('click', backToChapters);
+element('fight-back').addEventListener('click', backToChapters);
+document.querySelectorAll<HTMLButtonElement>('button[data-look]').forEach((button) => {
+  const look = button.dataset.look as Look;
+  if (Object.prototype.hasOwnProperty.call(LOOKS, look)) button.addEventListener('click', () => game.chooseLook(look));
+});
 restart.addEventListener('click', () => {
+  voice.unlock();
   restart.blur();
   void game.restart();
 });
 element('switch-touch').addEventListener('click', () => {
   useTouch();
   inputFeedback('已切换至触屏', 'status');
-  finishPractice();
 });
-element('practice-fight').addEventListener('click', finishPractice);
+trainingEntry.addEventListener('click', () => openTraining());
+element('open-body-training').addEventListener('click', () => openTraining('body'));
+practiceAgain.addEventListener('click', () => {
+  if (!bodyPractice() || showingDemo || practiceLanding || !inputReady) return;
+  practicePassed = false;
+  practiceResult.hidden = true;
+  if (!practiceHp) { practiceHp = 60; targetHp.textContent = '训练靶 60 / 60'; }
+  stageResult.textContent = '收回到准备姿势，等你再出招。';
+  showPracticePrompt();
+});
+element('practice-enter-fight').addEventListener('click', () => {
+  if (!bodyPractice() || cameraPending) return;
+  const button = startButtons.find(b => b.dataset.mode === 'body');
+  if (!button) return;
+  closeTraining();
+  element<HTMLSelectElement>('chapter-select').value = '0';
+  voice.unlock();
+  void start('body',button);
+});
+element('training-exit').addEventListener('click', closeTraining);
+for (const button of trainingModes) {
+  button.addEventListener('click', () => pickTrainingMode(button.dataset.trainingMode as TrainingMode));
+}
+trainingCamera.addEventListener('click', () => { void enableTrainingCamera(); });
+practiceNext.addEventListener('click', () => selectLesson((practiceStep + 1) % LESSONS[trainingMode].length));
 practiceReplay.addEventListener('click', demonstratePracticeMove);
-bindTouchInput(touchPad, input, () => mode === 'touch' && isFighting());
+bindTouchInput(touchPad, input, () => mode === 'touch' && (practice ? !showingDemo : isFighting()));
+// Keyboard and on-screen walk controls work in every fight input mode.
+const walkKeys=new Set<string>();
+const walkPointers=new Map<number,-1|1>();
+const fightWalkButtons=[...document.querySelectorAll<HTMLButtonElement>('[data-fight-step]')];
+function syncFightWalk():void {
+  const direction=Math.sign(Number(walkKeys.has('KeyD'))-Number(walkKeys.has('KeyA'))
+    +[...walkPointers.values()].reduce<number>((x,y)=>x+y,0)) as -1|0|1;
+  game.setPlayerWalk(isFighting()&&!practice?direction:0);
+  for(const b of fightWalkButtons)b.dataset.held=String(direction!==0 && direction===Number(b.dataset.fightStep));
+}
+function releaseFightWalk():void {
+  walkKeys.clear();walkPointers.clear();syncFightWalk();
+}
+window.addEventListener('keydown',e=>{
+  if (!isFighting() || practice || (e.code!=='KeyA'&&e.code!=='KeyD') || e.altKey||e.ctrlKey||e.metaKey
+      || (e.target instanceof Element && e.target.closest('select,input,textarea,[contenteditable]'))) return;
+  e.preventDefault();walkKeys.add(e.code);syncFightWalk();
+});
+window.addEventListener('keyup',e=>{ if(walkKeys.delete(e.code))syncFightWalk(); });
+window.addEventListener('blur',releaseFightWalk);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseFightWalk();});
+for(const b of fightWalkButtons){
+  b.addEventListener('pointerdown',e=>{
+    if(e.button!==0 || !isFighting())return;
+    e.preventDefault();b.setPointerCapture(e.pointerId);
+    walkPointers.set(e.pointerId,Number(b.dataset.fightStep) as -1|1);syncFightWalk();
+  });
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])
+    b.addEventListener(type,e=>{walkPointers.delete((e as PointerEvent).pointerId);syncFightWalk();});
+}
+
 window.addEventListener('pagehide', () => {
-  if (stream) useTouch();
+  if(cameraCancel)cameraCancel();
+  if (practice) closeTraining();
+  else if (stream) useTouch();
 });
 
 try {
   arena.init();
   game.init();
+  try{
+    const restored=sessionStorage.getItem(RESTORED);
+    if(restored!==null){sessionStorage.removeItem(RESTORED);checkInMap.showModal();saveStatus.textContent=`签到已恢复：${restored} / 21 关。`;}
+  }catch { /* Private browsing. */ }
   rendering = true;
   requestAnimationFrame(render);
 } catch (err) {

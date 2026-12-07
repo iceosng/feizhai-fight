@@ -74,7 +74,7 @@ export class MediaPipePoseAdapter {
     for (const name of JOINT_NAMES) {
       const lm = pose[LM[name]];
       const raw: Vec3 = { x: lm.x, y: lm.y, z: lm.z ?? 0 };
-      const confidence = typeof lm.visibility === 'number' && lm.visibility > 0 ? lm.visibility : 0.85;
+      const confidence = Number.isFinite(lm.visibility) ? Math.max(0, Math.min(1, lm.visibility)) : 0;
       joints[name] = { raw, confidence };
     }
 

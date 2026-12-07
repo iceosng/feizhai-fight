@@ -9,8 +9,17 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test:smoke": "npx esbuild test/smoke.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/smoke.mjs && node node_modules/.cache/smoke.mjs",
-    "test:fighter": "npx esbuild test/fatfighter.smoke.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/ff.mjs && node node_modules/.cache/ff.mjs"
+    "test:smoke": "node test/run.mjs smoke",
+    "test:fighter": "node test/run.mjs fighter",
+    "test:motion": "node test/run.mjs motion",
+    "test:campaign": "node test/run.mjs campaign",
+    "test:browser": "node test/campaign.browser.mjs",
+    "test:voice": "node test/voice.browser.mjs",
+    "test:training": "node test/training.browser.mjs",
+    "test:hand-camera": "node test/hand-camera.browser.mjs",
+    "test:world": "node test/walk-world.browser.mjs",
+    "test:body-camera": "node test/body-fight.browser.mjs",
+    "test:signatures": "node test/signatures.browser.mjs"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "^0.10.14",
