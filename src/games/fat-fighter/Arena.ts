@@ -10,6 +10,7 @@ export class Arena {
   readonly effects: FightEffects;
   private clock = new THREE.Clock();
   private shakeAmount = 0;
+  private shakePhase = 0;
   private cameraLift = 0;
   private liftTarget = 0;
   private shadows: THREE.Mesh[] = [];
@@ -25,6 +26,8 @@ export class Arena {
   private frame?: THREE.Group;
 
   setChapter(color: number, rooftop = false, portrait = false, stageId?: string): void {
+    this.effects.clear();
+    this.shakeAmount = 0;
     this.portrait = portrait;
     this.shadows[1].visible = !portrait;
     const id = stageId ?? (rooftop ? 'future' : undefined);
@@ -236,8 +239,8 @@ export class Arena {
   updateCamera(): void {
     const viewHeight = this.portrait ? Math.max(3.45, 3.2 / this.camera.aspect) : Math.max(3.66, 5.95 / this.camera.aspect);
     const distance = (viewHeight + this.cameraLift * 0.31) / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
-    const shakeX = (Math.random() - 0.5) * this.shakeAmount;
-    const shakeY = (Math.random() - 0.5) * this.shakeAmount;
+    const shakeX = Math.sin(this.shakePhase*62) * this.shakeAmount;
+    const shakeY = Math.sin(this.shakePhase*49) * this.shakeAmount*.52;
     this.camera.position.set(shakeX, 1.37 + distance * 0.2 + shakeY + this.cameraLift * 0.27, distance);
     this.camera.lookAt(0, 1.35 + this.cameraLift * 0.51, 0);
   }
@@ -255,7 +258,8 @@ export class Arena {
   render(dt: number): void {
     if (this.shakeAmount > 0 || Math.abs(this.liftTarget - this.cameraLift) > 0.002) {
       this.cameraLift = THREE.MathUtils.lerp(this.cameraLift, this.liftTarget, 1 - Math.exp(-dt * 9.5));
-      this.shakeAmount = this.shakeAmount > 0.004 ? this.shakeAmount * Math.exp(-dt * 18) : 0;
+      this.shakePhase += dt;
+      this.shakeAmount = !this.effects.reducedMotion.matches && this.shakeAmount > 0.003 ? this.shakeAmount * Math.exp(-dt * 22) : 0;
       this.updateCamera();
     }
     if (!this.effects.reducedMotion.matches) this.scenery?.update(this.sceneryTime += dt);
@@ -264,7 +268,20 @@ export class Arena {
   }
 
   shake(amount = 0.4): void {
-    if (!this.effects.reducedMotion.matches) this.shakeAmount = Math.max(this.shakeAmount, amount * 0.5);
+    if (!this.effects.reducedMotion.matches) {
+      if (!this.shakeAmount) this.shakePhase = 0;
+      this.shakeAmount = Math.min(.085, Math.max(this.shakeAmount, amount * .30));
+    }
+  }
+
+  hudPoint(point: THREE.Vector3, side: -1 | 1): [number,number] {
+    const p = point.clone().project(this.camera);
+    const canvas = this.canvas.getBoundingClientRect(), game = this.canvas.closest('#game')!.getBoundingClientRect();
+    if (!game.width || !game.height || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return [side<0?.24:.76,.45];
+    const x = (canvas.left - game.left + (p.x + 1)*.5*canvas.width)/game.width;
+    const y = (canvas.top - game.top + (1 - p.y)*.5*canvas.height)/game.height;
+    return [THREE.MathUtils.clamp(x + .06 * side, side<0?.18:.63, side<0?.37:.82),
+      THREE.MathUtils.clamp(y,.40,.74)];
   }
 
   resize(): void {

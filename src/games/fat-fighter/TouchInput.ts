@@ -13,11 +13,20 @@ export interface FighterInput {
 export function bindTouchInput(pad: HTMLElement, input: FighterInput, isActive: () => boolean): void {
   let touch: { id: number; x: number; y: number; swiped: boolean; guarding: boolean } | null = null;
   let holdTimer = 0;
+  const shiftKeys = new Set<string>();
+  let guardSent = false;
+
+  function syncGuard(): void {
+    const active = !!touch?.guarding || shiftKeys.size > 0;
+    if (active === guardSent) return;
+    guardSent = active;
+    input.guard(active);
+  }
 
   function release(): void {
     window.clearTimeout(holdTimer);
-    if (touch?.guarding) input.guard(false);
     touch = null;
+    syncGuard();
   }
 
   function trySwipe(event: PointerEvent): void {
@@ -28,9 +37,9 @@ export function bindTouchInput(pad: HTMLElement, input: FighterInput, isActive: 
     const vertical = Math.abs(dy) >= SWIPE_DISTANCE && Math.abs(dy) >= Math.abs(dx) * 1.25;
     if (!horizontal && !vertical) return;
     window.clearTimeout(holdTimer);
-    if (touch.guarding) input.guard(false);
     touch.swiped = true;
     touch.guarding = false;
+    syncGuard();
     if (vertical) input.punch(dy < 0 ? 'uppercut' : 'belly');
     else input.dodge(dx < 0 ? 'left' : 'right');
   }
@@ -43,7 +52,7 @@ export function bindTouchInput(pad: HTMLElement, input: FighterInput, isActive: 
     holdTimer = window.setTimeout(() => {
       if (!touch || touch.swiped || !isActive()) return;
       touch.guarding = true;
-      input.guard(true);
+      syncGuard();
     }, GUARD_HOLD_MS);
   });
 
@@ -63,32 +72,29 @@ export function bindTouchInput(pad: HTMLElement, input: FighterInput, isActive: 
     });
   }
   pad.addEventListener('contextmenu', (event) => event.preventDefault());
-  window.addEventListener('blur', release);
+  const releaseAll = () => { shiftKeys.clear(); release(); };
+  window.addEventListener('blur', releaseAll);
+  window.addEventListener('pagehide', releaseAll);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) release();
+    if (document.hidden) releaseAll();
   });
 
   const attackKey = 'Space';
-  let shiftHeld = false;
   window.addEventListener('keydown', (event) => {
     if (!isActive() || event.repeat || event.target instanceof HTMLButtonElement) return;
     if (event.code === attackKey) input.punch();
     else if (event.code === 'ArrowUp' || event.code === 'ArrowDown') input.punch(event.code === 'ArrowUp' ? 'uppercut' : 'belly');
     else if (event.code === 'ArrowLeft' || event.code === 'ArrowRight') input.dodge(event.code === 'ArrowLeft' ? 'left' : 'right');
     else if (event.key === 'Shift') {
-      shiftHeld = true;
-      input.guard(true);
+      shiftKeys.add(event.code);
+      syncGuard();
     } else return;
     event.preventDefault();
   });
-  function releaseShift(): void {
-    if (!shiftHeld) return;
-    shiftHeld = false;
-    input.guard(false);
-  }
   window.addEventListener('keyup', (event) => {
-    if (event.key === 'Shift' && !event.shiftKey) releaseShift();
+    if (event.key !== 'Shift') return;
+    shiftKeys.delete(event.code);
+    if (!event.shiftKey) shiftKeys.clear();
+    syncGuard();
   });
-  window.addEventListener('blur', releaseShift);
 }
-

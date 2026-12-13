@@ -14,6 +14,8 @@ export class BlockRecognizer implements Recognizer {
   private leftAt: number | null = null;
   private holding = false;
 
+  constructor(private readonly stance = { raise: .10, speed: 1.5, settleMs: 130 }) {}
+
   recognize(human: Human, motion: Motion): RecognitionResult | null {
     const now = human.skeleton.timestamp;
     const j = human.skeleton.joints;
@@ -21,14 +23,14 @@ export class BlockRecognizer implements Recognizer {
     // Both wrists above chest (raised) and close to each other
     const lRaise = motion.handRaise.left;
     const rRaise = motion.handRaise.right;
-    const bothRaised = lRaise > 0.1 && rRaise > 0.1;
+    const bothRaised = lRaise > this.stance.raise && rRaise > this.stance.raise;
 
     // Hands close together horizontally
     const handDist = Math.abs(j.left_wrist.position.x - j.right_wrist.position.x);
     const handsClose = handDist < 0.6;
 
     // Hands relatively still (blocking = holding position)
-    const bothSlow = motion.handSpeed.left < 1.5 && motion.handSpeed.right < 1.5;
+    const bothSlow = motion.handSpeed.left < this.stance.speed && motion.handSpeed.right < this.stance.speed;
 
     const inGuard = bothRaised && handsClose && bothSlow;
 
@@ -37,7 +39,7 @@ export class BlockRecognizer implements Recognizer {
       this.raisedAt ??= now;
       this.leftAt = null;
       this.holdFrames = Math.min(7, this.holdFrames + 1);
-      if (this.holdFrames >= 2 && now - this.raisedAt >= 130) this.holding = true;
+      if (this.holdFrames >= 2 && now - this.raisedAt >= this.stance.settleMs) this.holding = true;
     } else {
       this.leftAt ??= now;
       this.raisedAt = null;

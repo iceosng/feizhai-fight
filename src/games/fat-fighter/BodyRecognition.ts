@@ -5,7 +5,7 @@ import { StabRecognizer } from '../../core/interaction/StabRecognizer';
 import { UppercutRecognizer } from '../../core/interaction/UppercutRecognizer';
 import { MotionAnalyzer } from '../../core/motion/MotionAnalyzer';
 import { HumanRuntime, type PoseSample } from '../../core/runtime/HumanRuntime';
-import type { GameEvent, JointName } from '../../core/types';
+import { JOINT_NAMES, type GameEvent, type JointName, type Vec3 } from '../../core/types';
 
 import { BodyEvasion, BodySweeps, bodyFacingAway } from './BodyGestures';
 import { BodyLegs, bodyPointVisible as visible } from './BodyLegs';
@@ -29,12 +29,15 @@ export class BodyRecognition {
   private runtime = new HumanRuntime('human-0');
   private motion = new MotionAnalyzer();
   private legs = new BodyLegs();
-  private block = new BlockRecognizer();
+  // Accept a steady forehead/shoulder-height guard even if torso-normalized
+  // points are noisy. The SDK defaults and the hands-only mode are unchanged.
+  private block = new BlockRecognizer({ raise: .035, speed: 1.65, settleMs: 115 });
   private dodge = new BodyEvasion();
   private sweeps = { left:new BodySweeps('left'), right:new BodySweeps('right') };
   private noseSince = -Infinity;
   private noseFrames = 0;
   private arbiter = new Arbiter();
+  private readonly lastFinite: Partial<Record<JointName,Vec3>> = {};
   private since = -Infinity;
   private lastGood = -Infinity;
   private frames = 0;
@@ -66,7 +69,19 @@ export class BodyRecognition {
     this.frames++;
     this.lastGood = now;
     const legs = this.legs.update(sample, now);
-    const human = this.runtime.update(sample);
+    // Invalid coordinates on a single joint must not poison the runtime's
+    // smoothing history indefinitely, or disable the other visible limbs.
+    let joints = sample.joints;
+    for (const name of JOINT_NAMES) {
+      const { raw, confidence } = sample.joints[name];
+      if (Number.isFinite(raw.x) && Number.isFinite(raw.y) && Number.isFinite(raw.z) && Number.isFinite(confidence)) {
+        this.lastFinite[name] = raw;
+        continue;
+      }
+      if (joints === sample.joints) joints = { ...joints };
+      joints[name] = { raw: this.lastFinite[name] ?? sample.joints.left_hip.raw, confidence: 0 };
+    }
+    const human = this.runtime.update(joints === sample.joints ? sample : { ...sample, joints });
     const motion = this.motion.analyze(human);
     this.runtime.classifyState(human, motion);
     for (const side of SIDES) {
@@ -99,8 +114,14 @@ export class BodyRecognition {
     };
     const { left_wrist, right_wrist } = human.skeleton.joints;
     const bothRising = bothWrists && left_wrist.velocity.y > 1.3 && right_wrist.velocity.y > 1.3
-      && Math.abs(left_wrist.position.x - right_wrist.position.x) < 0.6
       && Math.abs(left_wrist.velocity.y - right_wrist.velocity.y) < 1.6;
+    const outward = Math.sign(sample.joints.left_shoulder.raw.x - sample.joints.right_shoulder.raw.x);
+    // Widening the guard and bringing both raised gloves back together are
+    // stance adjustments, not two simultaneous uppercuts or hooks.
+    const bothClosing = bothWrists && motion.handRaise.left > -.12 && motion.handRaise.right > -.12
+      && left_wrist.velocity.x * outward < -.65 && right_wrist.velocity.x * outward > .65
+      && Math.abs(left_wrist.velocity.x + right_wrist.velocity.x) < 1.6;
+    const adjustingGuard = bothRising || bothClosing;
     const scale=Math.max(.075,((sample.joints.left_hip.raw.y+sample.joints.right_hip.raw.y)
       -(sample.joints.left_shoulder.raw.y+sample.joints.right_shoulder.raw.y))*.5);
     if (this.pushLatched && bothWrists && SIDES.every(side=>{
@@ -111,7 +132,7 @@ export class BodyRecognition {
       if (event.type==='attack' && this.pushLatched) return false;
       if (event.name === 'block') return bothWrists;
       // The game's two-hand push needs forward motion, not merely two fast hands.
-      if (event.name === 'stab') return bothWrists && !bothRising && !legs.active
+      if (event.name === 'stab') return bothWrists && !adjustingGuard && !legs.active
         && left_wrist.velocity.z < -1.1 && right_wrist.velocity.z < -1.1;
       const side = event.payload.side;
       if (event.type !== 'attack' || (side !== 'left' && side !== 'right')) return true;
@@ -120,11 +141,11 @@ export class BodyRecognition {
         // Reach alone can increase while raising/lowering the arm. A jab is forward.
         if (wrist.z-shoulder.z>-.13*scale || human.skeleton.joints[`${side}_wrist`].velocity.z>-.64) return false;
       }
-      return wristReady(side) && !bothRising && !legs.active && !sweeps[side].reserve;
+      return wristReady(side) && !adjustingGuard && !legs.active && !sweeps[side].reserve;
     });
 
     for (const side of SIDES) {
-      if (!wristReady(side) || bothRising || legs.active) {
+      if (!wristReady(side) || adjustingGuard || legs.active) {
         this.sweeps[side].reset();
         for (const rule of this.armRules[side]) rule.reset();
       } else if (!this.pushLatched && sweeps[side].event) events.push(sweeps[side].event);
@@ -173,6 +194,7 @@ export class BodyRecognition {
     this.pushLatched = false;
     this.noseFrames = 0;
     this.legs.reset();
+    for (const k of JOINT_NAMES) delete this.lastFinite[k];
     this.runtime.reset();
     this.motion.reset();
     this.arbiter.reset();

@@ -154,6 +154,7 @@ export class PlayerFighter {
     const clap = sourcePose?.kind === 'clap';
     const spread = sourcePose?.kind === 'spread';
     const circle = sourcePose?.kind === 'circle';
+    const hookStrike = sourcePose?.kind === 'hook';
     const low = sourcePose?.kind === 'belly' || clap;
     const spin = circle ? direction * Math.PI * 2 * ease(0, sourcePose.contact, poseTime) : 0;
     const bodyGel = windup * 0.60 + slip * 0.51 + gelRebound(this.hurtTime) * 0.95
@@ -185,7 +186,7 @@ export class PlayerFighter {
       -lateralSlip * 0.65 + ko * 0.27
     );
     this.model.rotation.set(hurt * -0.09 - ko * 0.62 - (legStrike ? reach * 0.18 : 0) + duck * 0.15 + (uppercut ? windup * 0.14 - reach * 0.15 : 0),
-      this.facing + spin + reach * 0.20 + direction * (reach * 0.16 - windup * (uppercut ? 0.31 : 0.18)) - ready * 0.10,
+      this.facing + spin + reach * 0.20 + direction * (reach * 0.16 - windup * (uppercut ? 0.31 : 0.18)) + (hookStrike ? -direction * (reach * .16 - windup * .14) : 0) - ready * 0.10,
       ko * 1.33 - reach * (uppercut ? 0.22 : 0.13) + lateralSlip * 0.31 + hurt * 0.19);
     this.rig.body.scale.set(widthScale * v.silhouette, heightScale * v.posture, widthScale * v.depth);
     this.rig.head.rotation.set(v.slouch - reach * 0.09 - hurt * 0.18 - headGel * 0.12,
@@ -216,6 +217,12 @@ export class PlayerFighter {
       );
       glove.rotation.set(-hit * (upperHand ? 1.72 : 1.17) - handGuard * 0.22 + (upperHand ? load * 0.22 : 0),
         hit * hook * -side * 0.52, -side * (0.29 + hit * 0.23 - handGuard * 0.08));
+      if (hookStrike && punching) {
+        // Wind laterally, sweep inward through contact, then close back to guard.
+        glove.position.x += side * (.14 * load + .16 * arc - .20 * hit);
+        glove.position.z -= .10 * hit;
+        glove.rotation.y -= side * .32 * hit;
+      }
       if (sourcePose?.kind === 'slash' && punching) {
         glove.position.set(rest.x + side * (.35*load-.49*hit), rest.y + .62*load-.37*hit, rest.z+.16*load+.70*hit);
         glove.rotation.set(-1.22*hit,.36*side*hit,-side*(.24+.62*load-.53*hit));
@@ -229,9 +236,7 @@ export class PlayerFighter {
       const drive = sourcePose?.side === index ? reach : 0;
       const boot = this.rig.feet[index];
       const leg = this.rig.legs[index];
-      const shin = this.rig.attackShins[index];
       const kicking = legStrike && sourcePose.side === index && drive + windup > .001;
-      shin.visible = kicking;
       leg.rotation.set(0, 0, 0);
       leg.scale.setScalar(1);
       boot.position.set(
@@ -245,14 +250,9 @@ export class PlayerFighter {
           .36 * windup + drive * (knee ? .58 : .52));
         leg.rotation.x = Math.atan2(-bend.z, -bend.y);
         leg.scale.y = bend.length() / .34;
-        const kneecap = bend.add(leg.position);
         boot.position.set(footRest.x, .38 * windup + drive * (knee ? .36 : .49),
           footRest.z + .12 * windup + drive * (knee ? .25 : .95));
         boot.rotation.x = .42 * windup + drive * (knee ? .52 : -.58);
-        const ankle = boot.position.clone().add(new THREE.Vector3(0, .16, .022));
-        shin.position.copy(kneecap).lerp(ankle, .5);
-        shin.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), ankle.clone().sub(kneecap).normalize());
-        shin.scale.y = Math.max(.10, ankle.distanceTo(kneecap) * .5 + .085);
       }
     }
     this.liveWeight = follow && !this.fallen && !this.victory
@@ -362,7 +362,6 @@ export class PlayerFighter {
       glove.rotation.set(-hop * 0.65, 0, -side * (0.29 + hop * 0.29));
       glove.scale.setScalar(1);
     }
-    this.rig.attackShins.forEach(shin => { shin.visible = false; });
     this.rig.connectArms();
     if (previous < SEAT_IMPACT && t >= SEAT_IMPACT) seat.onImpact(point);
     if (seat.done && t >= SEAT_END) {

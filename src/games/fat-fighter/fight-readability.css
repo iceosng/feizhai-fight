@@ -19,6 +19,13 @@
 #opponent-cue strong, #opponent-cue span { display: block; }
 #opponent-cue strong { font-size: clamp(10px, 2.7vw, 13px); font-weight: 850; }
 #opponent-cue span { margin-top: 3px; color: #e5e7ee; font-size: clamp(10px, 2.5vw, 12px); }
+#opponent-blocked-hit:not([hidden]) {
+  display: block;
+  margin-top: 4px;
+  color: #ffdd9f;
+  font-size: clamp(10px, 2.5vw, 12px);
+  font-weight: 750;
+}
 #opponent-cue[data-tone="shield"] { border-color: #efbb71; color: #ffe0a4; }
 #opponent-cue[data-tone="open"], #opponent-cue[data-tone="heal"] { border-color: #7ce1b2; color: #b9f4d4; }
 #opponent-cue i {

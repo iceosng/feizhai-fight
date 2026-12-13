@@ -233,7 +233,7 @@ export class Combat {
     }
     const zone = hitZone(event.name);
     const opensCounter = this.counterRemaining() > 0;
-    const followUp = this.counterJab?.name === event.name && this.now <= this.counterJab.until;
+    const followUp = this.followUpMove() === event.name;
     const counter = opensCounter || followUp;
     const rule = this.stage?.rule;
     const family = event.name.replace(/_(left|right)$/, '');
@@ -251,7 +251,10 @@ export class Combat {
       this.warmHits++;
       denied = `楼层灯 ${this.warmHits}/2 · 继续打！`;
     }
-    if (rule === 'clock' && this.now - this.roundStartedAt > CLOCK_OPENING_MS && !counter) denied = '护盾重启 · 先防再打';
+    if (rule === 'clock' && this.now - this.roundStartedAt > CLOCK_OPENING_MS && !counter) {
+      const next = this.followUpMove();
+      denied = next ? `追击要换手 · 用${this.jabLabel(next)}` : '护盾重启 · 先防再打';
+    }
     if (rule === 'jab' && !this.gateOpen && family !== 'punch') denied = '满分牌还在 · 用普通直拳';
     if (rule === 'decoy' && this.npcTelegraphing && (!this.attack.cast || this.attack.fake)) denied = '这是纸人 · 等对手出手';
     if (rule === 'patience' && !counter) denied = '门神在等你抢攻 · 先防住';
@@ -396,7 +399,11 @@ export class Combat {
         this.attack = { ...this.attack, text: '连播 · ' + this.attack.text, duration: Math.max(610, this.attack.duration - 210) };
       }
     }
-    this.cb.onNpcTelegraph(this.attack.text, this.attack.duration, this.attack.cast);
+    const guardGate = this.stage?.rule === 'guard' && !this.gateOpen && !this.attack.fake && this.attack.cast?.phase.defense !== 'side';
+    const text = guardGate
+      ? `${this.attack.text.slice(0, this.attack.text.lastIndexOf(' · '))} · 格挡接包裹才能破盾`
+      : this.attack.text;
+    this.cb.onNpcTelegraph(text, this.attack.duration, this.attack.cast);
   }
 
   private resolveNpcAttack(contact: number, now: number): void {
@@ -433,6 +440,7 @@ export class Combat {
       this.counterStart = now;
       this.counterDuration = this.attack.recovery;
       this.cb.onNpcMiss('MISS!');
+      if (this.stage?.rule === 'guard' && !this.gateOpen) this.cb.onDialogue('闪开了，但盾还在 · 下一次用格挡');
       return;
     }
 
@@ -491,6 +499,12 @@ export class Combat {
   dodgeDirection(): 'left' | 'right' | undefined {
     return this.dodgeWindowOpen() && this.attack.cast?.phase.defense !== 'hold' ? this.attack.direction : undefined;
   }
+  private followUpMove(): string | undefined {
+    return this.counterJab && this.now <= this.counterJab.until ? this.counterJab.name : undefined;
+  }
+
+  private jabLabel(name: string): string { return name === 'punch_left' ? '左直拳' : '右直拳'; }
+
   opponentCue(): OpponentCue | undefined {
     if (!this.active || !this.stage) return undefined;
     const { id, rule } = this.stage;
@@ -503,8 +517,8 @@ export class Combat {
       if (counter > 0) return {
         tone: 'open', title: '护盾暂开', detail: '现在反击，时间到会关盾', remaining: counter
       };
-      if (this.counterJab && this.now <= this.counterJab.until) return {
-        tone: 'open', title: '换手追击', detail: this.counterJab.name === 'punch_left' ? '现在只接左直拳' : '现在只接右直拳',
+      if (this.counterJab && this.followUpMove()) return {
+        tone: 'open', title: '换手追击', detail: `只接受${this.jabLabel(this.counterJab.name)}`,
         remaining: (this.counterJab.until - this.now) / 680
       };
       return { tone: 'shield', title: '护盾挡伤害', detail: '先格挡或闪开，再反击' };

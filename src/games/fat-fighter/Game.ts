@@ -1,3 +1,4 @@
+import { strikeTrail } from './FightEffects';
 // ─────────────────────────────────────────────────────────────────────────────
 // Game — the state machine tying Arena + Combat + HUD + fighters together.
 // Flow: chapter introduction → fight → checkpoint or retry → rooftop portrait
@@ -43,7 +44,7 @@ const INPUT_LABELS: Record<string, string> = {
   slash_left: '左手斜挥', slash_right: '右手斜挥', stab: '向前推击'
 };
 type ActionCue = 'punch' | 'heavy' | 'dodge';
-const HIT_EFFECT = { face: 'face', belly: 'belly', chin: 'launch', feet: 'dust' } as const;
+const HIT_EFFECT = { face: 'face', belly: 'belly', chin: 'launch', feet: 'lowhit' } as const;
 
 export class Game {
   private state: State = 'idle';
@@ -163,7 +164,7 @@ export class Game {
         this.player.onBlock();
         this.hud.hideTelegraph();
         this.hud.float('精准招架', 'crit', 0.28, 0.44);
-        this.arena.effects.spawn('block', this.playerPoint(1.55, 0.43));
+        this.arena.effects.spawn('parry', this.playerPoint(1.55, 0.43));
       },
       onCombo: (count) => this.hud.setCombo(count),
       onKO: (who) => this.onKO(who),
@@ -281,7 +282,7 @@ export class Game {
     if (this.demonstration) {
       if (contact) {
         const zone = hitZone(contact.event.name);
-        this.arena.effects.spawn(specialMove(contact.event.name) ?? 'swing', contact.point);
+        this.arena.effects.spawn(specialMove(contact.event.name) ?? strikeTrail(contact.event.name), contact.point);
         if (this.npc) this.arena.effects.spawn(HIT_EFFECT[zone], this.npc.hitPoint(zone));
         this.npc?.onHurt(zone);
       }
@@ -291,17 +292,22 @@ export class Game {
       this.trainingImpact = undefined;
       const zone = hitZone(contact.event.name);
       this.npc?.onHurt(zone);
-      this.arena.effects.spawn(specialMove(contact.event.name) ?? 'swing', contact.point);
+      this.arena.effects.spawn(specialMove(contact.event.name) ?? strikeTrail(contact.event.name), contact.point);
       this.arena.effects.spawn(HIT_EFFECT[zone], this.npc?.hitPoint(zone) ?? contact.point);
       onHit(moveBaseDamage(contact.event.name,true));
     } else if (this.state === 'fighting') {
       this.fightClock += dt * 1000;
       if (contact) {
         this.lastContact.copy(contact.point);
-        const body = contact.event.payload.input === 'body';
-        if (!body || !this.bodyCameraOn) this.arena.effects.spawn(specialMove(contact.event.name) ?? 'swing', contact.point);
-        const hitAt = body ? this.fightClock - contact.beforeFrameEnd * 1000 : this.fightClock;
-        if (body) this.combat.update(hitAt);
+        const hitAt = this.fightClock - contact.beforeFrameEnd * 1000;
+        // Contact is resolved on the shared clock, including keyboard attacks
+        // on a slow frame. Never emit an impact after the opponent already KOs us.
+        this.combat.update(hitAt);
+        if (this.state === 'fighting') {
+          const special = specialMove(contact.event.name);
+          const trail = strikeTrail(contact.event.name);
+          if (special || trail !== 'swing' || !this.bodyCameraOn) this.arena.effects.spawn(special ?? trail, contact.point);
+        }
         const limit = contact.event.name.startsWith('kick_') ? -.65 : -.48;
         if (this.state === 'fighting' && this.player.footworkOffset < limit && !specialMove(contact.event.name)) {
           this.hud.float('距离太远', 'miss', 0.48, 0.44);
@@ -466,10 +472,11 @@ export class Game {
 
   private updateOpponentCue(): void {
     if (this.opponentFeedback && this.fightClock >= this.opponentFeedback.until) this.opponentFeedback = undefined;
-    this.hud.setOpponentCue(this.opponentFeedback ?? this.combat.opponentCue());
+    this.hud.setOpponentCue(this.opponentFeedback ?? this.combat.opponentCue(), this.fightClock);
   }
 
   private clearOpponentCue(): void {
+    this.hud.clearBlockedHit();
     this.opponentFeedback = undefined;
     this.hud.setOpponentCue();
   }
@@ -479,6 +486,7 @@ export class Game {
     const preview = this.state === 'idle' && i === 0 ? this.npc : null;
     this.clearOpponentCue();
     this.clearSignature();
+    this.hud.clearFloats();
     this.round = i;
     this.state = 'roundIntro';
     for (const id of ['back-chapters', 'defeat-menu', 'fight-back']) {
@@ -527,20 +535,26 @@ export class Game {
   private handleNpcDamage(dmg: number, isCrit: boolean, text: string, counter: boolean, zone: HitZone, bonus?: string): void {
     const point = this.npc?.hitPoint(zone) ?? this.lastContact.clone();
     if (dmg > 0) {
+      this.hud.clearBlockedHit();
       this.npc?.onHurt(zone);
       this.arena.effects.spawn(HIT_EFFECT[zone], point);
       if ((isCrit || counter) && zone === 'face') this.arena.effects.spawn('crit', point);
       if (CAMPAIGN[this.round].id === 'boba' && (zone === 'belly' || zone === 'chin')) this.arena.effects.spawn('boba', point);
       const big = isCrit || counter || zone === 'chin';
-      this.hud.float(`${bonus ? bonus + ' ' : ''}-${dmg}`, big ? 'crit' : 'damage', 0.68 + Math.random() * 0.08, zone === 'feet' ? 0.69 : zone === 'belly' ? 0.48 : 0.32);
-      this.arena.shake(big ? (this.bodyCameraOn ? .19 : .45) : .11);
-      if (isCrit) this.hud.shake();
+      const [x,y] = this.arena.hudPoint(point, 1);
+      this.hud.float(`${bonus ? bonus + ' ' : ''}-${dmg}`, big ? 'crit' : 'damage', x,y);
+      this.arena.shake(big ? (this.bodyCameraOn ? .15 : .24) : .08);
       if (counter || isCrit || zone === 'chin') this.bark('punished');
     } else {
-      this.arena.effects.spawn('block', this.lastContact, -1);
       const cue = this.combat.opponentCue();
-      const shield = cue?.tone === 'shield' || text.startsWith('护盾重启');
-      this.hud.float(shield ? '护盾挡住 · 未扣血' : '未扣血', 'miss', .68, .45);
+      const stage = CAMPAIGN[this.round];
+      const shield = (stage.rule === 'clock' || stage.rule === 'guard') &&
+        (cue?.tone === 'shield' || text.startsWith('追击要换手') || text.startsWith('护盾重启'));
+      const blockedAt = this.npc?.hitPoint(zone) ?? this.lastContact;
+      this.arena.effects.spawn(shield ? 'shield' : 'block', blockedAt, -1);
+      const [x,y] = this.arena.hudPoint(blockedAt, 1);
+      this.hud.float(shield ? '挡住了 · 0 伤害' : '未扣血', 'miss', x,y);
+      if (shield) this.hud.showBlockedHit(this.fightClock + 1150);
       this.opponentFeedback = shield ? undefined : {
         title: '这一下未扣血', detail: text, tone: 'neutral', until: this.fightClock + 1500
       };
@@ -552,11 +566,12 @@ export class Game {
   private handlePlayerHurt(dmg: number): void {
     this.player.onHurt();
     this.hud.hideTelegraph();
-    this.arena.effects.spawn('hit', this.playerPoint(1.47, 0.29), -1);
-    this.hud.float(`-${dmg}`, 'damage', 0.24 + Math.random() * 0.06, 0.4);
+    const point = this.playerPoint(1.47, 0.29);
+    this.arena.effects.spawn('hit', point, -1);
+    const [x,y] = this.arena.hudPoint(point, -1);
+    this.hud.float(`-${dmg}`, 'damage', x,y);
     if (CAMPAIGN[this.round].rule !== 'heal') this.bark('hurt');
-    this.arena.shake(this.bodyCameraOn ? .18 : .4);
-    if (!this.bodyCameraOn) this.hud.shake();
+    this.arena.shake(this.bodyCameraOn ? .14 : .24);
     this.hud.setPlayerHp(this.combat.playerHp, this.combat.playerMaxHp);
   }
 
@@ -633,6 +648,7 @@ export class Game {
 
   private resetMenu(): void {
     this.clearSignature();
+    this.hud.clearFloats();
     this.clearOpponentCue();
     this.combat.stop();
     this.combat.clearDefenseInput();

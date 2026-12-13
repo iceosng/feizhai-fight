@@ -6,7 +6,7 @@ type Side = typeof BODY_SIDES[number];
 
 export function bodyPointVisible(joint: PoseSample['joints'][JointName], min: number): boolean {
   const { confidence, raw } = joint;
-  return confidence >= min && raw.x > 0.015 && raw.x < 0.985
+  return Number.isFinite(confidence) && confidence >= min && raw.x > 0.015 && raw.x < 0.985
     && raw.y > 0.015 && raw.y < 0.985 && Number.isFinite(raw.z);
 }
 

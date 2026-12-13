@@ -93,6 +93,42 @@ try{
   assert.match(await page.$eval('#walk-venue',el=>el.textContent),/自家门外/);
   await shot('01-家门外的外卖巨人');
 
+  const motion = await page.evaluate(()=>{
+    const screen = document.querySelector('#walk-world');
+    const key = (code,down) => window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code,cancelable:true}));
+    const ticks = n => {for(let i=0;i<n;i++)window.__tick();};
+    const x = () => Number(screen.dataset.avatarX);
+    ticks(2);
+    const start=x();
+    key('KeyA',true); ticks(3); key('KeyA',false);
+    const walk=Math.abs(x()-start), first=screen.dataset.motion;
+    key('KeyD',true); ticks(3); key('KeyD',false);
+    const returnX=x();
+    key('ShiftRight',true); key('KeyA',true); ticks(3);
+    const run=Math.abs(x()-returnX), second=screen.dataset.motion;
+    key('KeyA',false); key('ShiftRight',false);
+    key('ShiftLeft',true);key('KeyD',true); ticks(3);key('KeyD',false);key('ShiftLeft',false);
+    const before=x(), z=screen.dataset.avatarZ;
+    key('Space',true); ticks(9); key('Space',false);
+    const height=Number(screen.dataset.jumpHeight), third=screen.dataset.motion;
+    ticks(20);
+    const grounded=screen.dataset.motion==='idle' && Number(screen.dataset.jumpHeight)===0;
+    const steady= x()===before && screen.dataset.avatarZ===z;
+    return {walk,run,first,second,third,height,grounded,steady};
+  });
+  assert.equal(motion.first,'walk');
+  assert.equal(motion.second,'run');
+  assert(motion.run > motion.walk * 1.35, 'sprint must cover more distance');
+  assert.equal(motion.third,'jump');
+  assert(motion.height>.55 && motion.grounded && motion.steady, 'jump rises and lands without horizontal teleport');
+  console.log('MAP MOTION: walk, run, jump and stable landing verified', motion);
+  await page.evaluate(()=>{document.querySelector('[data-walk-key=Space]').click(); for(let i=0;i<7;i++)window.__tick();});
+  assert.equal(await page.$eval('#walk-world',el=>el.dataset.motion),'jump','touch jump button');
+  await page.evaluate(()=>{for(let i=0;i<22;i++)window.__tick();});
+  await page.click('[data-walk-key=ShiftLeft]');
+  assert.equal(await page.$eval('[data-walk-key=ShiftLeft]',el=>el.getAttribute('aria-pressed')),'true');
+  await page.click('[data-walk-key=ShiftLeft]');
+  assert.equal(await page.$eval('[data-walk-key=ShiftLeft]',el=>el.getAttribute('aria-pressed')),'false');
   // The wall between hall and bedroom blocks walking, even when the player tries to cut through.
   await walk(WALK_LINKS[0].slice(1,5));
   await walk(SIDE_PATHS[0]);
@@ -101,6 +137,14 @@ try{
   const z=await page.$eval('#walk-world',el=>Number(el.dataset.avatarZ));
   assert(z>-5.05 && z<-4.54,'interior partition blocks the direct approach: '+z);
   assert.equal(await near(),0);
+  // Running and jumping at the partition cannot bypass the same collider.
+  await page.evaluate(()=>{
+    const key=(code,down)=>window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code,cancelable:true}));
+    key('ShiftLeft',true); key('Space',true); key('KeyW',true);
+    for(let i=0;i<20;i++)window.__tick();
+    key('KeyW',false); key('Space',false); key('ShiftLeft',false);
+  });
+  assert.equal(await page.$eval('#walk-world',el=>Number(el.dataset.avatarZ)),z,'jumping and sprinting respect wall collision');
   await walk([point(-11,-3.7),...WALK_LINKS[0].slice(5)]);
   assert.equal(await near(),2);
   assert.equal(await status(),'locked');

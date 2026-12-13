@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import puppeteer from 'puppeteer-core';
 import { createServer } from 'vite';
 
+const port = Number(process.env.BODY_TEST_PORT || 5198);
 const app = await createServer({
   plugins: [{
     name:'body-landmark-replay', enforce:'pre',
@@ -73,6 +74,11 @@ Object.defineProperty(PlayerFighter.prototype,'mirrorTest',{value:function(){
               base[side+'_wrist']=[x-sign*(.145-i*.064),.159+i*.085,0];
               base[side+'_elbow']=[x-sign*(.09-i*.033),.254+i*.034,0];
             }
+            if (name === 'wide-guard') {
+              base.left_wrist=[.33,.20,0]; base.right_wrist=[.67,.20,0];
+            }
+            if (name === 'bad-torso') base.left_hip=[NaN,.55,0];
+            if (name === 'bad-wrist') base.right_wrist=[.58,.31,NaN];
             if (name === 'push' || name === 'guard') {
               base.left_wrist = [.466,name==='guard'?.19:.39,name==='guard'?0:-d*.15];
               base.right_wrist = [.542,name==='guard'?.19:.39,name==='guard'?0:-d*.15];
@@ -113,7 +119,7 @@ Object.defineProperty(PlayerFighter.prototype,'mirrorTest',{value:function(){
         }`;
     }
   }],
-  server:{host:'127.0.0.1',port:5198,strictPort:true,hmr:false}
+  server:{host:'127.0.0.1',port,strictPort:true,hmr:false}
 });
 await app.listen();
 const browser = await puppeteer.launch({
@@ -160,7 +166,7 @@ try {
     window.pauseDraw();
     Math.random = () => .01;
   });
-  const url = 'http://127.0.0.1:5198/src/games/fat-fighter/index.html';
+  const url = `http://127.0.0.1:${port}/src/games/fat-fighter/index.html`;
   const dtFor = i => [16,24,33,45,62][i % 5];
   const countFor = (ms, dt) => Math.ceil(ms/dt);
   const tick = (ms, dt, name='stand', side='left') => page.evaluate(
@@ -428,11 +434,15 @@ try {
     await tick(385,dt,'punch','right');
     assert.equal(await text('#npc-hp-value'), '48 / 56', 'shield returns');
     assert.match(await text('#dialogue'), /护盾重启/);
+    assert.equal(await page.$eval('#opponent-cue',el=>el.dataset.tone),'shield');
+    assert.equal(await page.$eval('#opponent-blocked-hit',el=>el.hidden),false);
+    assert.match(await text('#opponent-blocked-hit'),/0 伤害/);
     const warning = () => page.$eval('#telegraph', el=>el.classList.contains('show'));
     for(let f=0;f<95 && !(await warning());f++) await tick(dt,dt);
     assert(await warning(), 'opponent telegraphs next strike');
     for(let f=0;f<60 && (await warning());f++) await tick(dt,dt,'guard');
     assert.equal(await warning(),false,'strike resolves');
+    assert.equal(await text('#opponent-cue-title'),'护盾暂开');
     assert.match(await text('#floats'),/格挡/);
     assert.equal(await page.$eval('#counter-prompt',el=>el.hidden),false);
     await tick(132,dt);
@@ -450,16 +460,21 @@ try {
     await tick(385,dt,'punch','left');
     assert.equal(await text('#npc-hp-value'), '84 / 84');
     assert.match(await text('#dialogue'), /用格挡接住一次包裹/);
+    assert.equal(await page.$eval('#opponent-blocked-hit',el=>el.hidden),false);
+    assert.match(await text('#opponent-cue-detail'),/闪避不破盾/);
     const warning = () => page.$eval('#telegraph', el=>el.classList.contains('show'));
     for (let f=0;f<95 && !(await warning());f++) await tick(dt,dt);
     assert(await warning(), 'first package telegraphed');
+    assert.match(await text('#telegraph'),/格挡接包裹才能破盾/);
     for (let f=0;f<45 && (await warning());f++) await tick(dt,dt,'guard');
     assert.equal(await warning(),false,'first package resolved');
+    assert.equal(await text('#opponent-cue-title'),'已破盾');
     assert.match(await text('#floats'),/格挡/,'camera input yielded a successful guard');
     await tick(132,dt);
     await tick(385,dt,'punch','right');
     const after = await text('#npc-hp-value');
     assert.match(after,/^(72|76) \/ 84$/);
+    assert.equal(await page.$eval('#opponent-blocked-hit',el=>el.hidden),true);
     console.log('POST SHIELD: body jab 84 / 84 → hold guard through first package → body jab '+after);
   } else if (process.env.BODY_HEALTH_CAMPAIGN) {
     const cases = [[55,10],[55,14],[56,14],[67,14],[70,14],[74,14],[74,14],[58,13],[76,14],[89,14],[84,14],
@@ -492,6 +507,39 @@ try {
       }
       console.log(`HEALTH_BROWSER ${i+1}/21: ${foe} max, ${afterJab} after jab; player loses ${damage} on first real hit.`);
     }
+  } else if (process.env.BODY_EXTREME) {
+    const held=()=>page.$eval('#camera-panel',el=>el.classList.contains('guarding'));
+    const paused=()=>page.$eval('#tracking-wait',el=>!el.hidden);
+    const frames=(name,number,dt,side='left')=>page.evaluate(args=>window.framesOf(...args),[name,side,number,dt]);
+    await start();
+    await frames('stand',9,45);
+    await frames('wide-guard',12,41);
+    assert.equal(await held(),false,'raised hands wide apart are not a guard');
+    assert.equal(await text('#npc-hp-value'),'55 / 55','raising both arms wide is not a pair of uppercuts');
+    await frames('guard',21,43);
+    assert.equal(await held(),true,'steady guard confirmed before occlusion');
+    assert.equal(await text('#npc-hp-value'),'55 / 55','closing a wide guard is not a pair of hooks');
+    await frames('bad-torso',1,45);
+    assert.equal(await held(),false,'invalid torso clears guard without waiting');
+    await frames('missing',1,950);
+    assert.equal(await paused(),true,'camera stall pauses the fight');
+    const before=await text('#player-hp-value');
+    await frames('missing',4,800);
+    assert.equal(await text('#player-hp-value'),before,'stall cannot apply a queued enemy hit');
+    await frames('punch-extended',1,100);
+    assert.equal(await paused(),true);
+    await frames('punch-extended',9,75);
+    assert.equal(await text('#npc-hp-value'),'55 / 55','restored extended wrist is not a fresh punch');
+    await frames('wrist',8,63);
+    assert.equal(await text('#npc-hp-value'),'55 / 55','occluded wrist cannot score hit');
+    await frames('bad-wrist',4,43);
+    assert.equal(await text('#npc-hp-value'),'55 / 55','nonfinite wrist cannot land an attack');
+    await frames('stand',10,43);
+    await frames('punch',8,48,'right');
+    assert.equal(await text('#npc-hp-value'),'47 / 55','fresh punch works after reacquisition');
+    await frames('stand',6,49);
+    assert.equal(await text('#npc-hp-value'),'47 / 55','return motion does not score a second hit');
+    console.log('EXTREME BODY: wide guard veto, nonfinite torso, 4.15s stall, frozen HP, reacquisition, wrist occlusion, resumed punch/retraction.');
   } else if (process.env.BODY_DIVERSE) {
     const trials = [
       ['左直拳','punch','left',8], ['右直拳','punch','right',8],

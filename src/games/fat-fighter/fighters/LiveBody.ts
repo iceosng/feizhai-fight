@@ -4,7 +4,6 @@ import type { JointName } from '../../../core/types';
 import { cuffPoint, pinCuff, type BoxerModel } from '../characters/BoxerModel';
 
 const SIDES = ['left', 'right'] as const;
-const UP = new Vector3(0, 1, 0);
 const DOWN = new Vector3(0, -1, 0);
 const range = MathUtils.clamp;
 type Mark = { point: Vector3; at: number };
@@ -162,7 +161,7 @@ export class LiveBody {
         }
         pinCuff(glove,wrist,this.cuffOffset);
       }
-      const leg = rig.legs[i], foot = rig.feet[i], shin = rig.attackShins[i];
+      const leg = rig.legs[i], foot = rig.feet[i];
       const rest = rig.footRest[i];
       if (legReady) {
         t.knee.copy(k).sub(h).multiplyScalar(scale*.45).clampLength(0,.52).add(hipAnchor);
@@ -177,21 +176,14 @@ export class LiveBody {
       foot.position.lerp(rest,w*(1-walkBlend)).lerp(t.boot,wl);
       foot.rotation.x = MathUtils.lerp(foot.rotation.x,t.shoe.x,wl);
       foot.rotation.y = sign*.17+t.shoe.y*wl;
-      if (wl > .035 && shin) {
+      if (wl > .035) {
         const knee = new Vector3(0,-.34,0).add(hipAnchor).lerp(t.knee,wl);
         const thigh = knee.clone().sub(hipAnchor);
         leg.quaternion.setFromUnitVectors(DOWN,thigh.clone().normalize());
         leg.scale.y = Math.max(.18,thigh.length()/.34);
-        const ankle = foot.position.clone().add(new Vector3(0,.16,.022));
-        const lower = ankle.clone().sub(knee);
-        shin.visible = true;
-        shin.position.copy(knee).lerp(ankle,.5);
-        shin.quaternion.setFromUnitVectors(UP,lower.clone().normalize());
-        shin.scale.y = Math.max(.10,lower.length()*.5+.085);
       } else {
         leg.rotation.x *= 1-w;
         leg.scale.y = MathUtils.lerp(leg.scale.y,1,w);
-        if (shin && w > .5) shin.visible = false;
       }
       if (legReady && wl > .65) lowest = Math.min(lowest,foot.position.y);
     }

@@ -265,6 +265,18 @@ function replay(c:Case, seed:number, harsh:boolean) {
     maxRedirect:Number(maxRedirect.toFixed(4)), during};
 }
 
+// Pin the two known left-hand misses even when BODY_SEED changes.
+const leftDiagonal = todos.find(test => test.expected === 'slash_left')!;
+for (const seed of [1127520967, 2796994491]) {
+  const result = replay(leftDiagonal, seed, true);
+  assert(result.recognition && result.combat && result.follow,
+    `left diagonal jitter replay ${seed}: ${result.labels.join(',') || 'no action'}`);
+}
+const guard = todos.find(test => test.kind === 'guard')!;
+for (const seed of [1682678277, 3777049689, 2311568619, 3981042143, 3556144255]) {
+  const result = replay(guard, seed, true);
+  assert(result.recognition && result.combat, `slow/noisy guard replay ${seed}`);
+}
 const rounds=Number(process.env.BODY_RANDOM_ROUNDS??100);
 assert(Number.isInteger(rounds)&&rounds>0);
 const report:{name:string;kind:Kind;supplemental?:boolean;expected?:string;cases:ReturnType<typeof replay>[]}[]=todos.map(

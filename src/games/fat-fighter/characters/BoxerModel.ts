@@ -72,7 +72,7 @@ export function pinCuff(glove: THREE.Object3D, wrist: THREE.Vector3, offset = ne
 }
 
 export function connectGlove(
-  kit: ReturnType<typeof sculptor>, parent: THREE.Group, glove: THREE.Group,
+  kit: ReturnType<typeof sculptor>, parent: THREE.Object3D, glove: THREE.Group,
   shoulder: THREE.Vector3, sleeve: number, forearm: number, side: number, size = 1
 ): (trackedElbow?: THREE.Vector3) => void {
   const upper = kit.oval(parent, sleeve, 0, 0, 0, 0.21 * size, 1, 0.20 * size);
@@ -101,20 +101,110 @@ export function connectGlove(
   };
 }
 
+// The old procedural animation targets remain in body space. Visible meshes
+// are carried by these bones, so camera and authored moves share the same joints.
+function bone(parent: THREE.Object3D, name: string): THREE.Bone {
+  const joint = new THREE.Bone();
+  joint.name = name;
+  parent.add(joint);
+  return joint;
+}
+
+function connectBoxerArm(
+  kit: ReturnType<typeof sculptor>, body: THREE.Object3D, glove: THREE.Group,
+  shoulder: THREE.Vector3, sleeve: number, skin: number, side: number
+): (trackedElbow?: THREE.Vector3) => void {
+  const upper = bone(body, `shoulder-${side}`);
+  const lower = bone(upper, `elbow-${side}`);
+  const hand = bone(lower, `wrist-${side}`);
+  const mitt = new THREE.Group();
+  hand.add(mitt);
+  mitt.add(...glove.children.slice());
+  const sleeveMesh = kit.oval(upper, sleeve, 0, 0, 0, .21, 1, .20);
+  const lowerMesh = kit.oval(lower, skin, 0, 0, 0, .14, 1, .138);
+  sleeveMesh.name = `upper-arm-${side}`;
+  lowerMesh.name = `forearm-${side}`;
+  const up = new THREE.Vector3(0, 1, 0);
+  const wrist = new THREE.Vector3(), elbow = new THREE.Vector3(), segment = new THREE.Vector3();
+  const lowerRot = new THREE.Quaternion();
+  upper.position.copy(shoulder);
+  return (trackedElbow) => {
+    cuffPoint(glove, wrist);
+    const bend = THREE.MathUtils.clamp(1 - shoulder.distanceTo(wrist) * .7, .14, .65);
+    elbow.copy(shoulder).lerp(wrist, .48);
+    elbow.x += side * bend * .20;
+    elbow.y -= bend * .38;
+    if (trackedElbow) elbow.copy(trackedElbow);
+    segment.subVectors(elbow, shoulder);
+    const upperLength = segment.length();
+    upper.quaternion.setFromUnitVectors(up, upperLength > 1e-6 ? segment.normalize() : up);
+    lower.position.set(0, upperLength, 0);
+    sleeveMesh.position.y = upperLength * .5;
+    sleeveMesh.scale.y = sleeveMesh.position.y + .105;
+    segment.subVectors(wrist, elbow);
+    const lowerLength = segment.length();
+    lowerRot.setFromUnitVectors(up, lowerLength > 1e-6 ? segment.normalize() : up);
+    lower.quaternion.copy(upper.quaternion).invert().multiply(lowerRot);
+    lowerMesh.position.y = lowerLength * .5;
+    lowerMesh.scale.y = lowerMesh.position.y + .105;
+    hand.position.set(0, lowerLength, 0);
+    hand.quaternion.copy(lowerRot).invert().multiply(glove.quaternion);
+    mitt.scale.copy(glove.scale);
+    mitt.position.copy(CUFF_OPENING).multiply(mitt.scale).negate();
+  };
+}
+
+const ANKLE_SOCKET = new THREE.Vector3(0, .16, .022);
+function connectBoxerLeg(body: THREE.Object3D, thigh: THREE.Group, boot: THREE.Group, shin: THREE.Object3D, side: number): () => void {
+  const hip = bone(body, `hip-${side}`);
+  const knee = bone(hip, `knee-${side}`);
+  const ankle = bone(knee, `ankle-${side}`);
+  const upper = new THREE.Group();
+  const shoe = new THREE.Group();
+  hip.add(upper);
+  ankle.add(shoe);
+  upper.add(...thigh.children.slice());
+  shoe.add(...boot.children.slice());
+  knee.add(shin);
+  const down = new THREE.Vector3(0, -1, 0);
+  const joint = new THREE.Vector3(), anklePoint = new THREE.Vector3(), segment = new THREE.Vector3();
+  const lowerRot = new THREE.Quaternion();
+  return () => {
+    hip.position.copy(thigh.position);
+    hip.quaternion.copy(thigh.quaternion);
+    upper.scale.copy(thigh.scale);
+    knee.position.set(0, -.34 * thigh.scale.y, 0);
+    joint.copy(knee.position).applyQuaternion(hip.quaternion).add(hip.position);
+    anklePoint.copy(ANKLE_SOCKET).multiply(boot.scale).applyQuaternion(boot.quaternion).add(boot.position);
+    segment.subVectors(anklePoint, joint);
+    const length = segment.length();
+    lowerRot.setFromUnitVectors(down, length > 1e-6 ? segment.normalize() : down);
+    knee.quaternion.copy(hip.quaternion).invert().multiply(lowerRot);
+    shin.position.set(0, -length * .5, 0);
+    shin.quaternion.identity();
+    shin.scale.y = length * .5 + .085;
+    shin.visible = true;
+    ankle.position.set(0, -length, 0);
+    ankle.quaternion.copy(lowerRot).invert().multiply(boot.quaternion);
+    shoe.scale.copy(boot.scale);
+    shoe.position.copy(ANKLE_SOCKET).multiply(boot.scale).negate();
+  };
+}
+
 export type OutfitColors = Partial<Record<'top' | 'pants' | 'trim' | 'cuff' | 'glove', number>>;
 
 export interface BoxerModel {
   setOutfit(colors: OutfitColors): void;
   setGrowthDetails?(phase: number, variant?: 'original' | 'cool' | 'bright'): void;
   root: THREE.Group;
-  body: THREE.Group;
+  body: THREE.Object3D;
   gloves: THREE.Group[];
   gloveRest: THREE.Vector3[];
   feet: THREE.Group[];
   legs: THREE.Group[];
   attackShins: THREE.Object3D[];
   footRest: THREE.Vector3[];
-  head: THREE.Group;
+  head: THREE.Object3D;
   connectArms: (elbows?: readonly THREE.Vector3[]) => void;
   deform(amount: number, faceAmount: number): void;
   expression(time: number, impact: number, joy?: boolean): void;
@@ -124,13 +214,12 @@ export function createBoxer(style: BoxerStyle, outfit: OutfitColors = {}): Boxer
   const c = PALETTES[style];
   const kit = sculptor();
   const root = new THREE.Group();
-  const body = new THREE.Group();
-  const head = new THREE.Group();
+  const body = style === 'player' ? bone(root, 'torso') : new THREE.Group();
+  const head = style === 'player' ? bone(body, 'head') : new THREE.Group();
   const feet: THREE.Group[] = [];
   const legs: THREE.Group[] = [];
   const attackShins: THREE.Object3D[] = [];
-  root.add(body);
-  body.add(head);
+  if (style !== 'player') { root.add(body); body.add(head); }
   const pale = 0xffead6;
   const ink = 0x271c2a;
   const width = style === 'player' ? 1 : 1.13;
@@ -269,9 +358,13 @@ export function createBoxer(style: BoxerStyle, outfit: OutfitColors = {}): Boxer
   });
   const armLinks = gloves.map((glove, index) => {
     const side = index === 0 ? -1 : 1;
-    return connectGlove(kit, body, glove, new THREE.Vector3(side * 0.48 * width, 1.43, 0.015), c.top, c.skin, side);
+    const shoulder = new THREE.Vector3(side * .48 * width, 1.43, .015);
+    return style === 'player' ? connectBoxerArm(kit, body, glove, shoulder, c.top, c.skin, side)
+      : connectGlove(kit, body, glove, shoulder, c.top, c.skin, side);
   });
   armLinks.forEach((link) => link());
+  const legLinks = style === 'player' ? legs.map((leg, i) => connectBoxerLeg(body, leg, feet[i], attackShins[i], i ? 1 : -1)) : [];
+  legLinks.forEach((link) => link());
   const varsity = new THREE.Group();
   const piping = new THREE.Group();
   const pins = new THREE.Group();
@@ -341,7 +434,10 @@ export function createBoxer(style: BoxerStyle, outfit: OutfitColors = {}): Boxer
     setOutfit, setGrowthDetails, root, body, head, gloves, feet, legs, attackShins,
     gloveRest: gloves.map((glove) => glove.position.clone()),
     footRest: feet.map((foot) => foot.position.clone()),
-    connectArms: (elbows) => armLinks.forEach((link,i) => link(elbows?.[i])),
+    connectArms: (elbows) => {
+      armLinks.forEach((link, i) => link(elbows?.[i]));
+      legLinks.forEach((link) => link());
+    },
     deform(amount, faceAmount) {
       hoodie.morphTargetInfluences![0] = amount;
       face.morphTargetInfluences![0] = faceAmount;

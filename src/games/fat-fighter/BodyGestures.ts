@@ -83,13 +83,20 @@ export class BodySweeps {
     if (!prev || !ready || !outward) return {reserve:false};
     const dt=(now-prev.at)/1000;
     if(dt<=0)return {reserve:false};
+    if(dt>.18) {
+      this.reset();
+      this.trail.push(pt);
+      return {reserve:false};
+    }
     const dx=(pt.x-prev.x)*outward, dy=pt.y-prev.y;
     const highOut=pt.y<-.155 && pt.x*outward>.25;
+    // Require a definite high/outside start; allow small landmark wobble once
+    // there so a slow or noisy camera cannot erase a deliberate preparation.
+    const nearHighOut=pt.y<-.10 && pt.x*outward>.19;
+    if (highOut && !Number.isFinite(this.readyFrom)) this.readyFrom=now;
     if (!this.loaded) {
-      if (highOut) {
-        if (!Number.isFinite(this.readyFrom))this.readyFrom=now;
-        if(now-this.readyFrom>=76)this.loaded=pt;
-      } else this.readyFrom=-Infinity;
+      if (!nearHighOut) this.readyFrom=-Infinity;
+      else if (highOut && now-this.readyFrom>=76) this.loaded=pt;
     }
     if(this.loaded){
       const inward=(this.loaded.x-pt.x)*outward, down=pt.y-this.loaded.y;
@@ -106,7 +113,7 @@ export class BodySweeps {
         this.swingAt=-Infinity;
         return {event:emit('slash',now,side,.92),reserve:true};
       }
-      if ((moving && (elapsed>380 || dy<-.13)) || (!highOut && !moving) || Math.abs(pt.z-this.loaded.z)>.44) {
+      if ((moving && (elapsed>380 || dy<-.13)) || (!nearHighOut && !moving) || Math.abs(pt.z-this.loaded.z)>.44) {
         this.loaded=undefined;this.readyFrom=-Infinity;this.swingAt=-Infinity;
       } else if (moving) return {reserve:true};
     }

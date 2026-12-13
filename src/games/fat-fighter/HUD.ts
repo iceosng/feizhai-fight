@@ -34,6 +34,8 @@ export class HUD {
   private readonly opponentCue = document.createElement('div');
   private readonly opponentCueTitle = document.createElement('strong');
   private readonly opponentCueDetail = document.createElement('span');
+  private readonly blockedHit = document.createElement('small');
+  private blockedUntil = 0;
   private readonly opponentCueMeter = document.createElement('i');
 
   constructor() {
@@ -44,11 +46,24 @@ export class HUD {
     this.opponentCueTitle.id = 'opponent-cue-title';
     this.opponentCueDetail.id = 'opponent-cue-detail';
     this.opponentCueMeter.setAttribute('aria-hidden', 'true');
-    this.opponentCue.append(this.opponentCueTitle, this.opponentCueDetail, this.opponentCueMeter);
+    this.blockedHit.id = 'opponent-blocked-hit';
+    this.blockedHit.textContent = '刚才挡住了 · 0 伤害';
+    this.blockedHit.hidden = true;
+    this.opponentCue.append(this.opponentCueTitle, this.opponentCueDetail, this.blockedHit, this.opponentCueMeter);
     this.npcHp.closest('.hp-group')?.append(this.opponentCue);
+    const panel = this.$('action-panel');
+    const updateClearance = () => {
+      const inset = Number.parseFloat(getComputedStyle(panel).bottom) || 0;
+      this.gameEl.style.setProperty('--fight-controls-clearance', `${panel.offsetHeight + inset + 8}px`);
+    };
+    new ResizeObserver(updateClearance).observe(panel);
+    window.addEventListener('resize', updateClearance);
   }
 
-  setOpponentCue(cue?: OpponentCue): void {
+  showBlockedHit(until: number): void { this.blockedUntil = until; }
+  clearBlockedHit(): void { this.blockedUntil = 0; this.blockedHit.hidden = true; }
+
+  setOpponentCue(cue?: OpponentCue, at = 0): void {
     const el = this.opponentCue;
     if (!cue) {
       if (!el.hidden) {
@@ -60,6 +75,8 @@ export class HUD {
     if (this.opponentCueTitle.textContent !== cue.title) this.opponentCueTitle.textContent = cue.title;
     if (this.opponentCueDetail.textContent !== cue.detail) this.opponentCueDetail.textContent = cue.detail;
     if (el.dataset.tone !== cue.tone) el.dataset.tone = cue.tone;
+    const recentBlock = at < this.blockedUntil;
+    if (this.blockedHit.hidden === recentBlock) this.blockedHit.hidden = !recentBlock;
     this.opponentCueMeter.hidden = cue.remaining === undefined;
     if (cue.remaining !== undefined) {
       this.opponentCueMeter.style.setProperty('--cue-remaining', Math.min(1, Math.max(0,cue.remaining)).toFixed(3));
@@ -112,9 +129,12 @@ export class HUD {
     el.textContent = text;
     el.style.left = `${xRatio * 100}%`;
     el.style.top = `${yRatio * 100}%`;
+    if (this.floatsEl.childElementCount >= 8) this.floatsEl.firstElementChild?.remove();
     this.floatsEl.appendChild(el);
     window.setTimeout(() => el.remove(), 1200);
   }
+
+  clearFloats(): void { this.floatsEl.replaceChildren(); }
 
   dialogue(text: string, duration = 2500, cue = 'generic'): void {
     this.dialogueEl.textContent = text;
@@ -166,10 +186,4 @@ export class HUD {
     this.telegraphEl.classList.remove('show');
   }
 
-  shake(): void {
-    this.gameEl.classList.remove('shake');
-    // Force reflow so the animation restarts
-    void this.gameEl.offsetWidth;
-    this.gameEl.classList.add('shake');
-  }
 }

@@ -35,6 +35,9 @@ export class WalkWorld {
   private heading = 0.35;
   private stride = 0;
   private sway = 0;
+  private runBlend = 0;
+  private jumpTime = Infinity;
+  private touchRun = false;
   private focusKey = '';
   private miniTick = 0;
   private active = false;
@@ -70,6 +73,8 @@ export class WalkWorld {
       btn.addEventListener('pointerdown', e=>{
         if (!this.active || this.screen.dataset.busy==='true' || e.button !== 0) return;
         e.preventDefault();
+        const code = btn.dataset.walkKey!;
+        if (code === 'Space' || code === 'ShiftLeft') return;
         btn.setPointerCapture(e.pointerId);
         this.pointers.set(e.pointerId,btn.dataset.walkKey!);
         btn.dataset.held = 'true';
@@ -80,8 +85,14 @@ export class WalkWorld {
       });
       // An assistive-tech click can also move without holding a pointer.
       btn.addEventListener('click',e=>{
-        if (e.detail === 0 && this.active) {
-          this.tryMove(MOVE[btn.dataset.walkKey!][0]*0.72,MOVE[btn.dataset.walkKey!][1]*0.72);
+        if (!this.active || this.screen.dataset.busy === 'true') return;
+        const code = btn.dataset.walkKey!;
+        if (code === 'Space') this.jump();
+        else if (code === 'ShiftLeft') {
+          this.touchRun = !this.touchRun;
+          btn.setAttribute('aria-pressed', String(this.touchRun));
+        } else if (e.detail === 0 && MOVE[code]) {
+          this.tryMove(MOVE[code][0]*0.72,MOVE[code][1]*0.72);
         }
       });
     }
@@ -95,7 +106,8 @@ export class WalkWorld {
     this.at.set(gate.spawn.x,gate.spawn.z);
     this.view.copy(this.at);
     this.heading = Math.PI;
-    this.stride = this.sway = 0;
+    this.stride = this.sway = this.runBlend = 0;
+    this.jumpTime = Infinity;
     const style = heroAppearance(growthLevel(progress),progress.look);
     this.rig.setOutfit(style.outfit);
     this.rig.setGrowthDetails?.(style.t*13,progress.look);
@@ -148,29 +160,47 @@ export class WalkWorld {
     x=Math.sign(x); z=Math.sign(z);
     const norm=Math.hypot(x,z);
     const oldX=this.at.x,oldZ=this.at.y;
-    if (norm) this.tryMove(x/norm*5.65*dt,z/norm*5.65*dt);
+    const running = !!norm && (this.touchRun || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'));
+    const speed = running ? 8.25 : 5.65;
+    if (norm) this.tryMove(x/norm*speed*dt,z/norm*speed*dt);
     const distance=Math.hypot(this.at.x-oldX,this.at.y-oldZ);
     const movement=distance>1e-4;
     this.sway += ((movement?1:0)-this.sway)*(1-Math.exp(-12*dt));
+    this.runBlend += ((movement && running ? 1 : 0)-this.runBlend)*(1-Math.exp(-10*dt));
     if (movement) {
-      this.stride += distance*6.6;
+      this.stride += distance*(2.45 - .20*this.runBlend);
       const to=Math.atan2(this.at.x-oldX,this.at.y-oldZ);
       this.heading += Math.atan2(Math.sin(to-this.heading),Math.cos(to-this.heading))*(1-Math.exp(-14*dt));
     }
     this.avatar.position.set(this.at.x,0,this.at.y);
     this.rig.root.rotation.y=this.heading;
-    const stride=Math.sin(this.stride)*this.sway;
-    this.rig.root.position.y=Math.abs(stride)*0.04;
-    this.rig.legs.forEach((leg,i)=>{leg.rotation.x=(i===0?1:-1)*stride*0.54;});
+    this.jumpTime += dt;
+    const t = this.jumpTime;
+    const flight = T.MathUtils.clamp((t-.10)/.52,0,1);
+    const air = 4*flight*(1-flight);
+    const dip = t < .10 ? Math.sin(Math.PI*t/.10)*.10 : 0;
+    const land = t > .62 && t < .77 ? Math.sin(Math.PI*(t-.62)/.15)*.13 : 0;
+    const stepWeight = (1-air)*(1-Math.min(1,(dip+land)*5));
+    const stride = Math.sin(this.stride)*this.sway*stepWeight;
+    this.rig.root.position.y = air*.77 - dip - land + Math.abs(stride)*(.035+this.runBlend*.035);
+    this.rig.root.rotation.x = this.runBlend*.15*(1-air) - air*.08;
+    this.rig.legs.forEach((leg,i)=>{
+      const step=(i===0?1:-1)*stride;
+      leg.rotation.x=step*(.57+this.runBlend*.24) - air*(i===0?.50:.36) - (dip+land)*2.3;
+    });
     this.rig.feet.forEach((foot,i)=>{
       const rest=this.rig.footRest[i]; const step=(i===0?1:-1)*stride;
-      foot.position.set(rest.x,rest.y+Math.max(0,step)*0.10,rest.z+step*0.22);
+      foot.position.set(rest.x,rest.y+Math.max(0,step)*(.095+this.runBlend*.12)+air*(i===0?.23:.16)+dip+land,
+        rest.z+step*(.22+this.runBlend*.15)+air*(i===0?.13:-.08));
+      foot.rotation.x = -step*.20 - air*.25;
     });
     this.rig.gloves.forEach((glove,i)=>{
       const side=i===0?-1:1;
-      glove.position.set(side*0.60,0.91+side*stride*0.04,0.20+side*stride*0.16);
-      glove.rotation.z=-side*0.15;
+      glove.position.set(side*0.60,0.91+side*stride*.04+air*.27,0.20+side*stride*(.16+.11*this.runBlend)+air*.14);
+      glove.rotation.set(-air*.30,0,-side*(.15+air*.14));
     });
+    this.screen.dataset.motion = t < .77 ? 'jump' : movement ? (running ? 'run' : 'walk') : 'idle';
+    this.screen.dataset.jumpHeight = (air*.77).toFixed(3);
     this.rig.connectArms();
     this.view.lerp(this.at,1-Math.exp(-7*dt));
     const aspect=width/Math.max(1,height);
@@ -207,6 +237,8 @@ export class WalkWorld {
     if (!this.active || this.screen.dataset.busy==='true' || e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.target instanceof Element && e.target.closest('select')) return;
     if (MOVE[e.code]) {e.preventDefault();this.keys.add(e.code);}
+    else if (e.code==='ShiftLeft' || e.code==='ShiftRight') this.keys.add(e.code);
+    else if (e.code==='Space' && !e.repeat && !(e.target instanceof HTMLButtonElement)) {e.preventDefault();this.jump();}
     else if (e.code==='KeyE' && !e.repeat) {e.preventDefault();this.tryEnter();}
     else if (e.code==='Escape' && !e.repeat) this.onClose();
   };
@@ -219,8 +251,14 @@ export class WalkWorld {
     else this.message('走近对手再挑战。');
   }
 
+  private jump():void {
+    if (this.jumpTime >= .77) this.jumpTime = 0;
+  }
+
   private resetInput():void {
     this.keys.clear(); this.pointers.clear();
+    this.touchRun = false;
+    this.buttons.find(b => b.dataset.walkKey === 'ShiftLeft')?.setAttribute('aria-pressed','false');
     this.buttons.forEach(btn=>delete btn.dataset.held);
   }
 

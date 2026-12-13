@@ -301,11 +301,6 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--mint); outline-
   font-weight: 950;
 }
 @keyframes warningPulse { 50% { box-shadow: 0 0 17px #ff754955; } }
-#game.shake { animation: screenShake .24s ease-out; }
-@keyframes screenShake {
-  25%, 75% { transform: translate(-3px, 2px); }
-  50% { transform: translate(3px, -1px); }
-}
 
 #action-panel {
   position: absolute;
@@ -470,7 +465,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--mint); outline-
   #arena-canvas, #fight-effects { top: 12%; height: 67%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #game.shake, #telegraph.show { animation: none; }
+  #telegraph.show { animation: none; }
   .float-text { animation-name: fadeUp; }
   @keyframes fadeUp { to { opacity: 0; } }
 }
@@ -728,11 +723,13 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--mint); outline-
   gap: 3px; touch-action: none; user-select: none;
 }
 #walk-world .walk-directions button { font-size: 20px; font-weight: 900; background: #202d46e8; touch-action: none; padding: 0; }
-#walk-world .walk-directions button[data-held] { background: #f5c382; color: #222a3b; }
+#walk-world .walk-directions button:is([data-held],[aria-pressed="true"]) { background: #f5c382; color: #222a3b; }
 .walk-directions button:first-child { grid-column: 2; }
 .walk-directions button:nth-child(2) { grid-column: 1; grid-row: 2; }
 .walk-directions button:nth-child(3) { grid-column: 2; grid-row: 2; }
 .walk-directions button:nth-child(4) { grid-column: 3; grid-row: 2; }
+.walk-directions button:nth-child(5) { grid-column: 1; grid-row: 1; }
+.walk-directions button:nth-child(6) { grid-column: 3; grid-row: 1; }
 @media (max-width:650px) {
   .walk-gate { padding: 8px; width: min(270px,calc(100% - 112px)); }
   .walk-directions { grid-template-columns: repeat(3,32px); grid-template-rows: repeat(2,35px); }
@@ -841,3 +838,15 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--mint); outline-
 #camera-check #camera-check-cancel{min-width:34px;font-size:18px;line-height:1}
 #save-status,#save-summary{font-size:12px;color:#d5eee7;margin:7px 0;line-height:1.45}
 #save-confirm{border:1px solid #d89963;border-radius:8px;padding:6px 8px;margin-top:7px}
+
+
+/* The 3D camera can recoil; warnings, captions and controls never do. */
+#game[data-phase="fight"] #dialogue {
+  bottom: max(var(--fight-controls-clearance, 184px), 23%);
+}
+#telegraph {
+  width: max-content;
+  max-width: min(calc(100vw - 28px), 580px);
+  white-space: normal;
+}
+#telegraph .telegraph-icon { flex: 0 0 18px; }
