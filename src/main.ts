@@ -104,7 +104,7 @@ async function boot(): Promise<void> {
   camStatus.textContent = '加载姿态模型…';
 
   // 3) Pose provider.
-  const pose = new MediaPipePoseAdapter({ modelPath: '/models/pose_landmarker_lite.task' });
+  const pose = new MediaPipePoseAdapter({ modelPath: `${import.meta.env.BASE_URL}models/pose_landmarker_lite.task` });
   await pose.init();
 
   // 4) Assemble the engine (Bible Part 9 chain).

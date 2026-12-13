@@ -93,7 +93,7 @@ export class VoicePlayer {
   private buffer(context: AudioContext, file: string): Promise<AudioBuffer> {
     const cached = this.cache.get(file);
     if (cached) return cached;
-    const pending = fetch(`/voices/${file}`).then((response) => {
+    const pending = fetch(`${import.meta.env.BASE_URL}voices/${file}`).then((response) => {
       if (!response.ok) throw new Error('Missing voice clip');
       return response.arrayBuffer();
     }).then((data) => context.decodeAudioData(data)).catch((error: unknown) => {

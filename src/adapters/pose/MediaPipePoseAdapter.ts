@@ -37,7 +37,7 @@ export interface MediaPipeAdapterOptions {
 }
 
 const DEFAULTS = {
-  modelPath: '/models/pose_landmarker_lite.task',
+  modelPath: `${import.meta.env.BASE_URL}models/pose_landmarker_lite.task`,
   delegate: 'GPU'
 } as const;
 

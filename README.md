@@ -192,3 +192,7 @@ await gie.start(videoElement);
 21 天是战役主题，不是时间锁。前 12 关保留，新八关接在楼梯间之后；第 21 关仍在落日天台。上一版的进度会接续到相同的未通关关卡；已打通旧版的玩家从第 13 关继续，原选造型会保留到新结局。失败只重试当前关，不会清空已过的天数。
 
 签到地图记录首胜：赢本关自动盖章并开放下一关。失败不盖章，重打旧关不重复计数；不受本机日期限制。记录保存在本机浏览器。
+
+### GitHub Pages 试玩
+
+在本仓库的 **Settings → Pages → Build and deployment → Source** 选择 **GitHub Actions**。然后到 **Actions → Deploy Fat Fighter to GitHub Pages → Run workflow**，选 `main` 运行首次部署。之后推送到 `main` 会自动更新。工作流成功后可在 `https://iceosng.github.io/feizhai-fight/` 直接进入游戏；摄像头首次需在浏览器里授权。页面不需要 Node.js 或注册账号。试玩地址和 localhost 的签到分开，需要迁移时，请先导出签到备份，再到新地址恢复。

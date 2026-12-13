@@ -19,7 +19,7 @@ export async function startHandCamera(
   const options = {
     runningMode: 'VIDEO' as const,
     numHands: 2,
-    baseOptions: { modelAssetPath: '/models/hand_landmarker.task' }
+    baseOptions: { modelAssetPath: `${import.meta.env.BASE_URL}models/hand_landmarker.task` }
   };
   const landmarker = await HandLandmarker.createFromOptions(files, {
     ...options,

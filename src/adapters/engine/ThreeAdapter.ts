@@ -65,7 +65,7 @@ export class ThreeAdapter {
 
   constructor(private canvas: HTMLCanvasElement, private cb: ThreeAdapterCallbacks = {}) {}
 
-  async init(modelPath = '/models/RobotExpressive.glb'): Promise<void> {
+  async init(modelPath = `${import.meta.env.BASE_URL}models/RobotExpressive.glb`): Promise<void> {
     // Renderer + scene + camera + lights + ground.
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
