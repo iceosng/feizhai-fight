@@ -75,7 +75,7 @@ try {
     if(!n)return false;
     const data=new Float32Array(n.fftSize);n.getFloatTimeDomainData(data);
     return data.some(x=>Math.abs(x)>.001);
-  });
+  },{polling:30});
   await page.evaluate(async()=>{
     const names=['whiff','hit','heavy','shield','guard','parry','evade','windup','unblockable','success','defeat','stamp','click','step'];
     if (!window.__sound.context) throw Error('No context');
@@ -87,10 +87,11 @@ try {
     }));
     if(values.some(x=>x.duration < .09 || x.duration >= 1))throw Error('Invalid sample duration');
   });
+  console.log('Menu PCM confirmed and sound files decoded.');
   await page.click('[data-audio-test]');
   for (const filename of ['hit','shield','parry']) await scheduled('/fx/'+filename+'.mp3');
   await setting('music',0);
-  await page.waitForFunction(()=>!document.querySelector('#game').dataset.music);
+  await page.waitForFunction(()=>!document.querySelector('#game').dataset.music,{polling:30});
   await setting('music',66); await theme('menu');
   await setting('effects',0);
   const quiet = await count();
@@ -102,7 +103,7 @@ try {
   await page.click('#start-btn');
   await theme('home');
   await scheduled('/voices/delivery-intro-1.mp3');
-  await page.waitForFunction(()=>window.__sound.ramps.some(e=>e.constant===.045 && e.value<.3));
+  await page.waitForFunction(()=>window.__sound.ramps.some(e=>e.constant===.045 && e.value<.3),{polling:30});
   await phase('fight');
   let before = await count();
   const fightMove = (dir, frames) => page.evaluate((dir, frames) => {
@@ -116,6 +117,7 @@ try {
   before = await count();
   assert.equal(await fightMove('KeyD',32),'landed');
   await scheduled('/fx/hit.mp3', before);
+  console.log('Battle hit and whiff decoded and scheduled from the actual results.');
   await page.click('#audio-open');
   const oldHp = await page.$eval('#player-hp-value',n=>n.textContent);
   await page.evaluate(()=>window.soundTestFrames(300));
