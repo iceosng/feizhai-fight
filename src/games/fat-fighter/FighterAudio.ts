@@ -157,11 +157,7 @@ export class FighterAudio {
     const ctx = this.ctx;
     this.master.gain.setTargetAtTime(0, ctx.currentTime, .018);
     for (const source of this.active) { try { source.stop(); } catch { /* Already ended. */ } }
-    if (this.track) {
-      this.fadeOut(this.track, 0);
-      this.track = undefined;
-      delete this.host.dataset.music;
-    }
+    // Suspending the clock preserves the current bar. Only one-shot sounds are discarded.
     void ctx.suspend().catch(() => undefined);
   }
 
