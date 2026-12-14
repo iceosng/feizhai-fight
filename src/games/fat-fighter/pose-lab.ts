@@ -1,0 +1,313 @@
+import './pose-lab.css';
+import type { GameEvent, JointName } from '../../core/types';
+import type { PoseSample } from '../../core/runtime/HumanRuntime';
+import { Arena } from './Arena';
+import { BodyPosePipeline } from './BodyPosePipeline';
+import { drawPoseSkeleton } from './PoseSkeleton';
+import { openPoseCapture, type CaptureFrame } from './PoseCapture';
+import {
+  decodeReplay, encodePoints, EXPECTED, frameSample, MAX_REPLAY_BYTES, MAX_REPLAY_FRAMES, MAX_REPLAY_MS,
+  syntheticReplay, type Expected, type PoseReplay
+} from './PoseReplays';
+import { PlayerFighter } from './fighters/PlayerFighter';
+
+const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
+const camera=el<HTMLButtonElement>('camera'),record=el<HTMLButtonElement>('record'),save=el<HTMLButtonElement>('export');
+const video=el<HTMLVideoElement>('video'),skeleton=el<HTMLCanvasElement>('skeleton'),ctx=skeleton.getContext('2d')!;
+const expected=el<HTMLSelectElement>('expected'), file=el<HTMLInputElement>('file'), empty=el('video-empty');
+const play=el<HTMLButtonElement>('play'), seek=el<HTMLInputElement>('seek'), status=el('status'), events=el('events');
+const clock=el<HTMLOutputElement>('time'), analysis=el('analysis');
+const types:Record<string,string>={...EXPECTED,uppercut_left:'左上勾拳',uppercut_right:'右上勾拳',
+  hook_left:'左摆拳',hook_right:'右摆拳',knee_left:'左抬膝',knee_right:'右抬膝',stab:'双手前推',
+  slash_left:'左手斜挥',slash_right:'右手斜挥',jump:'跳跃闪避'};
+const kinds=(e:GameEvent)=>e.name==='dodge'?(`闪避 · ${e.payload.direction==='left'?'左':e.payload.direction==='right'?'右':'下'}`):types[e.name]??e.name;
+const cut=(t:number)=> (t/1000).toFixed(2);
+const known=(sample:PoseSample|null,name:JointName)=>{
+  const c=sample?.joints[name]?.confidence;
+  return typeof c==='number'&&Number.isFinite(c)?Math.round(c*100)+'%':'—';
+};
+let stream:MediaStream|undefined, closeCapture:(()=>void)|undefined, generation=0;
+let active:'offline'|'loading'|'live'|'replay'='offline';
+let pipeline=new BodyPosePipeline(), fighter:PlayerFighter|undefined, arena:Arena|undefined;
+let recording:PoseReplay|undefined, clip:PoseReplay|undefined;
+let recordedAt=0, frameIndex=-1, desired=0, playing=false, speed=1;
+let liveOrigin=0, previousCapture=NaN, captureGap=0, lastInference=0, seenEvent=new Map<string,number>();
+let lastAnnotation='',lastDiag=0,lastRendered=0;
+const currentEventNames = new Set<string>();
+const getEnd=()=>clip?.frames[clip.frames.length-1]?.t??0;
+const timeStamp=(index:number)=>clip?.frames[index]?.t??0;
+
+function setStatus(msg:string){status.textContent=msg;}
+function resetRun(){
+  pipeline=new BodyPosePipeline();
+  fighter?.reset();
+  previousCapture=NaN;captureGap=0;lastInference=0;lastDiag=0;
+  currentEventNames.clear();seenEvent.clear();events.replaceChildren();
+  el('event-empty').hidden=false;
+  lastAnnotation='';
+}
+function startup(){
+  try{
+    arena=new Arena(el('avatar'),el('fx'));
+    arena.init();
+    fighter=new PlayerFighter();
+    fighter.init(arena.scene);
+    new ResizeObserver(()=>arena?.resize()).observe(el('avatar'));
+  }catch{
+    arena=undefined;fighter=undefined;
+    el('rig-meta').textContent='此浏览器的 3D 预览不可用，仍可对照骨架和判招。';
+  }
+}
+function drawAvatar(dt:number){
+  if(!arena||!fighter)return;
+  fighter.update(dt,true);
+  fighter.model.position.x+=1.65;
+  arena.positionShadows(fighter.model.position);
+  arena.render(dt);
+}
+function ui(){
+  camera.textContent=active==='loading'?'取消连接':active==='live'?'关闭摄像头':'开启摄像头';
+  record.disabled=active!=='live';
+  record.textContent=recording?'结束录制':'录制关键点';
+  expected.disabled=!!recording||active==='replay';
+  save.disabled=!!recording||!clip;
+  el('view-record').hidden=!clip||!!recording||active==='replay';
+  play.textContent=playing?'暂停':'播放';
+  el('playback').hidden=active!=='replay';
+  el<HTMLButtonElement>('previous').disabled=frameIndex<=0;
+  el<HTMLButtonElement>('next').disabled=!clip||frameIndex>=clip.frames.length-1;
+}
+function finishRecord(quiet=false){
+  if(!recording)return;
+  if(recording.frames.length>=2){
+    clip=recording;
+    if(!quiet)setStatus(`录制完成：${clip.frames.length} 帧、${cut(getEnd())} 秒。可导出 JSON 或直接回放。`);
+    el('view-record').hidden=false;
+  }else if(!quiet)setStatus('录制太短，没有保存。请重试。');
+  recording=undefined;
+  ui();
+}
+function closeCamera(){
+  generation++;
+  finishRecord(true);
+  closeCapture?.();closeCapture=undefined;
+  if(stream){stream.getTracks().forEach(track=>track.stop());stream=undefined;}
+  video.srcObject=null;video.hidden=true;
+  if(active==='live'||active==='loading')active='offline';
+}
+function setDiagnostic(label:string,quality:string,rig:string,force=false){
+  const now=performance.now();
+  if(!force&&now-lastDiag<65)return;
+  lastDiag=now;
+  el('capture-meta').textContent=label;
+  el('joint-meta').textContent=quality;
+  el('rig-meta').textContent=rig;
+}
+function addEvent(name:string, label:string,t:number,replay:boolean){
+  if(!Number.isFinite(t))return;
+  const stamp=name+':'+t;
+  if(seenEvent.has(stamp))return;
+  seenEvent.set(stamp,t);
+  currentEventNames.add(name);
+  const li=document.createElement('li');
+  if(replay){
+    const btn=document.createElement('button');
+    btn.type='button';btn.textContent=`${cut(t)} 秒 · ${label}`;
+    btn.addEventListener('click',()=>jumpTo(t));
+    li.append(btn);
+  }else li.textContent=`${cut(t)} 秒 · ${label}`;
+  el('event-empty').hidden=true;
+  events.append(li);
+  if(events.childElementCount>100)events.firstElementChild?.remove();
+}
+function analyse(out:ReturnType<BodyPosePipeline['step']>,sample:PoseSample|null){
+  let text:string;
+  const goal=active==='replay'&&clip?clip.expected:expected.value as Expected;
+  if(!sample) text='这帧没有骨架。先看摄像头画面、遮挡和光线。';
+  else if(!out.visible) text='检测到点，但身体没有稳定入镜或朝向不对；这一帧不出招。';
+  else if(!out.ready) text='骨架已入镜。先站稳片刻，让全身模式完成校准。';
+  else if(goal!=='none'&&!currentEventNames.has(goal)) {
+    text=`待识别 ${EXPECTED[goal]}。若画面和主角都稳定跟上，再看判招时间线。`;
+  }else if(goal!=='none')text=`已识别预期动作：${EXPECTED[goal]}。点击回放时间线能跳到对应帧。`;
+  else text=`已识别 ${seenEvent.size} 次动作。骨架漂移先看捕捉；骨架稳但主角不对，再查骨骼映射。`;
+  if(text!==lastAnnotation){analysis.textContent=text;lastAnnotation=text;}
+}
+function processFrame(sample:PoseSample|null, now:number, delta:number, t:number, frame:{
+  width:number;height:number;ms:number;fresh:boolean;failed:boolean;
+},replay:boolean,display:boolean){
+  const out=pipeline.step(sample,now);
+  if(fighter){
+    fighter.observeBody(out.visible?sample:null,frame.width/Math.max(1,frame.height),out.legs==='ready');
+    fighter.setBodyWalk(out.walk);
+    fighter.setGuard(out.guard);
+    // Render the same retarget layer as a camera fight without canned attacks or hit effects.
+    if(replay)fighter.update(Math.min(.05,Math.max(0,delta/1000)),true);
+  }
+  if(frame.fresh){
+    if(Number.isFinite(previousCapture))captureGap=now-previousCapture;
+    previousCapture=now;
+    lastInference=frame.ms;
+  }
+  for(const e of out.events)addEvent(e.name,kinds(e),t,replay);
+  if(!display)return;
+  const stillFrame=frame.fresh?null:now-previousCapture;
+  const label=frame.failed?'采样失败 · 无有效帧':
+    replay&&clip?.kind==='synthetic'?'模拟样例 · 无实拍视频':
+    stillFrame!==null&&stillFrame>175?`画面中断 ${Math.round(stillFrame)} ms`:
+    `${frame.width||'—'}×${frame.height||'—'} · 帧间 ${captureGap?Math.round(captureGap)+' ms':'—'} · 推理 ${lastInference.toFixed(1)} ms`;
+  setDiagnostic(label,
+    `左腕 ${known(sample,'left_wrist')} · 右腕 ${known(sample,'right_wrist')} · ${out.legs==='ready'?'双脚就绪':out.legs==='stand'?'双脚先站稳':'双脚未就绪'}`,
+    fighter?`跟随 ${Math.round(fighter.liveWeight*100)}% · ${out.guard?'格挡中':out.ready?'识别就绪':'等待校准'}`:'3D 不可用 · 骨架与判招仍可检查',replay);
+  drawPoseSkeleton(skeleton,ctx,sample,Math.max(1,frame.width),Math.max(1,frame.height),out.legs,!!sample);
+  analyse(out,sample);
+}
+function onFrame(f:CaptureFrame){
+  if(active!=='live')return;
+  if(!liveOrigin)liveOrigin=f.now;
+  if(recording&&!recording.frames.length&&f.width>0&&f.height>0){
+    recordedAt=f.now;
+    recording.width=f.width;recording.height=f.height;
+  }
+  const t=f.now-(recording?recordedAt:liveOrigin);
+  processFrame(f.sample,f.now,0,Math.max(0,t),f,false,true);
+  if(recording&&f.width>0&&f.height>0){
+    const p=Math.max(0,f.now-recordedAt);
+    if(p<=MAX_REPLAY_MS && (!recording.frames.length || p>recording.frames[recording.frames.length-1].t)){
+      recording.frames.push({t:p,ms:Math.min(20000,f.ms),fresh:f.fresh,failed:f.failed,points:encodePoints(f.sample)});
+    }
+    if(p>=MAX_REPLAY_MS||recording.frames.length>=MAX_REPLAY_FRAMES)finishRecord();
+    else if(f.now-lastRendered>250){
+      lastRendered=f.now;
+      setStatus(`录制关键点：${cut(p)} / 20 秒 · ${recording.frames.length} 帧 · 不保存视频。`);
+    }
+  }
+}
+async function cameraClick(){
+  if(active==='live'||active==='loading'){
+    closeCamera();resetRun();
+    empty.hidden=false;empty.textContent='摄像头已关闭。可以回放已保存的关键点。';
+    setStatus('摄像头已关闭。');
+    drawPoseSkeleton(skeleton,ctx,null,800,600,'feet',false);
+    ui();return;
+  }
+  if(!navigator.mediaDevices?.getUserMedia){
+    setStatus('这个地址不能开启摄像头。请用 Windows 本地启动地址 localhost 或 HTTPS，也可直接回放。');
+    return;
+  }
+  playing=false;active='loading';const id=++generation;ui();
+  setStatus('等待浏览器摄像头权限…');
+  try{
+    const session=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});
+    if(id!==generation){session.getTracks().forEach(x=>x.stop());return;}
+    stream=session;video.srcObject=session;video.hidden=false;empty.hidden=true;
+    await video.play();
+    if(id!==generation)return;
+    setStatus('正在加载本地姿态模型…');
+    const stop=await openPoseCapture(video,onFrame);
+    if(id!==generation){stop();return;}
+    closeCapture=stop;resetRun();liveOrigin=0;active='live';
+    session.getVideoTracks().forEach(track=>track.addEventListener('ended',()=>{
+      if(id!==generation)return;
+      closeCamera();empty.hidden=false;empty.textContent='摄像头已断开。';
+      setStatus('摄像头已断开，可重新连接。');ui();
+    },{once:true}));
+    setStatus('摄像头已开启。站稳再出招；开始录制时会重新校准。');
+  }catch(error){
+    if(id!==generation)return;
+    closeCamera();
+    empty.hidden=false;empty.textContent='无法取得摄像头画面。';
+    setStatus(error instanceof DOMException&&error.name==='NotAllowedError'?'没有获得摄像头权限。仍可加载模拟样例或导入关键点。':'无法开启摄像头或加载姿态模型。仍可使用回放。');
+  }finally{ui();}
+}
+function playbackStart(r:PoseReplay){
+  closeCamera();
+  clip=r;active='replay';playing=false;frameIndex=-1;desired=0;speed=Number(el<HTMLSelectElement>('speed').value);
+  expected.value=r.expected;
+  empty.hidden=false;
+  empty.textContent=r.kind==='synthetic'?'模拟样例，没有真人摄像头或录像。':'只录了关键点，没有保存原视频。';
+  seek.max=String(r.frames.length-1);
+  el('view-record').hidden=true;
+  setStatus(r.kind==='synthetic'?'模拟样例：左右直拳、格挡、左右前踢和脚部遮挡。':'已载入关键点录像。回放时重新运行游戏判招，不读取预先保存的结果。');
+  jumpTo(0);
+}
+function playbackTo(t:number,refresh=true){
+  if(!clip||active!=='replay')return;
+  const frames=clip.frames;
+  if(frameIndex<0||t<timeStamp(frameIndex)){frameIndex=-1;resetRun();}
+  while(frameIndex+1<frames.length&&frames[frameIndex+1].t<=t){
+    const index=++frameIndex,f=frames[index],next=frames[index+1];
+    processFrame(frameSample(f,index),f.t+1000,index?f.t-frames[index-1].t:0,f.t,
+      {...f,width:clip.width,height:clip.height},true,refresh&&(!next||next.t>t));
+  }
+  seek.value=String(Math.max(0,frameIndex));
+  clock.value=`${cut(timeStamp(frameIndex))} / ${cut(getEnd())} 秒`;
+}
+function jumpTo(t:number){
+  playing=false;
+  if(clip&&frameIndex>=0&&t<timeStamp(frameIndex)){frameIndex=-1;resetRun();}
+  desired=Math.max(0,Math.min(getEnd(),t));playbackTo(desired);
+  if(arena&&fighter){fighter.model.position.x+=1.65;arena.positionShadows(fighter.model.position);arena.render(0);fighter.model.position.x-=1.65;}
+  ui();
+}
+let lastAnim=0;
+function animation(now:number){
+  const elapsed=lastAnim?Math.min(140,now-lastAnim):0;lastAnim=now;
+  if(active==='replay'){
+    if(playing){
+      desired=Math.min(getEnd(),desired+elapsed*speed);
+      const at=frameIndex;playbackTo(desired);
+      if(arena&&fighter&&at!==frameIndex){
+        fighter.model.position.x+=1.65;arena.positionShadows(fighter.model.position);arena.render(0);fighter.model.position.x-=1.65;
+      }
+      if(desired>=getEnd()){playing=false;ui();}
+    }
+  }else drawAvatar(Math.min(.05,elapsed/1000));
+  requestAnimationFrame(animation);
+}
+
+camera.addEventListener('click',()=>void cameraClick());
+record.addEventListener('click',()=>{
+  if(recording){finishRecord();return;}
+  if(active!=='live')return;
+  resetRun();
+  recording={format:'feizhai-body-compare',version:1,kind:'camera',width:video.videoWidth||640,height:video.videoHeight||480,
+    expected:expected.value as Expected,frames:[]};
+  recordedAt=performance.now();lastRendered=0;
+  setStatus('正在录制关键点。先站稳一拍，再做选中的动作。');
+  ui();
+});
+el('view-record').addEventListener('click',()=>{if(clip)playbackStart(clip);});
+el('example').addEventListener('click',()=>playbackStart(syntheticReplay()));
+el('open-file').addEventListener('click',()=>{file.value='';file.click();});
+file.addEventListener('change',async()=>{
+  const chosen=file.files?.[0];
+  if(!chosen)return;
+  if(chosen.size>MAX_REPLAY_BYTES){setStatus('文件太大，最多 4 MB。');return;}
+  try{playbackStart(decodeReplay(await chosen.text()));}
+  catch{setStatus('打不开这个文件。请选择动作对照台导出的有效 JSON。');}
+});
+save.addEventListener('click',()=>{
+  if(!clip)return;
+  const blob=new Blob([JSON.stringify(clip)],{type:'application/json'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download=`肥宅格斗-动作关键点-${clip.kind==='synthetic'?'模拟':'实录'}-${Date.now()}.json`;
+  a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+play.addEventListener('click',()=>{
+  if(!clip)return;
+  if(playing){playing=false;ui();return;}
+  if(desired>=getEnd())jumpTo(0);
+  playing=true;ui();
+});
+seek.addEventListener('input',()=>jumpTo(timeStamp(Number(seek.value))));
+el('previous').addEventListener('click',()=>jumpTo(timeStamp(Math.max(0,frameIndex-1))));
+el('next').addEventListener('click',()=>jumpTo(timeStamp(frameIndex+1)));
+el<HTMLSelectElement>('speed').addEventListener('change',e=>{speed=Number((e.target as HTMLSelectElement).value);});
+window.addEventListener('pagehide',closeCamera);
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&active==='live'){
+    closeCamera();empty.hidden=false;empty.textContent='页面隐藏时已关闭摄像头。';
+    setStatus('切离页面时已关闭摄像头。');ui();
+  }
+});
+startup();ui();requestAnimationFrame(animation);

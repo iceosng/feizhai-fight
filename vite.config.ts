@@ -22,7 +22,8 @@ export default defineConfig({
       input: {
         main: resolve(__dirname, 'index.html'),
         'fat-fighter': resolve(__dirname, 'src/games/fat-fighter/index.html'),
-        'fat-fighter-versus': resolve(__dirname, 'src/games/fat-fighter/versus.html')
+        'fat-fighter-versus': resolve(__dirname, 'src/games/fat-fighter/versus.html'),
+        'fat-fighter-pose-lab': resolve(__dirname, 'src/games/fat-fighter/pose-lab.html')
       }
     }
   }

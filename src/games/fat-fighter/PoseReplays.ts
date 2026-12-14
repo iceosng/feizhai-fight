@@ -1,0 +1,105 @@
+import { JOINT_NAMES, type JointName, type Vec3 } from '../../core/types';
+import type { PoseSample } from '../../core/runtime/HumanRuntime';
+
+export const MAX_REPLAY_MS=20000;
+export const MAX_REPLAY_FRAMES=1500;
+export const MAX_REPLAY_BYTES=4*1024*1024;
+export const EXPECTED={
+  none:'自由动作',punch_left:'左直拳',punch_right:'右直拳',block:'双手格挡',kick_left:'左前踢',kick_right:'右前踢',
+} as const;
+export type Expected=keyof typeof EXPECTED;
+export interface PoseFrame {
+  t:number;
+  ms:number;
+  fresh:boolean;
+  failed:boolean;
+  points:number[]|null;
+}
+export interface PoseReplay {
+  format:'feizhai-body-compare';
+  version:1;
+  kind:'camera'|'synthetic';
+  width:number;
+  height:number;
+  expected:Expected;
+  frames:PoseFrame[];
+}
+
+const bounded=(n:unknown,lo:number,hi:number):n is number=>typeof n==='number'&&Number.isFinite(n)&&n>=lo&&n<=hi;
+export function encodePoints(sample:PoseSample|null):number[]|null{
+  if(!sample)return null;
+  return JOINT_NAMES.flatMap(name=>{
+    const j=sample.joints[name],v=j?.raw;
+    if(!v||![v.x,v.y,v.z].every(x=>bounded(x,-25,25))||!bounded(j.confidence,0,1))return [0,0,0,0];
+    return [v.x,v.y,v.z,j.confidence];
+  });
+}
+export function frameSample(frame:PoseFrame,index:number):PoseSample|null{
+  if(!frame.points)return null;
+  const points=frame.points;
+  return {source:'compare-replay',timestamp:1000+frame.t,frame:index,joints:Object.fromEntries(JOINT_NAMES.map((name,i)=>[
+    name,{raw:{x:points[4*i],y:points[4*i+1],z:points[4*i+2]},confidence:points[4*i+3]}
+  ])) as PoseSample['joints']};
+}
+export function decodeReplay(input:string):PoseReplay{
+  if(input.length>MAX_REPLAY_BYTES)throw new Error('文件太大。');
+  const r=JSON.parse(input) as Partial<PoseReplay>|null;
+  if(!r||r.format!=='feizhai-body-compare'||r.version!==1||
+    r.kind!=='camera'&&r.kind!=='synthetic'||!bounded(r.width,1,8192)||!bounded(r.height,1,8192)||
+    typeof r.expected!=='string'||!Object.prototype.hasOwnProperty.call(EXPECTED,r.expected)||
+    !Array.isArray(r.frames)||r.frames.length<2||r.frames.length>MAX_REPLAY_FRAMES)throw new Error('不是有效的动作对照台录像。');
+  let prev=-1;
+  const frames:PoseFrame[]=r.frames.map(f=>{
+    if(!f||!bounded(f.t,0,MAX_REPLAY_MS)||f.t<=prev||!bounded(f.ms,0,20000)||
+      typeof f.fresh!=='boolean'||typeof f.failed!=='boolean'||
+      (f.points!==null&&(!Array.isArray(f.points)||f.points.length!==JOINT_NAMES.length*4||
+      !f.points.every((p:number,i:number)=>i%4===3?bounded(p,0,1):bounded(p,-25,25)))))throw new Error('帧时间或骨架数据不合法。');
+    prev=f.t;
+    return {t:f.t,ms:f.ms,fresh:f.fresh,failed:f.failed,points:f.points};
+  });
+  if(frames[0].t!==0)throw new Error('录像没有从第 0 帧开始。');
+  return {format:r.format,version:r.version,kind:r.kind,width:r.width,height:r.height,expected:r.expected,frames};
+}
+
+const v=(x:number,y:number,z=0):Vec3=>({x,y,z});
+type Patch=Partial<Record<JointName,Vec3>>;
+const neutral:Patch={
+  nose:v(.53,.14,-.025),left_eye:v(.55,.128),right_eye:v(.50,.13),
+  left_shoulder:v(.42,.30),right_shoulder:v(.58,.30),left_elbow:v(.40,.415),right_elbow:v(.60,.415),
+  left_wrist:v(.44,.40),right_wrist:v(.56,.40),
+  left_hip:v(.45,.55),right_hip:v(.55,.55),left_knee:v(.45,.72),right_knee:v(.55,.72),
+  left_ankle:v(.45,.90),right_ankle:v(.55,.90),left_heel:v(.45,.92),right_heel:v(.55,.92),
+  left_foot:v(.45,.93),right_foot:v(.55,.93),
+};
+export function syntheticReplay():PoseReplay{
+  const frames:PoseFrame[]=[];
+  let t=0;
+  const push=(patch:Patch={},hidden:JointName[]=[],gap=33,missing=false)=>{
+    const points=missing?null:JOINT_NAMES.flatMap(name=>{
+      const p=patch[name]??neutral[name]??v(.5,.5);
+      return [p.x,p.y,p.z,hidden.includes(name)?.05:.95];
+    });
+    frames.push({t,ms:0,fresh:!missing,failed:false,points});
+    t+=gap;
+  };
+  const hold=(ms:number,p:Patch={},hidden:JointName[]=[])=>{for(let k=0;k<ms;k+=33)push(p,hidden);};
+  const legs=(side:'left'|'right',extend:boolean):Patch=>{
+    const x=side==='left'?.45:.55;
+    return {[side+'_knee']:v(x,.62,-.035),[side+'_ankle']:v(x,extend?.75:.78,extend?-.165:-.014),
+      [side+'_heel']:v(x,.79,-.025),[side+'_foot']:v(x,.81,-.03)};
+  };
+  hold(780);
+  for(const side of ['left','right'] as const){
+    for(const z of [-.15,-.31,-.50])push({[side+'_wrist']:v(side==='left'?.41:.59,.33,z)});
+    hold(750);
+  }
+  hold(640,{left_wrist:v(.466,.19),right_wrist:v(.542,.19)});
+  hold(750);
+  for(const side of ['left','right'] as const){
+    hold(65,legs(side,false));hold(450,legs(side,true));hold(820);
+  }
+  hold(420,legs('left',true),['left_heel','left_foot','left_ankle']);
+  push({},[],390,true);
+  hold(650);
+  return {format:'feizhai-body-compare',version:1,kind:'synthetic',width:800,height:600,expected:'none',frames};
+}

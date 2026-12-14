@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#132230">
+<title>动作对照台 · 肥宅格斗</title>
+</head>
+<body>
+<main>
+<header>
+  <a href="./index.html">‹ 返回《肥宅格斗》</a>
+  <div class="eyebrow">体感调试 · 全身模式</div>
+  <h1>动作对照台</h1>
+  <p>画面、骨架和主角并排。先找出问题发生在哪一层，再调整判招。</p>
+</header>
+<section class="actions" aria-label="摄像头和录像">
+  <button id="camera" class="primary" type="button">开启摄像头</button>
+  <button id="record" type="button" disabled>录制关键点</button>
+  <button id="example" type="button">加载模拟样例</button>
+  <button id="open-file" type="button">打开关键点回放</button>
+  <button id="export" type="button" disabled>导出 JSON</button>
+  <button id="view-record" type="button" hidden>回放刚才动作</button>
+  <label class="expected">这次要测 <select id="expected" aria-label="预期动作">
+    <option value="none">自由动作</option><option value="punch_left">左直拳</option>
+    <option value="punch_right">右直拳</option><option value="block">双手格挡</option>
+    <option value="kick_left">左前踢</option><option value="kick_right">右前踢</option>
+  </select></label>
+  <input id="file" type="file" accept=".json,application/json" hidden>
+</section>
+<p id="status" role="status">开启摄像头，或先播放内置模拟样例。录制只保存骨架坐标和时间，不保存视频、照片或声音。</p>
+<section class="views" aria-label="三路动作对照">
+  <article><h2><b>01</b> 摄像头原画</h2><div class="pane" id="camera-pane">
+    <video id="video" muted playsinline hidden></video><p id="video-empty">还没开启摄像头</p>
+  </div><footer><span id="capture-meta">等摄像头</span></footer></article>
+  <article><h2><b>02</b> 捕捉骨架</h2><div class="pane" id="skeleton-pane"><canvas id="skeleton" width="800" height="600" aria-label="摄像头骨架"></canvas></div>
+    <footer id="joint-meta">看手腕、膝和鞋是不是稳稳跟上。</footer></article>
+  <article><h2><b>03</b> 游戏主角</h2><div class="pane" id="model-pane">
+    <canvas id="avatar" aria-label="游戏主角骨骼跟随"></canvas>
+    <canvas id="fx" aria-hidden="true"></canvas>
+  </div><footer id="rig-meta">直接跟随骨架，不播放预设出拳。</footer></article>
+</section>
+<section class="timeline" id="playback" hidden aria-label="回放控制">
+  <button id="play" type="button">播放</button>
+  <button id="previous" type="button" aria-label="上一帧">‹ 帧</button>
+  <button id="next" type="button" aria-label="下一帧">帧 ›</button>
+  <label>速度 <select id="speed"><option value="1">1×</option><option value=".5">0.5×</option><option value=".25">0.25×</option></select></label>
+  <input id="seek" aria-label="回放进度" type="range" min="0" max="0" value="0">
+  <output id="time">0.00 / 0.00 秒</output>
+</section>
+<section class="detail">
+  <div><h2>判招结果</h2><p id="analysis">先做一次动作。骨架点飘、角色没跟上、判招没触发，分别看三块画面。</p></div>
+  <div><h2>动作时间线</h2><p id="event-empty">还没有识别事件。</p><ul id="events" aria-label="识别事件"></ul></div>
+</section>
+<p class="foot">真人测试建议先站稳一拍，清出空间，轻做动作即可。回放使用与游戏相同的全身识别器，不会打出伤害，也不改存档。</p>
+</main>
+<script type="module" src="./pose-lab.ts"></script>
+</body>
+</html>
