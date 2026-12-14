@@ -1,0 +1,31 @@
+import type { PoseSample } from '../../core/runtime/HumanRuntime';
+import type { BodyFrame } from './BodyRecognition';
+import { BODY_SIDES, bodyPointVisible } from './BodyLegs';
+import type { PoseProfile } from './PoseProfile';
+
+export interface CameraFraming {
+  ready: boolean;
+  reason: 'empty'|'shoulders'|'hips'|'face'|'wrists'|'one-arm'|'steadiness'|'ready';
+  text: string;
+}
+
+/** Interpret the actual capture, not the virtual hips added to upper-body rendering. */
+export function cameraFraming(profile:PoseProfile, sample:PoseSample|null, frame:BodyFrame):CameraFraming {
+  const result=(reason:CameraFraming['reason'],text:string,ready=false):CameraFraming=>({reason,text,ready});
+  const upper=profile==='upper';
+  if(!sample)return result('empty',upper?'没看到人。坐稳或站稳，把脸和双肩移到画面中央。':'没看到人。正对镜头站稳，把身体移到画面中央。');
+  const j=sample.joints;
+  if(!BODY_SIDES.every(side=>bodyPointVisible(j[`${side}_shoulder`],upper ? .50 : .36))){
+    return result('shoulders','双肩没拍全。把身体移到中央，或把镜头拉远一点。');
+  }
+  if(!upper&&!BODY_SIDES.every(side=>bodyPointVisible(j[`${side}_hip`],.36))){
+    return result('hips','全身模式还需要髋部。后退一步，或把镜头稍微往下调。只想打拳可改用上半身模式。');
+  }
+  if(upper&&!bodyPointVisible(j.nose,.42))return result('face','脸没拍清。抬一点镜头，正对摄像头，别遮住脸。');
+  const armCount=BODY_SIDES.filter(side=>bodyPointVisible(j[`${side}_wrist`],upper ? .45 : .43)
+    && (!upper||bodyPointVisible(j[`${side}_elbow`],.41))).length;
+  if(!armCount)return result('wrists',upper?'手肘或手腕没拍到。把双手放在胸口前，让手肘也留在画面里。':'没看清手腕。把双手放在胸口前，别让手腕出画。');
+  if(!frame.ready||!frame.visible)return result('steadiness','位置基本合适。正对镜头、保持不动，等识别稳定。');
+  if(armCount===1)return result('one-arm',upper?'已看清一侧手肘和手腕。可以开打；想用双拳和格挡，把另一只手也放回画面。':'已看清一只手。可以开打；想用双拳和格挡，把另一只手腕也放回画面。',true);
+  return result('ready',upper?'上半身已入镜：能看到脸、肩、手肘和手腕，可以开打。':'双肩、髋部和手腕已入镜，可以开打。',true);
+}

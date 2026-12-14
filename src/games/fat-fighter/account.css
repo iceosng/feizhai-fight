@@ -1,0 +1,19 @@
+.account-entry{display:flex;gap:.65rem;flex-wrap:wrap;align-items:center;justify-content:space-between;background:#162632;border:1px solid #465c70;border-radius:12px;padding:.48rem .65rem;color:#c9d9e7}
+.account-entry button,#account-dialog button{cursor:pointer;border:1px solid #60758a;border-radius:8px;background:#253c50;color:#f0f7ff;padding:.55rem .75rem;font:inherit;min-height:42px}
+#account-dialog{box-sizing:border-box;width:min(430px,calc(100% - 28px));max-height:calc(100dvh - 24px);overflow:auto;padding:clamp(16px,5vw,27px);margin:auto;background:#172630;color:#edf8ff;border:1px solid #567184;border-radius:18px;box-shadow:0 16px 75px #000a;font:inherit}
+#account-dialog::backdrop{background:rgb(8 16 22/.85)}
+#account-dialog header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#account-dialog h2{margin:0;font-size:clamp(22px,6vw,29px)}
+#account-dialog p{margin:.65rem 0;color:#c5d6e6;line-height:1.5}
+#account-dialog #account-kicker{color:#ffc728;font-size:.78rem;font-weight:800;letter-spacing:.1em}
+#account-tabs{display:flex;gap:8px;margin:.9rem 0}
+#account-dialog button[aria-pressed="true"],#account-dialog #account-submit{background:#ffc728;border-color:#ffc728;color:#191d24;font-weight:800}
+#account-form label{display:grid;gap:6px;margin:.75rem 0}
+#account-form input{min-width:0;color:#fff;background:#101b23;border:1px solid #6f8395;border-radius:8px;min-height:42px;padding:6px 10px;font:inherit;font-size:max(16px,1em)}
+#account-dialog small{display:block;color:#bccedc;line-height:1.5}
+#account-dialog #account-status{color:#ffdc9e}
+#account-dialog button:focus-visible,#account-dialog input:focus-visible,.account-entry button:focus-visible{outline:2px solid #76ddff;outline-offset:2px}
+#account-dialog [hidden]{display:none!important}
+#account-dialog :disabled{opacity:.6;cursor:wait}
+.first-route{margin:0;color:#e3ecf6;font-size:.84rem;line-height:1.42}
+#game:not([data-growth="0"]) #first-route{display:none}

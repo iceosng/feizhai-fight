@@ -172,7 +172,10 @@ try {
     await visible('#view-look');
     await page.click('#view-look');
     assert.equal(await page.$eval('#outfit-status', (el) => el.textContent), '已选：夜行霓虹 · 帅气');
-    assert.deepEqual(await page.evaluate((k) => JSON.parse(localStorage.getItem(k)), key), {next:20, cleared:true, look:'cool', version:2});
+    const { habit, ...campaign } = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)), key);
+    assert.deepEqual(campaign, {next:20, cleared:true, look:'cool', version:2});
+    assert.deepEqual(habit.days, [], 'finishing fights never claims a calendar stamp');
+    assert.match(habit.finished, /^\d{4}-\d{2}-\d{2}$/);
     console.log('Browser campaign: day locks, failed attempts do not stamp, all 21 wins stamp in order, old save, reload, finale.');
   }
   assert.deepEqual(errors, []);

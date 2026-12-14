@@ -54,9 +54,11 @@
         </div>
         <div class="intro-actions">
           <p id="start-error" role="status"></p>
+          <div class="account-entry"><span id="player-profile-label">游客 · 本机存档</span><button id="open-account" type="button" aria-haspopup="dialog">登录 / 注册</button></div>
+          <p id="first-route" class="first-route">第一次玩？直接打门口的外卖巨人。用键盘或触屏即可，想跟着自己动再打开摄像头。</p>
           <button id="open-walk" class="camera-button" type="button"><strong>走进战役地图</strong><small>从家门口走到日落天台</small></button>
           <button id="open-check-in" class="check-in-entry" type="button" aria-haspopup="dialog">
-            <span>21 关签到地图</span><strong id="check-in-count">已签到 0 / 21</strong>
+            <span>21 关签到地图</span><strong id="check-in-count">已签到 0 / 21</strong><small id="habit-entry-count">日常签到 0 / 21 天</small>
           </button>
           <label id="chapter-choice">选择关卡 <select id="chapter-select" aria-label="选择已解锁关卡"></select></label>
           <button id="view-look" class="camera-button" type="button" hidden>查看我的造型</button>
@@ -120,6 +122,7 @@
           <small><span>●</span> 下一关　白点：你</small>
         </aside>
         <p id="walk-message" role="status"></p>
+        <button id="walk-habit" type="button" data-habit-claim hidden>今日任务完成 · 盖章</button>
         <div class="walk-foot">
           <div class="walk-directions" aria-label="地图移动">
             <button data-walk-key="KeyW" aria-label="向前走" type="button">↑</button>
@@ -205,12 +208,28 @@
       </section>
 
       <p id="chapter-guide" hidden></p>
+      <p id="habit-toast" role="status" hidden></p>
       <p id="hero-growth" aria-live="polite">造型 0/21 · 宽松连帽衫</p>
       <dialog id="check-in-map" aria-labelledby="check-in-title">
         <form method="dialog"><button id="close-check-in" type="submit" aria-label="关闭签到地图" autofocus>×</button></form>
         <h2 id="check-in-title">21 关签到地图</h2>
         <p id="check-in-map-count">已签到 0 / 21</p>
         <p class="check-in-rule">首次通关才盖章，前一关通过才解锁后一关。不按日期锁关，一天可以挑战多关。</p>
+        <section id="habit-panel" aria-labelledby="habit-tally">
+          <h3 id="habit-tally">日常签到 0 / 21 天</h3>
+          <p id="habit-daily-task"></p>
+          <p>一天最多盖 1 枚，不需要连续。漏了哪天都可以回来接着打。</p>
+          <div class="habit-buttons">
+            <button type="button" id="habit-claim" data-habit-claim disabled>盖今日章</button>
+            <button type="button" id="habit-card" disabled>下载纪念卡</button>
+          </div>
+          <p id="habit-feedback" role="status" hidden></p>
+          <p id="habit-last-reward"></p>
+          <ol class="habit-rewards" aria-label="习惯奖励">
+            <li data-habit-milestone="7"></li><li data-habit-milestone="14"></li><li data-habit-milestone="21"></li>
+          </ol>
+        </section>
+        <p id="habit-next-stop"></p>
         <div id="check-in-grid"></div>
         <p class="check-in-rule">已通关可以重玩，不重复计数。没打完可以下次继续。</p>
         <div class="save-actions">
@@ -225,12 +244,32 @@
           <button type="button" id="save-cancel">取消</button>
         </div>
       </dialog>
+      <dialog id="account-dialog" aria-labelledby="account-title">
+        <p id="account-kicker">肥宅格斗 · 成为自己</p>
+        <header><h2 id="account-title">玩家入口</h2><button type="button" id="account-dismiss" aria-label="关闭玩家入口">×</button></header>
+        <p>可以先用游客打一局，也可以用账号建立独立的内测档案。</p>
+        <div id="account-tabs" role="group" aria-label="玩家账号">
+          <button type="button" data-account-action="login" aria-pressed="true">登录</button>
+          <button type="button" data-account-action="register" aria-pressed="false">注册</button>
+        </div>
+        <form id="account-form" hidden>
+          <label>用户名<input id="account-name" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="3" maxlength="20" pattern="[A-Za-z][A-Za-z0-9_]{2,19}" /></label>
+          <small>字母开头，可用 3–20 位字母、数字或下划线。</small>
+          <label>密码<input id="account-password" name="password" type="password" autocomplete="current-password" required minlength="10" maxlength="128" /></label>
+          <small>至少 10 位。内测请用一个专用密码。</small>
+          <p><button id="account-submit" type="submit">登录</button></p>
+        </form>
+        <div id="account-signed" hidden><p>已登录：<strong id="account-signed-name"></strong></p><button type="button" id="account-logout">退出登录</button></div>
+        <p id="account-status" role="status"></p>
+        <button type="button" id="account-guest">游客试玩</button>
+        <p><small>进度按档案保存在本浏览器，不做云端同步。游客档不会被覆盖，可在签到地图导出备份或手动迁移。</small></p>
+      </dialog>
       <dialog id="camera-check" aria-labelledby="camera-check-title">
         <header><h2 id="camera-check-title">开打前检查</h2><button type="button" id="camera-check-cancel" aria-label="关闭检查">×</button></header>
         <p id="camera-check-instruction"></p>
         <div id="camera-check-preview"></div>
         <p id="camera-check-status" role="status" aria-live="polite">等待摄像头</p>
-        <p id="camera-check-legs"></p>
+        <p id="camera-check-legs" aria-live="polite"></p>
         <p class="camera-local-note">摄像头画面在本机浏览器处理。本游戏不录制、不上传画面。</p>
         <div class="camera-check-buttons">
           <button type="button" id="camera-check-go" disabled>准备好了，开打</button>
@@ -251,6 +290,7 @@
             <button data-look="cool" type="button">夜行霓虹</button>
             <button data-look="bright" type="button">晨光绚彩</button>
           </div>
+          <button type="button" class="camera-button habit-quick" data-habit-claim hidden>完成今日任务 · 盖章</button>
           <button id="back-chapters" type="button">返回选关</button>
         </div>
       </section>
@@ -260,6 +300,7 @@
           <div id="victory-stats"></div>
           <p id="defeat-quote"></p>
           <button id="restart-btn" class="primary-button" type="button"><span>重试本关</span><span class="button-arrow" aria-hidden="true">→</span></button>
+          <button type="button" class="camera-button habit-quick" data-habit-claim hidden>完成今日任务 · 盖章</button>
           <button id="defeat-menu" class="camera-button" type="button">返回选关</button>
         </div>
       </section>

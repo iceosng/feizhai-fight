@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import { CAMPAIGN_KEY, readProgress, stampStage } from '../src/games/fat-fighter/Campaign';
+import { decodeBackup, encodeBackup } from '../src/games/fat-fighter/BetaSave';
+import { claimDailyStamp, currentMilestone, finishDailyRound, habitStatus, localDay, parseHabit, type DailyHabit } from '../src/games/fat-fighter/DailyHabit';
+
+const day = (n: number) => `2026-12-${String(n).padStart(2, '0')}`;
+assert.equal(CAMPAIGN_KEY, 'fat-fighter.become-yourself.v1');
+assert.equal(localDay(new Date(2026, 11, 14, 23, 59)), day(14));
+assert.equal(habitStatus(undefined, day(1)), 'idle');
+assert.equal(claimDailyStamp(undefined, day(1)), undefined);
+const started = finishDailyRound(undefined, day(1))!;
+assert.deepEqual(started, { days: [], finished: day(1) });
+assert.equal(habitStatus(started, day(1)), 'ready');
+assert.equal(habitStatus(started, day(2)), 'idle', 'previous task completion does not automatically check in next day');
+const first = claimDailyStamp(started, day(1))!;
+assert.deepEqual(first.days,[day(1)]);
+assert.equal(finishDailyRound(first, day(1)), first);
+assert.equal(claimDailyStamp(first, day(1)), first, 'can claim once per local date');
+assert.equal(habitStatus(first, '2026-11-29'), 'clock');
+assert.equal(habitStatus(first, day(4)), 'idle', 'missed days do not reset the track');
+let p: DailyHabit | undefined = claimDailyStamp(finishDailyRound(first, day(4)), day(4));
+assert.deepEqual(p?.days,[day(1),day(4)]);
+for (let d=5;d<=23;d++) p = claimDailyStamp(finishDailyRound(p,day(d)),day(d));
+assert.equal(p?.days.length,21);
+assert.equal(habitStatus(p, day(24)), 'complete');
+assert.equal(finishDailyRound(p,day(24)),p);
+assert.deepEqual([0,6,7,13,14,20,21].map(n=>currentMilestone(n)?.day),[undefined,undefined,7,7,14,14,21]);
+assert.equal(parseHabit({days:[day(4),day(4)]}),undefined);
+assert.equal(parseHabit({days:[day(4),day(2)]}),undefined);
+assert.equal(parseHabit({days:['2026-02-30']}),undefined);
+assert.equal(parseHabit({days:[day(1)],finished:day(1)}),undefined);
+
+const portable={next:20,cleared:false,look:'original',habit: first} as const;
+assert.deepEqual(decodeBackup(encodeBackup(portable)),portable);
+assert.deepEqual(readProgress(JSON.stringify({...portable,version:2})),portable);
+assert.deepEqual(stampStage(portable,20),{...portable,cleared:true});
+const bad=JSON.parse(encodeBackup(portable)); bad.progress.habit.days.push('2060-02-31');
+assert.throws(()=>decodeBackup(JSON.stringify(bad)));
+assert.equal(readProgress(JSON.stringify(bad.progress)).next,20,'corrupt optional habit cannot destroy normal stage progress');
+assert.equal(readProgress(JSON.stringify(bad.progress)).habit,undefined);
+
+console.log('Habit track: explicit first claim, no calendar gating, missed-day continuation, milestones, strict date validation, v2 backups preserve both tracks.');

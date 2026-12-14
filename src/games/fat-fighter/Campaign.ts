@@ -1,3 +1,5 @@
+import { parseHabit, type DailyHabit } from './DailyHabit';
+
 export type Rule = 'classic' | 'heal' | 'clock' | 'feint' | 'jab' | 'decoy' | 'patience'
   | 'echo' | 'trap' | 'guard' | 'rematch' | 'mirror'
   | 'rally' | 'stamps' | 'change' | 'spare' | 'manual' | 'showoff' | 'warmup' | 'streak';
@@ -54,7 +56,7 @@ export const LOOKS = {
 } as const;
 export type Look = keyof typeof LOOKS;
 export const CAMPAIGN_KEY = 'fat-fighter.become-yourself.v1';
-export interface Progress { next: number; cleared: boolean; look: Look; carry?: true }
+export interface Progress { next: number; cleared: boolean; look: Look; carry?: true; habit?: DailyHabit }
 export const SAVE_VERSION = 2;
 export function readProgress(raw: string | null): Progress {
   const empty: Progress = { next: 0, cleared: false, look: 'original' };
@@ -70,9 +72,11 @@ export function readProgress(raw: string | null): Progress {
       return v.cleared === true ? { next: 12, cleared:false, look:storedLook, carry:true }
         : { next:v.next, cleared:false, look:'original' };
     }
-    if (v.cleared === true) return { next:CAMPAIGN.length-1, cleared:true, look:storedLook };
-    return v.carry === true ? { next:v.next, cleared:false, look:storedLook, carry:true }
-      : { next:v.next, cleared:false, look:'original' };
+    const habit = parseHabit(v.habit);
+    const dayTrack = habit ? { habit } : {};
+    if (v.cleared === true) return { next:CAMPAIGN.length-1, cleared:true, look:storedLook, ...dayTrack };
+    return v.carry === true ? { next:v.next, cleared:false, look:storedLook, carry:true, ...dayTrack }
+      : { next:v.next, cleared:false, look:'original', ...dayTrack };
   } catch { return empty; }
 }
 
@@ -89,6 +93,6 @@ export function checkInStatus(progress: Progress, index: number): CheckInStatus 
 export function stampStage(progress: Progress, index: number): Progress {
   if (checkInStatus(progress, index) !== 'ready') return progress;
   return index + 1 === CAMPAIGN.length
-    ? { next: index, cleared: true, look: progress.look }
+    ? { next: index, cleared: true, look: progress.look, ...(progress.habit ? { habit: progress.habit } : {}) }
     : { ...progress, next: index + 1 };
 }

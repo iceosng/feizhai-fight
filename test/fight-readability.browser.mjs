@@ -43,6 +43,9 @@ try {
   const $ = (id, f) => page.$eval('#'+id, f);
   const title=()=> $('opponent-cue-title',el=>el.textContent);
   const detail=()=> $('opponent-cue-detail',el=>el.textContent);
+  const attackResult = ()=> $('opponent-cue',el=>el.dataset.result);
+  const receipt = ()=> $('opponent-hit-result',el=>el.textContent);
+  const coach = ()=> $('telegraph-coach',el=>el.textContent);
   const foe=()=> $('npc-hp-value',el=>Number(el.textContent.split('/')[0]));
   const tick=n=> page.evaluate(n=>window.runFightFrames(n),n);
   const key=(code,down=true)=>page.evaluate((code,down)=>{
@@ -64,6 +67,8 @@ try {
       for(let i=0;i<300&&!document.querySelector('#telegraph').classList.contains('show');i++)window.runFightFrames(1);
     });
     assert(await $('telegraph',el=>el.classList.contains('show')));
+    const tip=await coach();
+    assert.match(tip,/按住格挡|提示变亮/);
     if(guard)await key('ShiftLeft');
     await page.evaluate(()=>{
       for(let i=0;i<90&&document.querySelector('#telegraph').classList.contains('show');i++)window.runFightFrames(1);
@@ -78,7 +83,24 @@ try {
   assert.match(await detail(),/反击伤害更高/);
   await hit();
   assert((await foe())<55);
+  assert.equal(await attackResult(),'landed');
+  assert.match(await receipt(),/反击命中 · -[0-9]+ 生命/);
 
+  await stage(0);
+  await key('KeyA');await tick(50);await key('KeyA',false);
+  await hit();
+  assert.equal(await foe(),55);
+  assert.equal(await attackResult(),'missed');
+  assert.equal(await receipt(),'挥空 · 没打到');
+  assert.match(await detail(),/靠近一点/);
+  await key('KeyD');await tick(32);await key('KeyD',false);
+  await hit();
+  assert((await foe())<55);
+  assert.equal(await attackResult(),'landed');
+  assert.match(await receipt(),/^命中 · -[0-9]+ 生命$/);
+  assert.doesNotMatch(await detail(),/靠近一点/);
+  await tick(32);
+  assert.equal(await attackResult(),undefined);
   await stage(1);
   assert.match(await title(),/被他打中会回血/);
   await hit();
@@ -98,6 +120,8 @@ try {
   const before=await foe();
   await hit();
   assert.equal(await foe(),before);
+  assert.equal(await attackResult(),'blocked');
+  assert.match(await $('opponent-blocked-hit',el=>el.textContent),/被挡 · 0 伤害/);
   assert.match(await detail(),/先格挡或闪开，再反击/);
   await nextImpact(true);
   assert.equal(await title(),'护盾暂开');
@@ -114,9 +138,11 @@ try {
   assert.match(await detail(),/格挡接住一次包裹；闪避不破盾/);
   await hit();
   assert.equal(await foe(),84);
+  assert.equal(await attackResult(),'blocked');
   await page.evaluate(()=>{
     for(let i=0;i<300&&!document.querySelector('#telegraph').classList.contains('show');i++)window.runFightFrames(1);
   });
+  assert.equal(await coach(),'现在按住格挡，接住这一击');
   const checkLayout=async()=>{
     const layout=await page.evaluate(()=>{
       const game=document.querySelector('#game'),cam=document.querySelector('#cam-mini');
@@ -128,11 +154,11 @@ try {
         warning=document.querySelector('#telegraph').getBoundingClientRect(),
         preview=cam.getBoundingClientRect();
       const result={fit:r.left>=0&&r.right<=innerWidth,near:r.top>=bar.top&&r.top-bar.bottom<18,
-        separate:r.bottom<=warning.top,clearCamera:r.right<=preview.left||r.bottom<=preview.top, rects:[r.bottom,warning.top,preview.top,innerWidth,innerHeight]};
+        separate:r.bottom<=warning.top,clearCamera:r.right<=preview.left||r.bottom<=preview.top, clearWarning:warning.right<=preview.left||warning.bottom<=preview.top, rects:[r.bottom,warning.top,preview.top,innerWidth,innerHeight]};
       game.dataset.mode=oldMode;cam.hidden=oldHidden;
       return result;
     });
-    const {rects,...checks}=layout; assert.deepEqual(checks,{fit:true, near:true, separate:true, clearCamera:true},String(rects));
+    const {rects,...checks}=layout; assert.deepEqual(checks,{fit:true, near:true, separate:true, clearCamera:true, clearWarning:true},String(rects));
   };
   await checkLayout();
   await nextImpact(true);

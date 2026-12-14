@@ -1,3 +1,4 @@
+import { parseHabit } from './DailyHabit';
 import { CAMPAIGN, SAVE_VERSION, type Look, type Progress } from './Campaign';
 
 const FORMAT='feizhai-fight.check-in';
@@ -27,5 +28,7 @@ export function decodeBackup(text:string):Progress {
     (!p.cleared && p.look!=='original' && p.carry!==true)) {
     throw Error('备份里的关卡或造型记录不正确，现有签到没有改动。');
   }
-  return {next,cleared:p.cleared,look:p.look as Look,...(p.carry===true?{carry:true as const}:{})};
+  const habit = parseHabit(p.habit);
+  if (p.habit !== undefined && !habit) throw Error('备份里的习惯签到日期不正确，现有进度没有改动。');
+  return {next,cleared:p.cleared,look:p.look as Look,...(p.carry===true?{carry:true as const}:{}),...(habit?{habit}:{})};
 }

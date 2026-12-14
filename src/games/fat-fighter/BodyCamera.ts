@@ -5,15 +5,16 @@ import { openPoseCapture } from './PoseCapture';
 import { drawPoseSkeleton } from './PoseSkeleton';
 import type { PoseProfile } from './PoseProfile';
 import type { Game } from './Game';
+import { cameraFraming, type CameraFraming } from './CameraFraming';
 
 export async function startBodyCamera(
   video: HTMLVideoElement, canvas: HTMLCanvasElement, game: Game,
   onTracking: (ready: boolean) => void, onGuard: (held: boolean) => void, onPractice?: (event: GameEvent) => boolean,
-  onLegs?: (status: BodyFrame['legs']) => void, profile:PoseProfile='full'
+  onLegs?: (status: BodyFrame['legs']) => void, profile:PoseProfile='full', onFraming?: (status:CameraFraming) => void
 ): Promise<() => void> {
   const pipeline=new BodyPosePipeline(profile);
   const ctx=canvas.getContext('2d')!;
-  let tracked=false,guarding=false,legStatus:BodyFrame['legs']|undefined;
+  let tracked=false,guarding=false,legStatus:BodyFrame['legs']|undefined,framingKey='';
   const setGuard=(active:boolean)=>{
     if(guarding!==active)onGuard(active);
     guarding=active;
@@ -21,6 +22,11 @@ export async function startBodyCamera(
   const stop=await openPoseCapture(video,({now,sample,width,height})=>{
     const output=pipeline.step(sample,now);
     if(output.ready!==tracked){tracked=output.ready;onTracking(tracked);}
+    if(onFraming){
+      const frame=cameraFraming(profile,sample,output);
+      const key=frame.reason+':'+frame.ready;
+      if(key!==framingKey){framingKey=key;onFraming(frame);}
+    }
     setGuard(output.guard);
     game.setCameraWalk(output.walk);
     if(legStatus!==output.legs){legStatus=output.legs;onLegs?.(legStatus);}

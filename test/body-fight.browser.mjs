@@ -79,6 +79,7 @@ Object.defineProperty(PlayerFighter.prototype,'mirrorTest',{value:function(){
             }
             if (name === 'bad-torso') base.left_hip=[NaN,.55,0];
             if (name === 'bad-wrist') base.right_wrist=[.58,.31,NaN];
+            if (name === 'wrists-hidden') base.right_wrist=base.left_wrist=[.5,.5,NaN];
             if (name === 'push' || name === 'guard') {
               base.left_wrist = [.466,name==='guard'?.19:.39,name==='guard'?0:-d*.15];
               base.right_wrist = [.542,name==='guard'?.19:.39,name==='guard'?0:-d*.15];
@@ -236,6 +237,28 @@ try {
     const saved=await page.evaluate(()=>localStorage.getItem('fat-fighter.become-yourself.v1'));
     assert.equal(saved,null);
     console.log('UPPER GAME: all 9 attacks and 4 defenses in training; first real fight uses the same cropped landmarks, kicks do not damage and jab does.');
+  } else if (process.env.UPPER_PREFLIGHT) {
+    const dt=33;
+    await page.goto(url+'?upper');
+    await page.click('button[data-mode="upper"]');
+    await page.waitForFunction(()=>document.querySelector('#camera-check').open &&
+      document.querySelector('#webcam').readyState>=2 && !document.querySelector('#cam-mini').hidden,{timeout:10000,polling:50});
+    await page.$eval('#webcam', v => Object.defineProperty(v,'currentTime',{configurable:true,get:()=>performance.now()/1000}));
+    await tick(360,dt,'missing');
+    assert.match(await text('#camera-check-status'),/没看到人/);
+    await tick(370,dt,'wrists-hidden');
+    assert.match(await text('#camera-check-status'),/手肘或手腕没拍到/);
+    assert.equal(await page.$eval('#camera-check-go',e=>e.disabled),true);
+    await tick(370,dt,'bad-wrist');
+    assert.match(await text('#camera-check-status'),/已看清一侧/);
+    assert.equal(await page.$eval('#camera-check-go',e=>e.disabled),false);
+    await tick(370,dt);
+    assert.match(await text('#camera-check-status'),/上半身已入镜/);
+    assert.match(await text('#camera-check-legs'),/不需要髋部或腿脚/);
+    await page.click('#camera-check-go');
+    await page.waitForFunction(()=>document.querySelector('#game').dataset.phase==='fight',{timeout:10000,polling:50});
+    assert.equal(await page.$eval('#game',e=>e.dataset.mode),'upper');
+    console.log('UPPER PREFLIGHT: missing person, hidden wrists, one-arm play and seated readiness without legs.');
   } else if (process.env.BODY_PREFLIGHT) {
     const dt=33;
     await page.goto(url);
@@ -249,6 +272,13 @@ try {
     assert.equal(await page.$eval('#camera-check-go',e=>e.disabled),true,'no instant start before tracking');
     assert.equal(await page.$eval('#game',e=>e.dataset.phase),'menu');
     await page.$eval('#webcam', v=>Object.defineProperty(v,'currentTime',{configurable:true,get:()=>performance.now()/1000}));
+    await tick(380,dt,'bad-torso','left');
+    assert.match(await text('#camera-check-status'),/还需要髋部/);
+    assert.equal(await page.$eval('#camera-check-go',e=>e.disabled),true);
+    assert.equal(await text('#camera-check-legs'),'');
+    await tick(380,dt,'wrists-hidden','left');
+    assert.match(await text('#camera-check-status'),/没看清手腕/);
+    assert.equal(await page.$eval('#camera-check-go',e=>e.disabled),true);
     await tick(380,dt,'crop','left');
     assert.equal(await page.$eval('#camera-check-go',e=>e.disabled),false,'no leg camera does not block upper-body play');
     assert.match(await text('#camera-check-legs'),/脚没入镜/);

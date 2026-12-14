@@ -1,4 +1,6 @@
+import { activeCampaignKey } from './PlayerStorage';
 import { strikeTrail } from './FightEffects';
+import { claimDailyStamp, currentMilestone, downloadHabitCard, finishDailyRound, HABIT_GOAL, HABIT_MILESTONES, habitStatus, localDay } from './DailyHabit';
 // ─────────────────────────────────────────────────────────────────────────────
 // Game — the state machine tying Arena + Combat + HUD + fighters together.
 // Flow: chapter introduction → fight → checkpoint or retry → rooftop portrait
@@ -16,7 +18,7 @@ import { campaignOpponent } from './characters/Obstacle';
 import { StageTalk, STAGE_TALK } from './StageTalk';
 import { VoicePlayer } from './VoicePlayer';
 import { GROWTH_NAMES, growthLevel } from './HeroGrowth';
-import { CAMPAIGN, CAMPAIGN_KEY, SAVE_VERSION, STAGE_LOCATIONS, checkInTotal, checkInStatus, stampStage, LOOKS, readProgress, type Look, type Progress } from './Campaign';
+import { CAMPAIGN, SAVE_VERSION, STAGE_LOCATIONS, checkInTotal, checkInStatus, stampStage, LOOKS, readProgress, type Look, type Progress } from './Campaign';
 import { SignatureEffects } from './SignatureEffects';
 import { signatureFor, type SignatureCast } from './Signatures';
 import { hitZone, PUNCH_MOVES, specialMove, type HitZone, type PunchMove } from './attackMoves';
@@ -49,6 +51,8 @@ const HIT_EFFECT = { face: 'face', belly: 'belly', chin: 'launch', feet: 'lowhit
 export class Game {
   private state: State = 'idle';
   private round = 0;
+  private dailyActionUsed = false;
+  private habitToastTimer = 0;
   private fromWorld = false;
   onWorldWin?: (stage: number, firstWin: boolean) => void;
   get campaignProgress(): Progress { return { ...this.progress }; }
@@ -191,12 +195,34 @@ export class Game {
   }
 
   init(): void {
-    try { this.progress = readProgress(localStorage.getItem(CAMPAIGN_KEY)); } catch { /* Private browser mode. */ }
+    try { this.progress = readProgress(localStorage.getItem(activeCampaignKey())); } catch { /* Private browser mode. */ }
     this.player.init(this.arena.scene);
+    for (const button of document.querySelectorAll<HTMLButtonElement>('[data-habit-claim]')) {
+      button.addEventListener('click', () => this.claimHabit());
+    }
+    document.getElementById('habit-card')?.addEventListener('click', () => downloadHabitCard(this.progress.habit?.days.length ?? 0));
+    window.addEventListener('focus', () => this.showHabit());
     this.applyGrowth(true);
     this.updateMenu();
     this.npc = campaignOpponent(CAMPAIGN[0], 0);
     this.npc.init(this.arena.scene);
+    this.arena.setChapter(CAMPAIGN[this.progress.next].color, this.progress.cleared, false, CAMPAIGN[this.progress.next].id);
+  }
+
+  refreshProfile(): void {
+    if (this.state !== 'idle') return;
+    document.getElementById('habit-feedback')!.hidden = true;
+    document.getElementById('habit-toast')!.hidden = true;
+    try { this.progress = readProgress(localStorage.getItem(activeCampaignKey())); }
+    catch { this.progress = readProgress(null); }
+    clearTimeout(this.habitToastTimer);
+    for (const id of ['habit-feedback', 'habit-toast']) {
+      const e = document.getElementById(id);
+      if (e) { e.hidden = true; e.textContent = ''; }
+    }
+    delete document.getElementById('game')!.dataset.habit;
+    this.applyGrowth(true);
+    this.updateMenu();
     this.arena.setChapter(CAMPAIGN[this.progress.next].color, this.progress.cleared, false, CAMPAIGN[this.progress.next].id);
   }
 
@@ -215,7 +241,7 @@ export class Game {
     grid.replaceChildren();
     for (const [i, stage] of CAMPAIGN.entries()) {
       const status = checkInStatus(this.progress, i);
-      const name = `第 ${i + 1} 天 · ${stage.name}`;
+      const name = `第 ${i + 1} 关 · ${stage.name}`;
       const option = new Option(name, String(i));
       option.disabled = status === 'locked';
       select.add(option);
@@ -248,10 +274,67 @@ export class Game {
     document.querySelector('#check-in-count')!.textContent = progress;
     document.querySelector('#check-in-map-count')!.textContent = progress;
     document.querySelector<HTMLButtonElement>('#view-look')!.hidden = !this.progress.cleared;
+    this.showHabit();
+  }
+
+  private showHabit(): void {
+    const count = this.progress.habit?.days.length ?? 0;
+    const state = habitStatus(this.progress.habit, localDay());
+    const headline = document.getElementById('habit-tally')!;
+    headline.textContent = `日常签到 ${count} / ${HABIT_GOAL} 天`;
+    const countLabel = document.getElementById('habit-entry-count');
+    if (countLabel) countLabel.textContent = state === 'ready' ? '今日任务完成 · 可签到' : headline.textContent;
+    const detail = document.getElementById('habit-daily-task')!;
+    detail.textContent = ({
+      idle: '今日任务：出过招并打完任意一局，胜负都算。已通关的关卡也可以重打。',
+      ready: '今日任务完成。点「盖今日章」领 1 枚习惯印章。',
+      done: '今日已经盖章。还可以继续练习和打关卡，不重复计日。',
+      complete: '21 枚习惯印章已集齐，休息之后也能继续练习。',
+      clock: '设备日期早于最近一笔记录，暂不能盖章，原有进度保留。',
+    })[state];
+    const next = document.getElementById('habit-next-stop')!;
+    next.textContent = this.progress.cleared
+      ? '战役已通关 · 随时重玩已解锁关卡'
+      : `下一站：第 ${this.progress.next + 1} 关 · ${STAGE_LOCATIONS[this.progress.next]}`;
+    const milestone = currentMilestone(count);
+    const award = document.getElementById('habit-last-reward')!;
+    award.textContent = milestone ? `已获称号「${milestone.title}」` : '每次签到得 1 枚习惯印章。';
+    for (const badge of document.querySelectorAll<HTMLElement>('[data-habit-milestone]')) {
+      const reward = HABIT_MILESTONES.find(item => item.day === Number(badge.dataset.habitMilestone));
+      if (reward) {
+        const unlocked = count >= reward.day;
+        badge.dataset.unlocked = String(unlocked);
+        badge.textContent = `${reward.day} 天 · ${reward.title} · ${unlocked ? '已解锁' : reward.reward}`;
+      }
+    }
+    for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-habit-claim]')) {
+      btn.disabled = state !== 'ready';
+      if (btn.id !== 'habit-claim') btn.hidden = state !== 'ready';
+    }
+    (document.getElementById('habit-card') as HTMLButtonElement).disabled = count === 0;
+  }
+
+  private claimHabit(): void {
+    const habit = claimDailyStamp(this.progress.habit, localDay());
+    if (!habit || habit === this.progress.habit) { this.showHabit(); return; }
+    this.progress = { ...this.progress, habit };
+    this.save();
+    const milestone = currentMilestone(habit.days.length);
+    const newReward = milestone?.day === habit.days.length ? ` 解锁「${milestone.title}」。` : '';
+    document.getElementById('habit-feedback')!.textContent = `盖章成功，累计 ${habit.days.length} 天。${newReward}`;
+    document.getElementById('habit-feedback')!.hidden = false;
+    document.getElementById('game')!.dataset.habit = String(habit.days.length);
+    if (!(document.getElementById('check-in-map') as HTMLDialogElement).open) {
+      const toast = document.getElementById('habit-toast')!;
+      toast.textContent = `盖章成功 · ${habit.days.length} / ${HABIT_GOAL} 天。${newReward}`;
+      toast.hidden = false;
+      clearTimeout(this.habitToastTimer);
+      this.habitToastTimer = window.setTimeout(() => { toast.hidden = true; }, 3600);
+    }
   }
 
   private save(): void {
-    try { localStorage.setItem(CAMPAIGN_KEY, JSON.stringify({ ...this.progress, version: SAVE_VERSION })); } catch { /* Session progress still works. */ }
+    try { localStorage.setItem(activeCampaignKey(), JSON.stringify({ ...this.progress, version: SAVE_VERSION })); } catch { /* Session progress still works. */ }
     this.updateMenu();
   }
 
@@ -323,7 +406,8 @@ export class Game {
         }
         const limit = contact.event.name.startsWith('kick_') ? -.65 : -.48;
         if (this.state === 'fighting' && this.player.footworkOffset < limit && !specialMove(contact.event.name)) {
-          this.hud.float('距离太远', 'miss', 0.48, 0.44);
+          this.hud.float('挥空 · 距离太远', 'miss', 0.48, 0.44);
+          this.hud.showAttackResult('missed', '挥空 · 没打到', this.fightClock + 1150);
           this.opponentFeedback = {
             title: '距离太远', detail: '向对手靠近一点再打', tone: 'neutral', until: this.fightClock + 1250
           };
@@ -333,7 +417,7 @@ export class Game {
       this.hud.setPlayerHp(this.combat.playerHp, this.combat.playerMaxHp);
       this.hud.setNpcHp(this.combat.npcHp, this.combat.npcMaxHp);
       if (this.state === 'fighting') {
-        this.hud.setFightCues(this.combat.warningRemaining(), this.combat.counterRemaining(), this.combat.dodgeWindowOpen());
+        this.hud.setFightCues(this.combat.warningRemaining(), this.combat.counterRemaining(), this.combat.dodgeWindowOpen(), this.combat.telegraphCoaching());
         this.updateOpponentCue();
         this.arena.signalDodge(this.combat.dodgeDirection());
       }
@@ -401,6 +485,7 @@ export class Game {
     this.lastActionAt = performance.now();
     if (this.state !== 'fighting' || !this.inputReady) return;
     if (!this.player.onAttack(event)) return;
+    this.dailyActionUsed = true;
     const label = INPUT_LABELS[event.name];
     if (label) this.onAction?.(label, event.name.startsWith('punch_') ? 'punch' : 'heavy');
   }
@@ -408,6 +493,7 @@ export class Game {
   onPlayerDodge(event: GameEvent): void {
     this.lastActionAt = performance.now();
     if (this.state !== 'fighting' || !this.inputReady) return;
+    this.dailyActionUsed = true;
     this.player.onDodge(event.payload.direction);
     this.combat.onPlayerDodge(event, this.inputTime(event.timestamp));
     const direction = event.payload.direction;
@@ -421,6 +507,7 @@ export class Game {
   }
 
   setPlayerGuard(active: boolean, at = performance.now()): void {
+    if (active && this.state === 'fighting' && this.inputReady) this.dailyActionUsed = true;
     this.guardHeld = active;
     this.player.setGuard(active);
     this.combat.setPlayerGuard(active, this.inputTime(at));
@@ -455,6 +542,7 @@ export class Game {
 
   onPlayerBlock(event: GameEvent): void {
     if (this.state !== 'fighting' || !this.inputReady) return;
+    this.dailyActionUsed = true;
     this.player.onBlock();
     this.combat.onPlayerBlock(event, this.inputTime(event.timestamp));
   }
@@ -489,7 +577,7 @@ export class Game {
   }
 
   private clearOpponentCue(): void {
-    this.hud.clearBlockedHit();
+    this.hud.clearAttackResult();
     this.opponentFeedback = undefined;
     this.hud.setOpponentCue();
   }
@@ -538,6 +626,7 @@ export class Game {
     await this.hud.banner('FIGHT!', 520);
 
     this.fightClock = 0;
+    this.dailyActionUsed = false;
     this.combat.startRound(i, this.fightClock, stage);
     this.combat.setPlayerGuard(this.guardHeld);
     this.state = 'fighting';
@@ -548,7 +637,8 @@ export class Game {
   private handleNpcDamage(dmg: number, isCrit: boolean, text: string, counter: boolean, zone: HitZone, bonus?: string): void {
     const point = this.npc?.hitPoint(zone) ?? this.lastContact.clone();
     if (dmg > 0) {
-      this.hud.clearBlockedHit();
+      this.opponentFeedback = undefined;
+      this.hud.showAttackResult('landed', `${counter ? '反击命中' : '命中'} · -${dmg} 生命`, this.fightClock + 880);
       this.npc?.onHurt(zone);
       this.arena.effects.spawn(HIT_EFFECT[zone], point);
       if ((isCrit || counter) && zone === 'face') this.arena.effects.spawn('crit', point);
@@ -567,8 +657,8 @@ export class Game {
       this.arena.effects.spawn(shield ? 'shield' : 'block', blockedAt, -1);
       if(shield)this.npc?.onShield();
       const [x,y] = this.arena.hudPoint(blockedAt, 1);
-      this.hud.float(shield ? '挡住了 · 0 伤害' : '未扣血', 'miss', x,y);
-      if (shield) this.hud.showBlockedHit(this.fightClock + 1150);
+      this.hud.float(shield ? '被挡 · 未扣血' : '未扣血', 'miss', x,y);
+      this.hud.showAttackResult('blocked', '被挡 · 0 伤害', this.fightClock + 1150);
       this.opponentFeedback = shield ? undefined : {
         title: '这一下未扣血', detail: text, tone: 'neutral', until: this.fightClock + 1500
       };
@@ -604,6 +694,13 @@ export class Game {
     this.hud.hideTelegraph();
     this.hud.setCombo(0);
     const stage = CAMPAIGN[this.round];
+    if (this.dailyActionUsed) {
+      const habit = finishDailyRound(this.progress.habit, localDay());
+      if (habit && habit !== this.progress.habit) {
+        this.progress = { ...this.progress, habit };
+        this.save();
+      }
+    }
     if(who==='npc')this.clearSignature();
     this.arena.effects.spawn('ko', who === 'npc' && this.npc
       ? this.npc.model.position.clone().add(new Vector3(0, 1.75, 0.45))

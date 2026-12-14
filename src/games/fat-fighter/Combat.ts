@@ -493,6 +493,20 @@ export class Combat {
   warningRemaining(): number {
     return this.npcTelegraphing ? Math.max(0, 1 - (this.now - this.npcTelegraphStart) / this.attack.duration) : 0;
   }
+  /** Coaching follows the actionable phase, without changing defense windows. */
+  telegraphCoaching(): string {
+    if (!this.npcTelegraphing || !this.stage) return '';
+    const { id } = this.stage;
+    if (id !== 'delivery' && id !== 'duvet' && id !== 'tomorrow' && id !== 'post') return '';
+    if (this.attack.fake) return '先别闪，等真的攻击';
+    const defense = this.attack.cast?.phase.defense;
+    if (defense === 'hold' || (id === 'post' && !this.gateOpen)) return '现在按住格挡，接住这一击';
+    const direction = this.attack.direction === 'left' ? '左' : '右';
+    if (this.dodgeWindowOpen()) return `现在向${direction}闪`;
+    if (defense === 'side') return '等提示变亮再闪，这招不能格挡';
+    return '格挡可以先按住；闪避等提示变亮';
+  }
+
   dodgeWindowOpen(): boolean {
     return this.npcTelegraphing && !this.attack.fake && this.npcTelegraphStart + this.attack.duration - this.now <= 350;
   }

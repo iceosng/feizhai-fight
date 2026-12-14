@@ -1,5 +1,7 @@
+import { activeCampaignKey, profileStorageKey } from './PlayerStorage';
+import { bindAccountGate } from './AccountGate';
 import { VoicePlayer } from './VoicePlayer';
-import { CAMPAIGN_KEY, LOOKS, SAVE_VERSION, checkInTotal, readProgress, type Look, type Progress } from './Campaign';
+import { LOOKS, SAVE_VERSION, checkInTotal, readProgress, type Look, type Progress } from './Campaign';
 import { decodeBackup, encodeBackup, MAX_BACKUP_BYTES } from './BetaSave';
 import './styles.css';
 import './responsive.css';
@@ -16,6 +18,7 @@ import { bindTouchInput, type FighterInput } from './TouchInput';
 import { PUNCH_MOVES } from './attackMoves';
 import { drawGesture, gestureDemo } from './practiceHands';
 import type { HandSample } from './HandControls';
+import type { CameraFraming } from './CameraFraming';
 
 import { isPoseMode } from './PoseProfile';
 
@@ -539,16 +542,22 @@ const checkRetry=element<HTMLButtonElement>('camera-check-retry');
 const checkStatus=element('camera-check-status');
 const checkLegs=element('camera-check-legs');
 let cameraCancel: (()=>void)|undefined;
+let checkFraming:CameraFraming|undefined;
+let checkLegMessage='';
 
 function showCheckTracking(ready:boolean):void {
-  if(!cameraCheck.open||cameraCheck.dataset.state==='error'||(cameraCheck.dataset.state==='loading'&&!ready))return;
-  checkGo.disabled=!ready;
-  cameraCheck.dataset.state=ready?'ready':'waiting';
-  const upper=cameraCheck.dataset.mode==='upper';
+  if(!cameraCheck.open||cameraCheck.dataset.state==='error'||cameraCheck.dataset.state==='loading')return;
   const body=isPoseMode(cameraCheck.dataset.mode??'');
-  const message=ready?(upper?'上半身已入镜，可以开打。':body?'身体已入镜，可以开打。':'识别到手部，可以开打。')
-    :(upper?'还没看清上半身。请让脸、双肩、手肘和手腕入镜。':body?'还没看清身体。正对镜头，让双肩和髋部入镜。':'举起一只张开的手，让手指和手腕完整入镜。');
+  const canStart=body?ready&&checkFraming?.ready===true:ready;
+  checkGo.disabled=!canStart;
+  cameraCheck.dataset.state=canStart?'ready':'waiting';
+  const message=body
+    ?checkFraming?.text??'等待第一个清楚的画面，先正对镜头。'
+    :ready?'识别到手部，可以开打。':'举起一只张开的手，让手指和手腕完整入镜。';
   if(checkStatus.textContent!==message)checkStatus.textContent=message;
+  const hideFullLegs=cameraCheck.dataset.mode==='body'&&(!checkFraming||['empty','shoulders','hips'].includes(checkFraming.reason));
+  const legs=body&&!hideFullLegs?checkLegMessage:'';
+  if(checkLegs.textContent!==legs)checkLegs.textContent=legs;
 }
 function cameraErrorText(error:unknown):string {
   if(error instanceof DOMException) {
@@ -605,6 +614,8 @@ function runCameraCheck(selected: Exclude<Mode,'touch'>):Promise<Mode|null> {
       checkGo.disabled=true;
       checkRetry.hidden=true;
       checkLegs.textContent='';
+      checkFraming=undefined;
+      checkLegMessage='';
       cameraCheck.dataset.state='loading';
       checkStatus.textContent='正在打开摄像头，请留意浏览器的权限提示…';
       try {
@@ -745,9 +756,16 @@ async function startCamera(cameraMode: Exclude<Mode,'touch'>, stillActive = () =
           : status === 'stand' ? '双脚着地，站稳一下' : '退后一点，让双膝和鞋都入镜';
         cameraHands.textContent = text;
         if (practice) trainingBodyStatus.textContent = text;
-        if(cameraCheck.open)checkLegs.textContent=status==='disabled'?'不需要髋部或腿脚入镜。':status==='ready'?'双脚就绪：腿招和体感走动可用。'
-          :status==='stand'?'已看到双脚，双脚落地站稳片刻。':'脚没入镜：仍可用上半身出招；腿招和体感走动暂不可用。';
-      }, cameraMode==='upper'?'upper':'full');
+        if(cameraCheck.open&&stillActive()&&cameraCheck.dataset.mode===cameraMode){
+          checkLegMessage=status==='disabled'?'不需要髋部或腿脚入镜。':status==='ready'?'双脚就绪：腿招和体感走动可用。'
+            :status==='stand'?'已看到双脚，把双脚放回地面，站稳片刻。':'脚没入镜或没拍清：后退一步，让双膝和鞋都进入画面。也可直接开打，暂时不用腿招。';
+          showCheckTracking(inputReady);
+        }
+      }, cameraMode==='upper'?'upper':'full', framing=>{
+        if(!stillActive()||!cameraCheck.open||cameraCheck.dataset.mode!==cameraMode)return;
+        checkFraming=framing;
+        showCheckTracking(inputReady);
+      });
   if (!stillActive() || stream !== currentStream) {
     dispose();
     throw new Error('摄像头连接已结束');
@@ -830,10 +848,11 @@ saveFile.addEventListener('change',async()=>{
     if(file.size>MAX_BACKUP_BYTES)throw Error('备份文件过大。请选游戏导出的 JSON 文件。');
     const progress=decodeBackup(await file.text());
     if(id!==importTicket||!checkInMap.open)return;
-    const original=localStorage.getItem(CAMPAIGN_KEY);
-    const from=checkInTotal(readProgress(original)),to=checkInTotal(progress);
+    const original=localStorage.getItem(activeCampaignKey());
+    const current=readProgress(original),from=checkInTotal(current),to=checkInTotal(progress);
+    const fromDays=current.habit?.days.length??0,toDays=progress.habit?.days.length??0;
     pendingSave={progress,original};
-    element('save-summary').textContent=`当前已签到 ${from} 关，备份已签到 ${to} 关。${to<from?'备份较旧，确认会减少当前进度。':'确认后用备份替换本机签到和造型。'}`;
+    element('save-summary').textContent=`当前已签到 ${from} 关，备份已签到 ${to} 关。日常印章：当前 ${fromDays} 天，备份 ${toDays} 天。${to<from || toDays<fromDays?'确认后会减少当前进度。':'确认后用备份替换本机通关记录、印章和造型。'}`;
     saveStatus.textContent='请先核对进度，确认前不会改动当前签到。';
     saveConfirm.hidden=false;
   } catch(error) {
@@ -845,13 +864,13 @@ element('save-apply').addEventListener('click',()=>{
   if(!pendingSave||!checkInMap.open)return;
   const {progress,original}=pendingSave;
   try {
-    if(localStorage.getItem(CAMPAIGN_KEY)!==original) {
+    if(localStorage.getItem(activeCampaignKey())!==original) {
       clearPendingSave();
       saveStatus.textContent='另一标签页的签到已更新。请刷新后重新选备份。';
       return;
     }
-    localStorage.setItem(CAMPAIGN_KEY,JSON.stringify({...progress,version:SAVE_VERSION}));
-    try { sessionStorage.setItem(RESTORED,String(checkInTotal(progress))); } catch { /* Optional notice. */ }
+    localStorage.setItem(activeCampaignKey(),JSON.stringify({...progress,version:SAVE_VERSION}));
+    try { sessionStorage.setItem(profileStorageKey(RESTORED),String(checkInTotal(progress))); } catch { /* Optional notice. */ }
     location.reload();
   } catch {
     saveStatus.textContent='浏览器不允许保存，未能恢复签到。';
@@ -947,10 +966,17 @@ bindResponsiveLayout(root,()=>{ if(rendering)arena.resize(); });
 try {
   arena.init();
   game.init();
-  try{
-    const restored=sessionStorage.getItem(RESTORED);
-    if(restored!==null){sessionStorage.removeItem(RESTORED);checkInMap.showModal();saveStatus.textContent=`签到已恢复：${restored} / 21 关。`;}
-  }catch { /* Private browsing. */ }
+  bindAccountGate(() => game.refreshProfile(), () => {
+    try {
+      const restoreKey = profileStorageKey(RESTORED);
+      const restored = sessionStorage.getItem(restoreKey);
+      if (restored !== null && !root.querySelector('dialog[open]') && !intro.hidden) {
+        sessionStorage.removeItem(restoreKey);
+        checkInMap.showModal();
+        saveStatus.textContent = `签到已恢复：${restored} / 21 关。`;
+      }
+    } catch { /* Private browsing. */ }
+  });
   rendering = true;
   requestAnimationFrame(render);
 } catch (err) {

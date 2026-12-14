@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import { extname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createAccountsApi } from './accounts-server.mjs';
 import { createVersusApi } from './versus-server.mjs';
 
 const PROTOCOL = 'http:';
@@ -51,10 +52,12 @@ if(publicFlag>=0){
   acceptedHosts.add(publicHost);
 }
 if(lan)acceptedHosts.add(lan+':'+PORT);
+const accounts=createAccountsApi({ httpsOrigin: publicHost ? 'https://'+publicHost : undefined });
 
 async function serve(req, res) {
   try {
     if (!acceptedHosts.has(req.headers.host?.toLowerCase())) return res.writeHead(403).end();
+    if (req.url?.split('?',1)[0]==='/api/fighter-account')return accounts.handle(req,res,()=>res.writeHead(404).end());
     if (req.url?.split('?',1)[0]==='/api/versus')return duel.handle(req,res,()=>res.writeHead(404).end());
     if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405, { Allow:'GET, HEAD' }).end();
     if (!req.url?.startsWith('/') || req.url.startsWith('//')) return res.writeHead(400).end();

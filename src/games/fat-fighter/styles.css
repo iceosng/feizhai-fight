@@ -828,7 +828,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--mint); outline-
 #camera-check-preview:empty{display:none}
 #camera-check #cam-mini{position:relative;top:auto;right:auto;width:min(100%,260px);height:auto;max-height:31dvh;margin:0 auto}
 #camera-check-status{font-weight:850;color:#91f3d7}
-#camera-check[data-state="error"] #camera-check-status{color:#ffd0a8}
+#camera-check[data-state="waiting"] #camera-check-status,#camera-check[data-state="error"] #camera-check-status{color:#ffd0a8}
 #camera-check-legs:empty{display:none}
 .camera-local-note{font-size:11px;color:#bed1d4}
 .camera-check-buttons,.save-actions{display:flex;flex-wrap:wrap;gap:7px}
@@ -866,3 +866,31 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--mint); outline-
 [data-mode="upper"] .upper-guide { display:block !important; }
 
 @media(max-width:550px){ #training-modes {grid-template-columns:repeat(2,minmax(0,1fr));} }
+
+/* Two progress tracks: stages never wait for a date; habit stamps are deliberate. */
+.check-in-entry { display: grid; grid-template-columns: 1fr auto; text-align: left; gap: 3px 8px; }
+#habit-entry-count { grid-column: 1 / -1; color: #aedacd; font-size: .76rem; }
+#habit-panel {
+  padding: 11px 13px; margin: 10px 0; border: 1px solid #486773;
+  border-radius: 12px; background: #142939; text-align: left;
+}
+#habit-panel h3 { font-size: 1rem; color: #a6ead6; margin: 0 0 5px; }
+#habit-panel p { font-size: .83rem; margin: 4px 0; line-height: 1.4; }
+#habit-panel #habit-feedback { color: #a6ead6; }
+#habit-next-stop { margin: 8px 0; font-weight: 740; color: #ffe0ab; font-size: .89rem; }
+.habit-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.habit-buttons button, #walk-habit {
+  border: 1px solid #61aa9b; border-radius: 7px; padding: 6px 9px; color: #eafffa;
+  background: #25514c; font: inherit; font-size: .86rem; cursor: pointer;
+}
+.habit-buttons button:disabled { opacity: .53; cursor: default; }
+.habit-rewards { padding: 0; margin: 6px 0 0; list-style: none; display: flex; flex-wrap: wrap; gap: 5px; }
+.habit-rewards li { padding: 4px 6px; border-radius: 5px; background: #253a48; color: #dbe8f1; font-size: .70rem; }
+.habit-rewards li[data-unlocked="true"] { background: #465631; color: #ffe4a8; }
+#walk-habit { position: absolute; bottom: 23%; right: max(14px, env(safe-area-inset-right)); z-index: 5; }
+#habit-toast {
+  position: absolute; top: max(55px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  z-index: 55; width: max-content; max-width: 90%; text-align: center; margin: 0; padding: 9px 12px;
+  color: #c9f4e5; background: #19342d; border: 1px solid #7bcfb6; border-radius: 8px;
+}
+.habit-quick { min-height: 34px; color: #b3f5de; }

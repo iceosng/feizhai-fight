@@ -10,7 +10,7 @@ const suites = {
   'pose-lab': ['pose-lab.motion'],
   'pose-continuous': ['pose-continuous.motion'],
   'npc-pose': ['npc-pose.motion'],
-  'beta-save': ['beta-save.motion'],
+  'beta-save': ['beta-save.motion', 'daily-habit.motion'],
   'body-random': ['body-random100.motion'],
   campaign: ['campaign.motion', 'health-campaign.motion', 'signatures.motion']
 };

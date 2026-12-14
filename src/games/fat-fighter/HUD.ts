@@ -6,6 +6,8 @@
 import type { OpponentCue } from './Combat';
 import './fight-readability.css';
 
+export type AttackResult = 'missed' | 'blocked' | 'landed';
+
 export class HUD {
   private $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -25,6 +27,7 @@ export class HUD {
   private telegraphEl = this.$('telegraph');
   private telegraphText = this.telegraphEl.querySelector('.telegraph-text') as HTMLElement;
   private counterPrompt = this.$('counter-prompt');
+  private telegraphCoach = document.createElement('small');
 
   private dialogueTimer = 0;
   private bannerTimer = 0;
@@ -35,7 +38,8 @@ export class HUD {
   private readonly opponentCueTitle = document.createElement('strong');
   private readonly opponentCueDetail = document.createElement('span');
   private readonly blockedHit = document.createElement('small');
-  private blockedUntil = 0;
+  private recentAttack = document.createElement('small');
+  private result?: { kind: AttackResult; text: string; until: number };
   private readonly opponentCueMeter = document.createElement('i');
 
   constructor() {
@@ -49,7 +53,15 @@ export class HUD {
     this.blockedHit.id = 'opponent-blocked-hit';
     this.blockedHit.textContent = '刚才挡住了 · 0 伤害';
     this.blockedHit.hidden = true;
-    this.opponentCue.append(this.opponentCueTitle, this.opponentCueDetail, this.blockedHit, this.opponentCueMeter);
+    this.recentAttack.id = 'opponent-hit-result';
+    this.recentAttack.hidden = true;
+    this.opponentCue.append(this.opponentCueTitle, this.opponentCueDetail, this.blockedHit, this.recentAttack, this.opponentCueMeter);
+    this.telegraphCoach.id = 'telegraph-coach';
+    this.telegraphCoach.hidden = true;
+    const warningCopy = document.createElement('div');
+    warningCopy.className = 'telegraph-copy';
+    this.telegraphText.replaceWith(warningCopy);
+    warningCopy.append(this.telegraphText, this.telegraphCoach);
     this.npcHp.closest('.hp-group')?.append(this.opponentCue);
     const panel = this.$('action-panel');
     const updateClearance = () => {
@@ -60,25 +72,41 @@ export class HUD {
     window.addEventListener('resize', updateClearance);
   }
 
-  showBlockedHit(until: number): void { this.blockedUntil = until; }
-  clearBlockedHit(): void { this.blockedUntil = 0; this.blockedHit.hidden = true; }
+  showAttackResult(kind: AttackResult, text: string, until: number): void {
+    this.result = { kind, text, until };
+  }
+
+  clearAttackResult(): void {
+    this.result = undefined;
+    delete this.opponentCue.dataset.result;
+    this.blockedHit.hidden = this.recentAttack.hidden = true;
+  }
 
   setOpponentCue(cue?: OpponentCue, at = 0): void {
     const el = this.opponentCue;
-    if (!cue) {
+    if (this.result && at >= this.result.until) this.result = undefined;
+    const result = this.result;
+    if (!cue && !result) {
       if (!el.hidden) {
         el.hidden = true;
         delete this.gameEl.dataset.opponentCue;
       }
       return;
     }
-    if (this.opponentCueTitle.textContent !== cue.title) this.opponentCueTitle.textContent = cue.title;
-    if (this.opponentCueDetail.textContent !== cue.detail) this.opponentCueDetail.textContent = cue.detail;
-    if (el.dataset.tone !== cue.tone) el.dataset.tone = cue.tone;
-    const recentBlock = at < this.blockedUntil;
-    if (this.blockedHit.hidden === recentBlock) this.blockedHit.hidden = !recentBlock;
-    this.opponentCueMeter.hidden = cue.remaining === undefined;
-    if (cue.remaining !== undefined) {
+    if (this.opponentCueTitle.textContent !== (cue?.title ?? '')) this.opponentCueTitle.textContent = cue?.title ?? '';
+    if (this.opponentCueDetail.textContent !== (cue?.detail ?? '')) this.opponentCueDetail.textContent = cue?.detail ?? '';
+    this.opponentCueTitle.hidden = this.opponentCueDetail.hidden = !cue;
+    const tone = cue?.tone ?? (result?.kind === 'landed' ? 'open' : result?.kind === 'blocked' ? 'shield' : 'neutral');
+    if (el.dataset.tone !== tone) el.dataset.tone = tone;
+    if (result) {
+      const receipt = result.kind === 'blocked' ? this.blockedHit : this.recentAttack;
+      if (receipt.textContent !== result.text) receipt.textContent = result.text;
+      if (el.dataset.result !== result.kind) el.dataset.result = result.kind;
+    } else delete el.dataset.result;
+    this.blockedHit.hidden = result?.kind !== 'blocked';
+    this.recentAttack.hidden = !result || result.kind === 'blocked';
+    this.opponentCueMeter.hidden = cue?.remaining === undefined;
+    if (cue?.remaining !== undefined) {
       this.opponentCueMeter.style.setProperty('--cue-remaining', Math.min(1, Math.max(0,cue.remaining)).toFixed(3));
     }
     if (el.hidden) {
@@ -175,10 +203,12 @@ export class HUD {
     this.telegraphEl.classList.add('show');
   }
 
-  setFightCues(warning: number, counter: number, dodgeNow = false): void {
+  setFightCues(warning: number, counter: number, dodgeNow = false, coaching = ''): void {
+    if(this.telegraphCoach.textContent!==coaching)this.telegraphCoach.textContent=coaching;
+    this.telegraphCoach.hidden = !coaching;
     if (warning > 0) this.telegraphEl.style.setProperty('--remaining', warning.toFixed(3));
     this.telegraphEl.classList.toggle('dodge-now', dodgeNow);
-    this.counterPrompt.hidden = counter <= 0;
+    this.counterPrompt.hidden = counter <= 0 || warning > 0;
     if (counter > 0) this.counterPrompt.style.setProperty('--remaining', counter.toFixed(3));
   }
 
