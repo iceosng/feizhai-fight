@@ -189,3 +189,7 @@
 #game[data-layout="mobile"][data-orientation="landscape"] #camera-panel > div > small:not(#camera-hands),
 #game[data-layout="mobile"][data-orientation="landscape"] #camera-panel details,
 #game[data-layout="mobile"][data-orientation="landscape"] #pinch-meter { display:none; }
+
+.friend-entry { text-decoration:none; gap:8px; color:#f9e4bb; border-color:#ca9b6682; }
+.friend-entry small { color:#c3cfca; font-size:11px; }
+#game[data-layout="mobile"] .friend-entry { min-height:44px; }

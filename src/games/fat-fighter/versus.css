@@ -1,0 +1,47 @@
+:root{color-scheme:dark;background:#131b27;color:#fff0da;font:16px system-ui,"Microsoft YaHei",sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0}
+button,input{font:inherit}
+button,a,input{outline-offset:3px}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #a7ffe6}
+button{border:1px solid #64818f;border-radius:10px;background:#233742;color:#f7f4ed;padding:10px 15px;min-height:44px;touch-action:manipulation;cursor:pointer}
+button:disabled{opacity:.48;cursor:default}
+a{color:#b8eadf;text-decoration:none}
+#versus{min-height:100dvh;display:flex;flex-direction:column;background:radial-gradient(ellipse at 86% 16%,#4c355c 0,transparent 56%),radial-gradient(ellipse at 8% 80%,#244b4c 0,transparent 50%),#131b27}
+header{height:auto;min-height:45px;display:flex;align-items:center;justify-content:space-between;padding:7px max(13px,env(safe-area-inset-right)) 6px max(13px,env(safe-area-inset-left));font-size:14px;padding-top:max(8px,env(safe-area-inset-top));gap:8px}
+#badge{color:#fed899;font-weight:800}
+#lobby{margin:auto;max-width:min(630px,94vw);padding:clamp(19px,5vw,47px);background:#172632df;border:1px solid #82c7bb85;border-radius:20px;box-shadow:0 25px 75px #0c111a9a;text-align:left}
+#lobby small{color:#9ce7d0;font-weight:780;letter-spacing:.16em}
+h1{margin:5px 0 12px;font-size:clamp(45px,9vw,94px);line-height:1;font-weight:950;letter-spacing:-.09em;font-style:italic}
+h1 span{color:#ff9b71}
+p{margin:9px 0;color:#d5e5e4;line-height:1.55}
+.lobby-actions,#round-actions{display:flex;flex-wrap:wrap;gap:7px;margin:15px 0 10px}
+.major,#rematch{background:#ffa676;color:#251d29;border-color:#ffc69e;font-weight:900}
+#invite-label{font-size:13px;color:#baf1de}
+#invite-link{display:block;width:100%;padding:9px;margin:5px 0 8px;background:#101d2b;border:1px solid #77a6a6;border-radius:6px;color:#e3f8ef}
+#lobby-status{font-weight:780;color:#ffe3b2;min-height:1.5em}
+#lobby-note{font-size:12px;color:#b7cbd5}
+#stage{position:relative;overflow:hidden;height:clamp(265px,67dvh,710px);width:100%;background:#111d29}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#fx{pointer-events:none}
+#health{position:absolute;top:9px;left:50%;width:min(91%,800px);transform:translateX(-50%);display:grid;grid-template-columns:1fr auto 1fr;gap:9px;align-items:center}
+#health>div{padding:6px;display:grid;grid-template-columns:1fr auto;gap:3px 7px;background:#182735ed;border:1px solid #6aafa77f;border-radius:9px;font-size:13px}
+#health b{grid-column:1/-1}
+#health meter{width:100%;min-width:0;color:#96ece0}
+#health meter::-webkit-meter-optimum-value{background:#6fd4c2}
+#health #p1::-webkit-meter-optimum-value{background:#fa946c}
+#clock,#bout-state,#hit-message{padding:5px 8px;background:#142031e9;color:#fff1c7;border-radius:7px;font-weight:900;text-align:center}
+#bout-state,#hit-message{position:absolute;left:50%;transform:translateX(-50%);bottom:11px;min-width:min(282px,89%);max-width:94%;pointer-events:none;font-size:14px}
+#bout-state{top:75px;bottom:auto;border:1px solid #c3926d}
+#bout-state:empty,#hit-message:empty{display:none}
+#duel-controls{padding:8px max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));width:min(100%,800px);margin:0 auto}
+#moves{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+#moves button{min-width:0;font-weight:830;touch-action:none;padding:5px 4px;min-height:60px}
+#moves button[data-move="jab"]{background:#674832}
+#moves button[data-held="true"]{background:#376454;border-color:#9dfbe7}
+kbd{display:block;margin-top:3px;font-size:11px;color:#c8ecdf}
+#round-actions{margin:6px 0 0;justify-content:center}
+@media (max-width:550px){#health{width:96%;gap:4px}#health>div{padding:4px}#lobby{padding:20px 15px}#stage{height:clamp(230px,58dvh,565px)}#moves button{font-size:12px}kbd{font-size:9px}}
+@media (pointer:coarse){#moves kbd{display:none}#moves button{min-height:48px}}
+@media (max-height:520px) and (orientation:landscape){#stage{height:max(177px,calc(100dvh - 144px))}#moves button{min-height:43px}header{min-height:38px}#bout-state{top:60px}}
