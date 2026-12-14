@@ -20,6 +20,7 @@ export class BodyLegs {
   private phases: Partial<Record<Side, Phase>> = {};
   private nextAt = -Infinity;
   private observed = false;
+  private newFloor?: {from:number;pose:Pose};
   private jumped = false;
   private support: Record<Side, { from: number; y: number; x: number; z: number } | undefined> = { left: undefined, right: undefined };
 
@@ -28,6 +29,7 @@ export class BodyLegs {
     this.standingSince = -Infinity;
     this.phases = {};
     this.observed = false;
+    this.newFloor = undefined;
     this.jumped = false;
     this.support = { left: undefined, right: undefined };
   }
@@ -81,6 +83,29 @@ export class BodyLegs {
       }
       return { status: 'ready', active: true };
     }
+
+    // If the phone is reframed or the player settles at a new distance,
+    // ordinary floor EMA cannot converge once both feet are outside its
+    // small grounded window. Accept the new floor only after a quiet,
+    // level, tall stance with matched vertical movement of both feet/hips.
+    const meanRise=(rises[0]+rises[1])*.5;
+    const priorLegLength=(floor.left.y+floor.right.y)*.5-floor.hipY;
+    const scaleStretch=(priorLegLength/scale)*(sy-scale)/scale;
+    const coherent=!grounded&&level&&tall&&Math.abs(rises[0]-rises[1])<.09
+      &&Math.abs(meanRise-hipRise+scaleStretch)<.17&&Math.abs(meanRise)<.53;
+    if(coherent){
+      const trial=this.newFloor;
+      const settled=trial&&Math.abs(curr.hipY-trial.pose.hipY)<.08*scale&&BODY_SIDES.every(side=>
+        Math.abs(curr[side].y-trial.pose[side].y)<.075*scale&&
+        Math.abs(curr[side].x-trial.pose[side].x)<.085*scale&&
+        Math.abs(curr[side].z-trial.pose[side].z)<.11*scale);
+      if(!settled)this.newFloor={from:now,pose:curr};
+      else if(now-trial.from>=460){
+        this.floor=curr;this.newFloor=undefined;this.phases={};this.support={left:undefined,right:undefined};
+        this.jumped=false;
+        return {status:'ready'};
+      }
+    }else this.newFloor=undefined;
 
     let active = false;
     for (const [i, side] of BODY_SIDES.entries()) {

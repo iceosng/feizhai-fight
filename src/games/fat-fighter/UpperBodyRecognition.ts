@@ -20,16 +20,17 @@ const WARM=90;
  * simulated pelvis, squat classifier or leg velocity enters this calculation. */
 class UpperSlip {
   private baseline?:{x:number;y:number;shoulders:number;relativeX:number};
-  private last?:{x:number;y:number;t:number};
+  private last?:{x:number;y:number;t:number;shoulders:number};
+  private dipFrames=0;
   private movedAt=-Infinity;
   private usedAt=-Infinity;
   private armed=true;
-  reset(){this.baseline=this.last=undefined;this.movedAt=-Infinity;this.armed=true;}
+  reset(){this.baseline=this.last=undefined;this.movedAt=-Infinity;this.armed=true;this.dipFrames=0;}
   update(head:Vec3, ref:UpperReference, now:number, armed:boolean):GameEvent|undefined {
     const {center,unit}=ref;
     const x=head.x-.52*center.x,y=head.y,relativeX=head.x-center.x;
     if(!this.baseline||!this.last){
-      this.baseline={x,y,shoulders:center.y,relativeX};this.last={x,y,t:now};return;
+      this.baseline={x,y,shoulders:center.y,relativeX};this.last={x,y,t:now,shoulders:center.y};return;
     }
     const b=this.baseline;
     const elapsed=Math.max(.012,(now-this.last.t)/1000);
@@ -37,7 +38,9 @@ class UpperSlip {
     const dx=(x-b.x)/unit,dy=(y-b.y)/unit,shoulderDrop=(center.y-b.shoulders)/unit;
     const speed=Math.hypot(vx,vy);
     const previous=this.last.t;
-    this.last={x,y,t:now};
+    if(vy>.55&&(center.y-this.last.shoulders)>.012*unit)this.dipFrames++;
+    else if(vy<-.14||elapsed>.15||Math.abs(vy)<.32)this.dipFrames=0;
+    this.last={x,y,t:now,shoulders:center.y};
     if(Math.abs(dx)<.13&&Math.abs(dy)<.15&&speed<.66){
       this.armed=true;this.movedAt=-Infinity;
       b.x+=(x-b.x)*.12;b.y+=(y-b.y)*.12;b.shoulders+=(center.y-b.shoulders)*.12;b.relativeX+=(relativeX-b.relativeX)*.12;
@@ -49,7 +52,7 @@ class UpperSlip {
       this.baseline={x,y,shoulders:center.y,relativeX};this.movedAt=-Infinity;return;
     }
     if(!armed||!this.armed||now-this.usedAt<420||now-this.movedAt>430)return;
-    const dip=dy>.23&&shoulderDrop>.065&&vy>.65;
+    const dip=this.dipFrames>=2&&dy>.23&&shoulderDrop>.065&&vy>.65;
     const slip=(relativeX-b.relativeX)*Math.sign(dx)>.085*unit&&Math.abs(dx)>.24&&dx*vx>0&&Math.abs(vx)>.76&&Math.abs(shoulderDrop)<.15&&Math.abs(dy)<.22;
     if(!dip&&!slip)return;
     this.armed=false;this.usedAt=now;

@@ -21,15 +21,18 @@ export class BodyEvasion {
   private last = -Infinity;
   private moveSince = -Infinity;
   reset():void { this.anchor=this.previous=undefined; this.armed=true; this.moveSince=-Infinity; }
+  interrupt():void { this.previous=undefined; this.moveSince=-Infinity; }
   update(j:PoseSample['joints'],now:number,ready:boolean):GameEvent|undefined {
     const nose=j.nose.raw;
     const sx=(j.left_hip.raw.x+j.right_hip.raw.x)*.5, sy=(j.left_hip.raw.y+j.right_hip.raw.y)*.5;
     const scale=torso(j);
     const relativeX=nose.x-sx;
     const p={x:nose.x-.52*sx,y:nose.y,z:nose.z, at:now};
-    if (!this.previous || !this.anchor) {
-      this.previous=this.anchor=p;
-      this.hipY=sy;this.headRelativeX=relativeX;
+    if(!this.anchor){
+      this.anchor=p;this.hipY=sy;this.headRelativeX=relativeX;
+    }
+    if(!this.previous){
+      this.previous=p;
       return;
     }
     const prev=this.previous,a=this.anchor;

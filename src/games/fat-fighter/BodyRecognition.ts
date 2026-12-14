@@ -62,11 +62,11 @@ export class BodyRecognition {
   update(sample: PoseSample | null, now: number): BodyFrame {
     if (now - this.lastGood >= PAUSE_GAP_MS) this.announced = false;
     if (!sample || !TORSO.every(name => visible(sample.joints[name], 0.36)) || bodyFacingAway(sample.joints)) {
-      this.resetObservation();
+      this.resetObservation(now-this.lastGood<PAUSE_GAP_MS);
       return { visible: false, ready: this.announced, guard: false, legs: 'feet', events: [] };
     }
 
-    if (now - this.lastGood >= MAX_CAPTURE_GAP_MS) this.resetObservation();
+    if (now - this.lastGood >= MAX_CAPTURE_GAP_MS) this.resetObservation(now-this.lastGood<PAUSE_GAP_MS);
     if (!this.frames) this.since = now;
     this.foundTrack=true;
     this.frames++;
@@ -201,7 +201,10 @@ export class BodyRecognition {
     };
   }
 
-  private resetObservation(): void {
+  private resetObservation(shortGap:boolean): void {
+    // Do not reinterpret a held side slip's return as a new opposite dodge
+    // when one slow camera interval interrupted tracking.
+    if(shortGap)this.dodge.interrupt();else this.dodge.reset();
     if (!this.frames) return;
     this.frames = 0;
     if(this.foundTrack) this.armReturn={left:true,right:true};
@@ -212,7 +215,6 @@ export class BodyRecognition {
     this.runtime.reset();
     this.motion.reset();
     this.arbiter.reset();
-    this.dodge.reset();
     for (const side of SIDES)this.sweeps[side].reset();
     this.wristFrames = { left: 0, right: 0 };
   }
