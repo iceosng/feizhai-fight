@@ -586,6 +586,15 @@ try {
   } else for (let i = 0; i < 10; i++) {
     const dt = dtFor(i);
     await start();
+    // Logs capture what the HUD actually emits even if real-time display timers
+    // expire while a slow software-rendered browser finishes advancing frames.
+    await page.evaluate(()=>{
+      window.checkHud={notices:[],floats:[]};
+      const tap=(el,fn)=>new MutationObserver(records=>{for(const rec of records)for(const node of rec.addedNodes)fn(node);})
+        .observe(el,{childList:true});
+      tap(document.querySelector('#input-notice'),node=>window.checkHud.notices.push(node.textContent));
+      tap(document.querySelector('#floats'),node=>window.checkHud.floats.push(node.textContent));
+    });
     await tick(460, dt);
     assert.match(await text('#camera-hands'), /腿脚就绪/);
     assert.equal(await text('#npc-hp-value'), '55 / 55');
@@ -604,7 +613,7 @@ try {
       await tick(438, dt, 'kick', order[0]);
     } else await tick(700, dt, 'kick', order[0]);
     assert.equal(await text('#npc-hp-value'), '39 / 55');
-    if (i || !process.env.BODY_SHOT) assert.equal(await text('#input-notice'), order[0] === 'left' ? '左前踢' : '右前踢');
+    if (i || !process.env.BODY_SHOT) assert((await page.evaluate(()=>window.checkHud.notices)).includes(order[0] === 'left' ? '左前踢' : '右前踢'));
     await tick(350, dt);
     await tick(780, dt, 'knee', order[1]);
     assert.equal(await text('#npc-hp-value'), '25 / 55');
@@ -614,7 +623,7 @@ try {
     await tick(350, dt);
     await tick(780, dt, 'knee', order[0]);
     assert.equal(await text('#npc-hp-value'), '0 / 55');
-    const hits = await page.$$eval('#floats .float-text', nodes => nodes.map(el => el.textContent));
+    const hits = await page.evaluate(()=>window.checkHud.floats);
     assert(hits.some(text => /-9$/.test(text)), 'finishing strike displays actual health removed');
     assert.notEqual(await page.$eval('#game', el => el.dataset.phase), 'fight');
     console.log(`Body-mode run ${i+1}/10 at ${dt}ms: no hit with cropped feet, then 55→39→25→9→0.`);
