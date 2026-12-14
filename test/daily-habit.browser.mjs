@@ -89,7 +89,7 @@ try {
   await page.click('#close-check-in');
   await page.click('#start-btn'); await phase('fight');
   assert(await finishFight('win')<2500);
-  await phase('end');
+  await page.waitForFunction(key=>JSON.parse(localStorage.getItem(key))?.next===1,{polling:30},key);
   await phase('fight');
   await page.click('#fight-back'); await phase('menu'); await openMap(); await verifyEnabled(true);
   assert.match(await page.$eval('#habit-next-stop',e=>e.textContent), /第 2 关.*家里卧室/);
