@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
-import { BodyRecognition } from '../src/games/fat-fighter/BodyRecognition';
+import { BodyPosePipeline } from '../src/games/fat-fighter/BodyPosePipeline';
+import type { PoseProfile } from '../src/games/fat-fighter/PoseProfile';
 import { LiveBody } from '../src/games/fat-fighter/fighters/LiveBody';
 import { createBoxer } from '../src/games/fat-fighter/characters/BoxerModel';
 import { PlayerFighter } from '../src/games/fat-fighter/fighters/PlayerFighter';
@@ -14,8 +15,8 @@ type P = [number,number,number?];
 type Patch = Partial<Record<JointName,P>>;
 type Side = 'left'|'right';
 type Kind = 'punch'|'hook'|'uppercut'|'kick'|'knee'|'slash'|'push'|'slip'|'duck'|'jump'|'guard'|
-  'idle'|'wrist-hidden'|'foot-hidden'|'turn'|'drop-held'|'walk'|'depth-only'|'alternating';
-type Case = {name:string; kind:Kind; side?:Side; expected?:string; damage?:number; supplemental?:boolean; alternate?:boolean};
+  'idle'|'wrist-hidden'|'foot-hidden'|'turn'|'drop-held'|'walk'|'depth-only'|'alternating'|'lost-glove'|'stale-frame'|'opposite-return'|'walk-shift'|'arms-while-cropped'|'hidden-elbow'|'lost-guard'|'resume-glove'|'midair-no-legs'|'wide-cover'|'stale-after-hit';
+type Case = {name:string; kind:Kind; side?:Side; expected?:string; damage?:number; supplemental?:boolean; alternate?:boolean; only?:PoseProfile};
 const todos:Case[]=[];
 const sides=['left','right'] as const;
 for(const [kind,label,damage] of [['punch','直拳',8],['hook','摆拳',14],['uppercut','上勾拳',16],
@@ -30,6 +31,26 @@ todos.push({kind:'push',name:'双手前推',expected:'stab',damage:15},
   {kind:'foot-hidden',name:'踢脚出画'}, {kind:'turn',name:'背对镜头'},
   {kind:'drop-held',name:'跟踪丢失后仍抬腿'}, {kind:'walk',name:'轻微原地踏步'}, {kind:'depth-only',name:'脚深度突变'},
   {kind:'alternating',name:'左右动作连续切换',alternate:true});
+for(const side of sides){
+  todos.push({name:(side==='left'?'左':'右')+'体感走位',kind:'walk-shift',side,only:'full'});
+  todos.push({name:(side==='left'?'左':'右')+'甩开后回中不反向闪',kind:'opposite-return',side,expected:'dodge:'+side,damage:0});
+  todos.push({name:(side==='left'?'左':'右')+'肩腕在画面、腿脚被裁',kind:'arms-while-cropped',side,expected:'punch_'+side,damage:8});
+}
+todos.push({name:'镜头掉线恢复时拳还伸着',kind:'lost-glove'},
+  {name:'重复与倒序帧重复发送',kind:'stale-frame'},
+  {name:'半身手肘遮挡不该出拳',kind:'hidden-elbow',only:'upper'},
+  {name:'格挡时一只手腕出画',kind:'lost-guard',expected:'block'},
+  {name:'恢复后先收拳再出拳',kind:'resume-glove',expected:'punch_left',side:'left',damage:8},
+  {name:'出拳后重复帧不补刀',kind:'stale-after-hit',expected:'punch_right',side:'right',damage:8},
+  {name:'只抬头和双肩不算跳',kind:'midair-no-legs'},
+  {name:'两手举宽再收拢不串拳',kind:'wide-cover',expected:'block'});
+const profile:PoseProfile=process.env.BODY_RANDOM_MODE==='upper'?'upper':'full';
+const relevant=todos.filter(c=>!c.only||c.only===profile).map(c=>{
+  if(profile==='full')return c;
+  if(c.kind==='arms-while-cropped')return {...c,name:c.name+'（腰也在画面外）'};
+  if(c.kind==='kick'||c.kind==='knee'||c.kind==='jump')return {...c,name:c.name+'（禁止腿招/跳跃）',expected:undefined,damage:undefined};
+  return c;
+});
 const neutral:Record<string,P>={
   nose:[.51,.14,-.026],left_eye:[.54,.128,0],right_eye:[.49,.13,0],
   left_shoulder:[.58,.30],right_shoulder:[.42,.30],left_hip:[.55,.55],right_hip:[.45,.55],
@@ -62,22 +83,30 @@ const params = (rand:()=>number, harsh:boolean) => {
     yaw:between(harsh?-.115:-.058,harsh?.115:.058),limbs:between(harsh?.86:.94,harsh?1.11:1.06)};
 };
 function replay(c:Case, seed:number, harsh:boolean) {
-  const rand=randSeed(seed), p=params(rand,harsh), body=new BodyRecognition(), live=new LiveBody();
+  const rand=randSeed(seed), p=params(rand,harsh), body=new BodyPosePipeline(profile), live=new LiveBody();
   const events:GameEvent[]=[];
   const guardTrace:{at:number;held:boolean}[]=[];
   const frameSamples:{sample:PoseSample|null;dt:number;legs:boolean}[]=[];
   let frame=0, time=500, priorGuard=false, finite=true, posed=0, motion=false, maxRedirect=0;
   let origin: number[]=[];
+  let move: number[]=[];
+  let previousSample:PoseSample|null=null;
   const pointArray=()=>[
     ...rig.root.position.toArray(), ...rig.head.rotation.toArray().slice(0,3) as number[],
     ...rig.gloves.flatMap(g=>g.position.toArray()),...rig.feet.flatMap(f=>f.position.toArray())
   ];
   const tracking = (sample:PoseSample|null, dt:number) => {
-    const out=body.update(sample,time);
+    const out=body.step(sample,time);
+    move.push(out.walk);
+    if(process.env.BODY_TRACE&&seed===Number(process.env.BODY_TRACE)&&sample)
+      console.dir({t:Math.round(time),ready:out.ready,v:out.visible,g:out.guard,e:out.events.map(e=>e.name),
+        hands:[sample.joints.left_wrist.raw.y,sample.joints.right_wrist.raw.y],
+        shoulders:[sample.joints.left_shoulder.raw.y,sample.joints.right_shoulder.raw.y]}, {breakLength:200});
+    if(sample)previousSample=sample;
     for(const event of out.events)events.push(event);
     if(out.guard!==priorGuard)guardTrace.push({at:time,held:out.guard});
     priorGuard=out.guard;
-    const state={sample:out.visible?sample:null,dt:dt/1000,legs:out.legs==='ready'};
+    const state={sample:out.pose,dt:dt/1000,legs:out.legs==='ready'};
     frameSamples.push(state);
     live.observe(state.sample,p.aspect,state.legs);
     // Restore the neutral rig each render, as PlayerFighter does before applying the visual layer.
@@ -112,7 +141,7 @@ function replay(c:Case, seed:number, harsh:boolean) {
       return [n,{raw:{x:.5+(x-.5+(u-x)*p.action*flex)*p.scale+p.dx+noise(),
         y:.5+(y-.5+(w-y)*p.action*flex)*p.scale+p.dy+noise(),
         z:(z+(d-z)*p.action)*p.scale+p.yaw*(x-.5)+noise()},
-        confidence:hidden.includes(n)? .06 : Math.min(.99,p.confidence+rand()*.10)}];
+        confidence:hidden.includes(n)||profile==='upper'&&seed%3!==0&&/_(hip|knee|ankle|foot|heel)$/.test(n)? .06 : Math.min(.99,p.confidence+rand()*.10)}];
     })) as PoseSample['joints'];
     return tracking({source:'seeded-motion',frame:frame++,timestamp:time,joints},dt);
   };
@@ -145,7 +174,7 @@ function replay(c:Case, seed:number, harsh:boolean) {
   };
   hold(620+rand()*180);
   origin=pointArray();
-  events.length=0;guardTrace.length=0;motion=false;
+  events.length=0;guardTrace.length=0;motion=false;move=[];
   const startAt=frameSamples.length;
   const side=c.side??(rand()<.5?'left':'right');
   switch(c.kind){
@@ -194,6 +223,59 @@ function replay(c:Case, seed:number, harsh:boolean) {
       const [x]=neutral[s+'_ankle'];
       hold(182,{[s+'_knee']:[x,.700,-.01],[s+'_ankle']:[x,.852,-.013]});hold(190);
     }break;
+    case 'opposite-return':{
+      const sign=side==='left'?1:-1;
+      const slip=(i:number):Patch=>({...shift(0,0,sign*i*.025),nose:[.51+sign*i*.068,.14,-.026]});
+      path([slip(1),slip(2),slip(3)]);hold(980,slip(3));path([slip(2),slip(1),slip(0)]);hold(340);
+      break;
+    }
+    case 'walk-shift':{
+      const sign=side==='left'?1:-1;
+      for(let i=1;i<=32;i++)feed(shift(0,0,sign*i*.0037),[],40);
+      hold(640,shift(0,0,sign*.1184));hold(460);
+      break;
+    }
+    case 'arms-while-cropped':{
+      const hidden=JOINT_NAMES.filter(k=>/_(knee|ankle|foot|heel)$/.test(k)||profile==='upper'&&k.endsWith('_hip'));
+      hold(250,{},hidden);path(pose(side,'punch'),hidden);break;
+    }
+    case 'wide-cover':{
+      const wide:Patch={left_wrist:[.71,.17],right_wrist:[.29,.17],left_elbow:[.64,.30],right_elbow:[.36,.30]};
+      hold(500,wide);
+      hold(720,{left_wrist:[.526,.172],right_wrist:[.478,.172],left_elbow:[.59,.32],right_elbow:[.41,.32]});break;
+    }
+    case 'midair-no-legs':{
+      path([1,2,3].map(i=>Object.fromEntries(Object.entries(neutral).map(([k,[x,y,z=0]])=>
+        [k,[x,y-(/_(hip|knee|ankle|heel|foot)$/.test(k)?0:i*.036),z]]))));
+      break;
+    }
+    case 'stale-after-hit':{
+      path(pose(side,'punch'));
+      if(!previousSample)throw new Error('fixture missing frame after punch');
+      const stale=previousSample;
+      for(let t=0;t<10;t++){time+=36;tracking(stale,36);}
+      hold(400);break;
+    }
+    case 'resume-glove':
+    case 'lost-glove':{
+      const [x]=neutral[side+'_wrist'];
+      feed({},[],480+rand()*210,true);hold(650,{[side+'_wrist']:[x,.34,-.42]});
+      hold(500);if(c.kind==='resume-glove')path(pose(side,'punch'));break;
+    }
+    case 'stale-frame':{
+      if(!previousSample)throw new Error('fixture missing a neutral pose');
+      const stale=previousSample,name=`${side}_wrist` as JointName;
+      const sample={...stale,joints:{...stale.joints,[name]:{confidence:.99,raw:{x:.50,y:.24,z:-.80}}}};
+      for(let i=0;i<10;i++){
+        time+=36;tracking(i%2?sample:{...sample,timestamp:stale.timestamp-1},36);
+      }
+      hold(570);break;
+    }
+    case 'hidden-elbow':path(pose(side,'punch'),[`${side}_elbow`]);break;
+    case 'lost-guard':{
+      const guard:Patch={left_wrist:[.543,.19],right_wrist:[.462,.19],left_elbow:[.60,.368],right_elbow:[.40,.368]};
+      hold(720,guard);hold(340,guard,[`${side}_wrist`]);hold(200);break;
+    }
     case 'alternating':
       path(pose(side,'punch'));hold(500);path(pose(side==='left'?'right':'left','hook'));break;
   }
@@ -202,13 +284,16 @@ function replay(c:Case, seed:number, harsh:boolean) {
   else if(!['turn','drop-held'].includes(c.kind))hold(280);
   const labels=events.map(e=>e.name==='dodge'?'dodge:'+e.payload.direction:e.name);
   const expected=c.alternate?['punch_'+side,'hook_'+(side==='left'?'right':'left')]:c.expected?[c.expected]:[];
-  const recognition=labels.join(',')===expected.join(',') && (c.kind!=='guard'||guardTrace.some(g=>g.held)&&!priorGuard);
+  const recognition=labels.join(',')===expected.join(',') && (!['guard','lost-guard','wide-cover'].includes(c.kind)||guardTrace.some(g=>g.held)&&!priorGuard)
+    &&(profile!=='upper'||move.every(x=>x===0))
+    &&(c.kind!=='walk-shift'||move.includes(side==='left'?-1:1)&&!move.includes(side==='left'?1:-1)&&move.at(-1)===0);
   // Check retargeting separately from action names. For missing-input trials,
   // check only finite transforms, never expect hidden limbs to move.
   const follow = finite && (c.expected ? posed>1 && motion : true);
+  let mappedDefense: boolean|null=null;
   let combat: boolean|null = null, independentCombat: boolean|null=null, actualDelta:number|null=null;
-  if(c.damage || c.expected && c.damage!==undefined || c.kind==='duck'||c.kind==='jump'||c.kind==='guard'){
-    const direction=c.kind==='slip'?side:'right';
+  if(c.expected&&(c.damage!==undefined||c.kind==='duck'||c.kind==='jump'||c.kind==='guard')){
+    const direction=c.kind==='slip'||c.kind==='opposite-return'?side:'right';
     const stage={...CAMPAIGN[0],id:'fixture',beats:[{text:'测试',duration:1000,direction,recovery:1200,damage:10}]};
     const reset=()=>{engine.clearDefenseInput();engine.startRound(0,0,stage);changes.length=0;guarded=missed=parried=0;};
     reset();
@@ -258,30 +343,48 @@ function replay(c:Case, seed:number, harsh:boolean) {
       const fallback:GameEvent={type:c.kind==='jump'?'jump':'gesture',name:c.kind==='jump'?'jump':'dodge',payload:{direction:c.kind==='duck'?'down':side},
         timestamp:0,humanId:'controlled',confidence:1};
       independentCombat=defend(fallback,true);
-      if(recognition)combat=defend(e,guardTrace.some(g=>g.held));
+      if(recognition){
+        combat=defend(e,guardTrace.some(g=>g.held));
+        fighter.reset();for(let i=0;i<12;i++)fighter.update(.025);
+        const idle=fighter.model.position.clone();
+        if(c.kind==='guard')fighter.setGuard(true);
+        else fighter.onDodge(e.name==='jump'?'up':e.payload.direction);
+        let progress=0;
+        for(let i=0;i<10;i++){
+          fighter.update(.025,true);
+          const p=fighter.model.position;
+          progress=Math.max(progress,c.kind==='jump'?p.y-idle.y:
+            c.kind==='duck'?idle.y-p.y:c.kind==='guard'?idle.y-p.y:Math.abs(p.x-idle.x));
+        }
+        mappedDefense=progress>(c.kind==='guard'?.023:.09);
+      }
     }
   }
-  return {recognition,follow,combat,independentCombat,actualDelta,labels,expected,seed,harsh,params:p,
-    maxRedirect:Number(maxRedirect.toFixed(4)), during};
+  return {recognition,follow,combat,mappedDefense,independentCombat,actualDelta,labels,expected,seed,harsh,params:p,
+    maxRedirect:Number(maxRedirect.toFixed(4)), during, walk:[...new Set(move)]};
 }
 
+if(process.env.BODY_TRACE){
+  const c=relevant.find(x=>x.expected===process.env.BODY_TRACE_MOVE)!;
+  console.log(replay(c,Number(process.env.BODY_TRACE),true));process.exit(0);
+}
 // Pin the two known left-hand misses even when BODY_SEED changes.
 const leftDiagonal = todos.find(test => test.expected === 'slash_left')!;
-for (const seed of [1127520967, 2796994491]) {
+for (const seed of profile==='full'?[1127520967, 2796994491]:[]) {
   const result = replay(leftDiagonal, seed, true);
   assert(result.recognition && result.combat && result.follow,
     `left diagonal jitter replay ${seed}: ${result.labels.join(',') || 'no action'}`);
 }
 const guard = todos.find(test => test.kind === 'guard')!;
-for (const seed of [1682678277, 3777049689, 2311568619, 3981042143, 3556144255]) {
+for (const seed of profile==='full'?[1682678277, 3777049689, 2311568619, 3981042143, 3556144255]:[]) {
   const result = replay(guard, seed, true);
   assert(result.recognition && result.combat, `slow/noisy guard replay ${seed}`);
 }
 const rounds=Number(process.env.BODY_RANDOM_ROUNDS??100);
 assert(Number.isInteger(rounds)&&rounds>0);
-const report:{name:string;kind:Kind;supplemental?:boolean;expected?:string;cases:ReturnType<typeof replay>[]}[]=todos.map(
+const report:{name:string;kind:Kind;supplemental?:boolean;expected?:string;cases:ReturnType<typeof replay>[]}[]=relevant.map(
   ({name,kind,supplemental,expected},i)=>({name,kind,supplemental,expected,cases:Array.from({length:rounds},(_,n)=>
-    replay(todos[i],(master+Math.imul(i+1,2654435761)+Math.imul(n+1,1597334677))>>>0,n%4===3))}));
+    replay(relevant[i],(master+Math.imul(i+1,2654435761)+Math.imul(n+1,1597334677))>>>0,n%4===3))}));
 for(const row of report){
   const a=row.cases;
   const rec=a.filter(x=>x.recognition).length, nom=a.filter(x=>!x.harsh&&x.recognition).length;
@@ -290,6 +393,12 @@ for(const row of report){
   console.log(row.name, 'recognition',rec+'/'+rounds,'normal',nom+'/'+normal,'follow',
     a.filter(x=>x.follow).length+'/'+rounds,'combat',used?combat+'/'+used:'n/a','isolated',independent||'n/a');
 }
-if(process.env.BODY_RANDOM_REPORT)writeFileSync(process.env.BODY_RANDOM_REPORT,JSON.stringify({master,rounds,report},null,2));
+if(process.env.BODY_RANDOM_REPORT)writeFileSync(process.env.BODY_RANDOM_REPORT,JSON.stringify({master,rounds,profile,report},null,2));
 assert.equal(report.some(r=>r.cases.some(x=>x.independentCombat===false)),false,'combat regression after validated or controlled event');
-console.log('MATRIX DONE',rounds*report.length,'scenarios; seed',master);
+if(process.env.BODY_RANDOM_STRICT==='1'){
+  for(const r of report){
+    assert.equal(r.cases.filter(x=>!x.recognition||x.combat===false||x.mappedDefense===false).length,0,
+      `${profile} ${r.name} failed recognition, hit or defense`);
+  }
+}
+console.log('MATRIX DONE',rounds*report.length,'scenarios; profile',profile,'seed',master);

@@ -16,6 +16,7 @@ export class BodyEvasion {
   private anchor?: Timed;
   private previous?: Timed;
   private hipY = 0;
+  private headRelativeX = 0;
   private armed = true;
   private last = -Infinity;
   private moveSince = -Infinity;
@@ -24,10 +25,11 @@ export class BodyEvasion {
     const nose=j.nose.raw;
     const sx=(j.left_hip.raw.x+j.right_hip.raw.x)*.5, sy=(j.left_hip.raw.y+j.right_hip.raw.y)*.5;
     const scale=torso(j);
+    const relativeX=nose.x-sx;
     const p={x:nose.x-.52*sx,y:nose.y,z:nose.z, at:now};
     if (!this.previous || !this.anchor) {
       this.previous=this.anchor=p;
-      this.hipY=sy;
+      this.hipY=sy;this.headRelativeX=relativeX;
       return;
     }
     const prev=this.previous,a=this.anchor;
@@ -41,16 +43,20 @@ export class BodyEvasion {
       this.moveSince=-Infinity;
       this.anchor={...p,x:a.x+(p.x-a.x)*.12,y:a.y+(p.y-a.y)*.12};
       this.hipY+=(sy-this.hipY)*.12;
+      this.headRelativeX+=(relativeX-this.headRelativeX)*.12;
     } else if (Math.abs(vx)>.76 || Math.abs(vy)>.78) {
       if (!Number.isFinite(this.moveSince)) this.moveSince=prev.at;
     } else if (this.armed && now-this.moveSince>520 && Math.abs(vx)<.38 && Math.abs(vy)<.38) {
       // After a slow change in posture, quietly re-center without an action.
-      this.anchor=p; this.hipY=sy; this.armed=true; this.moveSince=-Infinity;
+      this.anchor=p; this.hipY=sy; this.headRelativeX=relativeX; this.armed=true; this.moveSince=-Infinity;
       return;
     }
     if (!ready || !this.armed || now-this.last<420 || now-this.moveSince>430) return;
     const duck = drop>.23 && hipDrop>.06 && vy>.65;
-    const slip = Math.abs(dist)>.24 && Math.sign(dist)===Math.sign(vx) && Math.abs(vx)>.76
+    // A walk returns the hips and head together; a slip shifts the head
+    // relative to the hips. Never turn a return-to-center into a dodge.
+    const lean=(relativeX-this.headRelativeX)/scale;
+    const slip = lean*Math.sign(dist)>.085 && Math.abs(dist)>.24 && Math.sign(dist)===Math.sign(vx) && Math.abs(vx)>.76
       && Math.abs(hipDrop)<.13 && Math.abs(drop)<.22;
     if (!duck && !slip) return;
     this.armed=false; this.last=now;
@@ -89,7 +95,7 @@ export class BodySweeps {
       return {reserve:false};
     }
     const dx=(pt.x-prev.x)*outward, dy=pt.y-prev.y;
-    const highOut=pt.y<-.155 && pt.x*outward>.25;
+    const highOut=pt.y<-.143 && pt.x*outward>.235;
     // Require a definite high/outside start; allow small landmark wobble once
     // there so a slow or noisy camera cannot erase a deliberate preparation.
     const nearHighOut=pt.y<-.10 && pt.x*outward>.19;

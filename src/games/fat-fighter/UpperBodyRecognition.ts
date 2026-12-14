@@ -4,7 +4,7 @@ import { PunchRecognizer } from '../../core/interaction/PunchRecognizer';
 import { StabRecognizer } from '../../core/interaction/StabRecognizer';
 import { UppercutRecognizer } from '../../core/interaction/UppercutRecognizer';
 import type { PoseSample } from '../../core/runtime/HumanRuntime';
-import { JOINT_NAMES, type GameEvent, type Human, type JointMap, type Motion, type Vec3 } from '../../core/types';
+import { JOINT_NAMES, type GameEvent, type Human, type JointMap, type Motion, type RecognitionResult, type Vec3 } from '../../core/types';
 import { dist, emaVec, len, scale, sub, vec } from '../../core/math';
 import { BodySweeps, bodyFacingAway } from './BodyGestures';
 import type { BodyFrame } from './BodyRecognition';
@@ -19,7 +19,7 @@ const WARM=90;
 /** Seated evasions: compare the head to a quiet shoulder/face baseline. No
  * simulated pelvis, squat classifier or leg velocity enters this calculation. */
 class UpperSlip {
-  private baseline?:{x:number;y:number;shoulders:number};
+  private baseline?:{x:number;y:number;shoulders:number;relativeX:number};
   private last?:{x:number;y:number;t:number};
   private movedAt=-Infinity;
   private usedAt=-Infinity;
@@ -27,9 +27,9 @@ class UpperSlip {
   reset(){this.baseline=this.last=undefined;this.movedAt=-Infinity;this.armed=true;}
   update(head:Vec3, ref:UpperReference, now:number, armed:boolean):GameEvent|undefined {
     const {center,unit}=ref;
-    const x=head.x-.52*center.x,y=head.y;
+    const x=head.x-.52*center.x,y=head.y,relativeX=head.x-center.x;
     if(!this.baseline||!this.last){
-      this.baseline={x,y,shoulders:center.y};this.last={x,y,t:now};return;
+      this.baseline={x,y,shoulders:center.y,relativeX};this.last={x,y,t:now};return;
     }
     const b=this.baseline;
     const elapsed=Math.max(.012,(now-this.last.t)/1000);
@@ -40,17 +40,17 @@ class UpperSlip {
     this.last={x,y,t:now};
     if(Math.abs(dx)<.13&&Math.abs(dy)<.15&&speed<.66){
       this.armed=true;this.movedAt=-Infinity;
-      b.x+=(x-b.x)*.12;b.y+=(y-b.y)*.12;b.shoulders+=(center.y-b.shoulders)*.12;
+      b.x+=(x-b.x)*.12;b.y+=(y-b.y)*.12;b.shoulders+=(center.y-b.shoulders)*.12;b.relativeX+=(relativeX-b.relativeX)*.12;
       return;
     }
     if(speed>.77&&!Number.isFinite(this.movedAt))this.movedAt=previous;
     // A slow adjustment in a chair becomes the new baseline, not an evade.
     if(now-this.movedAt>520&&speed<.38&&this.armed){
-      this.baseline={x,y,shoulders:center.y};this.movedAt=-Infinity;return;
+      this.baseline={x,y,shoulders:center.y,relativeX};this.movedAt=-Infinity;return;
     }
     if(!armed||!this.armed||now-this.usedAt<420||now-this.movedAt>430)return;
     const dip=dy>.23&&shoulderDrop>.065&&vy>.65;
-    const slip=Math.abs(dx)>.24&&dx*vx>0&&Math.abs(vx)>.76&&Math.abs(shoulderDrop)<.15&&Math.abs(dy)<.22;
+    const slip=(relativeX-b.relativeX)*Math.sign(dx)>.085*unit&&Math.abs(dx)>.24&&dx*vx>0&&Math.abs(vx)>.76&&Math.abs(shoulderDrop)<.15&&Math.abs(dy)<.22;
     if(!dip&&!slip)return;
     this.armed=false;this.usedAt=now;
     return {type:'gesture',name:'dodge',timestamp:now,humanId:'human-0',confidence:.86,
@@ -79,10 +79,11 @@ export class UpperBodyRecognition {
   private faceFrames=0;
   private faceSince=0;
   private pushLatched=false;
+  private pendingGuard?:RecognitionResult;
   private reference?:UpperReference;
 
   constructor(){
-    for(const rule of [...this.cues.left,...this.cues.right,this.guard,this.push])this.arbiter.add(rule);
+    for(const rule of [...this.cues.left,...this.cues.right,this.push])this.arbiter.add(rule);
   }
 
   update(sample:PoseSample|null,now:number):BodyFrame {
@@ -134,9 +135,16 @@ export class UpperBodyRecognition {
     const warmed=this.count>=4&&now-this.started>=WARM;
     const faceReady=this.faceFrames>=4&&now-this.faceSince>=WARM;
     const dodge=hasFace?this.slip.update(raw.nose.raw,ref,now,warmed&&faceReady):undefined;
+    // A held guard has its own confirmation window. Begin confirming a
+    // visible, steady bilateral pose during camera warm-up; keep strikes
+    // gated until their full baseline is stable after skipped frames.
+    const bothShield=SIDES.every(side=>this.arms[side].count>=2);
+    const block=bothShield?this.guard.recognize(human,motion):null;
+    if(!bothShield)this.guard.reset();
+    if(!this.guard.isHolding())this.pendingGuard=undefined;
+    else if(block)this.pendingGuard=block;
     const canPlay=warmed&&(faceReady||tracking.left||tracking.right);
     if(!canPlay)return frame(true);
-    const both=tracking.left&&tracking.right;
     const lv=joints.left_wrist.velocity,rv=joints.right_wrist.velocity;
     const outward=Math.sign(raw.left_shoulder.raw.x-raw.right_shoulder.raw.x);
     // An elbow can be hidden behind a raised glove. Wrist symmetry still
@@ -150,12 +158,10 @@ export class UpperBodyRecognition {
         this.sweeps[side].reset();for(const r of this.cues[side])r.reset();
       }
     }
-    if(!both)this.guard.reset();
     if(!tracking.left||!tracking.right)this.push.reset();
-    if(this.pushLatched&&both&&SIDES.every(side=>raw[`${side}_wrist`].raw.z-raw[`${side}_shoulder`].raw.z>-.10*ref.unit))this.pushLatched=false;
+    if(this.pushLatched&&tracking.left&&tracking.right&&SIDES.every(side=>raw[`${side}_wrist`].raw.z-raw[`${side}_shoulder`].raw.z>-.10*ref.unit))this.pushLatched=false;
     const sweeps=SIDES.map(side=>ready[side]&&!adjustingGuard?this.sweeps[side].update(raw,now,true,ref.unit):{reserve:false});
     const events=this.arbiter.step(human,motion).filter(event=>{
-      if(event.name==='block')return both;
       if(this.pushLatched||adjustingGuard)return false;
       if(event.name==='stab')return ready.left&&ready.right&&lv.z<-1.15&&rv.z<-1.15;
       const side=event.payload.side as Side;
@@ -180,8 +186,12 @@ export class UpperBodyRecognition {
         .sort((a,b)=>priority(b)-priority(a)||b.confidence-a.confidence)[0];
       if(strike){accepted.push(strike);this.arms[side].next=now+205;}
     }
+    if(this.pendingGuard&&bothShield){
+      accepted.push({...this.pendingGuard,timestamp:sample.timestamp,humanId:human.id,payload:this.pendingGuard.payload??{}});
+      this.pendingGuard=undefined;
+    }
     if(dodge)accepted.push(dodge);
-    return {visible:true,ready:true,guard:both&&this.guard.isHolding(),legs:'disabled',events:accepted};
+    return {visible:true,ready:true,guard:bothShield&&this.guard.isHolding(),legs:'disabled',events:accepted};
   }
 
   avatar(sample:PoseSample):PoseSample|null {
@@ -191,7 +201,7 @@ export class UpperBodyRecognition {
   private reset(){
     if(!this.count)return;
     this.count=0;this.faceFrames=0;this.previous=undefined;this.reference=undefined;
-    this.slip.reset();this.pushLatched=false;this.arbiter.reset();this.torso.reset();
+    this.slip.reset();this.pushLatched=false;this.pendingGuard=undefined;this.guard.reset();this.arbiter.reset();this.torso.reset();
     for(const side of SIDES){this.arms[side].returnRequired=true;this.arms[side].count=0;this.sweeps[side].reset();}
   }
 }

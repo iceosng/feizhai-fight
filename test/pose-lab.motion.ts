@@ -158,3 +158,18 @@ for(let i=0;i<6;i++){
 }
 assert(didHit);
 console.log('UPPER SPLIT: 100 randomized recordings ignore all lower noise; one cropped elbow leaves the other arm usable; shared animation and impact are identical.');
+
+// Two observations can settle guard while the fourth camera frame is still
+// pending. Report it only when play becomes ready; do not lose the edge.
+const slowGuard=new BodyPosePipeline('upper');
+let slowAt=1000;
+const slowLabels:string[]=[];
+for(const [i,delta] of [0,150,149,50,30,30,30].entries()){
+  const sample=frameSample(upper.frames[0],i)!;
+  sample.timestamp=slowAt+=delta;
+  sample.joints.left_wrist.raw.y=.18;sample.joints.right_wrist.raw.y=.18;
+  const out=slowGuard.step(sample,slowAt);
+  if(i<3)assert(out.events.length===0,'no guard event before upper camera preflight');
+  for(const e of out.events)slowLabels.push(e.name);
+}
+assert.deepEqual(slowLabels,['block'],'held guard survives slow start without repeats');

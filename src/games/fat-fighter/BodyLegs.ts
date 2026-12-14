@@ -72,7 +72,7 @@ export class BodyLegs {
     });
 
     // Both feet and the hips need to rise. Standing up or bobbing the head is not a jump.
-    if (rises.every(r => r > .22) && hipRise > .18 && level) {
+    if (rises.every(r => r > .205) && hipRise > .18 && level) {
       this.phases = {};
       if (!this.jumped && now >= this.nextAt) {
         this.jumped = true;
