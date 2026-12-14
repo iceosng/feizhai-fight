@@ -8,8 +8,10 @@ import { HumanRuntime, type PoseSample } from '../../core/runtime/HumanRuntime';
 import { JOINT_NAMES, type GameEvent, type JointName, type Vec3 } from '../../core/types';
 
 import { BodyEvasion, BodySweeps, bodyFacingAway } from './BodyGestures';
+import type { PoseProfile } from './PoseProfile';
 import { BodyLegs, bodyPointVisible as visible } from './BodyLegs';
 
+const SHOULDERS: JointName[] = ['left_shoulder','right_shoulder'];
 const TORSO: JointName[] = ['left_shoulder', 'right_shoulder', 'left_hip', 'right_hip'];
 const SIDES = ['left', 'right'] as const;
 const WARMUP_MS = 90;
@@ -20,7 +22,7 @@ export interface BodyFrame {
   visible: boolean;
   ready: boolean;
   guard: boolean;
-  legs: 'feet' | 'stand' | 'ready';
+  legs: 'feet' | 'stand' | 'ready' | 'disabled';
   events: GameEvent[];
 }
 
@@ -53,7 +55,7 @@ export class BodyRecognition {
     right: [new PunchRecognizer('right'), new UppercutRecognizer('right')]
   };
 
-  constructor() {
+  constructor(private readonly profile:PoseProfile='full') {
     for (const rule of [
       ...this.armRules.left, ...this.armRules.right, this.block, new StabRecognizer()
     ]) this.arbiter.add(rule);
@@ -61,9 +63,9 @@ export class BodyRecognition {
 
   update(sample: PoseSample | null, now: number): BodyFrame {
     if (now - this.lastGood >= PAUSE_GAP_MS) this.announced = false;
-    if (!sample || !TORSO.every(name => visible(sample.joints[name], 0.36)) || bodyFacingAway(sample.joints)) {
+    if (!sample || !(this.profile==='upper'?SHOULDERS:TORSO).every(name => visible(sample.joints[name], 0.36)) || bodyFacingAway(sample.joints)) {
       this.resetObservation();
-      return { visible: false, ready: this.announced, guard: false, legs: 'feet', events: [] };
+      return { visible: false, ready: this.announced, guard: false, legs: this.profile==='upper'?'disabled':'feet', events: [] };
     }
 
     if (now - this.lastGood >= MAX_CAPTURE_GAP_MS) this.resetObservation();
@@ -71,7 +73,8 @@ export class BodyRecognition {
     this.foundTrack=true;
     this.frames++;
     this.lastGood = now;
-    const legs = this.legs.update(sample, now);
+    const legs: {status:BodyFrame['legs'];event?:GameEvent;active?:boolean}=this.profile==='upper'
+      ?{status:'disabled'}:this.legs.update(sample, now);
     // Invalid coordinates on a single joint must not poison the runtime's
     // smoothing history indefinitely, or disable the other visible limbs.
     let joints = sample.joints;

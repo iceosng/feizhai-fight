@@ -361,7 +361,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--mint); outline-
 [data-action="heavy"] .control:nth-child(3) span,
 #touch-pad.guarding .control:last-child span { background: var(--mint); color: #142523; }
 .keyboard-guide { text-align: center; color: var(--muted); margin: 9px 0 0; font-size: 11px; }
-[data-mode="hand"] .keyboard-guide, [data-mode="body"] .keyboard-guide { display: none; }
+[data-mode="hand"] .keyboard-guide, :is([data-mode="body"],[data-mode="upper"]) .keyboard-guide { display: none; }
 
 #cam-mini {
   position: absolute;
@@ -422,7 +422,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--mint); outline-
   white-space: nowrap;
   font-size: 12px;
 }
-[data-mode="hand"] .body-guide, [data-mode="body"] .hand-guide { display: none !important; }
+[data-mode="hand"] .body-guide, :is([data-mode="body"],[data-mode="upper"]) .hand-guide { display: none !important; }
 
 #victory-screen {
   position: absolute;
@@ -587,7 +587,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--mint); outline-
   min-height: 39px; padding: 7px 12px; background: #202e3a; color: var(--ink);
   border: 1px solid #48616a; border-radius: 9px; font-size: 13px; font-weight: 750;
 }
-#training-modes { display: grid; grid-template-columns: repeat(3,1fr); gap: 7px; margin: 14px 0; }
+#training-modes { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 7px; margin: 14px 0; }
 #action-training button[aria-pressed="true"] { color: #e4fff7; background: #22423f; border-color: var(--mint); }
 .training-layout { display: grid; grid-template-columns: minmax(150px, 212px) minmax(0, 1fr); gap: 14px; align-items: start; }
 .lesson-list, .lesson-card { border: 1px solid #45616a; border-radius: 15px; background: #17242ff7; }
@@ -649,7 +649,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--mint); outline-
 .mode-card[data-mode="hand"], #training-modes [data-training-mode="hand"][aria-pressed="true"] {
   border-color: #70c5b6; background: #203732; color: #c7fff1;
 }
-.mode-card[data-mode="body"], #training-modes [data-training-mode="body"][aria-pressed="true"] {
+.mode-card:is([data-mode="body"],[data-mode="upper"]), #training-modes :is([data-training-mode="body"],[data-training-mode="upper"])[aria-pressed="true"] {
   border-color: #d1936d; background: #3c2c2d; color: #ffe1c8;
 }
 .mode-card:hover { filter: brightness(1.2); }
@@ -658,7 +658,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--mint); outline-
   font-size: 12px; line-height: 1.4; color: #d3e7e9; background: #1e2e3a;
 }
 [data-training-mode="hand"] #training-mode-guide { border-color: #55877c; color: #c7fff1; }
-[data-training-mode="body"] #training-mode-guide { border-color: #926950; color: #ffe1c8; }
+:is([data-training-mode="body"],[data-training-mode="upper"]) #training-mode-guide { border-color: #926950; color: #ffe1c8; }
 .preview-label {
   z-index: 1; position: absolute; bottom: 4px; left: 5px; padding: 2px 5px; border-radius: 5px;
   background: #0a1820eb; color: #c4fff3; font-size: 10px; font-weight: 800; pointer-events: none;
@@ -667,7 +667,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--mint); outline-
 #training-body-status {
   order: 1; width: 100%; padding: 4px 3px; line-height: 1.35; text-align: center; color: #ffd4af; font-size: 11px;
 }
-[data-training-mode="body"] #training-camera-slot { flex-basis: 43%; }
+:is([data-training-mode="body"],[data-training-mode="upper"]) #training-camera-slot { flex-basis: 43%; }
 
 #open-walk {
   display: flex; justify-content: center; align-items: center; gap: 9px; padding: 5px 8px;
@@ -741,9 +741,9 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--mint); outline-
 
 
 /* Exact HP stays legible even if the fill is near zero. */
-#game[data-mode="body"] .hp-bar { position: relative; height: 20px; }
+#game:is([data-mode="body"],[data-mode="upper"]) .hp-bar { position: relative; height: 20px; }
 .hp-value { display: none; }
-#game[data-mode="body"] .hp-value {
+#game:is([data-mode="body"],[data-mode="upper"]) .hp-value {
   position: absolute; inset: 0; display: grid; place-items: center;
   font-size: 11px; line-height: 1; font-variant-numeric: tabular-nums;
   font-weight: 850; color: white; direction: ltr; text-shadow: 0 1px 3px #000, 0 0 3px #000;
@@ -774,7 +774,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--mint); outline-
 @media(max-width: 650px) {
   #body-training-stage { height: 205px; }
   #body-training-figure figcaption { font-size: 11px; }
-  [data-training-mode="body"] #lesson-buttons button { white-space: normal; }
+  :is([data-training-mode="body"],[data-training-mode="upper"]) #lesson-buttons button { white-space: normal; }
 }
 #body-training-figure figcaption { flex-wrap: wrap; }
 #body-training-figure figcaption #training-camera { min-height: 32px; margin-left: auto; border-color: #82c9b3; }
@@ -796,7 +796,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--mint); outline-
 [data-phase="fight"] #fight-walk-controls{display:flex;flex-wrap:wrap}
 #fight-walk-controls button{border:1px solid #a0c5d273;background:#192c39;color:#d7f0f2;border-radius:8px;padding:5px 9px;min-height:31px;font:inherit;font-size:12px;cursor:pointer;touch-action:none}
 #fight-walk-controls button[data-held="true"],[data-body-walk="-1"] [data-fight-step="-1"],[data-body-walk="1"] [data-fight-step="1"]{border-color:#9bfbe0;background:#296053;color:#fff}
-[data-mode="body"][data-phase="fight"] #dialogue{bottom:max(29%,230px)}
+:is([data-mode="body"],[data-mode="upper"])[data-phase="fight"] #dialogue{bottom:max(29%,230px)}
 /* Keep exit and walk buttons in the viewport in short browser windows. */
 @media(max-height:519px){
   #game{min-height:0}
@@ -809,11 +809,11 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--mint); outline-
   #input-notice{min-height:14px;margin-bottom:4px;font-size:11px}
   #camera-panel{padding:6px 9px}
   #camera-panel strong{font-size:12px;margin-bottom:2px}
-  [data-mode="body"] #camera-panel div>.body-guide:last-child{display:none}
+  :is([data-mode="body"],[data-mode="upper"]) #camera-panel div>.full-guide:nth-last-child(2){display:none}
   #touch-pad{padding:6px 3px}
   #fight-walk-controls{margin-top:4px}
   #cam-mini{top:91px;width:clamp(76px,14vw,103px)}
-  #dialogue,[data-mode="body"][data-phase="fight"] #dialogue{bottom:155px;padding:4px 7px;font-size:11px}
+  #dialogue,:is([data-mode="body"],[data-mode="upper"])[data-phase="fight"] #dialogue{bottom:155px;padding:4px 7px;font-size:11px}
   #game:not([data-world]):not([data-training]) #arena-canvas,
   #game:not([data-world]):not([data-training]) #fight-effects{top:18%;height:66%}
 }
@@ -859,3 +859,10 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--mint); outline-
   .walk-head-actions { gap:4px; }
   .walk-head-actions button { padding-inline:.45rem; font-size:11px; }
 }
+
+.mode-card[data-mode="upper"] { border-color: #9875bd; }
+.upper-guide { display: none !important; }
+[data-mode="upper"] .full-guide { display:none !important; }
+[data-mode="upper"] .upper-guide { display:block !important; }
+
+@media(max-width:550px){ #training-modes {grid-template-columns:repeat(2,minmax(0,1fr));} }

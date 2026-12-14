@@ -1,9 +1,9 @@
 import type { GameEvent } from '../../core/types';
 import type { PracticeMove } from './Game';
 
-export type TrainingMode = 'touch' | 'hand' | 'body';
+export type TrainingMode = 'touch' | 'hand' | 'body' | 'upper';
 export type Lesson = readonly [id: string, label: string, motion: string, steps: readonly [string, string, string]];
-export const LESSONS: Record<TrainingMode, readonly Lesson[]> = {
+const BASE_LESSONS: Record<Exclude<TrainingMode,'upper'>, readonly Lesson[]> = {
   touch: [
     ['jab', '轻点攻击', '●', ['手指放在练习操作区上方', '轻点后松开；键盘按空格', '松手后才算完成，不用连点']],
     ['guard', '格挡', '◉', ['手指放到练习操作区', '按住不滑动；键盘按 Shift', '看到确认后再松开']],
@@ -48,6 +48,12 @@ export const LESSONS: Record<TrainingMode, readonly Lesson[]> = {
     ['down', '压低闪避', '↓', ['两脚站稳，脸和髋部入镜', '稍屈膝让头与身体降下去，不用深蹲', '站回原位；招牌技写了可以蹲才用']],
     ['up', '跳跃闪避', '↑', ['清空身边空间，双脚入镜并站稳', '原地轻轻跳一下，不用跳高', '落地站稳；空间不够或不适合跳就跳过']]
   ]
+};
+
+export const LESSONS:Record<TrainingMode,readonly Lesson[]> = {
+  ...BASE_LESSONS,upper:BASE_LESSONS.body.filter(([id])=>!/^(kick|knee)-/.test(id)&&id!=='up')
+    .map(lesson=>lesson[0]==='down'?[lesson[0],lesson[1],lesson[2],
+      ['先坐稳或站稳，让脸和双肩入镜','稍微把头和肩膀一起压低','回到中间，再做下一次']]:lesson)
 };
 
 export function bodyLessonAction(event: GameEvent): string | undefined {

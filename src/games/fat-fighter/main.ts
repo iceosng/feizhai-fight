@@ -17,7 +17,9 @@ import { PUNCH_MOVES } from './attackMoves';
 import { drawGesture, gestureDemo } from './practiceHands';
 import type { HandSample } from './HandControls';
 
-type Mode = 'touch' | 'hand' | 'body';
+import { isPoseMode } from './PoseProfile';
+
+type Mode = TrainingMode;
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const root = element('game');
@@ -52,7 +54,7 @@ const targetHp = element('practice-target-hp');
 const practiceAgain = element<HTMLButtonElement>('practice-again');
 let practiceHp = 60;
 let practiceLanding = false;
-const bodyPractice = () => practice && trainingMode === 'body';
+const bodyPractice = () => practice && isPoseMode(trainingMode);
 function mountTrainingArena(enabled: boolean): void {
   element('body-training-figure').hidden = !enabled;
   element('body-fight-guide').hidden = !enabled;
@@ -100,7 +102,7 @@ new ResizeObserver(() => { if (rendering) arena.resize(); }).observe(arenaCanvas
 const voice = new VoicePlayer(element<HTMLButtonElement>('voice-toggle'), root);
 const game = new Game(arena, new HUD(), (label, cue) => {
   // Hand/touch inputs already report their resolved gesture at the input entry.
-  if (mode === 'body') inputFeedback(label, cue);
+  if (isPoseMode(mode)) inputFeedback(label, cue);
 }, voice);
 let mode: Mode = 'touch';
 let stream: MediaStream | undefined;
@@ -180,6 +182,7 @@ const lesson = () => LESSONS[trainingMode][practiceStep];
 const trainingGuides: Record<TrainingMode, string> = {
   touch: '不需要摄像头。用触屏或键盘跟练。',
   hand: '只看手：坐着也能玩。让整只手从手指尖到手腕都入镜，不用站起来。',
+  upper: '坐着或站着都可以。让脸、双肩和手腕入镜，练上半身拳招和闪避，不用拍到腿脚。',
   body: '先看 3D 示范。开摄像头后，角色会跟着你动；等「轮到你了」再跟练。腿招要等双脚入镜。训练靶不还手、不计关卡进度。'
 };
 
@@ -196,7 +199,7 @@ function showPracticePrompt(): void {
   practiceHint.textContent = showingDemo ? '先看一次示范，示范时不会计入练习。'
     : practicePassed ? '可以再练一次，也可以选下一个动作。'
     : noCamera ? '可以直接看任何动作。要跟练时，再开启摄像头。'
-    : !inputReady ? trainingMode === 'hand' ? '张开手掌，让手腕和手指完整入镜。' : '请正对镜头，让肩膀、髋部和手腕入镜。'
+    : !inputReady ? trainingMode === 'hand' ? '张开手掌，让手腕和手指完整入镜。' : trainingMode==='upper'?'让脸、双肩和手腕入镜。':'请正对镜头，让肩膀、髋部和手腕入镜。'
     : bodyPractice() ? '照着第 2 步做。出招后收回，等训练靶显示命中。' : '照着第 2 步做；只判定当前这一个动作。';
 }
 
@@ -220,7 +223,7 @@ function demonstratePracticeMove(): void {
     let caption: string;
     if (trainingMode === 'hand' && demo) caption = drawGesture(handDemoCanvas, demo.frames, seconds);
     else {
-      drawControl(handDemoCanvas, trainingMode === 'body' ? 'body' : 'touch', current, seconds);
+      drawControl(handDemoCanvas, isPoseMode(trainingMode) ? 'body' : 'touch', current, seconds);
       caption = seconds < 0.35 ? '① 准备' : seconds < 1.50 ? '② 执行动作' : '③ 收回 / 松开';
     }
     const highlighted = seconds < trigger * 0.42 ? 0 : seconds < duration * 0.72 ? 1 : 2;
@@ -296,9 +299,9 @@ function pickTrainingMode(selected: TrainingMode): void {
   training.dataset.trainingMode = selected;
   mode = selected;
   root.dataset.mode = mode;
-  game.setBodyMode(mode === 'body');
+  game.setBodyMode(isPoseMode(mode));
   game.setInputReady(selected === 'touch');
-  mountTrainingArena(mode === 'body');
+  mountTrainingArena(isPoseMode(mode));
   practiceHp = 60;
   targetHp.textContent = '训练靶 60 / 60';
   inputReady = selected === 'touch';
@@ -307,8 +310,9 @@ function pickTrainingMode(selected: TrainingMode): void {
   trainingCameraSlot.hidden = true;
   trainingHandStatus.hidden = selected !== 'hand';
   trainingHandStatus.textContent = '';
-  trainingBodyStatus.hidden = selected !== 'body';
+  trainingBodyStatus.hidden = !isPoseMode(selected);
   trainingBodyStatus.textContent = '';
+  element('practice-enter-fight').textContent=selected==='upper'?'用上半身模式试打第一关':'用全身模式试打第一关';
   element('training-mode-guide').textContent = trainingGuides[selected];
   touchPad.hidden = selected !== 'touch';
   trainingCamera.hidden = selected === 'touch';
@@ -540,9 +544,10 @@ function showCheckTracking(ready:boolean):void {
   if(!cameraCheck.open||cameraCheck.dataset.state==='error'||(cameraCheck.dataset.state==='loading'&&!ready))return;
   checkGo.disabled=!ready;
   cameraCheck.dataset.state=ready?'ready':'waiting';
-  const body=cameraCheck.dataset.mode==='body';
-  const message=ready?(body?'身体已入镜，可以开打。':'识别到手部，可以开打。')
-    :(body?'还没看清身体。正对镜头，让双肩和髋部入镜。':'举起一只张开的手，让手指和手腕完整入镜。');
+  const upper=cameraCheck.dataset.mode==='upper';
+  const body=isPoseMode(cameraCheck.dataset.mode??'');
+  const message=ready?(upper?'上半身已入镜，可以开打。':body?'身体已入镜，可以开打。':'识别到手部，可以开打。')
+    :(upper?'还没看清上半身。请让脸、双肩和手腕入镜。':body?'还没看清身体。正对镜头，让双肩和髋部入镜。':'举起一只张开的手，让手指和手腕完整入镜。');
   if(checkStatus.textContent!==message)checkStatus.textContent=message;
 }
 function cameraErrorText(error:unknown):string {
@@ -560,14 +565,14 @@ function showCheckError(message:string):void {
   checkGo.disabled=true;
   checkRetry.hidden=false;
 }
-function runCameraCheck(selected: 'body'|'hand'):Promise<Mode|null> {
+function runCameraCheck(selected: Exclude<Mode,'touch'>):Promise<Mode|null> {
   return new Promise(resolve=>{
     let active=true, attempt=0;
     mode=selected;
     root.dataset.mode=mode;
     cameraCheck.dataset.mode=mode;
-    element('camera-check-title').textContent=mode==='body'?'全身模式 · 入镜检查':'双手模式 · 入镜检查';
-    element('camera-check-instruction').textContent=mode==='body'
+    element('camera-check-title').textContent=mode==='upper'?'上半身模式 · 入镜检查':mode==='body'?'全身模式 · 入镜检查':'双手模式 · 入镜检查';
+    element('camera-check-instruction').textContent=mode==='upper'?'坐稳或站稳，让脸、双肩和手腕入镜。不用拍到髋部和腿脚；按 A / D 移动。':mode==='body'
       ?'先留出一步空间，正对镜头站稳。能看到脚才可用腿招和体感走动；也能按 A / D 移动。'
       :'把手放在镜头前，先张开一只手。还没准备好也可以直接改用键盘。';
     element('camera-check-preview').append(cameraPreview);
@@ -628,12 +633,12 @@ function applyRoundMode(selected:Mode):void {
   if(selected==='touch')useTouch();
   mode=selected;
   root.dataset.mode=mode;
-  game.setBodyMode(mode==='body');
+  game.setBodyMode(isPoseMode(mode));
   touchPad.hidden=mode!=='touch';
   cameraPanel.hidden=cameraPreview.hidden=mode==='touch';
 }
 
-async function startCamera(cameraMode: 'hand' | 'body', stillActive = () => true): Promise<void> {
+async function startCamera(cameraMode: Exclude<Mode,'touch'>, stillActive = () => true): Promise<void> {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('摄像头需要在 HTTPS 或本机 localhost 下使用');
   const currentStream = await navigator.mediaDevices.getUserMedia({
     video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
@@ -652,7 +657,7 @@ async function startCamera(cameraMode: 'hand' | 'body', stillActive = () => true
     game.setInputReady(tracked);
     root.dataset.tracking = tracked ? 'ready' : 'waiting';
     trackingWait.hidden = tracked;
-    trackingWait.textContent = cameraMode === 'hand' ? '张开一只手，识别后继续' : '请正面朝向摄像头，让肩膀和髋部入镜';
+    trackingWait.textContent = cameraMode === 'hand' ? '张开一只手，识别后继续' : cameraMode==='upper'?'请正对镜头，让脸、双肩和手腕入镜':'请正面朝向摄像头，让肩膀和髋部入镜';
     cameraStatus.textContent = tracked
       ? cameraMode === 'hand' ? '已识别到手部' : '已识别到身体'
       : cameraMode === 'hand' ? '把一只手举进画面' : '请站进摄像头画面';
@@ -736,13 +741,13 @@ async function startCamera(cameraMode: 'hand' | 'body', stillActive = () => true
         } else stageResult.textContent = '上一招还没收完。回到准备姿势，再做一次。';
         return true;
       }, status => {
-        const text = status === 'ready' ? '腿脚就绪 · 前踢 16 / 抬膝 14'
+        const text = status==='disabled'?'上半身跟随 · 腿招关闭':status === 'ready' ? '腿脚就绪 · 前踢 16 / 抬膝 14'
           : status === 'stand' ? '双脚着地，站稳一下' : '退后一点，让双膝和鞋都入镜';
         cameraHands.textContent = text;
         if (practice) trainingBodyStatus.textContent = text;
-        if(cameraCheck.open)checkLegs.textContent=status==='ready'?'双脚就绪：腿招和体感走动可用。'
+        if(cameraCheck.open)checkLegs.textContent=status==='disabled'?'不需要髋部或腿脚入镜。':status==='ready'?'双脚就绪：腿招和体感走动可用。'
           :status==='stand'?'已看到双脚，双脚落地站稳片刻。':'脚没入镜：仍可用上半身出招；腿招和体感走动暂不可用。';
-      });
+      }, cameraMode==='upper'?'upper':'full');
   if (!stillActive() || stream !== currentStream) {
     dispose();
     throw new Error('摄像头连接已结束');
@@ -884,12 +889,13 @@ practiceAgain.addEventListener('click', () => {
 });
 element('practice-enter-fight').addEventListener('click', () => {
   if (!bodyPractice() || cameraPending) return;
-  const button = startButtons.find(b => b.dataset.mode === 'body');
+  const selected = trainingMode==='upper'?'upper':'body';
+  const button = startButtons.find(b => b.dataset.mode === selected);
   if (!button) return;
   closeTraining();
   element<HTMLSelectElement>('chapter-select').value = '0';
   voice.unlock();
-  void start('body',button);
+  void start(selected,button);
 });
 element('training-exit').addEventListener('click', closeTraining);
 for (const button of trainingModes) {

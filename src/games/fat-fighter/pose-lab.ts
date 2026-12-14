@@ -2,11 +2,12 @@ import './pose-lab.css';
 import type { GameEvent, JointName } from '../../core/types';
 import type { PoseSample } from '../../core/runtime/HumanRuntime';
 import { Arena } from './Arena';
+import type { PoseProfile } from './PoseProfile';
 import { BodyPosePipeline } from './BodyPosePipeline';
 import { drawPoseSkeleton } from './PoseSkeleton';
 import { openPoseCapture, type CaptureFrame } from './PoseCapture';
 import {
-  decodeReplay, encodePoints, EXPECTED, frameSample, MAX_REPLAY_BYTES, MAX_REPLAY_FRAMES, MAX_REPLAY_MS,
+  decodeReplay, encodePoints, EXPECTED, frameSample, isLegAction, MAX_REPLAY_BYTES, MAX_REPLAY_FRAMES, MAX_REPLAY_MS,
   syntheticReplay, type Expected, type PoseReplay
 } from './PoseReplays';
 import { PlayerFighter } from './fighters/PlayerFighter';
@@ -14,6 +15,8 @@ import { PlayerFighter } from './fighters/PlayerFighter';
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
 const camera=el<HTMLButtonElement>('camera'),record=el<HTMLButtonElement>('record'),save=el<HTMLButtonElement>('export');
 const video=el<HTMLVideoElement>('video'),skeleton=el<HTMLCanvasElement>('skeleton'),ctx=skeleton.getContext('2d')!;
+const selectProfile=el<HTMLSelectElement>('profile');
+let profile:PoseProfile='full';
 const expected=el<HTMLSelectElement>('expected'), file=el<HTMLInputElement>('file'), empty=el('video-empty');
 const play=el<HTMLButtonElement>('play'), seek=el<HTMLInputElement>('seek'), status=el('status'), events=el('events');
 const clock=el<HTMLOutputElement>('time'), analysis=el('analysis');
@@ -39,7 +42,7 @@ const timeStamp=(index:number)=>clip?.frames[index]?.t??0;
 
 function setStatus(msg:string){status.textContent=msg;}
 function resetRun(){
-  pipeline=new BodyPosePipeline();
+  pipeline=new BodyPosePipeline(profile);
   fighter?.reset();
   previousCapture=NaN;captureGap=0;lastInference=0;lastDiag=0;
   currentEventNames.clear();seenEvent.clear();events.replaceChildren();
@@ -65,7 +68,17 @@ function drawAvatar(dt:number){
   arena.positionShadows(fighter.model.position);
   arena.render(dt);
 }
+function setProfile(value:PoseProfile){
+  profile=value;selectProfile.value=value;
+  const picked=expected.value;
+  expected.replaceChildren(...Object.entries(EXPECTED)
+    .filter(([name])=>value==='full'||!isLegAction(name))
+    .map(([name,label])=>new Option(label,name)));
+  expected.value=[...expected.options].some(o=>o.value===picked)?picked:'none';
+  el('profile-guide').textContent=value==='upper'?'只需脸、双肩、手腕入镜。不判腿招或体感走动。':'全身入镜可练腿招和上半身动作。';
+}
 function ui(){
+  selectProfile.disabled=!!recording||active==='loading';
   camera.textContent=active==='loading'?'取消连接':active==='live'?'关闭摄像头':'开启摄像头';
   record.disabled=active!=='live';
   record.textContent=recording?'结束录制':'录制关键点';
@@ -122,10 +135,10 @@ function addEvent(name:string, label:string,t:number,replay:boolean){
 }
 function analyse(out:ReturnType<BodyPosePipeline['step']>,sample:PoseSample|null){
   let text:string;
-  const goal=active==='replay'&&clip?clip.expected:expected.value as Expected;
+  const goal=expected.value as Expected;
   if(!sample) text='这帧没有骨架。先看摄像头画面、遮挡和光线。';
   else if(!out.visible) text='检测到点，但身体没有稳定入镜或朝向不对；这一帧不出招。';
-  else if(!out.ready) text='骨架已入镜。先站稳片刻，让全身模式完成校准。';
+  else if(!out.ready) text='骨架已入镜。先站稳片刻，完成当前模式的校准。';
   else if(goal!=='none'&&!currentEventNames.has(goal)) {
     text=`待识别 ${EXPECTED[goal]}。若画面和主角都稳定跟上，再看判招时间线。`;
   }else if(goal!=='none')text=`已识别预期动作：${EXPECTED[goal]}。点击回放时间线能跳到对应帧。`;
@@ -137,7 +150,7 @@ function processFrame(sample:PoseSample|null, now:number, delta:number, t:number
 },replay:boolean,display:boolean){
   const out=pipeline.step(sample,now);
   if(fighter){
-    fighter.observeBody(out.visible?sample:null,frame.width/Math.max(1,frame.height),out.legs==='ready');
+    fighter.observeBody(out.pose,frame.width/Math.max(1,frame.height),out.legs==='ready');
     fighter.setBodyWalk(out.walk);
     fighter.setGuard(out.guard);
     // Render the same retarget layer as a camera fight without canned attacks or hit effects.
@@ -148,7 +161,7 @@ function processFrame(sample:PoseSample|null, now:number, delta:number, t:number
     previousCapture=now;
     lastInference=frame.ms;
   }
-  for(const e of out.events)addEvent(e.name,kinds(e),t,replay);
+  for(const e of out.events)addEvent(e.name==='dodge'?'dodge_'+e.payload.direction:e.name,kinds(e),t,replay);
   if(!display)return;
   const stillFrame=frame.fresh?null:now-previousCapture;
   const label=frame.failed?'采样失败 · 无有效帧':
@@ -156,7 +169,7 @@ function processFrame(sample:PoseSample|null, now:number, delta:number, t:number
     stillFrame!==null&&stillFrame>175?`画面中断 ${Math.round(stillFrame)} ms`:
     `${frame.width||'—'}×${frame.height||'—'} · 帧间 ${captureGap?Math.round(captureGap)+' ms':'—'} · 推理 ${lastInference.toFixed(1)} ms`;
   setDiagnostic(label,
-    `左腕 ${known(sample,'left_wrist')} · 右腕 ${known(sample,'right_wrist')} · ${out.legs==='ready'?'双脚就绪':out.legs==='stand'?'双脚先站稳':'双脚未就绪'}`,
+    `左腕 ${known(sample,'left_wrist')} · 右腕 ${known(sample,'right_wrist')} · ${out.legs==='disabled'?'腿脚不参与':out.legs==='ready'?'双脚就绪':out.legs==='stand'?'双脚先站稳':'双脚未就绪'}`,
     fighter?`跟随 ${Math.round(fighter.liveWeight*100)}% · ${out.guard?'格挡中':out.ready?'识别就绪':'等待校准'}`:'3D 不可用 · 骨架与判招仍可检查',replay);
   drawPoseSkeleton(skeleton,ctx,sample,Math.max(1,frame.width),Math.max(1,frame.height),out.legs,!!sample);
   analyse(out,sample);
@@ -221,13 +234,14 @@ async function cameraClick(){
 }
 function playbackStart(r:PoseReplay){
   closeCamera();
+  setProfile(r.profile??'full');
   clip=r;active='replay';playing=false;frameIndex=-1;desired=0;speed=Number(el<HTMLSelectElement>('speed').value);
-  expected.value=r.expected;
+  expected.value=profile==='upper'&&isLegAction(r.expected)?'none':r.expected;
   empty.hidden=false;
   empty.textContent=r.kind==='synthetic'?'模拟样例，没有真人摄像头或录像。':'只录了关键点，没有保存原视频。';
   seek.max=String(r.frames.length-1);
   el('view-record').hidden=true;
-  setStatus(r.kind==='synthetic'?'模拟样例：左右直拳、格挡、左右前踢和脚部遮挡。':'已载入关键点录像。回放时重新运行游戏判招，不读取预先保存的结果。');
+  setStatus(r.kind==='synthetic'?(profile==='upper'?'上半身模拟样例：仅上半身关键点，左右直拳和格挡。':'模拟样例：左右直拳、格挡、左右前踢和脚部遮挡。'):'已载入关键点录像。回放时重新运行游戏判招，不读取预先保存的结果。');
   jumpTo(0);
 }
 function playbackTo(t:number,refresh=true){
@@ -265,19 +279,30 @@ function animation(now:number){
   requestAnimationFrame(animation);
 }
 
+selectProfile.addEventListener('change',()=>{
+  if(recording||active==='loading')return;
+  const next=selectProfile.value as PoseProfile;
+  setProfile(next);resetRun();
+  if(active==='replay'&&clip)expected.value=next==='upper'&&isLegAction(clip.expected)?'none':clip.expected;
+  if(active==='replay'){
+    frameIndex=-1;desired=0;playing=false;jumpTo(0);
+    setStatus(`用${profile==='upper'?'上半身':'全身'}规则重新判招。原始录像及导出模式不变。`);
+  }else setStatus(profile==='upper'?'已切到上半身：脸、双肩和手腕入镜。':'已切到全身：腿招需要双脚入镜。');
+  ui();
+});
 camera.addEventListener('click',()=>void cameraClick());
 record.addEventListener('click',()=>{
   if(recording){finishRecord();return;}
   if(active!=='live')return;
   resetRun();
-  recording={format:'feizhai-body-compare',version:1,kind:'camera',width:video.videoWidth||640,height:video.videoHeight||480,
+  recording={format:'feizhai-body-compare',version:1,kind:'camera',profile,width:video.videoWidth||640,height:video.videoHeight||480,
     expected:expected.value as Expected,frames:[]};
   recordedAt=performance.now();lastRendered=0;
   setStatus('正在录制关键点。先站稳一拍，再做选中的动作。');
   ui();
 });
 el('view-record').addEventListener('click',()=>{if(clip)playbackStart(clip);});
-el('example').addEventListener('click',()=>playbackStart(syntheticReplay()));
+el('example').addEventListener('click',()=>playbackStart(syntheticReplay(profile)));
 el('open-file').addEventListener('click',()=>{file.value='';file.click();});
 file.addEventListener('change',async()=>{
   const chosen=file.files?.[0];
@@ -310,4 +335,4 @@ document.addEventListener('visibilitychange',()=>{
     setStatus('切离页面时已关闭摄像头。');ui();
   }
 });
-startup();ui();requestAnimationFrame(animation);
+startup();setProfile(profile);ui();requestAnimationFrame(animation);

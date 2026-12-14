@@ -13,7 +13,7 @@ const mock=process.env.LAB_MOCK?await createServer({server:{host:'127.0.0.1',por
     if(!id.endsWith('/MediaPipePoseAdapter.ts'))return src;
     return `import { frameSample,syntheticReplay } from '/src/games/fat-fighter/PoseReplays';
     export class MediaPipePoseAdapter {
-      index=0; clip=syntheticReplay();
+      index=0; clip=syntheticReplay(new URLSearchParams(location.search).has('upper')?'upper':'full');
       init(){} dispose(){}
       detect(video,now) {
         const n=this.index++;const f=frameSample(this.clip.frames[Math.min(n,this.clip.frames.length-1)],n);
@@ -96,6 +96,24 @@ try {
   await (await p.$('#file')).uploadFile(join(dir,'bad.json'));
   await p.waitForFunction(()=>document.querySelector('#status').textContent.includes('打不开'),{polling:25});
   assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('fat-fighter.become-yourself.v1')).next),3);
+  await p.select('#profile','upper');
+  await p.click('#example');
+  assert.equal(await p.$('#expected option[value="kick_left"]'),null);
+  await p.click('#play');await p.evaluate(()=>window.step(300,true));
+  assert.deepEqual((await readEvents()).map(s=>s.split(' · ').at(-1)),['左直拳','右直拳','双手格挡']);
+  assert.match(await p.$eval('#joint-meta',e=>e.textContent),/腿脚不参与/);
+  if(shots)await p.screenshot({path:join(shots,'03-上半身对照台-模拟回放.jpg'),type:'jpeg',quality:94});
+  await p.click('#export');
+  const upperJSON=await p.evaluate(()=>window.labExport);
+  assert.equal(JSON.parse(upperJSON).profile,'upper');
+  await p.select('#profile','full');
+  await p.click('#play');await p.evaluate(()=>window.step(310));
+  assert.deepEqual(await readEvents(),[]);
+  await writeFile(join(dir,'upper.json'),upperJSON);
+  await (await p.$('#file')).uploadFile(join(dir,'upper.json'));
+  await p.waitForFunction(()=>document.querySelector('#profile').value==='upper',{polling:25});
+  await p.click('#play');await p.evaluate(()=>window.step(310));
+  assert.equal((await readEvents()).length,3);
   await p.setViewport({width:390,height:790,isMobile:true,hasTouch:true});
   await p.goto(entry);
   await p.click('#example');
@@ -120,10 +138,21 @@ try {
     await p.evaluate(()=>window.step(270,true));
     assert.deepEqual((await readEvents()).map(s=>s.split(' · ').at(-1)),['左直拳','右直拳','双手格挡','左前踢','右前踢']);
     if(shots)await p.screenshot({path:join(shots,'02-关键点录像回放-摄像头夹具.jpg'),type:'jpeg',quality:92});
+    await p.goto(`http://127.0.0.1:${mockPort}/src/games/fat-fighter/pose-lab.html?upper`);
+    await p.select('#profile','upper');
+    await p.click('#camera');
+    await p.waitForFunction(()=>document.querySelector('#status').textContent.includes('摄像头已开启'),{polling:30});
+    await p.$eval('#video',v=>Object.defineProperty(v,'currentTime',{get:()=>performance.now()/1000}));
+    await p.click('#record');await p.evaluate(()=>window.step(155,true));await p.click('#record');
+    await p.click('#export');
+    assert.equal(JSON.parse(await p.evaluate(()=>window.labExport)).profile,'upper');
+    await p.click('#view-record');await p.click('#play');await p.evaluate(()=>window.step(170,true));
+    assert.deepEqual((await readEvents()).map(s=>s.split(' · ').at(-1)),['左直拳','右直拳','双手格挡']);
+    assert.equal(await p.$eval('#video',v=>v.srcObject),null);
   }
   assert.deepEqual(errors,[]);
   console.log('POSE LAB BROWSER: entry, five synthetic actions, exact seek, export, import, invalid JSON, mobile, and unchanged save.'+
-    (mock?' Camera fixture recording → replay verified; camera released.':''));
+    (mock?' Both camera profile recordings → replay verified; camera released.':''));
 }finally{
   await browser.close();if(mock)await mock.close();
   server?.httpServer.closeAllConnections?.();

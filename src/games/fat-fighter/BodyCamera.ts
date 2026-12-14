@@ -3,14 +3,15 @@ import type { BodyFrame } from './BodyRecognition';
 import { BodyPosePipeline } from './BodyPosePipeline';
 import { openPoseCapture } from './PoseCapture';
 import { drawPoseSkeleton } from './PoseSkeleton';
+import type { PoseProfile } from './PoseProfile';
 import type { Game } from './Game';
 
 export async function startBodyCamera(
   video: HTMLVideoElement, canvas: HTMLCanvasElement, game: Game,
   onTracking: (ready: boolean) => void, onGuard: (held: boolean) => void, onPractice?: (event: GameEvent) => boolean,
-  onLegs?: (status: BodyFrame['legs']) => void
+  onLegs?: (status: BodyFrame['legs']) => void, profile:PoseProfile='full'
 ): Promise<() => void> {
-  const pipeline=new BodyPosePipeline();
+  const pipeline=new BodyPosePipeline(profile);
   const ctx=canvas.getContext('2d')!;
   let tracked=false,guarding=false,legStatus:BodyFrame['legs']|undefined;
   const setGuard=(active:boolean)=>{
@@ -23,7 +24,7 @@ export async function startBodyCamera(
     setGuard(output.guard);
     game.setCameraWalk(output.walk);
     if(legStatus!==output.legs){legStatus=output.legs;onLegs?.(legStatus);}
-    game.observeBody(output.visible?sample:null,width/Math.max(1,height),output.legs==='ready');
+    game.observeBody(output.pose,width/Math.max(1,height),output.legs==='ready');
     drawPoseSkeleton(canvas,ctx,sample,width,height,output.legs,output.visible);
     for(const event of output.events){
       if(onPractice?.(event))continue;

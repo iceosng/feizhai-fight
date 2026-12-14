@@ -35,3 +35,5 @@ article footer{min-height:48px;font-size:12px;color:#c6e3df}
   button,select{min-height:42px}main{padding-inline:9px}article footer{min-height:54px}
   #seek{order:2;flex-basis:100%}
 }
+
+#profile-guide{color:#c2d7e0;flex:1 1 100%;font-size:.86rem}

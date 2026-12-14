@@ -4,7 +4,7 @@ import { type PoseReplay, decodeReplay, frameSample, syntheticReplay } from '../
 
 const demo=syntheticReplay();
 function run(clip:PoseReplay){
-  const pipeline=new BodyPosePipeline();
+  const pipeline=new BodyPosePipeline(clip.profile);
   return clip.frames.flatMap((f,index)=>pipeline.step(frameSample(f,index),1000+f.t).events.map(e=>[e.name,f.t]));
 }
 const expected=['punch_left','punch_right','block','kick_left','kick_right'];
@@ -65,3 +65,30 @@ for(let i=0;i<16;i++){
 assert(maxJump<.37,`the wrist must fade back, not jump by ${maxJump}`);
 assert(prev.distanceTo(rig.gloveRest[0])<.12);
 console.log('POSE RESYNC: duplicate and held punch ignored on reacquisition; new punch detected after neutral; occluded rig fades to rest.');
+
+const upper=syntheticReplay('upper');
+const upperMoves=['punch_left','punch_right','block'];
+assert.deepEqual(run(upper).map(x=>x[0]),upperMoves,'cropped hips and feet are not needed');
+assert.deepEqual(run({...demo,profile:'upper'}).map(x=>x[0]),upperMoves,'visible kicks cannot trigger in upper mode');
+assert.deepEqual(run({...upper,profile:'full'}),[],'the same cropped trace must not fake a full-body pose');
+assert.deepEqual(run(decodeReplay(JSON.stringify(upper))),run(upper));
+assert.equal(decodeReplay(JSON.stringify({...demo,profile:undefined})).profile,'full');
+assert.throws(()=>decodeReplay(JSON.stringify({...demo,profile:'invalid'})));
+const closePipeline=new BodyPosePipeline('upper');
+let closeAt=10;
+const puppeteer=new PlayerFighter();
+let weights:number[]=[];
+for(let i=0;i<48;i++){
+  const f=frameSample(upper.frames[i],i)!;
+  f.timestamp=closeAt+=33;
+  for(const j of Object.values(f.joints)){
+    if(j.confidence===0)continue;
+    j.raw={x:.5+(j.raw.x-.5)*1.55,y:.55+(j.raw.y-.30)*1.55,z:j.raw.z*1.55};
+  }
+  const out=closePipeline.step(f,closeAt);
+  assert.equal(out.legs,'disabled');assert.equal(out.walk,0);
+  assert.equal(f.joints.left_hip.confidence,0,'estimated hip is never written into recorded data');
+  puppeteer.observeBody(out.pose,4/3,false);puppeteer.update(.033,true);weights.push(puppeteer.liveWeight);
+}
+assert(weights.at(-1)!>.95,'estimated hips beyond frame do not stop the rig');
+console.log('UPPER POSE: cropped close-up, shared recognition, no leg actions even if visible, deterministic export, legacy playback, rig tracking.');

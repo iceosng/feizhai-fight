@@ -61,7 +61,8 @@ export class LiveBody {
       const joint = sample.joints[name];
       if (!joint || joint.confidence < (/_foot$|_heel$/.test(name) ? .42 : .48)) continue;
       const {x,y,z} = joint.raw;
-      if (![x,y,z].every(Number.isFinite) || x < -.15 || x > 1.15 || y < -.15 || y > 1.15) continue;
+      const anchor=sample.source==='upper-torso-anchor'&&name.endsWith('_hip');
+      if (![x,y,z].every(Number.isFinite) || x < -.15 || x > 1.15 || y < -.15 || y > (anchor?1.65:1.15)) continue;
       const point = new Vector3(-x * a, -y, -z * a);
       const last = this.marks[name];
       if (!last || now - last.at > 140) this.marks[name] = {point, at:now};

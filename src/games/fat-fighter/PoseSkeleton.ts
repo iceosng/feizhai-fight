@@ -21,6 +21,7 @@ export function drawPoseSkeleton(canvas:HTMLCanvasElement, ctx:CanvasRenderingCo
   ctx.clearRect(0, 0, width, height);
   if (sample && visible) {
     const usable = (name: JointName) => {
+      if(legs==='disabled'&&/_(hip|knee|ankle|heel|foot)$/.test(name))return false;
       const {raw, confidence} = sample.joints[name];
       return confidence >= 0.42 && Number.isFinite(raw.x) && Number.isFinite(raw.y);
     };

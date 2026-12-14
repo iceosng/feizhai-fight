@@ -113,7 +113,7 @@ Object.defineProperty(PlayerFighter.prototype,'mirrorTest',{value:function(){
             if (name === 'missing') return null;
             return { source:'fixture', timestamp, frame:timestamp, joints:Object.fromEntries(JOINT_NAMES.map(k => {
               const [x,y,z=0]=base[k]??[.5,.5];
-              return [k, {raw:{x,y,z}, confidence:(name==='crop' && /ankle|heel|foot/.test(k)) || (name==='wrist' && k===side+'_wrist') ? 0 : .95}];
+              return [k, {raw:{x,y,z}, confidence:(window.cropUpper && /_(hip|knee|ankle|heel|foot)$/.test(k)) || (name==='crop' && /ankle|heel|foot/.test(k)) || (name==='wrist' && k===side+'_wrist') ? 0 : .95}];
             })) };
           }
         }`;
@@ -137,6 +137,7 @@ try {
     const seed = Number(new URLSearchParams(location.search).get('campaign-test'));
     if (seed > 0) localStorage.setItem("fat-fighter.become-yourself.v1", JSON.stringify({next:seed, version:2, cleared:false,look:'original'}));
     else localStorage.removeItem("fat-fighter.become-yourself.v1");
+    window.cropUpper=new URLSearchParams(location.search).has("upper");
     const pending = new Map();
     Object.defineProperty(performance, 'now', {value:() => now});
     window.requestAnimationFrame = fn => { pending.set(++id, fn); return id; };
@@ -187,7 +188,55 @@ try {
     await confirmBodyCamera();
     await page.waitForFunction(() => document.querySelector('#game')?.dataset.phase === 'fight', {timeout:10000,polling:50});
   };
-  if (process.env.BODY_PREFLIGHT) {
+  if (process.env.BODY_UPPER) {
+    const dt=33;
+    await page.goto(url+'?upper');
+    await page.click('#open-training');
+    await page.click('button[data-training-mode="upper"]');
+    assert.equal(await page.$('[data-lesson="kick-left"]'),null);
+    assert.equal(await page.$('[data-lesson="up"]'),null);
+    assert.equal(await text('#practice-enter-fight'),'用上半身模式试打第一关');
+    await tick(2750,dt);
+    await page.click('#training-camera');
+    await page.waitForFunction(()=>!document.querySelector('#cam-mini').hidden&&document.querySelector('#webcam').readyState>=2,{timeout:10000,polling:50});
+    await page.$eval('#webcam',v=>Object.defineProperty(v,'currentTime',{configurable:true,get:()=>performance.now()/1000}));
+    await tick(650,dt);
+    assert.equal(await text('#practice-prompt'),'轮到你了');
+    const attacks=[['jab-left','punch','left',8],['jab-right','punch','right',8],['hook-left','hook','left',14],
+      ['hook-right','hook','right',14],['uppercut-left','uppercut','left',16],['uppercut-right','uppercut','right',16],['push','push','left',15],
+      ['slash-left','slash','left',18],['slash-right','slash','right',18]];
+    let hp=60;
+    for(const [lesson,pose,side,damage] of attacks){
+      if(lesson!=='jab-left'){await page.click(`[data-lesson="${lesson}"]`);await tick(2800,dt);}
+      await tick(680,dt);
+      if(pose==='slash')await tick(420,dt,'slash-prep',side);
+      await tick(740,dt,pose,side);
+      hp=(hp||60)-Math.min(hp||60,damage);
+      assert.equal(await text('#practice-target-hp'),`训练靶 ${hp} / 60`,lesson);
+      console.log('UPPER_TRAINING_HIT',lesson);
+    }
+    for(const [lesson,gesture,side] of [['left','slip','left'],['right','slip','right'],['down','duck','left'],['guard','guard','left']]){
+      await page.click(`[data-lesson="${lesson}"]`);await tick(2800,dt);await tick(680,dt);
+      await tick(680,dt,gesture,side);
+      assert.equal(await text('#practice-prompt'),'识别成功',lesson);
+      console.log('UPPER_TRAINING_DEFENSE',lesson);
+    }
+    await page.click('#body-fight-guide summary');
+    await page.click('#practice-enter-fight');
+    await confirmBodyCamera();
+    await page.waitForFunction(()=>document.querySelector('#game').dataset.phase==='fight',{timeout:10000,polling:50});
+    assert.equal(await page.$eval('#game',e=>e.dataset.mode),'upper');
+    await tick(530,dt);
+    assert.match(await text('#camera-hands'),/腿招关闭/);
+    const before=await text('#npc-hp-value');
+    await tick(500,dt,'kick','left');
+    assert.equal(await text('#npc-hp-value'),before);
+    await tick(480,dt);await tick(520,dt,'punch','left');
+    assert.notEqual(await text('#npc-hp-value'),before);
+    const saved=await page.evaluate(()=>localStorage.getItem('fat-fighter.become-yourself.v1'));
+    assert.equal(saved,null);
+    console.log('UPPER GAME: all 9 attacks and 4 defenses in training; first real fight uses the same cropped landmarks, kicks do not damage and jab does.');
+  } else if (process.env.BODY_PREFLIGHT) {
     const dt=33;
     await page.goto(url);
     await page.click('#open-walk');

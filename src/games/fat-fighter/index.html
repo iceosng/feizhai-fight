@@ -63,10 +63,11 @@
           <button id="start-btn" class="primary-button" type="button" data-mode="touch"><span><span class="label-desktop">键盘开打</span><span class="label-mobile">触屏开打</span></span><span class="button-arrow" aria-hidden="true">→</span></button>
           <div class="camera-mode-grid" aria-label="选择体感模式">
             <button class="camera-button mode-card" type="button" data-mode="hand"><strong>双手模式</strong><small>坐着也能玩 · 捏合、滑动</small></button>
+            <button class="camera-button mode-card" type="button" data-mode="upper"><strong>上半身模式</strong><small>坐着也能打拳 · 不用拍到腿脚</small></button>
             <button class="camera-button mode-card" type="button" data-mode="body"><strong>全身模式</strong><small>先检查入镜 · 角色实时跟随你</small></button>
           </div>
           <a class="camera-button friend-entry" href="./versus.html">邀请好友对打 <small>私人房间 · 1 对 1</small></a>
-          <a class="camera-button friend-entry" href="./pose-lab.html">动作对照台 <small>骨架、主角与判招回放</small></a>
+          <a class="camera-button friend-entry" href="./pose-lab.html">动作对照台 <small>全身 / 上半身 · 骨架与判招回放</small></a>
           <button id="open-training" class="camera-button training-entry" type="button"><span>动作教学</span><small>逐招示范 · 可单独练</small></button>
           <button id="open-body-training" class="camera-button training-entry body-training-entry" type="button"><span>先练全身动作</span><small>看 3D 出招 · 打训练靶</small></button>
         </div>
@@ -95,8 +96,9 @@
               <small>卡命中时机格挡可招架 · 反击后换手追拳</small>
             </details>
             <span id="pinch-meter" class="hand-guide" aria-hidden="true"><i></i></span>
-            <small class="body-guide">走动：双脚入镜，慢慢往一侧移重心并停一拍，回中就停；快速侧闪不是走路。</small>
-            <small class="body-guide">站稳后轻抬膝，停一拍算抬膝，伸脚算前踢。出招后落脚再来。普通命中固定伤害，防住再打可反击加伤。</small>
+            <small class="body-guide full-guide">走动：双脚入镜，慢慢往一侧移重心并停一拍，回中就停；快速侧闪不是走路。</small>
+            <small class="body-guide full-guide">站稳后轻抬膝，停一拍算抬膝，伸脚算前踢。出招后落脚再来。普通命中固定伤害，防住再打可反击加伤。</small>
+            <small class="upper-guide">双肩和手腕入镜即可。拳招、格挡和闪避跟随上半身；用 A / D 或屏幕按键移动。</small>
           </div>
           <button id="switch-touch" type="button">改用触屏</button>
         </div>
@@ -135,6 +137,7 @@
                 <select id="walk-mode" aria-label="进关后的对战操作">
                   <option value="touch">触屏 / 键盘</option>
                   <option value="hand">双手模式</option>
+                  <option value="upper">上半身模式</option>
                   <option value="body">全身模式</option>
                 </select>
               </label>
@@ -154,6 +157,7 @@
           <div id="training-modes" role="group" aria-label="选择教学方式">
             <button type="button" data-training-mode="touch" aria-pressed="true">触屏 / 键盘</button>
             <button type="button" data-training-mode="hand" aria-pressed="false">双手模式</button>
+            <button type="button" data-training-mode="upper" aria-pressed="false">上半身模式</button>
             <button type="button" data-training-mode="body" aria-pressed="false">全身模式</button>
           </div>
           <p id="training-mode-guide"></p>
