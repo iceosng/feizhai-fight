@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { groundY } from './WalkTerrain';
+import { groundY, SUNSET_HOUSE, stairSurfaceY, walkSurfaceY } from './WalkTerrain';
 import { CAMPAIGN } from './Campaign';
 import { DISTRICTS, SIDE_PATHS, WALK_LINKS, WALK_ROUTE, type GatePoint, type RoadPoint } from './WalkRoute';
 
@@ -27,8 +27,9 @@ export class MapNeighborhood {
     this.ground();
     this.buildHome();
     this.landmarks();
+    this.buildSunsetHouse();
     WALK_ROUTE.forEach(g=>{
-      if(g.index>=2){
+      if(g.index>=2 && g.index!==20){
         this.constructionY=groundY(g.x,g.z);
         this.buildSite(g);
         this.constructionY=undefined;
@@ -186,7 +187,7 @@ export class MapNeighborhood {
       [-20,3],[-17.7,3.3],[-18.5,-6],[-18,-10],[1,1.7],[7,2.1],[13,1.5],[19,1],[-4.8,-14.4],[2.3,-14.6],
       [19.6,-5.0],[20.5,-18.3],[5,-16],[8,-4],[-0.5,-13.5],[-14.3,-15],[-9.4,-15.8],[-20.4,-24.4],[-4.5,-25.1],[0,-25.8],
       [11.1,-25.9],[20.1,-25.8],[-13,-33.3],[-17.7,-34.6],[5,-25.2],[5.1,-32.6],[19,-43.3],
-      [18.6,-49],[12.7,-51.9],[2.7,-52.5],[-19.9,-53.5],[-14.6,-55.2],[-2.4,-55.2],[-0.2,-48.9],[-10.5,-48.3]
+      [18.6,-49],[12.7,-51.9],[2.7,-52.5],[-19.9,-53.5],[-14.6,-55.2],[-2.4,-55.2],[-0.2,-48.9],[-14.6,-46.2]
     ];
     vegetation.forEach(([x,z],i)=>this.tree(x,z,i,i%5===0?1.18:0.88));
     const lamps=[[-13.4,4.9],[-7.7,4.9],[-0.3,-8.0],[8.8,-7.8],[18.3,-11.4],[11,-21],[-2,-18.2],[-6.8,-26],[-20,-27],[-9,-32.1],
@@ -250,21 +251,102 @@ export class MapNeighborhood {
     for(const [i,x,z] of [[0,3,.3],[1,7.3,.4],[2,8.5,-1.35],[3,4.3,2.4]])this.tree(x,z,i,.93);
     this.roadBench(3.2,-2.7);
     this.sign(5.5,1.00,1.08,'转角公园','河湾社区',0x537b75,1.7);
-    // The final lookout reads as a destination from above and has a real raised plaza.
-    const x=-6.1,z=-56.8;
-    for(const dx of [-3.55,3.55]){
-      this.box(0xc18b75,x+dx,1.48,z,.47,2.96,.63,true);
-      this.box(0xf1bc90,x+dx,3.02,z,.72,.24,.86);
-    }
-    this.box(0xf0b588,x,3.0,z,7.4,.28,.62);
-    this.sign(x,2.63,z+.33,'成为自己','21 · 落日观景台',0x7f5460,2.53);
-    for(let i=0;i<7;i++)this.box(i%2?0x68a18d:0x87af9a,-20+i*6.65,.31,-57.8,3.5,.61,.85);
     this.constructionY=0;
     // Warm layers of shoreline behind the summit (outside the playable boundary).
     for(const [x,z,h] of [[-33,-73,10],[-19,-76,14],[-7,-78,11],[7,-79,16],[23,-73,10],[35,-65,12]]){
       this.mesh(granite,0x9a9eb4,x,h*.33,z,12,h,12).rotation.y=x*.19;
       this.mesh(granite,0x8fa8a8,x+3,h*.17,z+5,10,h*.56,8).rotation.y=.5;
     }
+    this.constructionY=undefined;
+  }
+
+  private buildSunsetHouse():void {
+    const {roof:r, landing:l, stair:s, roofY:y, risers}=SUNSET_HOUSE;
+    const x=(r.x0+r.x1)/2,z=(r.z0+r.z1)/2,w=r.x1-r.x0,d=r.z1-r.z0;
+    const base=groundY(x,z)-.1,h=y-base,stone=0x705e68,trim=0xe8b997,body=0xb57368,metal=0x594c5c;
+    const bottom=groundY(-11.2,s.z1), stepRun=(s.z1-s.z0)/risers;
+    this.constructionY=0;
+    // Three stacked storeys, window reveals and continuous structural floor lines.
+    this.box(body,x,base+h/2,z,w,h,d);
+    for(let floor=0;floor<3;floor++){
+      const level=base+floor*h/3;
+      this.box(trim,x,level+.11,z,w+.12,.23,d+.14);
+      for(const tx of [r.x0+1.11,x,r.x1-1.15]){
+        const front=r.z1+.022;
+        this.box(stone,tx,level+1.01,front,1.18,1.17,.08);
+        const warm=(floor+Math.round(tx))%2===0?0xf0b578:0x84a1a9;
+        this.box(warm,tx,level+1.04,front+.055,.96,.92,.047);
+        this.box(trim,tx,level+1.04,front+.086,.071,.92,.04);
+        this.box(trim,tx,level+.51,front+.126,1.34,.11,.31);
+      }
+      for(const tz of [-55.96,-53.59,-51.2]){
+        this.box(stone,r.x1+.039,level+1.01,tz,.105,1.15,1.12);
+        this.box(floor===2?0xf0ac78:0x7f9da9,r.x1+.103,level+1.03,tz,.046,.9,.91);
+        this.box(trim,r.x1+.139,level+1.04,tz,.046,.92,.072);
+      }
+    }
+    // Accessible exterior stairwell. The entry frames a real doorway and the
+    // cutaway side keeps the character visible from the following camera.
+    const cx=(s.x0+s.x1)/2, sw=s.x1-s.x0;
+    const curb=0x8a6b71, courtyard=0xe0ba96;
+    for(const dx of [-1.47,1.47]){
+      this.box(curb,cx+dx,bottom+1.07,s.z1+.017,.21,2.19,.38,true);
+      this.box(trim,cx+dx,bottom+1.12,s.z1+.183,.224,2.23,.105);
+    }
+    this.box(curb,cx,bottom+2.21,s.z1,3.25,.34,.47);
+    this.sign(cx,bottom+2.29,s.z1+.247,'落日公寓','入口 · 上楼挑战',0x6a4a59,2.13);
+    for(let n=0;n<risers;n++){
+      const stepZ=s.z1-(n+.5)*stepRun,top=stairSurfaceY(stepZ);
+      const slab=Math.max(.17,top-groundY(cx,stepZ)+.09);
+      this.box(n===6||n===13?0xe2b18e:n%2?0xa88a85:0xbb9b90,cx,top-slab/2,stepZ,sw,slab,stepRun+.006);
+      this.box(courtyard,cx,top+.012,stepZ+stepRun*.38,sw-.05,.027,.047);
+    }
+    this.box(stone,(l.x0+l.x1)/2,y-.14,(l.z0+l.z1)/2,l.x1-l.x0,.27,l.z1-l.z0);
+    for(const lx of [l.x0+.19,l.x1-.28]){
+      this.box(stone,lx,(base+y)/2,l.z0+.18,.24,y-base,.24);
+      this.box(trim,lx,base+.20,l.z0+.18,.44,.41,.44);
+    }
+    // West stair railing follows the angle of the risers; landing opens only
+    // towards the rooftop doorway, while the remaining sides are protected.
+    for(const rx of [s.x0-.015,s.x1+.015]){
+      for(let n=0;n<=risers;n+=3){
+        const rz=s.z1-n*stepRun;
+        this.box(metal,rx,walkSurfaceY(cx,rz)+.37,rz,.075,.77,.075);
+      }
+      for(const [from,to] of [[0,6],[6,7],[7,13],[13,14],[14,risers]]){
+        const a=s.z1-from*stepRun,b=s.z1-to*stepRun;
+        const h0=stairSurfaceY(a),h1=stairSurfaceY(b);
+        this.box(trim,rx,(h0+h1)/2+.77,(a+b)/2,.11,.10,Math.hypot(h1-h0,a-b)+.04).rotation.x=Math.atan2(h1-h0,a-b);
+      }
+    }
+    this.sign(s.x1+.17,stairSurfaceY(s.z1-6.5*stepRun)+1.06,s.z1-6.5*stepRun,'2F','继续往上',0x795368,0.79);
+    this.sign(s.x1+.17,stairSurfaceY(s.z1-13.5*stepRun)+1.06,s.z1-13.5*stepRun,'3F','天台在右前方',0x795368,0.79);
+    this.box(metal,(l.x0+l.x1)/2,y+.31,l.z0,l.x1-l.x0,.62,.12);
+    this.box(metal,l.x0,y+.31,(l.z0+l.z1)/2,.12,.62,l.z1-l.z0);
+    this.box(metal,(s.x1+l.x1)/2,y+.31,l.z1,l.x1-s.x1,.62,.12);
+
+    this.box(0xeac3a2,x,y-.065,z,w+.09,.13,d+.10);
+    this.box(0xc68e80,-6.12,y+.025,-53.20,4.06,.06,3.84);
+    for(let n=0;n<10;n++)this.box(0xc29383,x,y+.016,r.z0+(.5+n*.70),w-.22,.028,.021);
+    for(const [px,pz,pw,pd] of [
+      [x,r.z0,w,.16],[x,r.z1,w,.16],[r.x1,z,.16,d],
+      [r.x0,(r.z0+l.z0)/2,.16,l.z0-r.z0],[r.x0,(l.z1+r.z1)/2,.16,r.z1-l.z1],
+    ]) {
+      this.box(stone,px,y+.23,pz,pw,.46,pd);
+      this.box(trim,px,y+.47,pz,pw+.07,.11,pd+.07);
+    }
+    for(const dx of [-1.58,1.58]){
+      this.box(metal,-6.1+dx,y+1.14,-55.89,.16,2.28,.14);
+      this.mesh(granite,0xffca85,-6.1+dx,y+2.29,-55.89,.16,.16,.17);
+    }
+    this.box(trim,-6.1,y+2.15,-55.89,3.33,.14,.19);
+    this.sign(-6.1,y+1.81,-55.76,'落日天台','21 · 成为自己',0x795368,2.57);
+    // Recognizable rooftop utilities leave the fight circle and paths clear.
+    this.box(0x806f80,-3.33,y+.34,-56.61,1.2,.68,.86);
+    this.box(0xad929e,-3.33,y+.70,-56.61,1.23,.11,.91);
+    for(let k=0;k<5;k++)this.box(0x5d5364,-3.70+k*.185,y+.36,-56.16,.071,.46,.027);
+    this.box(0x7a6468,-3.01,y+.82,-56.92,.084,1.61,.092);
+    this.box(0x7a6468,-3.01,y+1.50,-56.92,.75,.062,.08);
     this.constructionY=undefined;
   }
 
@@ -427,14 +509,6 @@ export class MapNeighborhood {
         }
         break;
       }
-      case 20: { // Overlook, low railing and horizontal deck
-        this.floor(0xa98e8c,x,z-0.42,7.24,5.03,0.083);
-        for(let j=0;j<8;j++) this.post(0x69576d,x-3.17+j*0.90,z-2.5,1.14,0.072);
-        this.box(0xe1b4ac,x,1.19,z-2.49,6.62,0.14,0.16);
-        this.box(0xe1b4ac,x,0.58,z-2.49,6.62,0.10,0.11);
-        this.mesh(cylinder,0xebc6aa,x+2.38,0.11,z-0.73,0.73,0.22,0.73);
-        break;
-      }
       default: { // checkout, clinic, office, archive: different furnishings in roofless rooms
         this.floor([0xc1a1ae,0xa2c6ba,0xe1baa5,0xb3b7c7][[9,12,13,16].indexOf(i)]??STONE,x,z-0.60,4.35,3.57,0.074);
         this.wall(dark,x,back-0.52,4.08,0.20,1.93);
@@ -447,7 +521,7 @@ export class MapNeighborhood {
         } else for(let j=0;j<3;j++)this.box(0xe6cab4,x-.76+j*.75,1.48,back+0.13,0.40,0.25,0.24);
       }
     }
-    this.sign(x,i===2?3.48:i===20?1.6:2.66,back+0.64,title,`${String(i+1).padStart(2,'0')} · ${DISTRICTS[g.row].label}`,dark,i===20?2.42:1.98);
+    this.sign(x,i===2?3.48:2.66,back+0.64,title,`${String(i+1).padStart(2,'0')} · ${DISTRICTS[g.row].label}`,dark,1.98);
   }
 
   private sign(x:number,y:number,z:number,text:string,sub:string,ink:number,width:number):void {
@@ -468,14 +542,14 @@ export class MapNeighborhood {
     const halo=new T.MeshBasicMaterial({transparent:true,opacity:0.44,depthWrite:false,side:T.DoubleSide});
     const light=new T.MeshBasicMaterial({toneMapped:false});
     const shadow=new T.Mesh(new T.CircleGeometry(0.81,20),new T.MeshBasicMaterial({color:0x2c2e43,transparent:true,opacity:.18,depthWrite:false}));
-    const y=groundY(g.x,g.z);
-    const tilt=Math.atan2(groundY(g.x,g.z+.05)-groundY(g.x,g.z-.05),.10);
+    const y=walkSurfaceY(g.x,g.z);
+    const tilt=Math.atan2(walkSurfaceY(g.x,g.z+.05)-walkSurfaceY(g.x,g.z-.05),.10);
     shadow.rotation.x=-Math.PI/2-tilt;shadow.position.set(g.x,y+0.152,g.z);this.scene.add(shadow);
     const ring=new T.Mesh(new T.RingGeometry(0.81,0.91,28),halo);
     ring.rotation.x=-Math.PI/2-tilt;ring.position.set(g.x,y+0.158,g.z);this.scene.add(ring);
     const beacon=new T.Mesh(new T.OctahedronGeometry(0.20),light);
     beacon.position.set(g.x,y+2.90,g.z);this.scene.add(beacon);
-    const sign=new T.Mesh(granite,light);sign.scale.set(0.10,0.10,0.10);sign.position.set(g.x,groundY(g.x,g.z+.97)+0.19,g.z+0.97);this.scene.add(sign);
+    const sign=new T.Mesh(granite,light);sign.scale.set(0.10,0.10,0.10);sign.position.set(g.x,walkSurfaceY(g.x,g.z+.97)+0.19,g.z+0.97);this.scene.add(sign);
     return {halo,light,beacon,sign};
   }
 }

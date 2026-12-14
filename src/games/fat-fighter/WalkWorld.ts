@@ -3,7 +3,7 @@ import { CAMPAIGN, checkInStatus, checkInTotal, type Progress } from './Campaign
 import { heroAppearance, growthLevel } from './HeroGrowth';
 import { createBoxer } from './characters/BoxerModel';
 import { DISTRICTS, IN_BOUNDS, SIDE_PATHS, WALK_LINKS, WALK_ROUTE, nearGate, gateUnlocks } from './WalkRoute';
-import { groundY } from './WalkTerrain';
+import { groundY, inside, SUNSET_HOUSE, stairSurfaceY, walkSurfaceY } from './WalkTerrain';
 import { MapNeighborhood } from './MapNeighborhood';
 import { campaignOpponent } from './characters/Obstacle';
 import type { NpcFighter } from './fighters/NpcFighter';
@@ -34,6 +34,7 @@ export class WalkWorld {
   private pointers = new Map<number,string>();
   private progress!: Progress;
   private view = new T.Vector2();
+  private viewY=0;
   private at = new T.Vector2();
   private heading = 0.35;
   private stride = 0;
@@ -110,6 +111,7 @@ export class WalkWorld {
     this.resetInput();
     this.at.set(gate.spawn.x,gate.spawn.z);
     this.view.copy(this.at);
+    this.viewY=walkSurfaceY(this.at.x,this.at.y);
     this.heading = Math.PI;
     this.stride = this.sway = this.runBlend = 0;
     this.jumpTime = Infinity;
@@ -177,8 +179,13 @@ export class WalkWorld {
       const to=Math.atan2(this.at.x-oldX,this.at.y-oldZ);
       this.heading += Math.atan2(Math.sin(to-this.heading),Math.cos(to-this.heading))*(1-Math.exp(-14*dt));
     }
-    this.avatar.position.set(this.at.x,groundY(this.at.x,this.at.y)+0.11,this.at.y);
-    this.shadow.rotation.x=-Math.PI/2-Math.atan2(groundY(this.at.x,this.at.y+.06)-groundY(this.at.x,this.at.y-.06),.12);
+    const floorY=walkSurfaceY(this.at.x,this.at.y);
+    this.avatar.position.set(this.at.x,floorY+0.11,this.at.y);
+    const footSlope=inside(this.at.x,this.at.y,SUNSET_HOUSE.stair)
+      ? (stairSurfaceY(this.at.y+.06)-stairSurfaceY(this.at.y-.06))/.12
+      : Math.abs(floorY-groundY(this.at.x,this.at.y))<.01
+        ? (groundY(this.at.x,this.at.y+.06)-groundY(this.at.x,this.at.y-.06))/.12 : 0;
+    this.shadow.rotation.x=-Math.PI/2-Math.atan(footSlope);
     this.rig.root.rotation.y=this.heading;
     this.jumpTime += dt;
     const t = this.jumpTime;
@@ -214,7 +221,8 @@ export class WalkWorld {
       this.camera.aspect=aspect; this.camera.updateProjectionMatrix();
     }
     this.zoom+=((this.overview?1:0)-this.zoom)*(1-Math.exp(-8*dt));
-    const altitude=groundY(this.view.x,this.view.y);
+    this.viewY+=(floorY-this.viewY)*(1-Math.exp(-7*dt));
+    const altitude=this.viewY;
     const lookX=T.MathUtils.lerp(this.view.x,0,this.zoom);
     const lookZ=T.MathUtils.lerp(this.view.y-1.6,-23.8,this.zoom);
     const lookY=T.MathUtils.lerp(altitude+.15,2.0,this.zoom);
@@ -234,7 +242,10 @@ export class WalkWorld {
       if(d<best){best=d;districtSite=site;}
     }
     const inHome=this.at.x>-15.1 && this.at.x<-2.15 && this.at.y<1.05 && this.at.y>-12.87;
-    const district=inHome?(this.at.y<-5.23 && this.at.x>-8.99?'家里 · 卧室':'家里 · 玄关与客厅')
+    const onRoof=inside(this.at.x,this.at.y,SUNSET_HOUSE.roof);
+    const onStair=inside(this.at.x,this.at.y,SUNSET_HOUSE.stair)||inside(this.at.x,this.at.y,SUNSET_HOUSE.landing);
+    this.screen.dataset.floor=onRoof?'roof':onStair?'stairs':'ground';
+    const district=onRoof?'落日公寓 · 三楼天台':onStair?'落日公寓 · 楼梯间':inHome?(this.at.y<-5.23 && this.at.x>-8.99?'家里 · 卧室':'家里 · 玄关与客厅')
       : DISTRICTS[districtSite.row].label;
     const districtLabel=el('walk-district');
     if (districtLabel.textContent!==district) districtLabel.textContent=district;
@@ -291,10 +302,29 @@ export class WalkWorld {
 
   private tryMove(dx:number,dz:number):void {
     const valid=(x:number,z:number)=>this.neighborhood.walkable(x,z)&&WALK_ROUTE.every(g=>Math.hypot(g.x-x,g.z-z)>0.58);
-    const x=T.MathUtils.clamp(this.at.x+dx,IN_BOUNDS.minX,IN_BOUNDS.maxX);
-    const z=T.MathUtils.clamp(this.at.y+dz,IN_BOUNDS.minZ,IN_BOUNDS.maxZ);
-    if (valid(x,this.at.y)) this.at.x=x;
-    if (valid(this.at.x,z)) this.at.y=z;
+    const roof=SUNSET_HOUSE.roof;
+    const upper=(x:number,z:number)=>inside(x,z,roof)||inside(x,z,SUNSET_HOUSE.landing);
+    const allowed=(ax:number,az:number,bx:number,bz:number)=>{
+      if(!valid(bx,bz))return false;
+      const a=walkSurfaceY(ax,az), b=walkSurfaceY(bx,bz);
+      // A hard ledge remains solid while sprinting or jumping. Ground and
+      // roof share an X/Z map, but players can't cross floors through a wall.
+      if(Math.abs(b-a)>.24)return false;
+      const outside= !upper(bx,bz) && !inside(bx,bz,SUNSET_HOUSE.stair);
+      if(outside && bx>roof.x0-.27 && bx<roof.x1+.27 && bz>roof.z0-.27 && bz<roof.z1+.27)return false;
+      if(upper(ax,az)!==upper(bx,bz)){
+        const other=upper(ax,az)?{x:bx,z:bz}:{x:ax,z:az};
+        if(!inside(other.x,other.z,SUNSET_HOUSE.stair))return false;
+      }
+      return true;
+    };
+    const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.19));
+    for(let i=0;i<steps;i++){
+      const x=T.MathUtils.clamp(this.at.x+dx/steps,IN_BOUNDS.minX,IN_BOUNDS.maxX);
+      const z=T.MathUtils.clamp(this.at.y+dz/steps,IN_BOUNDS.minZ,IN_BOUNDS.maxZ);
+      if (allowed(this.at.x,this.at.y,x,this.at.y)) this.at.x=x;
+      if (allowed(this.at.x,this.at.y,this.at.x,z)) this.at.y=z;
+    }
   }
 
   private updateFocus(force=false):void {
@@ -308,7 +338,7 @@ export class WalkWorld {
     this.screen.dataset.near=gate?String(gate.index+1):'';
     this.screen.dataset.gateState=status;
     this.enter.disabled=busy || !gateUnlocks(this.progress,gate);
-    const target=this.progress.cleared?'你已通关，可自由重打。':`沿地上的金色脚印，去${WALK_ROUTE[this.progress.next].place}。`;
+    const target=this.progress.cleared?'你已通关，可自由重打。':this.progress.next===20?'沿金色脚印从公寓侧门上楼，最后一关在屋顶。':`沿地上的金色脚印，去${WALK_ROUTE[this.progress.next].place}。`;
     el('walk-venue').textContent=gate?`第 ${gate.index+1} 关 · ${gate.place}`:'沿路寻找下一位对手';
     el('walk-gate-detail').textContent=gate
       ? status==='locked'?`未解锁 · 需先通过第 ${gate.index} 关`:`${CAMPAIGN[gate.index].name} · ${status==='ready'?'待挑战':'已签到，可重打'}`
@@ -318,7 +348,7 @@ export class WalkWorld {
 
   private nearby() {
     const here={x:this.at.x,z:this.at.y};
-    return nearGate(here,site=>this.neighborhood.canSee(here,site));
+    return nearGate(here,site=>Math.abs(walkSurfaceY(here.x,here.z)-walkSurfaceY(site.x,site.z))<.72 && this.neighborhood.canSee(here,site));
   }
 
   private updateTrail():void {
@@ -333,7 +363,7 @@ export class WalkWorld {
         const x=T.MathUtils.lerp(a.x,b.x,step/length),z=T.MathUtils.lerp(a.z,b.z,step/length);
         if(!this.neighborhood.walkable(x,z,0.15))continue;
         const dot=this.arrows[index++];
-        dot.position.set(x,groundY(x,z)+0.151,z);dot.visible=true;
+        dot.position.set(x,walkSurfaceY(x,z)+0.168,z);dot.visible=true;
       }
     }
   }
@@ -350,7 +380,7 @@ export class WalkWorld {
       npc.model.visible=distance<=16.5;
       if(!npc.model.visible)continue;
       npc.update(dt);
-      npc.model.position.set(site.x,groundY(site.x,site.z)+.10,site.z);
+      npc.model.position.set(site.x,walkSurfaceY(site.x,site.z)+.10,site.z);
       // Both residents face their own approach, not a common row of doors.
       npc.model.rotation.y=Math.atan2(site.spawn.x-site.x,site.spawn.z-site.z);
     }
@@ -364,6 +394,9 @@ export class WalkWorld {
     ctx.clearRect(0,0,w,h);
     ctx.lineJoin='round';ctx.lineCap='round';
     ctx.fillStyle='#724f62';ctx.fillRect(px(-15.1),py(-12.87),px(-2.15)-px(-15.1),py(1.05)-py(-12.87));
+    const roof=SUNSET_HOUSE.roof, stair=SUNSET_HOUSE.stair;
+    ctx.fillStyle='#a76755';
+    for (const p of [roof,stair])ctx.fillRect(px(p.x0),py(p.z0),px(p.x1)-px(p.x0),py(p.z1)-py(p.z0));
     const lines=[...SIDE_PATHS,...WALK_LINKS];
     for(const [i,line] of lines.entries()){
       const selected=!this.progress.cleared&&i===SIDE_PATHS.length+this.progress.next-1&&this.progress.next>0;

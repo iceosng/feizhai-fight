@@ -213,15 +213,59 @@ try{
   assert.equal(await page.$eval('#walk-count',el=>el.textContent),'已签到 1 / 21');
   console.log('Home passage: door outside, collision with partition, actual turn into bedroom, lock, win, loss and return verified.');
 
+  // A separate QA save starts at the day-20 site. Approach the apartment from
+  // ground level, try to bypass the exterior wall, then use the only stair.
+  const lockedSeed=JSON.stringify({version:2,next:19,cleared:false,look:'original'});
+  await page.evaluate(([key,value])=>localStorage.setItem(key,value),[key,lockedSeed]);
+  await page.reload();
+  await page.click('#open-walk');
+  await visible('#walk-world');
+  const floor=()=>page.$eval('#walk-world',el=>el.dataset.floor);
+  const height=()=>page.$eval('#walk-world',el=>Number(el.dataset.avatarY));
+  await walk([point(-13.8,-47.82),point(-7.47,-47.82),point(-7.47,-48.57)]);
+  const baseY=await height();
+  await shot('06-落日公寓三层外立面');
+  await page.evaluate(()=>{
+    const event=(down,code)=>window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code,cancelable:true}));
+    event(true,'KeyW');event(true,'ShiftLeft');event(true,'Space');
+    for(let i=0;i<27;i++)window.__tick();
+    event(false,'KeyW');event(false,'ShiftLeft');event(false,'Space');
+  });
+  assert.equal(await floor(),'ground');
+  assert((await height())-baseY<.55,'sprinting or jumping against the facade never reaches the roof');
+  assert.equal(await near(),0);
+  await page.keyboard.press('e');
+  assert.equal(await page.$eval('#game',el=>el.dataset.phase),'menu');
+  await walk([point(-7.47,-48.57),point(-7.47,-47.82),point(-11.2,-47.82),point(-11.2,-51.0)]);
+  assert.equal(await floor(),'stairs');
+  assert((await height())-baseY>1.3,'actual intermediate elevation on the staircase');
+  await shot('07-从侧门沿楼梯上楼');
+  await walk(WALK_LINKS[19].slice(3));
+  assert.equal(await floor(),'roof');
+  assert((await height())-baseY>4.5,'the rooftop is almost five units above the plaza');
+  assert.equal(await near(),21);
+  assert.equal(await status(),'locked');
+  assert.equal(await page.$eval('#walk-enter',el=>el.disabled),true);
+  await walk([point(-5.0,-51.22),point(-5.0,-50.22)]);
+  await hold('KeyS',25);
+  assert.equal(await floor(),'roof','walking into the rooftop parapet cannot drop the avatar');
+  await walk([point(-6.1,-51.22),...WALK_LINKS[19].slice().reverse()]);
+  assert.equal(await floor(),'ground');
+  assert.equal(await near(),20);
+  assert.equal(await page.evaluate(key=>localStorage.getItem(key),key),lockedSeed);
+  console.log('Apartment: facade and parapet block shortcuts; traversable stairs, climb, locked gate and descent.');
+
   const seed=JSON.stringify({version:2,next:20,cleared:false,look:'original'});
   await page.evaluate(([key,seed])=>localStorage.setItem(key,seed),[key,seed]);
   await page.reload();
   await page.click('#open-walk');
   await visible('#walk-world');
+  assert.equal(await near(),20,'reopening the map for day 21 starts downstairs');
+  await walk(WALK_LINKS[19]);
   assert.equal(await near(),21);
   await page.evaluate(()=>window.__tick());
   const summitY=await page.$eval('#walk-world',el=>Number(el.dataset.avatarY));
-  assert(summitY-originY>5,'the character must climb more than five map units to the summit');
+  assert(summitY-originY>10,'the apartment roof and hill create distinct layers');
   await shot('05-坡顶落日观景台');
   const repeats=Number(process.env.WALK_ROUTE_REPEATS??1);
   assert(Number.isInteger(repeats)&&repeats>0);
@@ -247,6 +291,19 @@ try{
     console.log(`Physical traversal ${trial}: visited all 21 encounter sites via the authored bends.`);
   }
   assert.equal(await page.evaluate(key=>localStorage.getItem(key),key),seed);
+  if(await near()!==21){
+    await page.reload();
+    await page.click('#open-walk');
+    await visible('#walk-world');
+    await walk(WALK_LINKS[19]);
+  }
+  assert.equal(await floor(),'roof');
+  assert.equal(await status(),'ready');
+  await page.click('#walk-enter');
+  await phase('fight');
+  assert.match(await page.$eval('#chapter-guide',el=>el.textContent),/天台/);
+  assert.equal(await page.$eval('#round-badge',el=>el.textContent),'21 / 21');
+  await shot('08-第二十一关真实天台擂台');
   const mobileContext=await browser.createBrowserContext();
   const mobile=await mobileContext.newPage();
   mobile.on('pageerror',e=>errors.push(String(e)));

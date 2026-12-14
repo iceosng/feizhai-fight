@@ -121,7 +121,10 @@ function openWorld(stage?: number, note = ''): void {
   root.dataset.world = 'true';
   intro.hidden = true;
   actionPanel.hidden = true;
-  world.show(game.campaignProgress, stage ?? (game.campaignProgress.cleared ? 0 : game.campaignProgress.next), note);
+  const next=game.campaignProgress.cleared ? 0 : game.campaignProgress.next;
+  // Reopening the campaign at Day 21 still starts downstairs; an explicit
+  // return from the fight keeps the player on the roof with the challenger.
+  world.show(game.campaignProgress, stage ?? (next===20 ? 19 : next), note);
   arena.resize();
 }
 
