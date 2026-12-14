@@ -4,6 +4,8 @@ import { stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import { extname, relative, resolve, sep } from 'node:path';
+import { createBrotliDecompress } from 'node:zlib';
+import { pipeline } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { createAccountsApi } from './accounts-server.mjs';
 import { createVersusApi } from './versus-server.mjs';
@@ -70,10 +72,23 @@ async function serve(req, res) {
     const mime = MIME[extname(path)];
     if (!mime) return res.writeHead(404).end();
 
-    const info = await stat(path);
+    const info = await stat(path).catch(error => {
+      if (error.code !== 'ENOENT' || extname(path) !== '.wasm') throw error;
+      return undefined;
+    });
+    const headers = { 'Content-Type':mime, 'Cache-Control':'no-cache', 'X-Content-Type-Options':'nosniff' };
+    if (!info) {
+      // Portable zip stores the large MediaPipe WASM files pre-compressed.
+      // Serve decoded bytes even on HTTP/local clients without Brotli support.
+      const compressed = path+'.br';
+      if (!(await stat(compressed)).isFile()) return res.writeHead(404).end();
+      res.writeHead(200, headers);
+      if (req.method === 'HEAD') return res.end();
+      pipeline(createReadStream(compressed),createBrotliDecompress(),res,error=>{ if(error)res.destroy(); });
+      return;
+    }
     if (!info.isFile()) return res.writeHead(404).end();
-    res.writeHead(200, { 'Content-Type':mime, 'Content-Length':info.size,
-      'Cache-Control':'no-cache', 'X-Content-Type-Options':'nosniff' });
+    res.writeHead(200, { ...headers, 'Content-Length':info.size });
     if (req.method === 'HEAD') return res.end();
     createReadStream(path).on('error', () => res.destroy()).pipe(res);
   } catch {

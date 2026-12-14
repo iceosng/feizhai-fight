@@ -1,3 +1,4 @@
+import type { Theme } from './FighterAudio';
 import * as T from 'three';
 import { CAMPAIGN, checkInStatus, checkInTotal, type Progress } from './Campaign';
 import { heroAppearance, growthLevel } from './HeroGrowth';
@@ -51,7 +52,13 @@ export class WalkWorld {
   private active = false;
   private toast: number | undefined;
 
-  constructor(private onEnter:(stage:number)=>void, private onClose:()=>void) {
+  private stepDistance = 0;
+  private stepSide = false;
+  private score?: Theme;
+  private candidateScore?: Theme;
+  private scoreDwell = 0;
+  constructor(private onEnter:(stage:number)=>void, private onClose:()=>void,
+    private onSound?: (event: { kind: 'step'; side: number; run: boolean; room: boolean } | { kind: 'theme'; name: Theme }) => void) {
     this.scene.background = new T.Color(0xbab7cc);
     this.scene.fog = new T.Fog(0xbab7cc,32,88);
     this.scene.add(new T.HemisphereLight(0xffe7d9,0x66829f,2.0));
@@ -112,6 +119,7 @@ export class WalkWorld {
     this.progress = progress;
     this.active = true;
     this.overview=false;this.zoom=0;this.updateOverviewButton();
+    this.stepDistance=0;this.stepSide=false;this.score=undefined;this.candidateScore=undefined;this.scoreDwell=0;
     this.resetInput();
     this.at.set(gate.spawn.x,gate.spawn.z);
     this.view.copy(this.at);
@@ -234,6 +242,22 @@ export class WalkWorld {
     this.screen.dataset.floor=onRoof?'roof':onStair?'stairs':'ground';
     const district=onRoof?'落日公寓 · 三楼天台':onStair?'落日公寓 · 楼梯间':inHome?(this.at.y<-5.23 && this.at.x>-8.99?'家里 · 卧室':'家里 · 玄关与客厅')
       : DISTRICTS[districtSite.row].label;
+    const theme: Theme = onRoof ? 'roof' : onStair || districtSite.row >= 2 ? 'tower' : inHome || districtSite.row === 0 ? 'home' : 'market';
+    if (theme !== this.candidateScore) { this.candidateScore = theme; this.scoreDwell = 0; }
+    this.scoreDwell += dt;
+    if (theme !== this.score && (!this.score || this.scoreDwell >= .42)) {
+      this.score = theme;
+      this.onSound?.({kind:'theme', name:theme});
+    }
+    if (movement && this.jumpTime >= .77) {
+      this.stepDistance += distance;
+      const length = running ? 2.2 : 1.65;
+      if (this.stepDistance >= length) {
+        this.stepDistance %= length;
+        this.stepSide = !this.stepSide;
+        this.onSound?.({kind:'step',side:this.stepSide ? .13 : -.13,run:running,room:inHome || onStair});
+      }
+    } else this.stepDistance = 0;
     const districtLabel=el('walk-district');
     if (districtLabel.textContent!==district) districtLabel.textContent=district;
     const marker=this.neighborhood.markers[this.progress.next];

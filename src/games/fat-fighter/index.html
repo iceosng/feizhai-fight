@@ -13,6 +13,7 @@
       <header class="top-nav">
         <a class="back-link" href="../../../index.html" aria-label="返回 GIE 演示首页"><span aria-hidden="true">‹</span> GIE</a>
         <button id="voice-toggle" type="button" aria-pressed="true" aria-label="角色配音">配音：开</button>
+        <button id="audio-open" data-audio-open type="button" aria-haspopup="dialog">声音</button>
       </header>
 
       <div id="hud">
@@ -244,6 +245,14 @@
           <button type="button" id="save-cancel">取消</button>
         </div>
       </dialog>
+      <dialog data-audio-settings aria-labelledby="audio-title" id="audio-settings">
+    <h2 id="audio-title">声音设置</h2>
+    <p>三种声音可以单独调节，拉到 0 即静音。</p>
+    <label for="music-level">背景音乐 <output data-mix-value="music"></output><input id="music-level" data-mix="music" type="range" min="0" max="100" step="1"></label>
+    <label for="effects-level">打斗 / 操作音效 <output data-mix-value="effects"></output><input id="effects-level" data-mix="effects" type="range" min="0" max="100" step="1"></label>
+    <label for="voice-level">角色配音 <output data-mix-value="voice"></output><input id="voice-level" data-mix="voice" type="range" min="0" max="100" step="1"></label>
+    <form method="dialog"><button type="button" data-audio-test>试听音效</button><button type="submit">完成</button></form>
+  </dialog>
       <dialog id="account-dialog" aria-labelledby="account-title">
         <p id="account-kicker">肥宅格斗 · 成为自己</p>
         <header><h2 id="account-title">玩家入口</h2><button type="button" id="account-dismiss" aria-label="关闭玩家入口">×</button></header>

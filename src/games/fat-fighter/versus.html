@@ -8,7 +8,7 @@
 </head>
 <body>
 <main id="versus">
-  <header><a href="./index.html">‹ 回到战役</a><span id="badge">1 对 1 · 好友房</span></header>
+  <header><a href="./index.html">‹ 回到战役</a><span id="badge">1 对 1 · 好友房 <button id="audio-open" data-audio-open type="button" aria-haspopup="dialog">声音</button></span></header>
   <section id="lobby">
     <small>肥宅格斗 · 私人对练</small>
     <h1>好友<span>对打</span></h1>
@@ -48,4 +48,10 @@
       <button id="exit-room" type="button">退出房间</button>
     </div>
   </section>
-</main><script type="module" src="./versus.ts"></script></body></html>
+<dialog data-audio-settings aria-labelledby="audio-title" id="audio-settings">
+    <h2 id="audio-title">声音设置</h2>
+    <p>只能在房间还没开打时打开本面板。</p>
+    <label for="music-level">背景音乐 <output data-mix-value="music"></output><input id="music-level" data-mix="music" type="range" min="0" max="100" step="1"></label>
+    <label for="effects-level">打斗 / 操作音效 <output data-mix-value="effects"></output><input id="effects-level" data-mix="effects" type="range" min="0" max="100" step="1"></label>
+    <form method="dialog"><button type="button" data-audio-test>试听音效</button><button type="submit">完成</button></form>
+  </dialog></main><script type="module" src="./versus.ts"></script></body></html>

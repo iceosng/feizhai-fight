@@ -1,3 +1,4 @@
+import { FighterAudio } from './FighterAudio';
 import './versus.css';
 import { Vector3 } from 'three';
 import { Arena } from './Arena';
@@ -15,6 +16,7 @@ interface Snapshot{
 }
 const el=<E extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as E;
 const lobby=el('lobby'), stage=el('stage'), controls=el('duel-controls'), lobbyStatus=el('lobby-status');
+const audio = new FighterAudio(el('versus'));
 const create=el<HTMLButtonElement>('create-room'), join=el<HTMLButtonElement>('join-room'), share=el<HTMLButtonElement>('share-invite');
 const input=el<HTMLInputElement>('invite-link');
 const moves=[...controls.querySelectorAll<HTMLButtonElement>('[data-move]')];
@@ -112,12 +114,15 @@ function showRound(){
   else if(attack&&now<=attack.at+100)text='对手准备 '+titles[attack.move]+' · 格挡或闪避！';
   else if(own&&now<=own.at)text='出招中 · '+titles[own.move];
   el('bout-state').textContent=text;
+  el('audio-open').hidden = snapshot.status === 'live';
+  if (snapshot.status === 'live') el<HTMLDialogElement>('audio-settings').close();
   const rematch=el<HTMLButtonElement>('rematch');
   rematch.hidden=snapshot.status!=='done';
   rematch.disabled=paused||snapshot.players[session.seat].ready;
   rematch.textContent=snapshot.players[session.seat].ready?'等朋友准备':'再打一局';
   for(const b of moves)b.disabled=!open;
   if(snapshot.status==='live'&&renderedRound!==snapshot.round){
+    audio.setTheme('market',1);
     startArena();arena?.resize();
     boxers.forEach(p=>p.reset());
     renderedRound=snapshot.round;played.clear();lastDodge.fill(0);lastFlashAt=0;
@@ -132,6 +137,8 @@ function apply(s:Snapshot|undefined){
   for(const event of s.events)if(event.id>lastHit){
     lastHit=event.id;
     const from=event.from, target=1-from;
+    audio.play(event.mode==='evade'?'evade':event.mode==='block'?'guard':event.move==='jab'?'hit':'heavy',
+      from===session.seat ? .87 : .73, from===0 ? -.24 : .24);
     if(event.mode==='hit')boxers[target]?.onHurt();
     if(event.mode==='block')boxers[target]?.onBlock();
     const point=boxers[target]?.model.position.clone().add(new Vector3(0,1.43,.48));
@@ -140,10 +147,14 @@ function apply(s:Snapshot|undefined){
     lastFlashAt=now+1050;
   }
   if(arena&&s.status==='done'&&s.winner!==null&&s.winner!==-1 && s.players[1-s.winner].hp===0 && !stage.dataset.ko){
+    audio.setTheme('market',.46);
+    audio.play(s.winner === session.seat ? 'success' : 'defeat',.85);
     boxers[1-s.winner]?.onKO();boxers[s.winner]?.onVictory();stage.dataset.ko='true';
   }else if(s.status==='live')delete stage.dataset.ko;
 }
 function detach(message='房间已关闭。可返回战役或重新开房。'){
+  audio.setTheme('menu');
+  el('audio-open').hidden = false;
   revisionSession++;
   holds.clear();pollAbort?.abort();pollAbort=undefined;
   session=undefined;invite=undefined;snapshot=undefined;connected=false;opening=false;renderedRound=0;lastHit=0;busyUntil=0;store();

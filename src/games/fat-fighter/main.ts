@@ -1,3 +1,4 @@
+import { FighterAudio } from './FighterAudio';
 import { activeCampaignKey, profileStorageKey } from './PlayerStorage';
 import { bindAccountGate } from './AccountGate';
 import { VoicePlayer } from './VoicePlayer';
@@ -102,11 +103,13 @@ let cameraPending = false;
 
 const arena = new Arena(arenaCanvas, effectsCanvas);
 new ResizeObserver(() => { if (rendering) arena.resize(); }).observe(arenaCanvas);
-const voice = new VoicePlayer(element<HTMLButtonElement>('voice-toggle'), root);
+const audio = new FighterAudio(root);
+const voice = new VoicePlayer(element<HTMLButtonElement>('voice-toggle'), root, audio);
+const audioDialog = element<HTMLDialogElement>('audio-settings');
 const game = new Game(arena, new HUD(), (label, cue) => {
   // Hand/touch inputs already report their resolved gesture at the input entry.
   if (isPoseMode(mode)) inputFeedback(label, cue);
-}, voice);
+}, voice, audio);
 let mode: Mode = 'touch';
 let stream: MediaStream | undefined;
 let closeCameraInput: (() => void) | undefined;
@@ -123,7 +126,10 @@ let walkingWorld = false;
 function openWorld(stage?: number, note = ''): void {
   if (!rendering || walkingWorld) return;
   useTouch();
-  world ??= new WalkWorld((index) => { void enterWorldStage(index); }, () => closeWorld());
+  world ??= new WalkWorld((index) => { void enterWorldStage(index); }, () => closeWorld(), sound => {
+    if (sound.kind === 'theme') audio.setTheme(sound.name,.57);
+    else audio.play('step',sound.run ? .73 : .60,sound.side,(sound.room ? 1.11 : .92) * (sound.side > 0 ? 1.03 : .97));
+  });
   walkingWorld = true;
   root.dataset.world = 'true';
   intro.hidden = true;
@@ -146,6 +152,7 @@ function leaveWorld(): void {
 function closeWorld(): void {
   leaveWorld();
   intro.hidden = false;
+  audio.setTheme('menu');
   walkEntry.focus();
 }
 
@@ -174,7 +181,7 @@ async function enterWorldStage(index:number): Promise<void> {
 game.onWorldWin = (index, first) => openWorld(index, first ? `已签到 · 第 ${index+2} 关已解锁，跟着脚印走！` : '重打成功 · 这关已经盖过章。');
 
 function isFighting(): boolean {
-  return inputReady && root.dataset.phase === 'fight';
+  return !audioDialog.open && inputReady && root.dataset.phase === 'fight';
 }
 
 const makeEvent = (type: GameEvent['type'], name: string, payload = {}, timestamp = performance.now()): GameEvent => ({
@@ -923,7 +930,18 @@ for (const button of trainingModes) {
 trainingCamera.addEventListener('click', () => { void enableTrainingCamera(); });
 practiceNext.addEventListener('click', () => selectLesson((practiceStep + 1) % LESSONS[trainingMode].length));
 practiceReplay.addEventListener('click', demonstratePracticeMove);
-bindTouchInput(touchPad, input, () => mode === 'touch' && (practice ? !showingDemo : isFighting()));
+bindTouchInput(touchPad, input, () => !audioDialog.open && mode === 'touch' && (practice ? !showingDemo : isFighting()));
+element('audio-open').addEventListener('click', () => {
+  game.setAudioPause(audioDialog.open);
+  if (audioDialog.open) releaseFightWalk();
+});
+audioDialog.addEventListener('close', () => game.setAudioPause(false));
+root.addEventListener('click', e => {
+  if (!(e.target instanceof Element)) return;
+  const button=e.target.closest('button:not([disabled])');
+  if (button?.closest('#intro-screen, .top-nav, #check-in-map, #account-dialog, #victory-screen') &&
+    !button.matches('[data-habit-claim], #voice-toggle')) audio.play('click',.65);
+});
 // Keyboard and on-screen walk controls work in every fight input mode.
 const walkKeys=new Set<string>();
 const walkPointers=new Map<number,-1|1>();

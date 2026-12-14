@@ -1,3 +1,4 @@
+import { chapterScore, type FighterAudio } from './FighterAudio';
 import { activeCampaignKey } from './PlayerStorage';
 import { strikeTrail } from './FightEffects';
 import { claimDailyStamp, currentMilestone, downloadHabitCard, finishDailyRound, HABIT_GOAL, HABIT_MILESTONES, habitStatus, localDay } from './DailyHabit';
@@ -91,6 +92,7 @@ export class Game {
   }
   private clockFrameAt = performance.now();
   private inputReady = true;
+  private audioPaused = false;
   private guardHeld = false;
   private demonstration: Demonstration | null = null;
   private trainingImpact?: (damage: number) => void;
@@ -119,7 +121,7 @@ export class Game {
 
 
   constructor(private arena: Arena, private hud: HUD,
-    private onAction?: (label: string, cue: ActionCue) => void, private voice?: VoicePlayer) {
+    private onAction?: (label: string, cue: ActionCue) => void, private voice?: VoicePlayer, private audio?: FighterAudio) {
     this.combat = new Combat({
       onNpcDamage: (dmg, isCrit, text, counter, zone, bonus) => this.handleNpcDamage(dmg, isCrit, text, counter, zone, bonus),
       onHealthChange: ({side, after, max, delta, reason}) => {
@@ -137,6 +139,7 @@ export class Game {
       onNpcAttackLand: (dmg) => this.handlePlayerHurt(dmg),
       onPlayerDodge: () => {},
       onPlayerBlock: () => {
+        this.audio?.play('guard', .92, -.34);
         this.signatureFx?.resolve('guard');
         this.player.onBlock();
         this.hud.hideTelegraph();
@@ -150,7 +153,11 @@ export class Game {
           document.getElementById('game')!.dataset.signature = cast.skill.pattern;
         } else delete document.getElementById('game')!.dataset.signature;
         this.npc?.onTelegraph(duration,cast);
-        if (!text.includes('假动作') && this.warningCount++ % 2 === 0) this.bark('windup');
+        if (!cast?.phase.fake && !text.includes('假动作')) {
+          const threat = cast?.phase.defense === 'side';
+          this.audio?.play(threat ? 'unblockable' : 'windup', threat ? .94 : .64, .25, cast ? .92 : 1.08);
+          if (this.warningCount++ % 2 === 0) this.bark('windup');
+        }
       },
       onNpcStrike: cast => {
         this.activeNpcHit=cast;
@@ -171,11 +178,13 @@ export class Game {
         this.hud.hideTelegraph();
       },
       onNpcMiss: () => {
+        this.audio?.play('evade', .9, -.22);
         this.signatureFx?.resolve('evade');
         this.hud.hideTelegraph();
         this.hud.float('闪避', 'miss', 0.28, 0.44);
       },
       onPlayerParry: () => {
+        this.audio?.play('parry', .95, -.3);
         this.signatureFx?.resolve('guard');
         this.player.onBlock();
         this.hud.hideTelegraph();
@@ -318,6 +327,7 @@ export class Game {
     const habit = claimDailyStamp(this.progress.habit, localDay());
     if (!habit || habit === this.progress.habit) { this.showHabit(); return; }
     this.progress = { ...this.progress, habit };
+    this.audio?.play('stamp');
     this.save();
     const milestone = currentMilestone(habit.days.length);
     const newReward = milestone?.day === habit.days.length ? ` 解锁「${milestone.title}」。` : '';
@@ -353,11 +363,19 @@ export class Game {
     this.revealLooks();
   }
 
+  setAudioPause(open: boolean): void {
+    this.audioPaused = open;
+    if (open && this.state === 'fighting') {
+      this.setPlayerWalk(0);
+      this.setPlayerGuard(false);
+    }
+  }
+
   /** Advance one frame. */
   update(dt: number): void {
     this.clockFrameAt = performance.now();
     const follow = this.bodyCameraOn && !this.demonstration && (this.state === 'idle' || this.state === 'fighting');
-    if (this.state === 'fighting' && !this.inputReady) {
+    if (this.state === 'fighting' && (!this.inputReady || this.audioPaused)) {
       if (follow) this.player.update(dt, true);
       return;
     }
@@ -388,6 +406,7 @@ export class Game {
       this.trainingImpact = undefined;
       const zone = hitZone(contact.event.name);
       this.npc?.onHurt(zone);
+      this.audio?.play(zone === 'chin' ? 'heavy' : 'hit', .68, .16);
       this.arena.effects.spawn(specialMove(contact.event.name) ?? strikeTrail(contact.event.name), contact.point);
       this.arena.effects.spawn(HIT_EFFECT[zone], this.npc?.hitPoint(zone) ?? contact.point);
       onHit(moveBaseDamage(contact.event.name,true));
@@ -406,6 +425,7 @@ export class Game {
         }
         const limit = contact.event.name.startsWith('kick_') ? -.65 : -.48;
         if (this.state === 'fighting' && this.player.footworkOffset < limit && !specialMove(contact.event.name)) {
+          this.audio?.play('whiff', .86, -.2);
           this.hud.float('挥空 · 距离太远', 'miss', 0.48, 0.44);
           this.hud.showAttackResult('missed', '挥空 · 没打到', this.fightClock + 1150);
           this.opponentFeedback = {
@@ -483,7 +503,7 @@ export class Game {
   // ── GIE event entry points (called from main.ts) ──────────────────────────
   onPlayerAttack(event: GameEvent): void {
     this.lastActionAt = performance.now();
-    if (this.state !== 'fighting' || !this.inputReady) return;
+    if (this.state !== 'fighting' || !this.inputReady || this.audioPaused) return;
     if (!this.player.onAttack(event)) return;
     this.dailyActionUsed = true;
     const label = INPUT_LABELS[event.name];
@@ -492,7 +512,7 @@ export class Game {
 
   onPlayerDodge(event: GameEvent): void {
     this.lastActionAt = performance.now();
-    if (this.state !== 'fighting' || !this.inputReady) return;
+    if (this.state !== 'fighting' || !this.inputReady || this.audioPaused) return;
     this.dailyActionUsed = true;
     this.player.onDodge(event.payload.direction);
     this.combat.onPlayerDodge(event, this.inputTime(event.timestamp));
@@ -507,6 +527,7 @@ export class Game {
   }
 
   setPlayerGuard(active: boolean, at = performance.now()): void {
+    if (active && this.audioPaused) return;
     if (active && this.state === 'fighting' && this.inputReady) this.dailyActionUsed = true;
     this.guardHeld = active;
     this.player.setGuard(active);
@@ -541,7 +562,7 @@ export class Game {
   }
 
   onPlayerBlock(event: GameEvent): void {
-    if (this.state !== 'fighting' || !this.inputReady) return;
+    if (this.state !== 'fighting' || !this.inputReady || this.audioPaused) return;
     this.dailyActionUsed = true;
     this.player.onBlock();
     this.combat.onPlayerBlock(event, this.inputTime(event.timestamp));
@@ -603,6 +624,7 @@ export class Game {
     document.getElementById('chapter-guide')!.hidden = false;
     document.getElementById('chapter-guide')!.textContent = `${STAGE_LOCATIONS[i]} · 招牌技：${signatureFor(stage.id)?.name ?? '无'}｜${stage.hint}`;
     document.getElementById('game')!.dataset.phase = 'intro';
+    this.audio?.setTheme(chapterScore(i), .72);
     this.player.setGuard(this.guardHeld);
     this.hud.setFightCues(0, 0);
     if (!preview) {
@@ -631,6 +653,7 @@ export class Game {
     this.combat.setPlayerGuard(this.guardHeld);
     this.state = 'fighting';
     document.getElementById('game')!.dataset.phase = 'fight';
+    this.audio?.setTheme(chapterScore(i), 1);
     this.updateOpponentCue();
   }
 
@@ -644,6 +667,8 @@ export class Game {
       if ((isCrit || counter) && zone === 'face') this.arena.effects.spawn('crit', point);
       if (CAMPAIGN[this.round].id === 'boba' && (zone === 'belly' || zone === 'chin')) this.arena.effects.spawn('boba', point);
       const big = isCrit || counter || zone === 'chin';
+      this.audio?.play(big ? 'heavy' : 'hit', big ? .91 : .85, .24, zone === 'belly' ? .90 : zone === 'feet' ? .96 : 1.04);
+      if (counter) this.audio?.play('parry', .62, .22, 1.16, .057);
       const [x,y] = this.arena.hudPoint(point, 1);
       this.hud.float(`${bonus ? bonus + ' ' : ''}-${dmg}`, big ? 'crit' : 'damage', x,y);
       this.arena.shake(big ? (this.bodyCameraOn ? .15 : .24) : .08);
@@ -655,6 +680,7 @@ export class Game {
         (cue?.tone === 'shield' || text.startsWith('追击要换手') || text.startsWith('护盾重启'));
       const blockedAt = this.npc?.hitPoint(zone) ?? this.lastContact;
       this.arena.effects.spawn(shield ? 'shield' : 'block', blockedAt, -1);
+      this.audio?.play('shield', shield ? 1 : .75, .3, shield ? 1 : .84);
       if(shield)this.npc?.onShield();
       const [x,y] = this.arena.hudPoint(blockedAt, 1);
       this.hud.float(shield ? '被挡 · 未扣血' : '未扣血', 'miss', x,y);
@@ -672,6 +698,7 @@ export class Game {
     this.hud.hideTelegraph();
     const cast=this.activeNpcHit;
     const defense=cast?.phase.defense;
+    this.audio?.play(cast ? 'heavy' : 'hit', .79, -.36, defense === 'low' ? .79 : .91);
     const height=defense==='low'?.43:defense==='high'?1.81:cast?1.13:1.47;
     const point = this.playerPoint(height,0.29);
     this.arena.effects.spawn(defense==='low'?'lowhit':defense==='high'?'face':cast?'belly':'hit',point,-1,cast?.skill.color);
@@ -694,6 +721,8 @@ export class Game {
     this.hud.hideTelegraph();
     this.hud.setCombo(0);
     const stage = CAMPAIGN[this.round];
+    this.audio?.setTheme(chapterScore(this.round), .43);
+    this.audio?.play(who === 'npc' ? 'success' : 'defeat', .9);
     if (this.dailyActionUsed) {
       const habit = finishDailyRound(this.progress.habit, localDay());
       if (habit && habit !== this.progress.habit) {
@@ -781,6 +810,7 @@ export class Game {
     const next = CAMPAIGN[this.progress.next];
     this.arena.setChapter(next.color, next.id === 'future', false, next.id);
     document.getElementById('game')!.dataset.phase = 'menu';
+    this.audio?.setTheme('menu');
     document.getElementById('mirror-screen')!.hidden = true;
     document.getElementById('chapter-guide')!.hidden = true;
     document.getElementById('victory-screen')!.classList.add('hidden');
@@ -798,6 +828,7 @@ export class Game {
     this.player.setPortrait(true);
     this.arena.setChapter(CAMPAIGN[CAMPAIGN.length - 1].color, true, true, 'future');
     document.getElementById('game')!.dataset.phase = 'mirror';
+    this.audio?.setTheme('roof', .61);
     document.getElementById('chapter-guide')!.hidden = true;
     document.getElementById('action-panel')!.hidden = true;
     document.getElementById('mirror-screen')!.hidden = false;

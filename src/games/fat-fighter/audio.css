@@ -1,0 +1,14 @@
+[data-audio-open]{font:inherit;font-size:13px;font-weight:750;white-space:nowrap;color:#faf1c3;background:#192633;border:1px solid #ffffff37;border-radius:8px;padding:0 10px;min-height:38px;cursor:pointer;vertical-align:middle}
+[data-audio-open][data-muted=true]{color:#b6c1cd}
+[data-audio-open]:focus-visible,[data-audio-settings] :focus-visible{outline:2px solid #80ddff;outline-offset:3px}
+[data-audio-settings]{box-sizing:border-box;margin:auto;width:min(390px,calc(100% - 24px));max-height:calc(100dvh - 20px);overflow:auto;color:#ecf3f9;background:#1b2735;border:1px solid #70879b;border-radius:17px;padding:clamp(14px,4vw,24px);font:inherit}
+[data-audio-settings]::backdrop{background:#0a111bbb}
+[data-audio-settings] h2{font-size:1.3rem;margin:0}
+[data-audio-settings] p{font-size:.88rem;color:#bdcfdf;margin:.7rem 0}
+[data-audio-settings] label{display:grid;grid-template-columns:1fr auto;gap:5px;margin:.7rem 0}
+[data-audio-settings] input{width:100%;grid-column:1/-1;min-height:30px;accent-color:#ffc740}
+[data-audio-settings] form{display:flex;gap:8px;flex-wrap:wrap;margin-top:.8rem}
+[data-audio-settings] button{font:inherit;font-size:.9rem;min-height:38px;padding:.42rem .78rem;border-radius:8px;background:#344b62;border:1px solid #637e98;color:#fff;cursor:pointer}
+[data-audio-settings] button[type=submit]{background:#ffc740;color:#182131;border-color:#ffc740;font-weight:800}
+#game[data-layout="mobile"] [data-audio-open]{min-height:36px;margin-left:4px;padding-inline:7px}
+#game[data-layout="mobile"] #hero-growth{max-width:calc(100% - 217px)}

@@ -1,4 +1,5 @@
 import { VOICE_CLIPS } from './VoiceCatalog';
+import type { FighterAudio } from './FighterAudio';
 
 const SETTING = 'fat-fighter.voice.v1';
 const gap = 110;
@@ -13,7 +14,7 @@ export class VoicePlayer {
   private cache = new Map<string, Promise<AudioBuffer>>();
   private enabled = true;
 
-  constructor(private button: HTMLButtonElement, private root: HTMLElement) {
+  constructor(private button: HTMLButtonElement, private root: HTMLElement, private mix: FighterAudio) {
     try { this.enabled = localStorage.getItem(SETTING) !== 'off'; } catch { /* private mode */ }
     this.updateButton();
     button.addEventListener('click', () => {
@@ -31,16 +32,14 @@ export class VoicePlayer {
   get busy(): boolean { return this.speaking; }
 
   unlock(): void {
-    if (!this.enabled) return;
-    try {
-      this.context ??= new AudioContext();
-      if (this.context.state === 'suspended') void this.context.resume().catch(() => undefined);
-    } catch { /* No Web Audio: subtitles still work. */ }
+    this.mix.unlock();
+    this.context = this.mix.context();
   }
 
   stop(): void {
     this.generation++;
     this.speaking = false;
+    this.mix.setDuck(false);
     for (const source of this.sources) {
       source.onended = null;
       try { source.stop(); } catch { /* already finished */ }
@@ -66,6 +65,7 @@ export class VoicePlayer {
     this.stop();
     const generation = this.generation;
     this.speaking = true;
+    this.mix.setDuck(true);
     void Promise.all(clips.map(([name]) => this.buffer(context, name).catch(() => null)))
       .then((buffers) => {
         if (generation !== this.generation) return;
@@ -75,7 +75,7 @@ export class VoicePlayer {
           if (!buffer) return [];
           const source = context.createBufferSource();
           source.buffer = buffer;
-          source.connect(context.destination);
+          source.connect(this.mix.dialogueOutput() ?? context.destination);
           source.start(startAt);
           startAt += buffer.duration + gap / 1000;
           return [source];
