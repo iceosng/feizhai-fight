@@ -1,0 +1,191 @@
+/* Layout and input mode are independent: a phone can use a keyboard and a PC
+   can keep the swipe pad or either camera mode. */
+.label-mobile,#gesture-label { display: none; }
+[data-layout="mobile"] .label-mobile { display: inline; }
+[data-layout="mobile"] .label-desktop,
+#walk-enter:disabled .walk-enter-key { display: none; }
+#layout-indicator {
+  display: inline-block; margin-top: 11px; padding: 4px 10px; border-radius: 999px;
+  background: #223641; border: 1px solid #76b9ba66; color: #c1f0e6;
+  font-size: 11px; font-weight: 800; letter-spacing: .065em;
+}
+#game {
+  --screen-left: max(10px, env(safe-area-inset-left));
+  --screen-right: max(10px, env(safe-area-inset-right));
+  --screen-bottom: max(8px, env(safe-area-inset-bottom));
+}
+
+/* PC: a left-hand launch menu, a large stage, and a keyboard-first fight dock. */
+#game[data-layout="desktop"] #intro-screen {
+  display: grid; grid-template-columns: clamp(273px,30vw,390px) minmax(0,1fr);
+  grid-auto-rows: max-content; align-content: safe center; gap: 15px;
+  overflow: auto; padding: max(61px,calc(46px + env(safe-area-inset-top))) 0 18px max(22px,4vw);
+}
+#game[data-layout="desktop"] :is(.intro-heading,.intro-actions) { grid-column: 1; width: 100%; max-width: none; }
+#game[data-layout="desktop"] .intro-heading { text-align: left; }
+#game[data-layout="desktop"] .intro-heading h1 { font-size: clamp(61px,7.8vw,111px); white-space: nowrap; }
+#game[data-layout="desktop"] .subtitle { margin-top: 10px; letter-spacing: .21em; }
+#game[data-layout="desktop"] .intro-actions { gap: 7px; }
+#game[data-layout="desktop"][data-phase="menu"]:not([data-world]):not([data-training]) > #arena-canvas {
+  left: 28%; width:72%; top: 9%; height: 83%;
+  mask-image: linear-gradient(to right,transparent,#000 16%,#000 87%,transparent),
+    linear-gradient(transparent,#000 11%,#000 88%,transparent);
+}
+#game[data-layout="desktop"] #action-panel {
+  left: auto; right: max(17px,2vw); bottom: max(12px,env(safe-area-inset-bottom));
+  width: min(365px,45vw); transform: none; padding: 6px;
+  border: 1px solid #50636f91; border-radius: 13px; background: #111c27d1;
+}
+#game[data-layout="desktop"][data-mode="touch"] #action-panel {
+  display: flex; flex-direction: column;
+}
+#game[data-layout="desktop"][data-mode="touch"] #action-panel .keyboard-guide {
+  order: -2; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 3px 5px;
+  margin: 2px 0 6px; padding: 3px 1px; color: #e1edef;
+}
+.keyboard-guide kbd {
+  padding: 1px 5px; border: 1px solid #779ca181; border-radius: 4px;
+  background: #263b50; color: #f5dfb8; font: inherit; font-weight: 800; font-size:11px; line-height:1.5;
+}
+#game[data-layout="desktop"][data-mode="touch"] #action-panel #touch-pad { padding: 6px 4px; }
+#game[data-layout="desktop"][data-mode="touch"] #action-panel #input-notice { min-height: 16px; margin-bottom: 3px; }
+#game[data-layout="desktop"][data-compact="true"] .intro-heading h1 { font-size:54px; }
+#game[data-layout="desktop"][data-compact="true"] #intro-screen { align-content: start; }
+#game[data-layout="desktop"][data-compact="true"] #action-panel .control small { display: none; }
+
+/* Phones / tablets: vertically scrollable menus; no page scrolling while playing. */
+#game[data-layout="mobile"] { min-height: 0; }
+#game[data-layout="mobile"] .top-nav {
+  top: max(7px,env(safe-area-inset-top)); left: var(--screen-left); display: flex; align-items: center;
+}
+#game[data-layout="mobile"] .top-nav .back-link { min-height:36px; padding-inline:9px; }
+#game[data-layout="mobile"] #voice-toggle { min-height:36px; margin-left:5px; padding-inline:7px; white-space:nowrap; }
+#game[data-layout="mobile"] #hero-growth {
+  top: max(9px,env(safe-area-inset-top)); right: var(--screen-right);
+  max-width: calc(100% - 142px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+#game[data-layout="mobile"] #intro-screen {
+  justify-content:space-between; align-items:center; gap:12px; overflow-y:auto; pointer-events:auto;
+  padding: max(55px,calc(44px + env(safe-area-inset-top))) var(--screen-right)
+    max(13px,env(safe-area-inset-bottom)) var(--screen-left);
+  overscroll-behavior:contain;
+}
+#game[data-layout="mobile"] #intro-screen>* { flex-shrink:0; }
+#game[data-layout="mobile"] .intro-heading h1 { font-size:clamp(54px,15vw,86px); }
+#game[data-layout="mobile"] .intro-heading .subtitle { letter-spacing:.14em; margin-top:8px; }
+#game[data-layout="mobile"] .intro-actions {
+  max-width:430px; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px;
+  padding:9px; border-radius:14px; background:#101a26ad;
+}
+#game[data-layout="mobile"] .intro-actions > * { grid-column:1/-1; min-width:0; }
+#game[data-layout="mobile"] .intro-actions .training-entry { grid-column:auto; gap:0; font-size:12px; }
+#game[data-layout="mobile"] .intro-actions .training-entry small { display:block; width:100%; text-align:center; font-size:10px; }
+#game[data-layout="mobile"] .intro-actions button { min-height:44px; }
+#game[data-layout="mobile"] #open-walk { flex-wrap:wrap; gap:0 6px; }
+#game[data-layout="mobile"] #hp-row {
+  top: max(48px,calc(env(safe-area-inset-top) + 42px));
+  width:min(calc(100% - 22px),690px); gap:6px;
+}
+#game[data-layout="mobile"] .hp-name { overflow:hidden; text-overflow:ellipsis; }
+#game[data-layout="mobile"] .keyboard-guide { display:none; }
+#game[data-layout="mobile"] #chapter-guide { top:max(94px,calc(env(safe-area-inset-top) + 83px)); }
+#game[data-layout="mobile"] :is(#telegraph,#counter-prompt,#tracking-wait) {
+  top:max(125px,calc(env(safe-area-inset-top) + 108px));
+  max-width:calc(100% - 20px); font-size:12px;
+}
+#game[data-layout="mobile"]:not([data-world]) > :is(#arena-canvas,#fight-effects) { top:18%; height:62%; }
+#game[data-layout="mobile"]:not([data-world]) > #arena-canvas {
+  mask-image: linear-gradient(to bottom,transparent,#000 12%,#000 84%,transparent);
+  mask-composite:add;
+}
+#game[data-layout="mobile"] #action-panel {
+  bottom: var(--screen-bottom); left: var(--screen-left); right: var(--screen-right);
+  transform:none; width:auto; max-width:none;
+}
+#game[data-layout="mobile"][data-mode="touch"] #action-panel {
+  display:grid; grid-template-columns:minmax(98px, .8fr) minmax(135px,1.5fr);
+  grid-template-areas:"notice notice" "move label" "move pad";
+  gap:3px 8px; align-items:end;
+}
+#game[data-layout="mobile"] #action-panel #input-notice { grid-area:notice; padding:0; margin:0; min-height:15px; font-size:11px; }
+#game[data-layout="mobile"][data-mode="touch"] #gesture-label {
+  grid-area:label; display:block; margin:0; padding-left:3px;
+  color:#beebdf; font-size:11px; font-weight:850;
+}
+#game[data-layout="mobile"] #action-panel #touch-pad {
+  grid-area:pad; min-height:83px; padding:4px; border-color:#6aa69e;
+  grid-template-columns:repeat(2,minmax(0,1fr)); gap:3px;
+}
+#game[data-layout="mobile"] #action-panel .control {
+  grid-template-columns: 19px minmax(0,1fr); grid-template-rows: auto auto; text-align:left;
+  justify-items:start; align-items:center; padding:3px; gap:0 3px;
+  border:0; border-radius:6px; background:#263848aa;
+}
+#game[data-layout="mobile"] #action-panel .control span { grid-row:1/3; width:19px; height:21px; font-size:13px; }
+#game[data-layout="mobile"] #action-panel .control strong { font-size:11px; white-space:normal; line-height:1.2; }
+#game[data-layout="mobile"] #action-panel .control small { font-size:10px; white-space:nowrap; }
+#game[data-layout="mobile"][data-mode="touch"][data-phase="fight"] #fight-walk-controls {
+  grid-area:move; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; margin:0;
+}
+#game[data-layout="mobile"] #fight-walk-controls button { min-height:42px; }
+#game[data-layout="mobile"] #fight-walk-controls [data-fight-step] { min-width:0; font-size:19px; font-weight:850; }
+#game[data-layout="mobile"][data-mode="touch"] #fight-back { grid-column:1/-1; }
+#game[data-layout="mobile"][data-phase="fight"] #dialogue {
+  bottom:var(--fight-controls-clearance,125px); padding:3px 8px; font-size:12px;
+}
+#game[data-layout="mobile"] > #cam-mini { top:max(143px,calc(env(safe-area-inset-top) + 123px)); right:var(--screen-right); width:clamp(74px,18vw,112px); }
+#game[data-layout="mobile"] :is(#camera-panel,#camera-check) :is(button,summary) { min-height:42px; }
+#game[data-layout="mobile"] #camera-panel { padding:7px 8px; }
+#game[data-layout="mobile"] #check-in-grid { grid-template-columns:repeat(5,minmax(0,1fr)); }
+#game[data-layout="mobile"] #check-in-grid button { min-height:44px; }
+
+#game[data-layout="mobile"] #walk-world { --map-pad:8px; }
+#game[data-layout="mobile"] .walk-heading,
+#game[data-layout="mobile"] .walk-foot { left:var(--screen-left); right:var(--screen-right); }
+#game[data-layout="mobile"] .walk-heading { gap:4px; }
+#game[data-layout="mobile"] .walk-heading > div:first-child { min-width:0; padding:6px 8px; }
+#game[data-layout="mobile"] .walk-heading h1 { font-size:27px; white-space:nowrap; }
+#game[data-layout="mobile"] .walk-heading p { font-size:10px; }
+#game[data-layout="mobile"] .walk-head-actions { padding:0; }
+#game[data-layout="mobile"] #walk-world :is(button,select) { min-height:42px; }
+#game[data-layout="mobile"] .walk-map-panel { right:var(--screen-right); top:max(57px,calc(env(safe-area-inset-top) + 51px)); }
+#game[data-layout="mobile"] .walk-foot { bottom:var(--screen-bottom); }
+#game[data-layout="mobile"] .walk-directions { grid-template-columns:repeat(3,42px); grid-template-rows:repeat(2,42px); }
+#game[data-layout="mobile"] .walk-gate { min-width:0; width:min(276px,calc(100% - 134px)); padding:6px; }
+#game[data-layout="mobile"] .walk-key-hints { display:none; }
+#game[data-layout="mobile"] .walk-options { gap:4px; }
+#game[data-layout="mobile"] .walk-options label { min-width:0; }
+#game[data-layout="mobile"] #walk-mode { max-width:100%; }
+#game[data-layout="mobile"] #lesson-buttons button { min-height:40px; }
+#game[data-layout="mobile"] #action-training { padding-left:var(--screen-left); padding-right:var(--screen-right); }
+#game[data-layout="mobile"] .training-header > button { min-height:44px; }
+#game[data-layout="mobile"] .result-card { max-height:calc(100dvh - 22px); overflow:auto; }
+
+/* Rotated phones: no spare height for a stacked dock. Keep thumbs at opposite
+   edges and the fighters, telegraph and chapter label between them. */
+#game[data-layout="mobile"][data-orientation="landscape"] #intro-screen {
+  display:grid; grid-template-columns:minmax(0,.83fr) minmax(0,1fr); align-items:center;
+  align-content:safe center; padding-top:max(48px,calc(42px + env(safe-area-inset-top))); gap:11px;
+}
+#game[data-layout="mobile"][data-orientation="landscape"] #intro-screen .intro-heading h1 { font-size:clamp(45px,9vw,72px); }
+#game[data-layout="mobile"][data-orientation="landscape"] .intro-actions { justify-self:center; }
+#game[data-layout="mobile"][data-orientation="landscape"] .intro-heading { align-self:center; }
+#game[data-layout="mobile"][data-orientation="landscape"][data-compact="true"] #intro-screen { align-content:start; }
+#game[data-layout="mobile"][data-orientation="landscape"][data-mode="touch"] #action-panel {
+  grid-template-columns:minmax(126px,176px) minmax(0,1fr) minmax(140px,220px);
+  grid-template-areas:"move notice pad"; gap:6px; align-items:end;
+}
+#game[data-layout="mobile"][data-orientation="landscape"] #gesture-label { display:none; }
+#game[data-layout="mobile"][data-orientation="landscape"] #action-panel #touch-pad { min-height:67px; }
+#game[data-layout="mobile"][data-orientation="landscape"] :is(#telegraph,#counter-prompt,#tracking-wait) {
+  top:max(87px,calc(76px + env(safe-area-inset-top)));
+}
+#game[data-layout="mobile"][data-orientation="landscape"] #chapter-guide { display:none; }
+#game[data-layout="mobile"][data-orientation="landscape"] .walk-map-panel canvas { width:78px; }
+#game[data-layout="mobile"][data-orientation="landscape"] .walk-gate { width:min(40vw,265px); }
+#game[data-layout="mobile"][data-orientation="landscape"]:not([data-world]):not([data-training]) > :is(#arena-canvas,#fight-effects) {
+  top:16%; height:74%;
+}
+#game[data-layout="mobile"][data-orientation="landscape"] #camera-panel > div > small:not(#camera-hands),
+#game[data-layout="mobile"][data-orientation="landscape"] #camera-panel details,
+#game[data-layout="mobile"][data-orientation="landscape"] #pinch-meter { display:none; }

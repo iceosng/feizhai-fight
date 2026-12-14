@@ -2,6 +2,7 @@ import { VoicePlayer } from './VoicePlayer';
 import { CAMPAIGN_KEY, LOOKS, SAVE_VERSION, checkInTotal, readProgress, type Look, type Progress } from './Campaign';
 import { decodeBackup, encodeBackup, MAX_BACKUP_BYTES } from './BetaSave';
 import './styles.css';
+import './responsive.css';
 
 import type { GameEvent } from '../../core/types';
 import { Arena } from './Arena';
@@ -10,6 +11,7 @@ import { checkInStatus } from './Campaign';
 import { Game } from './Game';
 import { LESSONS, avatarMove, bodyLessonAction, drawControl, type TrainingMode } from './ActionLessons';
 import { HUD } from './HUD';
+import { bindResponsiveLayout } from './ResponsiveLayout';
 import { bindTouchInput, type FighterInput } from './TouchInput';
 import { PUNCH_MOVES } from './attackMoves';
 import { drawGesture, gestureDemo } from './practiceHands';
@@ -94,7 +96,7 @@ let cameraTicket = 0;
 let cameraPending = false;
 
 const arena = new Arena(arenaCanvas, effectsCanvas);
-new ResizeObserver(() => { if (rendering && bodyPractice()) arena.resize(); }).observe(trainingStage);
+new ResizeObserver(() => { if (rendering) arena.resize(); }).observe(arenaCanvas);
 const voice = new VoicePlayer(element<HTMLButtonElement>('voice-toggle'), root);
 const game = new Game(arena, new HUD(), (label, cue) => {
   // Hand/touch inputs already report their resolved gesture at the input entry.
@@ -752,7 +754,7 @@ async function startCamera(cameraMode: 'hand' | 'body', stillActive = () => true
 
 async function start(selected: Mode, button: HTMLButtonElement): Promise<void> {
   const labelNode = button.firstElementChild ?? button;
-  const label = labelNode.textContent;
+  const label = [...labelNode.childNodes];
   startError.textContent = '';
   trainingEntry.disabled = walkEntry.disabled = true;
   startButtons.forEach((control) => { control.disabled = true; });
@@ -780,7 +782,7 @@ async function start(selected: Mode, button: HTMLButtonElement): Promise<void> {
   } finally {
     trainingEntry.disabled = walkEntry.disabled = false;
     startButtons.forEach((control) => { control.disabled = false; });
-    labelNode.textContent = label;
+    labelNode.replaceChildren(...label);
   }
 }
 
@@ -933,6 +935,8 @@ window.addEventListener('pagehide', () => {
   if (practice) closeTraining();
   else if (stream) useTouch();
 });
+
+bindResponsiveLayout(root,()=>{ if(rendering)arena.resize(); });
 
 try {
   arena.init();

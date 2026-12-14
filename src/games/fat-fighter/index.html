@@ -7,7 +7,7 @@
     <title>肥宅格斗 · 成为自己</title>
   </head>
   <body>
-    <main id="game" data-phase="menu" data-mode="touch">
+    <main id="game" data-phase="menu" data-mode="touch" data-layout="desktop">
       <canvas id="arena-canvas" aria-label="3D 格斗擂台"></canvas>
       <canvas id="fight-effects" aria-hidden="true"></canvas>
       <header class="top-nav">
@@ -50,6 +50,7 @@
         <div class="intro-heading">
           <h1 id="title">肥宅<span>格斗</span></h1>
           <p class="subtitle">成为自己 · 21 关习惯挑战</p>
+          <small id="layout-indicator">PC 布局</small>
         </div>
         <div class="intro-actions">
           <p id="start-error" role="status"></p>
@@ -59,7 +60,7 @@
           </button>
           <label id="chapter-choice">选择关卡 <select id="chapter-select" aria-label="选择已解锁关卡"></select></label>
           <button id="view-look" class="camera-button" type="button" hidden>查看我的造型</button>
-          <button id="start-btn" class="primary-button" type="button" data-mode="touch"><span>键盘 / 触屏开打</span><span class="button-arrow" aria-hidden="true">→</span></button>
+          <button id="start-btn" class="primary-button" type="button" data-mode="touch"><span><span class="label-desktop">键盘开打</span><span class="label-mobile">触屏开打</span></span><span class="button-arrow" aria-hidden="true">→</span></button>
           <div class="camera-mode-grid" aria-label="选择体感模式">
             <button class="camera-button mode-card" type="button" data-mode="hand"><strong>双手模式</strong><small>坐着也能玩 · 捏合、滑动</small></button>
             <button class="camera-button mode-card" type="button" data-mode="body"><strong>全身模式</strong><small>先检查入镜 · 角色实时跟随你</small></button>
@@ -71,6 +72,7 @@
 
       <section id="action-panel" aria-label="战斗操作" hidden>
         <p id="input-notice" aria-live="polite"></p>
+        <p id="gesture-label">触屏招式</p>
         <div id="touch-pad" aria-label="触屏操作区">
           <div class="control"><span aria-hidden="true">·</span><strong>打脸</strong><small>轻点</small></div>
           <div class="control"><span aria-hidden="true">↔</span><strong>闪避</strong><small>横滑</small></div>
@@ -97,17 +99,17 @@
           <button id="switch-touch" type="button">改用触屏</button>
         </div>
         <div id="fight-walk-controls" aria-label="擂台移动">
-          <button type="button" data-fight-step="-1" aria-label="按住向左移动">← 左移 [A]</button>
-          <button type="button" data-fight-step="1" aria-label="按住向右移动">右移 [D] →</button>
+          <button type="button" data-fight-step="-1" aria-label="按住向左移动"><span class="label-desktop">← 左移 [A]</span><span class="label-mobile">←</span></button>
+          <button type="button" data-fight-step="1" aria-label="按住向右移动"><span class="label-desktop">右移 [D] →</span><span class="label-mobile">→</span></button>
           <button type="button" id="fight-back">返回选关</button>
         </div>
-        <p class="keyboard-guide">空格打脸　↑ 上勾　↓ 打肚皮　← → 闪避　Shift 格挡</p>
+        <p class="keyboard-guide"><kbd>空格</kbd> 打脸 <kbd>↑</kbd> 上勾 <kbd>↓</kbd> 打肚皮 <kbd>← →</kbd> 闪避 <kbd>Shift</kbd> 格挡</p>
       </section>
 
       <section id="walk-world" aria-labelledby="walk-title" tabindex="-1" hidden>
         <header class="walk-heading">
           <div><small>成为自己 · 21 关</small><h1 id="walk-title">习惯之路</h1><p><span id="walk-count"></span> · <span id="walk-district"></span></p></div>
-          <div class="walk-head-actions"><button id="walk-overview" type="button" aria-pressed="false">全景 [M]</button><button id="walk-back" type="button">返回首页</button></div>
+          <div class="walk-head-actions"><button id="walk-overview" type="button" aria-pressed="false"><span id="walk-overview-label">全景</span><span class="label-desktop"> [M]</span></button><button id="walk-back" type="button">返回首页</button></div>
         </header>
         <aside class="walk-map-panel" aria-label="路线小地图">
           <canvas id="walk-minimap" width="148" height="114" aria-hidden="true"></canvas>
@@ -134,7 +136,7 @@
                   <option value="body">全身模式</option>
                 </select>
               </label>
-              <button id="walk-enter" type="button">发起挑战 [E]</button>
+              <button id="walk-enter" type="button"><span id="walk-enter-label">发起挑战</span><span class="label-desktop walk-enter-key"> [E]</span></button>
             </div>
             <small class="walk-key-hints">方向键 / WASD 走路 · 按住 Shift 跑 · 空格跳 · M 切全景 · 靠近对手按 E。体感在开打后生效。</small>
           </div>

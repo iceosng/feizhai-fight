@@ -264,7 +264,7 @@ export class WalkWorld {
 
   private updateOverviewButton():void {
     const button=el<HTMLButtonElement>('walk-overview');
-    button.textContent=this.overview?'回到角色 [M]':'全景 [M]';
+    el('walk-overview-label').textContent=this.overview?'回到角色':'全景';
     button.setAttribute('aria-pressed',String(this.overview));
   }
 
@@ -330,7 +330,7 @@ export class WalkWorld {
     el('walk-gate-detail').textContent=gate
       ? status==='locked'?`未解锁 · 需先通过第 ${gate.index} 关`:`${CAMPAIGN[gate.index].name} · ${status==='ready'?'待挑战':'已签到，可重打'}`
       : target;
-    this.enter.textContent=busy?'正在进入…':status==='locked'?'关卡未解锁':'发起挑战 [E]';
+    el('walk-enter-label').textContent=busy?'正在进入…':status==='locked'?'关卡未解锁':'发起挑战';
   }
 
   private nearby() {
