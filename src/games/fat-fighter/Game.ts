@@ -18,7 +18,7 @@ import { VoicePlayer } from './VoicePlayer';
 import { GROWTH_NAMES, growthLevel } from './HeroGrowth';
 import { CAMPAIGN, CAMPAIGN_KEY, SAVE_VERSION, STAGE_LOCATIONS, checkInTotal, checkInStatus, stampStage, LOOKS, readProgress, type Look, type Progress } from './Campaign';
 import { SignatureEffects } from './SignatureEffects';
-import { signatureFor } from './Signatures';
+import { signatureFor, type SignatureCast } from './Signatures';
 import { hitZone, PUNCH_MOVES, specialMove, type HitZone, type PunchMove } from './attackMoves';
 
 type State = 'idle' | 'roundIntro' | 'fighting' | 'roundEnd' | 'reflection' | 'victory' | 'defeat';
@@ -64,6 +64,7 @@ export class Game {
   private npc: NpcFighter | null = null;
   private combat: Combat;
   private signatureFx?: SignatureEffects;
+  private activeNpcHit?:SignatureCast;
   private progress: Progress = readProgress(null);
   private reflectionTime = 0;
   private lastActionAt = -Infinity;
@@ -132,6 +133,7 @@ export class Game {
       onNpcAttackLand: (dmg) => this.handlePlayerHurt(dmg),
       onPlayerDodge: () => {},
       onPlayerBlock: () => {
+        this.signatureFx?.resolve('guard');
         this.player.onBlock();
         this.hud.hideTelegraph();
         this.arena.effects.spawn('block', this.playerPoint(1.55, 0.43));
@@ -139,28 +141,38 @@ export class Game {
       onNpcTelegraph: (text, duration, cast) => {
         this.hud.showTelegraph(text, !!cast);
         if (cast && this.npc) {
-          this.signatureFx ??= new SignatureEffects(this.arena.scene);
+          this.signatureFx ??= new SignatureEffects(this.arena.scene,()=>this.arena.effects.reducedMotion.matches);
           this.signatureFx.show(cast, this.npc.model.position, this.player.model.position);
           document.getElementById('game')!.dataset.signature = cast.skill.pattern;
         } else delete document.getElementById('game')!.dataset.signature;
-        this.npc?.onTelegraph(duration);
+        this.npc?.onTelegraph(duration,cast);
         if (!text.includes('假动作') && this.warningCount++ % 2 === 0) this.bark('windup');
       },
       onNpcStrike: cast => {
+        this.activeNpcHit=cast;
         this.npc?.onAttack();
         if (cast) {
           this.signatureFx?.strike();
           this.arena.shake(cast.final ? .24 : .10);
         }
-        if (!cast && this.npc) this.arena.effects.spawn('swing', this.npc.model.position.clone().add(new Vector3(-0.65, 1.56, 0.32)), -1);
+        if (this.npc) {
+          const tint=cast?.skill.color??CAMPAIGN[this.round].color;
+          this.arena.effects.spawn(this.npc.trail,this.npc.strikePoint(),-1,tint);
+          if(cast?.phase.defense==='low')this.arena.effects.spawn('dust',this.npc.model.position.clone().setY(.045),-1,tint);
+        }
       },
       onNpcInterrupted: () => {
         this.clearSignature();
         this.npc?.cancelAttack();
         this.hud.hideTelegraph();
       },
-      onNpcMiss: () => { this.hud.hideTelegraph(); this.hud.float('闪避', 'miss', 0.28, 0.44); },
+      onNpcMiss: () => {
+        this.signatureFx?.resolve('evade');
+        this.hud.hideTelegraph();
+        this.hud.float('闪避', 'miss', 0.28, 0.44);
+      },
       onPlayerParry: () => {
+        this.signatureFx?.resolve('guard');
         this.player.onBlock();
         this.hud.hideTelegraph();
         this.hud.float('精准招架', 'crit', 0.28, 0.44);
@@ -174,6 +186,7 @@ export class Game {
 
   private clearSignature(): void {
     this.signatureFx?.clear();
+    this.activeNpcHit=undefined;
     delete document.getElementById('game')!.dataset.signature;
   }
 
@@ -552,6 +565,7 @@ export class Game {
         (cue?.tone === 'shield' || text.startsWith('追击要换手') || text.startsWith('护盾重启'));
       const blockedAt = this.npc?.hitPoint(zone) ?? this.lastContact;
       this.arena.effects.spawn(shield ? 'shield' : 'block', blockedAt, -1);
+      if(shield)this.npc?.onShield();
       const [x,y] = this.arena.hudPoint(blockedAt, 1);
       this.hud.float(shield ? '挡住了 · 0 伤害' : '未扣血', 'miss', x,y);
       if (shield) this.hud.showBlockedHit(this.fightClock + 1150);
@@ -566,8 +580,11 @@ export class Game {
   private handlePlayerHurt(dmg: number): void {
     this.player.onHurt();
     this.hud.hideTelegraph();
-    const point = this.playerPoint(1.47, 0.29);
-    this.arena.effects.spawn('hit', point, -1);
+    const cast=this.activeNpcHit;
+    const defense=cast?.phase.defense;
+    const height=defense==='low'?.43:defense==='high'?1.81:cast?1.13:1.47;
+    const point = this.playerPoint(height,0.29);
+    this.arena.effects.spawn(defense==='low'?'lowhit':defense==='high'?'face':cast?'belly':'hit',point,-1,cast?.skill.color);
     const [x,y] = this.arena.hudPoint(point, -1);
     this.hud.float(`-${dmg}`, 'damage', x,y);
     if (CAMPAIGN[this.round].rule !== 'heal') this.bark('hurt');
@@ -587,6 +604,7 @@ export class Game {
     this.hud.hideTelegraph();
     this.hud.setCombo(0);
     const stage = CAMPAIGN[this.round];
+    if(who==='npc')this.clearSignature();
     this.arena.effects.spawn('ko', who === 'npc' && this.npc
       ? this.npc.model.position.clone().add(new Vector3(0, 1.75, 0.45))
       : this.playerPoint(1.75), who === 'npc' ? 1 : -1);
@@ -617,6 +635,7 @@ export class Game {
       } else await this.startRound(this.round + 1);
     } else {
       this.player.onKO();
+      this.npc?.onVictory();
       const text = this.talk.next('lose');
       this.voice?.say([text], true);
       const line = `「${text}」`;

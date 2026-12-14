@@ -7,6 +7,7 @@ const suites = {
   fighter: ['fatfighter.smoke'],
   motion: ['hand-landmarks.motion', 'recognition.motion', 'animation.motion', 'boxer-bones.motion', 'fight-effects.motion', 'extended.motion', 'body-combat.motion', 'body-diverse.motion'],
   'hero-pose': ['hero-pose.motion'],
+  'npc-pose': ['npc-pose.motion'],
   'beta-save': ['beta-save.motion'],
   'body-random': ['body-random100.motion'],
   campaign: ['campaign.motion', 'health-campaign.motion', 'signatures.motion']

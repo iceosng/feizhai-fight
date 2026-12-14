@@ -72,7 +72,7 @@ for(const stage of CAMPAIGN){
     assert(model.children.length>=3);
     if(!cast.index)layouts.add(model.children.map(mesh=>[mesh.type,mesh.position.toArray().join(',')].join(':')).join('|'));
     fx.update(cast.phase.duration/1000);
-    assert(Math.abs(model.position.x+1.4)<.001,'visual attack reaches the player at contact');
+    assert(cast.phase.fake ? Math.abs(model.position.x+1.4)>.13 : Math.abs(model.position.x+1.4)<.001,'only a real visual strike reaches the player');
     if(cast.phase.fake)fx.clear();
     else{fx.strike();fx.update(.49);}
     assert.equal(scene.children.length,0,'effects are cleaned between rounds');

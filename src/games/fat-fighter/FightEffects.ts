@@ -46,6 +46,7 @@ interface Burst {
   direction: number;
   time: number;
   turn: number;
+  tint?:string;
 }
 
 export class FightEffects {
@@ -77,7 +78,7 @@ export class FightEffects {
     this.needsClear = false;
   }
 
-  spawn(kind: EffectKind, point: Vector3, direction = 1): void {
+  spawn(kind: EffectKind, point: Vector3, direction = 1, color?:number): void {
     if (![point.x, point.y, point.z].every(Number.isFinite)) return;
     const reduced = this.reducedMotion.matches;
     if (reduced && ambient(kind)) return;
@@ -92,7 +93,7 @@ export class FightEffects {
       if (priority(kind) < priority(this.bursts[lowest].kind)) return;
       this.bursts.splice(lowest, 1);
     }
-    this.bursts.push({ kind, point: point.clone(), direction: direction < 0 ? -1 : 1, time: 0, turn: (this.sequence++ % 24) * .48 });
+    this.bursts.push({ kind, point: point.clone(), direction: direction < 0 ? -1 : 1, time: 0, turn: (this.sequence++ % 24) * .48, tint: color===undefined?undefined:'#'+(color&0xffffff).toString(16).padStart(6,'0') });
   }
 
   render(camera: Camera, dt: number): void {
@@ -117,7 +118,8 @@ export class FightEffects {
   private draw(burst: Burst, t: number, camera: Camera): void {
     const { ctx } = this;
     const { kind, direction, turn } = burst;
-    const { edge, core, reach } = THEMES[kind];
+    const { edge:defaultEdge, core, reach } = THEMES[kind];
+    const edge=burst.tint??defaultEdge;
     const p = this.projected.copy(burst.point).project(camera);
     if (![p.x,p.y,p.z].every(Number.isFinite) || Math.abs(p.x)>1.38 || Math.abs(p.y)>1.38 || Math.abs(p.z)>1) return;
     const reduced = this.reducedMotion.matches;

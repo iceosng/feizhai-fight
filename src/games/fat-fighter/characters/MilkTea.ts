@@ -9,6 +9,9 @@ export class MilkTea extends NpcFighter {
   protected override hitHeights = { face: 1.49, chin: 1.25, belly: 0.90, feet: 0.25 };
   private straw = new THREE.Group();
   private gloves: THREE.Group[] = [];
+  private rests:THREE.Vector3[]=[];
+  private pearls: {mesh:THREE.Mesh;home:THREE.Vector3}[]=[];
+  protected override attackHand() { return this.gloves[this.activeSide<0?0:1]; }
   private arms: (() => void)[] = [];
   private eyes: THREE.Group[] = [];
   private cup!: THREE.Mesh;
@@ -98,6 +101,7 @@ export class MilkTea extends NpcFighter {
       glove.position.set(side * 0.79, 1.09, 0.27);
       glove.rotation.z = -side * 0.25;
       this.gloves.push(glove);
+      this.rests.push(glove.position.clone());
       root.add(glove);
       this.arms.push(connectGlove(kit, root, glove, new THREE.Vector3(side * 0.49, 1.04, 0.045), ube, cherry, side, 0.78));
       kit.part(root, sculptShoe(true), foam, side * 0.24, 0, 0.15);
@@ -114,26 +118,29 @@ export class MilkTea extends NpcFighter {
       const y = 0.44 + Math.sin(i * 2.4) * 0.105;
       const pearl = kit.oval(root, i % 2 ? ink : 0x65426d, Math.sin(angle) * 0.482, y, Math.cos(angle) * 0.472, 0.084, 0.084, 0.069);
       pearl.rotation.y = angle;
+      this.pearls.push({mesh:pearl,home:pearl.position.clone()});
     }
     this.arms.forEach((connect) => connect());
     return root;
   }
 
   protected override onUpdate(): void {
-    this.model.position.y += Math.abs(Math.sin(this.time * 5)) * 0.065 * (1 - this.reach);
+    this.model.position.y += Math.abs(Math.sin(this.time*5))*.065*(1-this.reach)*(1-this.fall);
     this.cup.morphTargetInfluences![0] = this.wobble * 0.54 + this.windup * 0.16;
     this.cream.rotation.z = -this.wobble * 0.23 + Math.sin(this.time * 4.8) * 0.018;
     this.cream.scale.set(1 + this.wobble * 0.11, 1 - this.wobble * 0.15, 1 + this.wobble * 0.11);
     this.straw.rotation.z = -0.17 + Math.sin(this.time * 7) * 0.08 + this.windup * 0.27 - this.reach * 0.39 + this.wobble * 0.46;
     this.straw.rotation.x = -this.reach * 0.16 - this.wobble * 0.13;
     const blink = Math.pow(Math.max(0, Math.sin(this.time * 1.4)), 90);
-    for (const eye of this.eyes) eye.scale.y = 1 - Math.max(this.recoil * 0.8, blink * 0.9);
+    for (const eye of this.eyes) eye.scale.y = 1-Math.max(this.recoil*.8,blink*.9,this.fall*.88,this.triumph*.37);
+    for(const [i,{mesh,home}] of this.pearls.entries()) {
+      mesh.position.copy(home);
+      mesh.position.y+=Math.sin(this.time*12+i*.71)*this.windup*.12 + this.reach*(.055+i*.014)+this.followThrough*.04;
+      mesh.position.z+=this.reach*.035;
+    }
     for (const [index, glove] of this.gloves.entries()) {
       const side = index === 0 ? -1 : 1;
-      const power = this.reach * (side === 1 ? 1 : 0.30);
-      glove.position.set(side * 0.79 - power * 0.48, 1.09 + Math.sin(this.time * 5 + index) * 0.055
-        + this.windup * 0.27 + power * 0.29 - this.recoil * 0.13, 0.27 + power * 0.79 - this.windup * 0.18);
-      glove.rotation.x = -power * 1.07;
+      this.armPose(this.rests[index],side,glove,Math.sin(this.time*5+index)*.05);
       this.arms[index]();
     }
   }

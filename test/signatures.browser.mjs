@@ -69,15 +69,6 @@ try {
     assert.match(warn.text,/闪|格挡/);
     assert(!checked.has(warn.pattern),'each show uses a distinct effect key');
     checked.add(warn.pattern);
-    if(snapshots && [0,1,15,20].includes(i)){
-      await page.evaluate(()=>{
-        for(let j=0;j<29;j++)window.step();
-        window.setDraw(true);window.step();
-      });
-      await new Promise(resolve=>setTimeout(resolve,1260));
-      await page.screenshot({path:join(snapshots,`${String(i+1).padStart(2,'0')}-${warn.pattern}.jpg`),type:'jpeg',quality:93});
-      await page.evaluate(()=>window.setDraw(false));
-    }
     const after=await page.evaluate(hp=>{
       for(let j=0;j<65;j++){
         window.step();
@@ -87,6 +78,13 @@ try {
       return hp;
     },warn.hp);
     assert.equal(warn.hp-after,firstDamage[i],`stage ${i+1} ${warn.text}`);
+    if(snapshots){
+      // Capture exactly after this measured hit, not after an arbitrary delay,
+      // so short multihit stages don't display the next phase.
+      await page.evaluate(()=>{window.setDraw(true);window.step();});
+      await page.screenshot({path:join(snapshots,`${String(i+1).padStart(2,'0')}-${warn.pattern}.jpg`),type:'jpeg',quality:92});
+      await page.evaluate(()=>window.setDraw(false));
+    }
     if(i===18)assert.equal(await page.$eval('#game',el=>el.scrollWidth>el.clientWidth),false);
     console.log(`SKILL BROWSER ${i+1}/21 ${warn.text} | HP ${warn.hp} → ${after}`);
   }

@@ -1,7 +1,20 @@
 import * as T from 'three';
 import type { Pattern, SignatureCast } from './Signatures';
+import { NPC_CHOREOGRAPHY, type Accent } from './fighters/NpcChoreography';
 
 const ink = 0x23334d, ivory = 0xffedbd;
+type Outcome='hit'|'guard'|'evade';
+const glyph=(kind:Accent):T.BufferGeometry=>{
+  switch(kind){
+    case 'paper': case 'scan': return new T.PlaneGeometry(.23,kind==='scan'?.055:.30);
+    case 'glass': return new T.OctahedronGeometry(.14);
+    case 'bead': return new T.SphereGeometry(.084,8,6);
+    case 'spark': return new T.TetrahedronGeometry(.15);
+    case 'ring': return new T.TorusGeometry(.17,.027,4,14);
+    case 'ribbon': return new T.TorusGeometry(.26,.031,4,16,Math.PI*1.21);
+    case 'dust': return new T.IcosahedronGeometry(.14,0);
+  }
+};
 function make(pattern: Pattern, tint: number) {
   const node = new T.Group();
   const materials = new Map<number, T.MeshStandardMaterial>();
@@ -145,7 +158,18 @@ function make(pattern: Pattern, tint: number) {
   const floorMaterial = new T.MeshBasicMaterial({ color:tint, transparent:true, opacity:.4, depthWrite:false, side:T.DoubleSide });
   const mark = new T.Mesh(new T.RingGeometry(.64,.75,40),floorMaterial);
   mark.rotation.x=-Math.PI/2;
-  return {node, mark, floorMaterial};
+  const accent=NPC_CHOREOGRAPHY[pattern].accent;
+  const dust=accent==='dust';
+  const flare=new T.Group();
+  mark.add(flare); // Ground mark and accents remain one disposable scene object.
+  flare.rotation.x=Math.PI/2;
+  const bits=Array.from({length:8},(_,i)=>{
+    const m=new T.MeshBasicMaterial({color:i%3===0?ivory:tint,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide,
+      blending:dust||accent==='paper'?T.NormalBlending:T.AdditiveBlending,toneMapped:false});
+    const particle=new T.Mesh(glyph(accent),m);
+    flare.add(particle);return particle;
+  });
+  return {node,mark,floorMaterial,flare,bits,accent};
 }
 
 export class SignatureEffects {
@@ -155,15 +179,18 @@ export class SignatureEffects {
   private flight = -1;
   private from = new T.Vector3();
   private to = new T.Vector3();
+  private result:Outcome='hit';
+  private anchor = new T.Vector3();
 
-  constructor(private scene: T.Scene) {}
+  constructor(private scene:T.Scene, private reduce:()=>boolean=()=>false) {}
 
   show(cast: SignatureCast, from: T.Vector3, to: T.Vector3) {
     this.clear();
     this.cast=cast;
     this.elapsed=0;
     this.flight=-1;
-    this.from.copy(from).add(new T.Vector3(0,1.21,.77));
+    this.result='hit';
+    this.from.copy(from).add(new T.Vector3(0,NPC_CHOREOGRAPHY[cast.skill.pattern].sourceY,.67));
     this.to.copy(to).add(new T.Vector3(0,.63,.57));
     this.live=make(cast.skill.pattern,cast.skill.color);
     this.scene.add(this.live.node,this.live.mark);
@@ -171,7 +198,42 @@ export class SignatureEffects {
   }
 
   strike() {
-    if(this.live) this.flight=0;
+    if(this.live && this.cast && !this.cast.phase.fake)this.flight=0;
+  }
+
+  resolve(result:Outcome) {
+    if(this.live&&this.flight>=0)this.result=result;
+  }
+
+  private animateAccent(live:NonNullable<SignatureEffects['live']>, lead:number, direction:number, contact=-1) {
+    const {accent,bits,node,mark,flare}=live;
+    const reduce=this.reduce();
+    const flying=contact>=0;
+    flare.visible=!reduce;
+    if(reduce)return;
+    // Attach particles to the moving prop, without inheriting its changing scale.
+    mark.updateWorldMatrix(true,false);
+    this.anchor.copy(node.position);
+    mark.worldToLocal(this.anchor);
+    flare.position.copy(this.anchor);
+    flare.scale.setScalar(1/Math.max(.1,mark.scale.x));
+    const burst=flying?contact:0;
+    const ray=this.result==='evade'?1.38:this.result==='guard'?.56:1;
+    for(const [i,particle] of bits.entries()){
+      const a=i*Math.PI*.25+direction*(lead*1.52+burst*.8);
+      const r=(flying?.25+burst*1.02:.19+lead*.40)*ray;
+      const side=Math.cos(a),rise=Math.sin(a);
+      let x=side*r,y=rise*r*.73,z=(i%3-1)*.13+burst*.19;
+      if(accent==='dust'){ x=side*r-(i%3)*.15*lead; y=(flying?.07:.03)+Math.abs(rise)*r*.29; z=rise*r*.44; }
+      if(accent==='scan'){ x=(i-3.5)*.17+burst*side*.54; y=(i%3-1)*(.10+.35*burst); z=.20; }
+      if(accent==='paper'){ x=side*r*1.20; y=rise*r+.07*Math.sin(lead*6+i); z+=.18; }
+      if(accent==='ribbon'||accent==='ring'){ x*=.55; z+=rise*r; y*=1.16; }
+      if(accent==='bead'){ x=side*r*.90; y=Math.abs(rise)*r*.56-burst*burst*.45; z+=rise*r*.23; }
+      particle.position.set(x,y,z);
+      particle.rotation.set(a*.7,side*.6,a+burst*2.1*direction);
+      particle.scale.setScalar((flying?1.18-burst*.72:.46+.40*lead)*(i%2?.78:1));
+      particle.material.opacity=(flying?.67*(1-burst):.18+.30*lead)*(this.cast?.phase.fake ? .51 : 1);
+    }
   }
 
   update(dt: number) {
@@ -182,10 +244,11 @@ export class SignatureEffects {
     const {node,mark,floorMaterial}=live;
     const direction=cast.phase.direction==='left'?-1:1;
     const lead=T.MathUtils.clamp(this.elapsed/(cast.phase.duration/1000),0,1);
+    const motion=this.reduce() ? .41 : 1;
     if(this.flight<0){
       node.position.copy(this.from);
-      node.position.y+=.21*Math.sin(lead*Math.PI)+.043*Math.sin(this.elapsed*10);
-      node.rotation.set(.12, .33*direction + .31*Math.sin(this.elapsed*4), .08*direction);
+      node.position.y+=.21*Math.sin(lead*Math.PI)+.043*Math.sin(this.elapsed*10)*motion;
+      node.rotation.set(.12, .33*direction + .31*Math.sin(this.elapsed*4)*motion, .08*direction);
       node.scale.setScalar(.55+.31*lead);
       if(['drop','press','stomp','doors','reflect','sweep'].includes(pattern)){
         node.position.lerp(this.to,.62+.12*lead);
@@ -195,38 +258,43 @@ export class SignatureEffects {
       if(pattern==='boost') node.position.x-=.33*lead;
       mark.position.set(this.to.x,.031,this.to.z-.24);
       mark.scale.setScalar(.72+lead*.29);
-      floorMaterial.opacity=cast.phase.fake?.18:.24+lead*.48;
-      if (lead < .70) return;
+      floorMaterial.opacity=cast.phase.fake ? .16 : .24+lead*.48;
+      if (lead < .70) {this.animateAccent(live,lead,direction);return;}
       // The visible prop reaches the contact point exactly when Combat resolves the strike.
-      const strike = T.MathUtils.smoothstep(lead,.70,1);
+      const release = T.MathUtils.smoothstep(lead,.70,1);
+      // Fake props visibly pull back without ever arriving at the hitpoint.
+      const strike=cast.phase.fake ? Math.sin(release*Math.PI*.85)*.46 : release;
       const arc = Math.sin(strike*Math.PI);
       node.position.lerp(this.to,strike);
       if(pattern==='slide' || pattern==='roll' || pattern==='wipe'){
-        node.position.y=.41;node.rotation.z=strike*4.8*direction;
+        node.position.y=.41;node.rotation.z=strike*4.8*direction*motion;
       } else if(pattern==='drop' || pattern==='press' || pattern==='stomp'){
         node.position.y+=arc*.9;node.rotation.y+=strike*.6;
       } else if(pattern==='wrap' || pattern==='page'){
-        node.position.y+=.47*arc;node.rotation.x=-strike*2.4;node.scale.x*=1+.62*arc;
+        node.position.y+=.47*arc;node.rotation.x=-strike*2.4*motion;node.scale.x*=1+.62*arc;
       } else if(pattern==='beam' || pattern==='pulse' || pattern==='sweep'){
         node.scale.multiplyScalar(1+arc*.86);node.position.z+=direction*.34*arc;
         node.rotation.y=Math.PI*.44*direction;
       } else if(pattern==='doors' || pattern==='reflect'){
         node.scale.x*=1.8-.99*strike;
-        node.rotation.y=direction*strike*(pattern==='reflect'?2.9:.50);
+        node.rotation.y=direction*strike*(pattern==='reflect'?2.9:.50)*motion;
       } else {
         node.position.y+=arc*(pattern==='boost'?.12:.64);node.rotation.z=-direction*strike*.46;
       }
+      this.animateAccent(live,lead,direction);
       return;
     }
     this.flight+=dt;
     if(this.flight>.48){this.clear();return;}
     const t=Math.min(1,this.flight/.48);
-    node.position.x=this.to.x-direction*.43*t;
-    node.position.y=(['roll','slide','wipe'].includes(pattern)?.41:this.to.y)+.23*Math.sin(t*Math.PI);
-    node.position.z=this.to.z+.26*t;
-    node.rotation.z+=dt*direction*2.85;
-    node.scale.setScalar(1.03-.91*t);
-    mark.scale.setScalar(.95+t*1.52);floorMaterial.opacity=.68*(1-t);
+    const evade=this.result==='evade', guard=this.result==='guard';
+    node.position.x=this.to.x+t*(guard?.48:evade?-.81:-direction*.43);
+    node.position.y=(['roll','slide','wipe'].includes(pattern)?.41:this.to.y)+(guard?.48:.23)*Math.sin(t*Math.PI);
+    node.position.z=this.to.z+t*(evade?direction*.92:.26);
+    node.rotation.z+=dt*direction*2.85*motion;
+    node.scale.setScalar(.88-.77*t);
+    mark.scale.setScalar(.95+t*(guard?.81:1.52));floorMaterial.opacity=(evade?.33:.62)*(1-t);
+    this.animateAccent(live,1,direction,t);
   }
 
   clear() {
@@ -239,6 +307,7 @@ export class SignatureEffects {
       });
       for(const material of materials) material.dispose();
       mark.geometry.dispose();floorMaterial.dispose();
+      for(const particle of this.live.bits){particle.geometry.dispose();particle.material.dispose();}
     }
     this.live=undefined;
     this.cast=undefined;

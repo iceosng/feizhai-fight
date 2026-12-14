@@ -3,6 +3,7 @@ import type { Stage } from '../Campaign';
 import { NpcFighter } from '../fighters/NpcFighter';
 import { boxingGlove, connectGlove, createBoxer, sculptor } from './BoxerModel';
 import { MilkTea } from './MilkTea';
+import { signatureFor } from '../Signatures';
 
 const INK = 0x242438;
 const WHITE = 0xfff1d9;
@@ -11,9 +12,9 @@ const GOLD = 0xffc766;
 /** The opponents have distinct body geometry. Only the strike clock and arm
  * connectors are shared; the milk tea and the mirror each have their own rig. */
 export function campaignOpponent(stage: Stage, _index: number): NpcFighter {
-  if (stage.id === 'boba') return new PearlTyrant();
-  if (stage.id === 'future') return new MirrorRival(stage);
-  return new ToonObstacle(stage);
+  const npc=stage.id==='boba'?new PearlTyrant():stage.id==='future'?new MirrorRival(stage):new ToonObstacle(stage);
+  const signature=signatureFor(stage.id);
+  return signature?npc.setChoreography(signature.pattern):npc;
 }
 
 class PearlTyrant extends MilkTea {
@@ -74,14 +75,13 @@ class ToonObstacle extends NpcFighter {
   private eyes: T.Group[] = [];
   private mouths: T.Group[] = [];
   private arms: { glove: T.Group; home: T.Vector3; link: () => void; side: number }[] = [];
-  private beatSide = 1;
+  private feet: {joint:T.Group; home:T.Vector3; side:number}[]=[];
+  private panels: {node:T.Group; side:number}[]=[];
+  private ports: T.Object3D[]=[];
   private labels: { material: T.MeshBasicMaterial; map: T.CanvasTexture }[] = [];
 
   constructor(private readonly stage: Stage) { super(); }
-  override onTelegraph(ms: number): void {
-    this.beatSide *= -1;
-    super.onTelegraph(ms);
-  }
+  protected override attackHand() { return this.arms[this.activeSide<0?0:1]?.glove; }
 
   private mark(parent: T.Object3D, label: string, x: number, y: number, z: number, w: number, bg: string, ink: string, angle = 0) {
     if (typeof document === 'undefined') return;
@@ -153,6 +153,7 @@ class ToonObstacle extends NpcFighter {
     for (const side of [-1, 1]) {
       const g = this.group(x * side, 0, 0.035);
       g.rotation.y = side * 0.16;
+      this.feet.push({joint:g,home:g.position.clone(),side});
       const k = this.k;
       if (type === 'claws') {
         k.oval(g, color, 0, 0.17, -0.02, 0.20, 0.14, 0.22);
@@ -503,6 +504,7 @@ class ToonObstacle extends NpcFighter {
         for (let j=0;j<3;j++) for (let i=-1;i<=1;i++) {
           const bottle=k.part(a,new T.CylinderGeometry(.105,.11,.19,10),[0x8ddabb,0xfdce71,0xf891ab][(i+1+j)%3],i*.30,1.04+j*.28,.46);
           bottle.rotation.z=i*.11;
+          this.ports.push(bottle);
           k.box(a,WHITE,i*.30,1.06+j*.28,.551,.15,.06,.022,.009);
         }
         this.face(a,0,1.88,.51,.93,'grid');this.mark(a,'借口有货',0,.66,.452,.85,'#41765d','#fff2c1');
@@ -557,8 +559,10 @@ class ToonObstacle extends NpcFighter {
         this.hitHeights={face:1.80,chin:1.48,belly:1.02,feet:.24};
         k.box(a,0x4d617a,0,1.14,0,1.49,1.87,.65,.10);
         for(const s of [-1,1]){
-          k.box(a,0xacbfd1,s*.32,1.03,.302,.58,1.47,.14,.033);
-          k.box(a,0x687b94,s*.42,1.03,.378,.036,1.25,.025,.011);
+          const door=this.group(s*.32,1.03,.302);
+          k.box(door,0xacbfd1,0,0,0,.58,1.47,.14,.033);
+          k.box(door,0x687b94,s*.10,0,.076,.036,1.25,.025,.011);
+          this.panels.push({node:door,side:s});
         }
         this.face(a,0,1.66,.397,1.03,'sleep');
         this.mark(a,'休息中',0,1.95,.373,.90,'#26314a','#e4f197');
@@ -588,22 +592,43 @@ class ToonObstacle extends NpcFighter {
     const bend = Math.max(0, this.windup);
     const thrust = Math.max(0, this.reach);
     const recoil = Math.max(0, this.recoil);
-    this.actor.rotation.z = Math.sin(t * 3.1) * 0.024 - thrust * 0.06 + recoil * 0.08;
-    this.actor.scale.set(1 + this.wobble * 0.07, 1 - this.wobble * 0.086, 1);
-    for (const { group, axis, offset, speed, amplitude } of this.accents) {
-      group.rotation[axis] = offset + Math.sin(t * speed + bend * 1.21) * amplitude - thrust * amplitude * 0.61 + recoil * 0.095;
+    const gait=this.profile?.gait;
+    const prop=(this.cast?this.profile?.prop:1)??1;
+    this.actor.rotation.z = Math.sin(t*3.1)*.024-thrust*.06+recoil*.08+this.triumph*.048;
+    this.actor.rotation.y = (gait==='turn'?.11:.048)*this.activeSide*(bend-thrust);
+    this.actor.rotation.x = .12*this.guard-recoil*.064;
+    this.actor.scale.set(1+this.wobble*.07+this.guard*.04,1-this.wobble*.086-this.guard*.067+this.triumph*.026,1);
+    for (const [index,{ group, axis, offset, speed, amplitude }] of this.accents.entries()) {
+      const echo= Math.sin(t*speed+bend*1.21+index*.67)*amplitude;
+      group.rotation[axis] = offset + echo*(1-this.fall*.85) + Math.sign(amplitude)*(bend*.29-thrust*.36+this.followThrough*.18)*prop
+        +recoil*.095+this.triumph*.12;
+    }
+    for (const {joint,home,side} of this.feet) {
+      const driving=side===this.activeSide?1:-.48;
+      const shuffle=gait==='slide'?1.25:gait==='brace'?.54:.9;
+      const step=thrust*driving-bend*.41;
+      joint.position.copy(home);
+      joint.position.x+=side*(this.guard*.052+this.fall*.13+this.triumph*.07);
+      joint.position.y+=Math.max(0,step)*.13*shuffle+this.fall*(side===1?.09:.18)+this.triumph*.044;
+      joint.position.z+=step*.25*shuffle+this.fall*.17*side;
+      joint.rotation.set(-step*.45*shuffle+this.fall*.32,side*(.16+this.guard*.13),side*this.fall*.28);
+    }
+    for(const {node,side} of this.panels){
+      node.position.x=side*(.32+.27*bend-.20*thrust+.072*this.followThrough);
+      node.rotation.y=side*(.13*bend-.065*thrust+this.fall*.16);
+    }
+    for(const [index, item] of this.ports.entries()){
+      const column=index%3;
+      item.rotation.z=(column-1)*.11+Math.sin(t*10+index*1.32)*(bend*.18+recoil*.16)+thrust*(column-1)*.16;
     }
     for (const [index, eye] of this.eyes.entries()) {
       const blink = Math.pow(Math.max(0, Math.sin(t * 1.54 + Math.floor(index / 2) * 1.21)), 90);
-      eye.scale.y = Math.max(0.16, 1 - Math.max(recoil * 0.65, blink * 0.91));
+      eye.scale.y = Math.max(.13,1-Math.max(recoil*.65,blink*.91,this.fall*.86,this.triumph*.38,bend*.23));
+      eye.rotation.z=(index%2===0?-1:1)*(bend*.09+this.guard*.11);
     }
-    for (const m of this.mouths) m.scale.y = 1 + thrust * 0.33 + recoil * 0.44;
+    for (const m of this.mouths) m.scale.y = 1 + thrust*.34+recoil*.44+this.triumph*.38+this.fall*.13;
     for (const { glove, home, side, link } of this.arms) {
-      const p = side === this.beatSide ? thrust : 0.14 * thrust;
-      glove.position.set(home.x - p * (side === 1 ? 0.41 : 0.22) + side * bend * 0.12,
-        home.y + Math.sin(t * 4 + side) * 0.035 + bend * 0.22 + p * 0.25 - recoil * 0.13,
-        home.z + p * 0.81 - bend * 0.13);
-      glove.rotation.set(-p * 1.02, 0, -side * (0.24 + 0.23 * p));
+      this.armPose(home,side,glove,Math.sin(t*4+side)*.035);
       link();
     }
   }
