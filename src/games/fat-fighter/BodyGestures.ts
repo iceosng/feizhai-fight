@@ -70,10 +70,10 @@ export class BodySweeps {
   constructor(private readonly side:Side) {}
   reset():void { this.trail=[];this.readyFrom=-Infinity;this.loaded=undefined;this.swingAt=-Infinity;this.resting=true; }
 
-  update(j:PoseSample['joints'],now:number,ready:boolean):{event?:GameEvent;reserve:boolean} {
+  update(j:PoseSample['joints'],now:number,ready:boolean,scale=torso(j)):{event?:GameEvent;reserve:boolean} {
     const side=this.side, other=side==='left'?'right':'left';
     const sh=j[`${side}_shoulder`].raw, w=j[`${side}_wrist`].raw;
-    const scale=torso(j), pt=unit(w,sh,scale,now);
+    const pt=unit(w,sh,scale,now);
     const outward=Math.sign(sh.x-j[`${other}_shoulder`].raw.x);
     const prev=this.trail[this.trail.length-1];
     this.trail=this.trail.filter(p=>now-p.at<=320);
@@ -137,10 +137,9 @@ export class BodySweeps {
 
 /** A positive nose-behind-eyes signal plus collapsed/reversed eye ordering.
  * A turn veto protects hit events rather than trying to infer exact face yaw. */
-export function bodyFacingAway(j: PoseSample['joints']): boolean {
+export function bodyFacingAway(j: PoseSample['joints'],scale=torso(j)): boolean {
   if(!visible(j.nose,.55)||!visible(j.left_eye,.55)||!visible(j.right_eye,.55))return false;
   const left=j.left_eye.raw,right=j.right_eye.raw,nose=j.nose.raw;
-  const scale=torso(j);
   if(Math.abs(nose.y-(left.y+right.y)*.5)>.44*scale)return false;
   const reverse=right.x-left.x;
   const noseBack=nose.z-Math.max(left.z,right.z);

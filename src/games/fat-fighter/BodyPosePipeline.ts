@@ -1,15 +1,16 @@
 import type { PoseSample } from '../../core/runtime/HumanRuntime';
 import { BodyRecognition, type BodyFrame } from './BodyRecognition';
-import { UpperTorso, type PoseProfile } from './PoseProfile';
+import { type PoseProfile } from './PoseProfile';
+import { UpperBodyRecognition } from './UpperBodyRecognition';
 import { BodyFootwork } from './BodyFootwork';
 
-/** One pipeline for the real game and the diagnostic player. */
+/** Capture timing is shared; each mode owns an independent recognizer. */
 export class BodyPosePipeline {
-  private readonly recognition:BodyRecognition;
-  private readonly upper?:UpperTorso;
+  private readonly full?:BodyRecognition;
+  private readonly upper?:UpperBodyRecognition;
   constructor(profile:PoseProfile='full'){
-    this.recognition=new BodyRecognition(profile);
-    if(profile==='upper')this.upper=new UpperTorso();
+    if(profile==='upper')this.upper=new UpperBodyRecognition();
+    else this.full=new BodyRecognition();
   }
   private readonly footwork=new BodyFootwork();
   private lastCapture=-Infinity;
@@ -22,10 +23,13 @@ export class BodyPosePipeline {
       sample=null;
     }
     if(sample){this.lastCapture=sample.timestamp;this.lastObservation=now;}
-    const pose=sample&&this.upper?this.upper.adapt(sample,now):sample;
-    const output=this.recognition.update(pose,now);
-    const walk=this.upper?0:this.footwork.update(output.visible?sample:null,now,
+    if(this.upper){
+      const output=this.upper.update(sample,now);
+      return this.last={...output,walk:0,pose:output.visible&&sample?this.upper.avatar(sample):null};
+    }
+    const output=this.full!.update(sample,now);
+    const walk=this.footwork.update(output.visible?sample:null,now,
       output.ready&&output.legs==='ready',output.guard,output.events);
-    return this.last={...output,walk,pose:output.visible?pose:null};
+    return this.last={...output,walk,pose:output.visible?sample:null};
   }
 }

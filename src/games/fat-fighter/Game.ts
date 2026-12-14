@@ -319,7 +319,7 @@ export class Game {
         if (this.state === 'fighting') {
           const special = specialMove(contact.event.name);
           const trail = strikeTrail(contact.event.name);
-          if (special || trail !== 'swing' || !this.bodyCameraOn) this.arena.effects.spawn(special ?? trail, contact.point);
+          this.arena.effects.spawn(special ?? trail, contact.point);
         }
         const limit = contact.event.name.startsWith('kick_') ? -.65 : -.48;
         if (this.state === 'fighting' && this.player.footworkOffset < limit && !specialMove(contact.event.name)) {

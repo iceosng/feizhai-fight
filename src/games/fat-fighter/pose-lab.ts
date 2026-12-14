@@ -36,6 +36,8 @@ let recording:PoseReplay|undefined, clip:PoseReplay|undefined;
 let recordedAt=0, frameIndex=-1, desired=0, playing=false, speed=1;
 let liveOrigin=0, previousCapture=NaN, captureGap=0, lastInference=0, seenEvent=new Map<string,number>();
 let lastAnnotation='',lastDiag=0,lastRendered=0;
+const mappedPreview=el<HTMLInputElement>('mapped-preview');
+let mappedAction='';
 const currentEventNames = new Set<string>();
 const getEnd=()=>clip?.frames[clip.frames.length-1]?.t??0;
 const timeStamp=(index:number)=>clip?.frames[index]?.t??0;
@@ -47,7 +49,7 @@ function resetRun(){
   previousCapture=NaN;captureGap=0;lastInference=0;lastDiag=0;
   currentEventNames.clear();seenEvent.clear();events.replaceChildren();
   el('event-empty').hidden=false;
-  lastAnnotation='';
+  lastAnnotation='';mappedAction='';
 }
 function startup(){
   try{
@@ -63,7 +65,7 @@ function startup(){
 }
 function drawAvatar(dt:number){
   if(!arena||!fighter)return;
-  fighter.update(dt,true);
+  fighter.update(dt,true,mappedPreview.checked);
   fighter.model.position.x+=1.65;
   arena.positionShadows(fighter.model.position);
   arena.render(dt);
@@ -75,7 +77,7 @@ function setProfile(value:PoseProfile){
     .filter(([name])=>value==='full'||!isLegAction(name))
     .map(([name,label])=>new Option(label,name)));
   expected.value=[...expected.options].some(o=>o.value===picked)?picked:'none';
-  el('profile-guide').textContent=value==='upper'?'只需脸、双肩、手腕入镜。不判腿招或体感走动。':'全身入镜可练腿招和上半身动作。';
+  el('profile-guide').textContent=value==='upper'?'半身独立判招：看脸、双肩、手肘和手腕。不读取髋腿。':'全身独立判招：髋部用于稳定身体坐标；腿招需双脚入镜。';
 }
 function ui(){
   selectProfile.disabled=!!recording||active==='loading';
@@ -153,8 +155,17 @@ function processFrame(sample:PoseSample|null, now:number, delta:number, t:number
     fighter.observeBody(out.pose,frame.width/Math.max(1,frame.height),out.legs==='ready');
     fighter.setBodyWalk(out.walk);
     fighter.setGuard(out.guard);
-    // Render the same retarget layer as a camera fight without canned attacks or hit effects.
-    if(replay)fighter.update(Math.min(.05,Math.max(0,delta/1000)),true);
+    if(mappedPreview.checked){
+      for(const e of out.events){
+        if(e.type==='attack'){
+          if(fighter.onAttack({...e,payload:{...e.payload,input:'body'}}))mappedAction=kinds(e);
+        }else if(e.name==='dodge'||e.name==='jump'){
+          fighter.onDodge(e.name==='jump'?'up':e.payload.direction);
+          mappedAction=kinds(e);
+        }else if(e.name==='block')mappedAction=types.block;
+      }
+    }
+    if(replay)fighter.update(Math.min(.05,Math.max(0,delta/1000)),true,mappedPreview.checked);
   }
   if(frame.fresh){
     if(Number.isFinite(previousCapture))captureGap=now-previousCapture;
@@ -170,7 +181,7 @@ function processFrame(sample:PoseSample|null, now:number, delta:number, t:number
     `${frame.width||'—'}×${frame.height||'—'} · 帧间 ${captureGap?Math.round(captureGap)+' ms':'—'} · 推理 ${lastInference.toFixed(1)} ms`;
   setDiagnostic(label,
     `左腕 ${known(sample,'left_wrist')} · 右腕 ${known(sample,'right_wrist')} · ${out.legs==='disabled'?'腿脚不参与':out.legs==='ready'?'双脚就绪':out.legs==='stand'?'双脚先站稳':'双脚未就绪'}`,
-    fighter?`跟随 ${Math.round(fighter.liveWeight*100)}% · ${out.guard?'格挡中':out.ready?'识别就绪':'等待校准'}`:'3D 不可用 · 骨架与判招仍可检查',replay);
+    fighter?`${mappedPreview.checked&&mappedAction?'最近映射：'+mappedAction:'跟随 '+Math.round(fighter.liveWeight*100)+'%'} · ${out.guard?'格挡中':out.ready?'识别就绪':'等待校准'}`:'3D 不可用 · 骨架与判招仍可检查',replay);
   drawPoseSkeleton(skeleton,ctx,sample,Math.max(1,frame.width),Math.max(1,frame.height),out.legs,!!sample);
   analyse(out,sample);
 }
@@ -289,6 +300,11 @@ selectProfile.addEventListener('change',()=>{
     setStatus(`用${profile==='upper'?'上半身':'全身'}规则重新判招。原始录像及导出模式不变。`);
   }else setStatus(profile==='upper'?'已切到上半身：脸、双肩和手腕入镜。':'已切到全身：腿招需要双脚入镜。');
   ui();
+});
+mappedPreview.addEventListener('change',()=>{
+  const at=desired;
+  if(active==='replay'){frameIndex=-1;jumpTo(at);}
+  else {fighter?.reset();mappedAction='';}
 });
 camera.addEventListener('click',()=>void cameraClick());
 record.addEventListener('click',()=>{

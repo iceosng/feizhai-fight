@@ -182,7 +182,7 @@ const lesson = () => LESSONS[trainingMode][practiceStep];
 const trainingGuides: Record<TrainingMode, string> = {
   touch: '不需要摄像头。用触屏或键盘跟练。',
   hand: '只看手：坐着也能玩。让整只手从手指尖到手腕都入镜，不用站起来。',
-  upper: '坐着或站着都可以。让脸、双肩和手腕入镜，练上半身拳招和闪避，不用拍到腿脚。',
+  upper: '坐着或站着都可以。让脸、双肩、手肘和手腕入镜，练上半身拳招和闪避，不用拍到腿脚。',
   body: '先看 3D 示范。开摄像头后，角色会跟着你动；等「轮到你了」再跟练。腿招要等双脚入镜。训练靶不还手、不计关卡进度。'
 };
 
@@ -199,7 +199,7 @@ function showPracticePrompt(): void {
   practiceHint.textContent = showingDemo ? '先看一次示范，示范时不会计入练习。'
     : practicePassed ? '可以再练一次，也可以选下一个动作。'
     : noCamera ? '可以直接看任何动作。要跟练时，再开启摄像头。'
-    : !inputReady ? trainingMode === 'hand' ? '张开手掌，让手腕和手指完整入镜。' : trainingMode==='upper'?'让脸、双肩和手腕入镜。':'请正对镜头，让肩膀、髋部和手腕入镜。'
+    : !inputReady ? trainingMode === 'hand' ? '张开手掌，让手腕和手指完整入镜。' : trainingMode==='upper'?'让脸、双肩、手肘和手腕入镜。':'请正对镜头，让肩膀、髋部和手腕入镜。'
     : bodyPractice() ? '照着第 2 步做。出招后收回，等训练靶显示命中。' : '照着第 2 步做；只判定当前这一个动作。';
 }
 
@@ -547,7 +547,7 @@ function showCheckTracking(ready:boolean):void {
   const upper=cameraCheck.dataset.mode==='upper';
   const body=isPoseMode(cameraCheck.dataset.mode??'');
   const message=ready?(upper?'上半身已入镜，可以开打。':body?'身体已入镜，可以开打。':'识别到手部，可以开打。')
-    :(upper?'还没看清上半身。请让脸、双肩和手腕入镜。':body?'还没看清身体。正对镜头，让双肩和髋部入镜。':'举起一只张开的手，让手指和手腕完整入镜。');
+    :(upper?'还没看清上半身。请让脸、双肩、手肘和手腕入镜。':body?'还没看清身体。正对镜头，让双肩和髋部入镜。':'举起一只张开的手，让手指和手腕完整入镜。');
   if(checkStatus.textContent!==message)checkStatus.textContent=message;
 }
 function cameraErrorText(error:unknown):string {
@@ -572,7 +572,7 @@ function runCameraCheck(selected: Exclude<Mode,'touch'>):Promise<Mode|null> {
     root.dataset.mode=mode;
     cameraCheck.dataset.mode=mode;
     element('camera-check-title').textContent=mode==='upper'?'上半身模式 · 入镜检查':mode==='body'?'全身模式 · 入镜检查':'双手模式 · 入镜检查';
-    element('camera-check-instruction').textContent=mode==='upper'?'坐稳或站稳，让脸、双肩和手腕入镜。不用拍到髋部和腿脚；按 A / D 移动。':mode==='body'
+    element('camera-check-instruction').textContent=mode==='upper'?'坐稳或站稳，让脸、双肩、手肘和手腕入镜。不用拍到髋部和腿脚；按 A / D 移动。':mode==='body'
       ?'先留出一步空间，正对镜头站稳。能看到脚才可用腿招和体感走动；也能按 A / D 移动。'
       :'把手放在镜头前，先张开一只手。还没准备好也可以直接改用键盘。';
     element('camera-check-preview').append(cameraPreview);
@@ -657,7 +657,7 @@ async function startCamera(cameraMode: Exclude<Mode,'touch'>, stillActive = () =
     game.setInputReady(tracked);
     root.dataset.tracking = tracked ? 'ready' : 'waiting';
     trackingWait.hidden = tracked;
-    trackingWait.textContent = cameraMode === 'hand' ? '张开一只手，识别后继续' : cameraMode==='upper'?'请正对镜头，让脸、双肩和手腕入镜':'请正面朝向摄像头，让肩膀和髋部入镜';
+    trackingWait.textContent = cameraMode === 'hand' ? '张开一只手，识别后继续' : cameraMode==='upper'?'请正对镜头，让脸、双肩、手肘和手腕入镜':'请正面朝向摄像头，让肩膀和髋部入镜';
     cameraStatus.textContent = tracked
       ? cameraMode === 'hand' ? '已识别到手部' : '已识别到身体'
       : cameraMode === 'hand' ? '把一只手举进画面' : '请站进摄像头画面';

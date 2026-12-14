@@ -437,8 +437,9 @@ try {
     const cropped = await animate({},['left_wrist'],520);
     assert(Math.abs(cropped.arms[0][0]+.59)<.065,'lost hand returns smoothly instead of leaving a stuck limb');
     assert(Math.abs(cropped.arms[1][0]-rest.arms[1][0])<.10,'other hand remains independent');
+    // An executed kick briefly owns the rig; inspect camera following after its recovery.
     const raised = await animate({right_knee:[0,-.16,-.07],right_ankle:[0,-.16,-.19],
-      right_foot:[0,-.18,-.23],right_heel:[0,-.16,-.17]});
+      right_foot:[0,-.18,-.23],right_heel:[0,-.16,-.17]},[],900);
     assert(raised.shoes[1][1] > rest.shoes[1][1]+.15 && raised.shoes[1][2] > rest.shoes[1][2]+.18);
     assert(Math.abs(raised.shoes[0][1]-rest.shoes[0][1]) < .07);
     const crouch = await animate(Object.fromEntries(['nose','left_shoulder','right_shoulder','left_hip','right_hip',

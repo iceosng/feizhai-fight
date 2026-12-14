@@ -93,7 +93,7 @@ export class PlayerFighter {
     scene.add(this.model);
   }
 
-  update(dt: number, follow = false): { event: GameEvent; point: THREE.Vector3; beforeFrameEnd: number } | null {
+  update(dt: number, follow = false, mapped = true): { event: GameEvent; point: THREE.Vector3; beforeFrameEnd: number } | null {
     this.time += dt;
     const v = this.visual;
     const blend = 1 - Math.exp(-5.4 * dt);
@@ -132,9 +132,9 @@ export class PlayerFighter {
     if (strike) strike.time = Math.min(strike.duration, strike.time + dt);
     const reachedContact = strike !== null && before < strike.contact && strike.time >= strike.contact;
     if (reachedContact) this.contactTime = 0;
-    // Camera attacks still retain their timing/KO/interrupt rules. They don't
-    // launch a second animated punch underneath the user's real hand motion.
-    const sourcePose = follow && strike?.event.payload.input === 'body' ? null : strike;
+    // Camera profiles only choose an action. Game actions use the same authored
+    // motion and contact socket, regardless of the incoming landmarks.
+    const sourcePose = strike;
     const uppercut = sourcePose?.kind === 'uppercut';
     const jab = sourcePose?.kind === 'jab';
     // Sample the impact pose at contact even when one slow frame skips through it.
@@ -207,7 +207,9 @@ export class PlayerFighter {
       ko * 1.33 - reach * (uppercut ? 0.22 : 0.13) + lateralSlip * 0.31 + hurt * 0.19);
     this.rig.body.scale.set(widthScale * v.silhouette, heightScale * v.posture, widthScale * v.depth);
     // Visible weight transfer without moving the actual combat lane or contact clock.
-    const torsoBias=follow?0:1;
+    const ownsPose=mapped&&(!!strike||slip>.015||this.guard||this.guardPulse>0);
+    const usesLive=follow&&!this.fallen&&!this.victory&&!ownsPose;
+    const torsoBias=usesLive?0:1;
     this.rig.body.rotation.set(
       torsoBias*(duck*.12+braced*.10+(bodyShot?reach*.16:0)+(push?reach*.10:0)-(spread?reach*.12:0)+stagger*.08),
       torsoBias*((armSweep ? direction*(windup*.18-reach*.16-followThrough*.20):0) - turningStep*.10
@@ -302,7 +304,8 @@ export class PlayerFighter {
         poseSupportLeg(this.rig,index,1+duck*.24+braced*.14);
       }
     }
-    this.liveWeight = follow && !this.fallen && !this.victory
+    if(ownsPose)this.live.yieldToAction();
+    this.liveWeight = usesLive
       ? this.live.apply(this.rig,dt,this.groundX,this.facing,hurt,v.slouch,[v.silhouette,v.posture,v.depth],this.stepBlend) : 0;
     if (!this.liveWeight) this.rig.connectArms();
 
@@ -314,7 +317,7 @@ export class PlayerFighter {
       point: strike.kind === 'clap' || strike.kind === 'spread' || strike.kind === 'push'
         ? this.rig.gloves[0].getWorldPosition(new THREE.Vector3()).lerp(this.rig.gloves[1].getWorldPosition(new THREE.Vector3()), 0.5)
         : strike.kind === 'knee' ? this.rig.legs[strike.side].localToWorld(new THREE.Vector3(0, -.34, .055))
-        : striker.localToWorld(new THREE.Vector3(0, follow && strike.kind !== 'kick' ? .22 : .06, .22))
+        : striker.localToWorld(new THREE.Vector3(0, .06, .22))
     } : null;
     if (strike.time >= strike.duration) {
       this.strike = null;

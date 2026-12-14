@@ -91,4 +91,70 @@ for(let i=0;i<48;i++){
   puppeteer.observeBody(out.pose,4/3,false);puppeteer.update(.033,true);weights.push(puppeteer.liveWeight);
 }
 assert(weights.at(-1)!>.95,'estimated hips beyond frame do not stop the rig');
-console.log('UPPER POSE: cropped close-up, shared recognition, no leg actions even if visible, deterministic export, legacy playback, rig tracking.');
+console.log('UPPER POSE: cropped close-up, independent upper recognition, no leg actions even if visible, deterministic export, legacy playback, rig tracking.');
+
+// Independent camera interpretation: random lower-body data cannot influence
+// upper readiness, either glove, guard, dodge, or the generated move list.
+let seed=83171;
+function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
+for(let trial=0;trial<100;trial++){
+  const a=new BodyPosePipeline('upper'),b=new BodyPosePipeline('upper');
+  const offset=(random()-.5)*.06;
+  const zoom=.79+random()*.48;
+  const cadence=.83+random()*.34;
+  const eventList:string[]=[];
+  for(const [i,f] of upper.frames.entries()){
+    const raw=frameSample(f,i);
+    const at=1000+f.t*cadence;
+    if(raw){
+      raw.timestamp=at;
+      for(const j of Object.values(raw.joints))if(j.confidence>0){
+        j.raw={x:.5+(j.raw.x-.5)*zoom+offset+(random()-.5)*.004,
+          y:.30+(j.raw.y-.30)*zoom+(random()-.5)*.004,z:j.raw.z*zoom+(random()-.5)*.008};
+      }
+    }
+    const altered=raw?{...raw,joints:{...raw.joints}}:null;
+    if(altered)for(const key of Object.keys(altered.joints) as Array<keyof typeof altered.joints>){
+      if(/_(hip|knee|ankle|heel|foot)$/.test(key)){
+        altered.joints[key]={raw:{x:random(),y:random(),z:random()-.5},confidence:random()>.5?.97:0};
+      }
+    }
+    const observed=a.step(raw,at),noise=b.step(altered,at);
+    assert.deepEqual([noise.visible,noise.ready,noise.guard,noise.walk,noise.events],
+      [observed.visible,observed.ready,observed.guard,observed.walk,observed.events]);
+    for(const e of observed.events)eventList.push(e.name);
+  }
+  assert.deepEqual(eventList,upperMoves,`upper jitter and scale trial ${trial}`);
+}
+const partial=new BodyPosePipeline('upper');
+const rightOnly:string[]=[];
+for(const [i,f] of upper.frames.entries()){
+  const raw=frameSample(f,i);
+  if(raw)raw.joints.left_elbow.confidence=0;
+  for(const e of partial.step(raw,1000+f.t).events)rightOnly.push(e.name);
+}
+assert.deepEqual(rightOnly,['punch_right'],'a missing elbow suppresses only its own arm and two-arm guard');
+
+const mappedFighters=[new PlayerFighter(),new PlayerFighter()];
+for(let i=0;i<26;i++){
+  for(const [k,hero] of mappedFighters.entries()){
+    const raw=frameSample((k?upper:demo).frames[0],i)!;
+    raw.timestamp=1000+i*33;
+    if(k)raw.joints.left_wrist.raw.x=.57;
+    const pose=k?new BodyPosePipeline('upper').step(raw,raw.timestamp).pose:raw;
+    hero.observeBody(pose,4/3,!k);
+    hero.update(.033,true);
+  }
+}
+function glove(hero:PlayerFighter){return (hero as unknown as {rig:BoxerModel}).rig.gloves[0].position.toArray();}
+assert.notDeepEqual(glove(mappedFighters[0]),glove(mappedFighters[1]),'idle follows different camera inputs');
+for(const hero of mappedFighters)hero.onAttack({type:'attack',name:'punch_left',timestamp:2000,humanId:'human-0',confidence:1,payload:{input:'body'}});
+let didHit=false;
+for(let i=0;i<6;i++){
+  const [a,b]=mappedFighters.map(hero=>hero.update(.025,true));
+  assert.deepEqual(glove(mappedFighters[0]),glove(mappedFighters[1]),'same recognised move uses exactly the same authored glove coordinates');
+  assert.deepEqual(a?.point.toArray(),b?.point.toArray(),'same impact point');
+  didHit ||= !!a;
+}
+assert(didHit);
+console.log('UPPER SPLIT: 100 randomized recordings ignore all lower noise; one cropped elbow leaves the other arm usable; shared animation and impact are identical.');

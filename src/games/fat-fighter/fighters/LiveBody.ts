@@ -49,6 +49,10 @@ export class LiveBody {
     this.limbBlend.fill(0);
   }
 
+  /** Keep tracking observed landmarks while the authored action owns the rig.
+   * After recovery, blend back instead of immediately snapping to the camera. */
+  yieldToAction():void { this.weight=0;this.visualY=null; }
+
   observe(sample: PoseSample | null, aspect = 1, legsReady = false): void {
     if (!sample) { this.track = false; return; }
     const now = sample.timestamp;

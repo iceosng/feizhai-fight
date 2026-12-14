@@ -27,6 +27,7 @@
     <option value="punch_right">右直拳</option><option value="block">双手格挡</option>
     <option value="kick_left">左前踢</option><option value="kick_right">右前踢</option>
   </select></label>
+  <label><input id="mapped-preview" type="checkbox" checked> 预览游戏动作</label>
   <small id="profile-guide">全身入镜可练腿招和上半身动作。</small>
   <input id="file" type="file" accept=".json,application/json" hidden>
 </section>
@@ -40,7 +41,7 @@
   <article><h2><b>03</b> 游戏主角</h2><div class="pane" id="model-pane">
     <canvas id="avatar" aria-label="游戏主角骨骼跟随"></canvas>
     <canvas id="fx" aria-hidden="true"></canvas>
-  </div><footer id="rig-meta">直接跟随骨架，不播放预设出拳。</footer></article>
+  </div><footer id="rig-meta">实时骨架跟随与游戏动作都可查看。</footer></article>
 </section>
 <section class="timeline" id="playback" hidden aria-label="回放控制">
   <button id="play" type="button">播放</button>

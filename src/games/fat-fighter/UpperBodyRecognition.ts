@@ -1,0 +1,197 @@
+import { Arbiter } from '../../core/interaction/Arbiter';
+import { BlockRecognizer } from '../../core/interaction/BlockRecognizer';
+import { PunchRecognizer } from '../../core/interaction/PunchRecognizer';
+import { StabRecognizer } from '../../core/interaction/StabRecognizer';
+import { UppercutRecognizer } from '../../core/interaction/UppercutRecognizer';
+import type { PoseSample } from '../../core/runtime/HumanRuntime';
+import { JOINT_NAMES, type GameEvent, type Human, type JointMap, type Motion, type Vec3 } from '../../core/types';
+import { dist, emaVec, len, scale, sub, vec } from '../../core/math';
+import { BodySweeps, bodyFacingAway } from './BodyGestures';
+import type { BodyFrame } from './BodyRecognition';
+import { BODY_SIDES as SIDES, bodyPointVisible as visible } from './BodyLegs';
+import { UpperTorso, UPPER_JOINTS, type UpperReference } from './PoseProfile';
+
+type Side = typeof SIDES[number];
+const frame=(v=false,r=false):BodyFrame=>({visible:v,ready:r,guard:false,legs:'disabled',events:[]});
+const WINDOW=180;
+const WARM=90;
+
+/** Seated evasions: compare the head to a quiet shoulder/face baseline. No
+ * simulated pelvis, squat classifier or leg velocity enters this calculation. */
+class UpperSlip {
+  private baseline?:{x:number;y:number;shoulders:number};
+  private last?:{x:number;y:number;t:number};
+  private movedAt=-Infinity;
+  private usedAt=-Infinity;
+  private armed=true;
+  reset(){this.baseline=this.last=undefined;this.movedAt=-Infinity;this.armed=true;}
+  update(head:Vec3, ref:UpperReference, now:number, armed:boolean):GameEvent|undefined {
+    const {center,unit}=ref;
+    const x=head.x-.52*center.x,y=head.y;
+    if(!this.baseline||!this.last){
+      this.baseline={x,y,shoulders:center.y};this.last={x,y,t:now};return;
+    }
+    const b=this.baseline;
+    const elapsed=Math.max(.012,(now-this.last.t)/1000);
+    const vx=(x-this.last.x)/unit/elapsed,vy=(y-this.last.y)/unit/elapsed;
+    const dx=(x-b.x)/unit,dy=(y-b.y)/unit,shoulderDrop=(center.y-b.shoulders)/unit;
+    const speed=Math.hypot(vx,vy);
+    const previous=this.last.t;
+    this.last={x,y,t:now};
+    if(Math.abs(dx)<.13&&Math.abs(dy)<.15&&speed<.66){
+      this.armed=true;this.movedAt=-Infinity;
+      b.x+=(x-b.x)*.12;b.y+=(y-b.y)*.12;b.shoulders+=(center.y-b.shoulders)*.12;
+      return;
+    }
+    if(speed>.77&&!Number.isFinite(this.movedAt))this.movedAt=previous;
+    // A slow adjustment in a chair becomes the new baseline, not an evade.
+    if(now-this.movedAt>520&&speed<.38&&this.armed){
+      this.baseline={x,y,shoulders:center.y};this.movedAt=-Infinity;return;
+    }
+    if(!armed||!this.armed||now-this.usedAt<420||now-this.movedAt>430)return;
+    const dip=dy>.23&&shoulderDrop>.065&&vy>.65;
+    const slip=Math.abs(dx)>.24&&dx*vx>0&&Math.abs(vx)>.76&&Math.abs(shoulderDrop)<.15&&Math.abs(dy)<.22;
+    if(!dip&&!slip)return;
+    this.armed=false;this.usedAt=now;
+    return {type:'gesture',name:'dodge',timestamp:now,humanId:'human-0',confidence:.86,
+      payload:{direction:dip?'down':dx>0?'left':'right'}};
+  }
+}
+
+type Arm={count:number;since:number;returnRequired:boolean;next:number};
+const arm=():Arm=>({count:0,since:0,returnRequired:false,next:-Infinity});
+/** Standalone boxing strategy: upper landmarks only. Shares event names and
+ * rule primitives with the game, but no full-body recognition or state. */
+export class UpperBodyRecognition {
+  private readonly torso=new UpperTorso();
+  private readonly slip=new UpperSlip();
+  private readonly guard=new BlockRecognizer({raise:.035,speed:1.65,settleMs:115});
+  private readonly push=new StabRecognizer();
+  private readonly arbiter=new Arbiter();
+  private readonly arms={left:arm(),right:arm()};
+  private readonly sweeps={left:new BodySweeps('left'),right:new BodySweeps('right')};
+  private readonly cues={left:[new PunchRecognizer('left'),new UppercutRecognizer('left')],
+    right:[new PunchRecognizer('right'),new UppercutRecognizer('right')]};
+  private previous:JointMap|undefined;
+  private lastGood=-Infinity;
+  private started=-Infinity;
+  private count=0;
+  private faceFrames=0;
+  private faceSince=0;
+  private pushLatched=false;
+  private reference?:UpperReference;
+
+  constructor(){
+    for(const rule of [...this.cues.left,...this.cues.right,this.guard,this.push])this.arbiter.add(rule);
+  }
+
+  update(sample:PoseSample|null,now:number):BodyFrame {
+    if(now-this.lastGood>=WINDOW)this.reset();
+    const ref=sample?this.torso.measure(sample,now):null;
+    if(!sample||!ref||bodyFacingAway(sample.joints,ref.unit)){
+      this.reset();
+      return frame();
+    }
+    const {joints:raw}=sample;
+    const dt=Math.max(1/120,Math.min(1/8,(now-this.lastGood)/1000));
+    if(!this.count)this.started=now;
+    this.lastGood=now;this.count++;this.reference=ref;
+    const joints={} as JointMap;
+    for(const name of JOINT_NAMES){
+      const actual=UPPER_JOINTS.has(name)?raw[name]:undefined,old=this.previous?.[name];
+      const confidence=actual&&visible(actual,.25)?actual.confidence:0;
+      const local=confidence?{x:(actual!.raw.x-ref.center.x)/ref.unit,y:(ref.center.y-actual!.raw.y)/ref.unit,z:(actual!.raw.z-ref.center.z)/ref.unit}:old?.position??vec();
+      const position=old&&old.confidence>0&&confidence?emaVec(old.position,local,.60):local;
+      const velocity=old&&old.confidence>0&&confidence?emaVec(old.velocity,scale(sub(position,old.position),1/dt),.50):vec();
+      joints[name]={name,position,raw:confidence?actual!.raw:vec(),velocity,confidence};
+    }
+    this.previous=joints;
+    const human:Human={id:'human-0',skeleton:{joints,space:'body-normalized',timestamp:sample.timestamp,frame:sample.frame},
+      centerOfMass:vec(),state:{name:'idle',since:this.started},metadata:{source:'upper-boxing',space:'body-normalized',confidence:1}};
+    const motion:Motion={velocity:vec(),speed:0,acceleration:vec(),comVelocityY:0,comHeightDelta:0,legActivity:0,balance:0,
+      handSpeed:{left:0,right:0},handReach:{left:0,right:0},handRaise:{left:0,right:0}};
+    const tracking={left:false,right:false};
+    const ready={left:false,right:false};
+    for(const side of SIDES){
+      const a=this.arms[side];
+      const w=joints[`${side}_wrist`],s=joints[`${side}_shoulder`];
+      motion.handSpeed[side]=len(w.velocity);motion.handReach[side]=dist(w.position,s.position);motion.handRaise[side]=w.position.y-s.position.y;
+      if(visible(raw[`${side}_wrist`],.45)&&visible(raw[`${side}_elbow`],.41)){
+        if(!a.count)a.since=now;
+        a.count++;
+        const wrist=raw[`${side}_wrist`].raw,shoulder=s.raw;
+        if(a.returnRequired&&a.count>=2&&wrist.z-shoulder.z>-.11*ref.unit&&wrist.y>shoulder.y-ref.unit*.10)a.returnRequired=false;
+        tracking[side]=a.count>=3&&now-a.since>=WARM;
+        ready[side]=tracking[side]&&!a.returnRequired;
+      }else{
+        if(a.count>=3)a.returnRequired=true;
+        a.count=0;
+      }
+    }
+    const hasFace=visible(raw.nose,.48);
+    if(hasFace){if(!this.faceFrames)this.faceSince=now;this.faceFrames++;}
+    else{this.faceFrames=0;this.slip.reset();}
+    const warmed=this.count>=4&&now-this.started>=WARM;
+    const faceReady=this.faceFrames>=4&&now-this.faceSince>=WARM;
+    const dodge=hasFace?this.slip.update(raw.nose.raw,ref,now,warmed&&faceReady):undefined;
+    const canPlay=warmed&&(faceReady||tracking.left||tracking.right);
+    if(!canPlay)return frame(true);
+    const both=tracking.left&&tracking.right;
+    const lv=joints.left_wrist.velocity,rv=joints.right_wrist.velocity;
+    const outward=Math.sign(raw.left_shoulder.raw.x-raw.right_shoulder.raw.x);
+    // An elbow can be hidden behind a raised glove. Wrist symmetry still
+    // identifies a guard adjustment even when that arm cannot attack.
+    const wristsVisible=SIDES.every(side=>visible(raw[`${side}_wrist`],.45));
+    const adjustingGuard=wristsVisible&&(lv.y>1.3&&rv.y>1.3&&Math.abs(lv.y-rv.y)<1.6
+      || motion.handRaise.left>-.12&&motion.handRaise.right>-.12&&lv.x*outward<-.65&&rv.x*outward>.65&&Math.abs(lv.x+rv.x)<1.6);
+    // Prefer arm gestures relative to shoulders, never image translation alone.
+    for(const side of SIDES){
+      if(!ready[side]||adjustingGuard){
+        this.sweeps[side].reset();for(const r of this.cues[side])r.reset();
+      }
+    }
+    if(!both)this.guard.reset();
+    if(!tracking.left||!tracking.right)this.push.reset();
+    if(this.pushLatched&&both&&SIDES.every(side=>raw[`${side}_wrist`].raw.z-raw[`${side}_shoulder`].raw.z>-.10*ref.unit))this.pushLatched=false;
+    const sweeps=SIDES.map(side=>ready[side]&&!adjustingGuard?this.sweeps[side].update(raw,now,true,ref.unit):{reserve:false});
+    const events=this.arbiter.step(human,motion).filter(event=>{
+      if(event.name==='block')return both;
+      if(this.pushLatched||adjustingGuard)return false;
+      if(event.name==='stab')return ready.left&&ready.right&&lv.z<-1.15&&rv.z<-1.15;
+      const side=event.payload.side as Side;
+      if(side!=='left'&&side!=='right'||!ready[side]||sweeps[SIDES.indexOf(side)].reserve)return false;
+      if(event.name.startsWith('punch_')){
+        const w=raw[`${side}_wrist`].raw,s=raw[`${side}_shoulder`].raw;
+        return w.z-s.z<-.16*ref.unit&&joints[`${side}_wrist`].velocity.z<-.68;
+      }
+      return true;
+    });
+    if(!this.pushLatched)for(const cue of sweeps)if('event' in cue&&cue.event)events.push(cue.event);
+    // Two-arm push owns both arms; otherwise each arm can emit at most one action.
+    const accepted=events.filter(e=>e.type!=='attack');
+    const push=events.find(e=>e.name==='stab');
+    if(push&&SIDES.every(side=>now>=this.arms[side].next)){
+      accepted.push(push);this.pushLatched=true;
+      for(const side of SIDES)this.arms[side].next=now+205;
+    }else for(const side of SIDES){
+      if(now<this.arms[side].next)continue;
+      const priority=(e:GameEvent)=>/^(uppercut|hook|slash)_/.test(e.name)?1:0;
+      const strike=events.filter(e=>e.type==='attack'&&e.payload.side===side)
+        .sort((a,b)=>priority(b)-priority(a)||b.confidence-a.confidence)[0];
+      if(strike){accepted.push(strike);this.arms[side].next=now+205;}
+    }
+    if(dodge)accepted.push(dodge);
+    return {visible:true,ready:true,guard:both&&this.guard.isHolding(),legs:'disabled',events:accepted};
+  }
+
+  avatar(sample:PoseSample):PoseSample|null {
+    return this.reference?this.torso.avatar(sample,this.reference):null;
+  }
+
+  private reset(){
+    if(!this.count)return;
+    this.count=0;this.faceFrames=0;this.previous=undefined;this.reference=undefined;
+    this.slip.reset();this.pushLatched=false;this.arbiter.reset();this.torso.reset();
+    for(const side of SIDES){this.arms[side].returnRequired=true;this.arms[side].count=0;this.sweeps[side].reset();}
+  }
+}
