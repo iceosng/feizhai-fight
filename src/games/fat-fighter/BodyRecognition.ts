@@ -46,6 +46,8 @@ export class BodyRecognition {
   private wristSince = { left: -Infinity, right: -Infinity };
   private wristFrames = { left: 0, right: 0 };
   private nextArmAt = { left: -Infinity, right: -Infinity };
+  private armReturn={left:false,right:false};
+  private foundTrack=false;
   private armRules = {
     left: [new PunchRecognizer('left'), new UppercutRecognizer('left')],
     right: [new PunchRecognizer('right'), new UppercutRecognizer('right')]
@@ -66,6 +68,7 @@ export class BodyRecognition {
 
     if (now - this.lastGood >= MAX_CAPTURE_GAP_MS) this.resetObservation();
     if (!this.frames) this.since = now;
+    this.foundTrack=true;
     this.frames++;
     this.lastGood = now;
     const legs = this.legs.update(sample, now);
@@ -88,7 +91,16 @@ export class BodyRecognition {
       if (visible(sample.joints[`${side}_wrist`], 0.43)) {
         if (!this.wristFrames[side]) this.wristSince[side] = now;
         this.wristFrames[side]++;
-      } else this.wristFrames[side] = 0;
+        // A fist that reappears already outstretched is not a new punch.
+        if(this.armReturn[side] && this.wristFrames[side]>=2) {
+          const wrist=sample.joints[`${side}_wrist`].raw, shoulder=sample.joints[`${side}_shoulder`].raw;
+          const chest=Math.max(.075, sample.joints[`${side}_hip`].raw.y-shoulder.y);
+          if(wrist.z-shoulder.z>-.11*chest && wrist.y>shoulder.y-.10*chest)this.armReturn[side]=false;
+        }
+      } else {
+        if(this.wristFrames[side]>=3)this.armReturn[side]=true;
+        this.wristFrames[side] = 0;
+      }
     }
 
     if (visible(sample.joints.nose, 0.42)) {
@@ -106,11 +118,12 @@ export class BodyRecognition {
     const wristReady = (side: typeof SIDES[number]) =>
       this.wristFrames[side] >= 4 && now - this.wristSince[side] >= WARMUP_MS;
     const bothWrists = SIDES.every(wristReady);
+    const armReady=(side:typeof SIDES[number])=>wristReady(side)&&!this.armReturn[side];
     const noseReady = this.noseFrames >= 4 && now - this.noseSince >= WARMUP_MS;
     const dodge = noseReady && !legs.active ? this.dodge.update(sample.joints,now,true) : undefined;
     const sweeps = {
-      left:this.sweeps.left.update(sample.joints,now,wristReady('left') && !legs.active),
-      right:this.sweeps.right.update(sample.joints,now,wristReady('right') && !legs.active)
+      left:this.sweeps.left.update(sample.joints,now,armReady('left') && !legs.active),
+      right:this.sweeps.right.update(sample.joints,now,armReady('right') && !legs.active)
     };
     const { left_wrist, right_wrist } = human.skeleton.joints;
     const bothRising = bothWrists && left_wrist.velocity.y > 1.3 && right_wrist.velocity.y > 1.3
@@ -132,7 +145,7 @@ export class BodyRecognition {
       if (event.type==='attack' && this.pushLatched) return false;
       if (event.name === 'block') return bothWrists;
       // The game's two-hand push needs forward motion, not merely two fast hands.
-      if (event.name === 'stab') return bothWrists && !adjustingGuard && !legs.active
+      if (event.name === 'stab') return SIDES.every(armReady) && !adjustingGuard && !legs.active
         && left_wrist.velocity.z < -1.1 && right_wrist.velocity.z < -1.1;
       const side = event.payload.side;
       if (event.type !== 'attack' || (side !== 'left' && side !== 'right')) return true;
@@ -141,11 +154,11 @@ export class BodyRecognition {
         // Reach alone can increase while raising/lowering the arm. A jab is forward.
         if (wrist.z-shoulder.z>-.13*scale || human.skeleton.joints[`${side}_wrist`].velocity.z>-.64) return false;
       }
-      return wristReady(side) && !adjustingGuard && !legs.active && !sweeps[side].reserve;
+      return armReady(side) && !adjustingGuard && !legs.active && !sweeps[side].reserve;
     });
 
     for (const side of SIDES) {
-      if (!wristReady(side) || adjustingGuard || legs.active) {
+      if (!armReady(side) || adjustingGuard || legs.active) {
         this.sweeps[side].reset();
         for (const rule of this.armRules[side]) rule.reset();
       } else if (!this.pushLatched && sweeps[side].event) events.push(sweeps[side].event);
@@ -191,6 +204,7 @@ export class BodyRecognition {
   private resetObservation(): void {
     if (!this.frames) return;
     this.frames = 0;
+    if(this.foundTrack) this.armReturn={left:true,right:true};
     this.pushLatched = false;
     this.noseFrames = 0;
     this.legs.reset();

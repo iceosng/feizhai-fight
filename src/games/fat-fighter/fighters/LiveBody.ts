@@ -21,6 +21,10 @@ export class LiveBody {
   private track = false;
   private weight = 0;
   private limbBlend = [0, 0, 0, 0];
+  private visualY:number|null=null;
+  private readonly scratch = new Vector3();
+  private readonly targetScale=new Vector3();
+  private readonly shoulders=SIDES.map((_,i)=>new Vector3(i===0?-.48:.48,1.43,.015));
   private readonly tips = SIDES.map(() => ({elbow:new Vector3(),
     knee:new Vector3(), boot:new Vector3(), shoe:new Vector3(), wrist:new Vector3()}));
   private readonly renderedElbows = [new Vector3(), new Vector3()];
@@ -41,6 +45,7 @@ export class LiveBody {
     this.track = false;
     this.at = -Infinity;
     this.weight = 0;
+    this.visualY=null;
     this.limbBlend.fill(0);
   }
 
@@ -61,10 +66,17 @@ export class LiveBody {
       const last = this.marks[name];
       if (!last || now - last.at > 140) this.marks[name] = {point, at:now};
       else {
-        // High speed uses less smoothing so punches do not trail the arms.
-        const speed = last.point.distanceTo(point) / Math.max(this.torso || .28, .12);
-        const dt = range(elapsed, 8, 65);
-        last.point.lerp(point, 1 - Math.exp(-dt / (speed > .18 ? 18 : 42)));
+        // Normalize by time (not distance per frame). Fast motion still tracks
+        // sharply on a slow camera; isolated small depth fluctuations are damped.
+        const dt=range(elapsed,8,85);
+        const speed=last.point.distanceTo(point)/Math.max(this.torso||.28,.12)/(dt*.001);
+        const fast=MathUtils.smoothstep(speed,1.4,5.8);
+        const tau=MathUtils.lerp(44,16,fast);
+        const blend=1-Math.exp(-dt/tau);
+        const depthBlend=1-Math.exp(-dt/(tau+14*(1-fast)));
+        last.point.x+=blend*(point.x-last.point.x);
+        last.point.y+=blend*(point.y-last.point.y);
+        last.point.z+=depthBlend*(point.z-last.point.z);
         last.at = now;
       }
     }
@@ -85,8 +97,8 @@ export class LiveBody {
     const m = this.marks[name];
     return m && this.at - m.at <= 105 ? m.point : null;
   }
-  private mid(a: JointName,b: JointName): Vector3 | null {
-    const p = this.get(a), q = this.get(b);
+  private mid(a: JointName,b: JointName,held=false): Vector3 | null {
+    const p=held?this.marks[a]?.point:this.get(a), q=held?this.marks[b]?.point:this.get(b);
     return p && q ? p.clone().lerp(q,.5) : null;
   }
   private floor(): number | null {
@@ -97,15 +109,17 @@ export class LiveBody {
   /** Returns the camera-pose blend. Scripted demos/KO never call this. */
   apply(rig: BoxerModel, dt: number, groundX: number, facing: number, hurt: number, slouch: number,
     normalScale: readonly [number,number,number], walkBlend = 0): number {
-    const hip = this.mid('left_hip','right_hip'), shoulder = this.mid('left_shoulder','right_shoulder');
-    const usable = this.track && this.torso > .08 && !!hip && !!shoulder && !!this.restHip;
+    const freshHip = this.mid('left_hip','right_hip'), freshShoulder = this.mid('left_shoulder','right_shoulder');
+    const hip=freshHip??this.mid('left_hip','right_hip',true);
+    const shoulder=freshShoulder??this.mid('left_shoulder','right_shoulder',true);
+    const usable = this.track && this.torso > .08 && !!freshHip && !!freshShoulder && !!this.restHip;
     this.weight = MathUtils.lerp(this.weight, Number(usable), 1 - Math.exp(-(usable ? 29 : 12)*dt));
-    if (this.weight < .005 || !this.restHip || !this.torso || !hip || !shoulder) return 0;
+    if (this.weight < .005 || !this.restHip || !this.torso || !hip || !shoulder) {this.visualY=null;return 0;}
     const w = this.weight, scale = 1 / this.torso;
     const rise = (hip.y - this.restHip.y)*scale;
     const slide = (hip.x - this.restHip.x)*scale;
     const torso = shoulder.clone().sub(hip).multiplyScalar(scale);
-    const across = this.get('right_shoulder')!.clone().sub(this.get('left_shoulder')!);
+    const across=this.scratch.copy(this.marks.right_shoulder!.point).sub(this.marks.left_shoulder!.point);
     const yaw = range(-across.z / Math.max(Math.abs(across.x),this.torso*.48), -.42, .42);
     // Locomotion moves the root; the retarget layer adds only a small balance shift.
     rig.root.position.x = MathUtils.lerp(rig.root.position.x, groundX+range(slide*.21,-.18,.18)*(1-walkBlend*.72)-hurt*.24,w);
@@ -113,7 +127,7 @@ export class LiveBody {
     rig.root.rotation.x = MathUtils.lerp(rig.root.rotation.x,-range(torso.z*.50,-.33,.33)-hurt*.10,w);
     rig.root.rotation.y = MathUtils.lerp(rig.root.rotation.y,facing+yaw*.68,w);
     rig.root.rotation.z = MathUtils.lerp(rig.root.rotation.z,-range(torso.x*.76,-.46,.46)+hurt*.18,w);
-    rig.body.scale.lerp(new Vector3(...normalScale),w);
+    rig.body.scale.lerp(this.targetScale.set(...normalScale),w);
     const leftEye = this.get('left_eye'), rightEye = this.get('right_eye');
     const nose = this.get('nose');
     if (nose && leftEye && rightEye) {
@@ -122,7 +136,7 @@ export class LiveBody {
         MathUtils.lerp(rig.head.rotation.y,range((nose.x-eyes.x)*scale*1.8,-.42,.42),w),
         MathUtils.lerp(rig.head.rotation.z,range((rightEye.y-leftEye.y)*scale*1.35,-.45,.45),w));
     }
-    let lowest = Infinity;
+    let lowest = Infinity, supported=0;
     for (const [i, side] of SIDES.entries()) {
       const sign = i === 0 ? -1 : 1;
       const sh = this.get(`${side}_shoulder`), el = this.get(`${side}_elbow`), wr = this.get(`${side}_wrist`);
@@ -133,7 +147,7 @@ export class LiveBody {
         this.limbBlend[part] = MathUtils.lerp(this.limbBlend[part], Number(ready), 1-Math.exp(-(ready ? 33 : 15)*dt));
       const wa = blend(i, armReady)*w, wl = blend(i+2, legReady)*w*(1-walkBlend*.88);
       const t = this.tips[i], glove = rig.gloves[i], hipAnchor = rig.legs[i].position;
-      const shoulderAnchor = new Vector3(sign*.48,1.43,.015);
+      const shoulderAnchor = this.shoulders[i];
       if (armReady) {
         t.elbow.copy(el).sub(sh).multiplyScalar(scale*.65).clampLength(0,.58).add(shoulderAnchor);
         t.wrist.copy(wr).sub(el).multiplyScalar(scale*.62).clampLength(0,.56);
@@ -145,7 +159,7 @@ export class LiveBody {
       const fakeElbow = this.renderedElbows[i].copy(shoulderAnchor).lerp(wrist,.48)
         .add(new Vector3(sign*.085,-.13,0));
       if (wa > .002) {
-        const trackedWrist=t.elbow.clone().add(t.wrist);
+        const trackedWrist=this.scratch.copy(t.elbow).add(t.wrist);
         trackedWrist.z=Math.max(trackedWrist.z,.26-Math.abs(trackedWrist.x)*.28);
         wrist.lerp(trackedWrist,wa);
         fakeElbow.lerp(t.elbow,wa);
@@ -165,7 +179,8 @@ export class LiveBody {
       const rest = rig.footRest[i];
       if (legReady) {
         t.knee.copy(k).sub(h).multiplyScalar(scale*.45).clampLength(0,.52).add(hipAnchor);
-        t.boot.copy(a).sub(k).multiplyScalar(scale*.40).clampLength(0,.53).add(t.knee).sub(new Vector3(0,.16,.022));
+        t.boot.copy(a).sub(k).multiplyScalar(scale*.40).clampLength(0,.53).add(t.knee);
+        t.boot.y-=.16;t.boot.z-=.022;
         const toe = this.get(`${side}_foot`), heel = this.get(`${side}_heel`);
         t.shoe.set(0,0,0);
         if (toe && heel) {
@@ -185,14 +200,21 @@ export class LiveBody {
         leg.rotation.x *= 1-w;
         leg.scale.y = MathUtils.lerp(leg.scale.y,1,w);
       }
-      if (legReady && wl > .65) lowest = Math.min(lowest,foot.position.y);
+      if (legReady && wl > .65) {
+        supported++;
+        lowest = Math.min(lowest,foot.position.y);
+      }
     }
     const floor = this.floor();
     const airborne = floor !== null && this.restFloor !== null && rise > .08
       ? range((floor-this.restFloor)*scale*.65-.055,0,.48) : 0;
-    const height = Number.isFinite(lowest) ? range(-lowest*rig.body.scale.y+airborne,-.46,.5)
+    // A remaining raised foot must not pull the entire avatar down when the
+    // planted foot is occluded. Keep the previous floor for a moment instead.
+    const hasGround=Number.isFinite(lowest)&&(supported===2||lowest<.11);
+    const height=hasGround ? range(-lowest*rig.body.scale.y+airborne,-.46,.5)
       : range(rise*.60,-.32,.30);
-    rig.root.position.y = MathUtils.lerp(rig.root.position.y,height,w*(1-walkBlend*.85));
+    this.visualY=this.visualY===null?height:MathUtils.lerp(this.visualY,height,1-Math.exp(-(hasGround?23:8)*dt));
+    rig.root.position.y=MathUtils.lerp(rig.root.position.y,this.visualY,w*(1-walkBlend*.85));
     rig.connectArms(this.renderedElbows);
     return w;
   }
