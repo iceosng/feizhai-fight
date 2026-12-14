@@ -1,4 +1,6 @@
 import * as T from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { groundY } from './WalkTerrain';
 import { CAMPAIGN } from './Campaign';
 import { DISTRICTS, SIDE_PATHS, WALK_LINKS, WALK_ROUTE, type GatePoint, type RoadPoint } from './WalkRoute';
 
@@ -7,6 +9,7 @@ const pine = new T.ConeGeometry(1,1,7);
 const granite = new T.IcosahedronGeometry(1,0);
 const cylinder = new T.CylinderGeometry(1,1,1,12);
 const plane = new T.PlaneGeometry(1,1);
+const canopyShadow = new T.CircleGeometry(1,12);
 const INK = 0x374051;
 const STONE = 0xa5a7a5;
 const CREAM = 0xf6d49c;
@@ -15,15 +18,24 @@ interface Block { x:number; z:number; hx:number; hz:number; }
 export class MapNeighborhood {
   private readonly materials = new Map<number,T.MeshStandardMaterial>();
   private readonly solid: Block[] = [];
+  private readonly statics:T.Mesh[]=[];
+  private readonly surfaces=new Map<number,T.BufferGeometry[]>();
+  private constructionY: number | undefined;
   readonly markers: {halo:T.MeshBasicMaterial; light:T.MeshBasicMaterial; beacon:T.Mesh; sign:T.Mesh}[] = [];
 
   constructor(private scene: T.Scene) {
     this.ground();
     this.buildHome();
+    this.landmarks();
     WALK_ROUTE.forEach(g=>{
-      if(g.index>=2)this.buildSite(g);
+      if(g.index>=2){
+        this.constructionY=groundY(g.x,g.z);
+        this.buildSite(g);
+        this.constructionY=undefined;
+      }
       this.markers.push(this.encounter(g));
     });
+    this.batchStatic();
   }
 
   walkable(x:number,z:number,margin=0.25):boolean {
@@ -45,14 +57,48 @@ export class MapNeighborhood {
     return m;
   }
   private mesh(geo:T.BufferGeometry,color:number,x:number,y:number,z:number,w:number,h:number,d:number):T.Mesh {
-    const o=new T.Mesh(geo,this.material(color));o.position.set(x,y,z);o.scale.set(w,h,d);this.scene.add(o);return o;
+    const o=new T.Mesh(geo,this.material(color));o.position.set(x,y+(this.constructionY??groundY(x,z)),z);o.scale.set(w,h,d);this.statics.push(o);return o;
   }
   private box(color:number,x:number,y:number,z:number,w:number,h:number,d:number,solid=false):T.Mesh {
     if(solid)this.solid.push({x,z,hx:w/2,hz:d/2});
     return this.mesh(cube,color,x,y,z,w,h,d);
   }
   private floor(c:number,x:number,z:number,w:number,d:number,height=0.022):void {
-    this.box(c,x,height/2,z,w,height,d);
+    this.surface(c,x,z,w,d,height);
+  }
+  private surface(c:number,x:number,z:number,w:number,d:number,height:number,heading=0):void {
+    const geo=new T.PlaneGeometry(w,d,Math.max(1,Math.ceil(w/2)),Math.max(1,Math.ceil(d/0.55)));
+    geo.rotateX(-Math.PI/2);
+    geo.rotateY(heading);
+    const points=geo.attributes.position;
+    for(let i=0;i<points.count;i++){
+      const px=points.getX(i)+x,pz=points.getZ(i)+z;
+      points.setXYZ(i,px,groundY(px,pz)+height,pz);
+    }
+    geo.computeVertexNormals();
+    const batch=this.surfaces.get(c)??[];batch.push(geo);this.surfaces.set(c,batch);
+  }
+  private batchStatic():void {
+    const batches=new Map<string,T.Mesh[]>();
+    for(const mesh of this.statics){
+      const key=mesh.geometry.id+':'+(mesh.material as T.Material).id;
+      const batch=batches.get(key)??[];batch.push(mesh);batches.set(key,batch);
+    }
+    for(const batch of batches.values()){
+      if(batch.length===1){this.scene.add(batch[0]);continue;}
+      const instances=new T.InstancedMesh(batch[0].geometry,batch[0].material,batch.length);
+      batch.forEach((mesh,i)=>{mesh.updateMatrix();instances.setMatrixAt(i,mesh.matrix);});
+      instances.instanceMatrix.needsUpdate=true;
+      instances.computeBoundingSphere();
+      this.scene.add(instances);
+    }
+    this.statics.length=0;
+    for(const [color,list] of this.surfaces){
+      const combined=mergeGeometries(list);
+      if(combined){this.scene.add(new T.Mesh(combined,this.material(color)));list.forEach(g=>g.dispose());}
+      else list.forEach(g=>this.scene.add(new T.Mesh(g,this.material(color))));
+    }
+    this.surfaces.clear();
   }
   private post(color:number,x:number,z:number,h=1.05,width=0.095):void {
     this.mesh(cylinder,color,x,h/2,z,width,h,width);
@@ -63,6 +109,8 @@ export class MapNeighborhood {
     this.box(0x8b726b,x,0.08,z,w+0.027,0.12,d+0.027);
   }
   private tree(x:number,z:number,i:number,size=1):void {
+    const shadow=this.mesh(canopyShadow,0x658779,x+size*.26,.057,z-size*.14,.64*size,.42*size,1);
+    shadow.rotation.x=-Math.PI/2-Math.atan2(groundY(x,z+.1)-groundY(x,z-.1),.2);
     this.post(0x9d6b58,x,z,1.35*size,0.12*size);
     this.mesh(i%2?pine:granite,[0x408e73,0x70a57e,0x6ab7a0,0xd29970][i%4],x,1.64*size,z,0.80*size,0.87*size,0.81*size);
     this.mesh(granite,[0x72b886,0x97b16d,0x95ccb3,0xe7b288][i%4],x+0.09*size,2.08*size,z,0.63*size,0.66*size,0.65*size);
@@ -73,14 +121,23 @@ export class MapNeighborhood {
   }
   private band(a:RoadPoint,b:RoadPoint,width:number,color:number,height:number):void {
     const dx=b.x-a.x,dz=b.z-a.z;
-    const strip=this.box(color,(a.x+b.x)/2,height,(a.z+b.z)/2,width,0.017,Math.hypot(dx,dz)+0.63);
-    strip.rotation.y=Math.atan2(dx,dz);
+    this.surface(color,(a.x+b.x)/2,(a.z+b.z)/2,width,Math.hypot(dx,dz)+0.50,height,Math.atan2(dx,dz));
   }
 
   private ground():void {
-    this.box(0x729bb1,0,-0.68,-24,99,0.31,100);
-    this.box(0x5a7e79,0,-0.29,-24.5,45.8,0.49,67.5);
-    this.box(0x739887,0,-0.02,-24.5,45.45,0.08,67.1);
+    this.constructionY=0;
+    this.box(0x57899e,0,-0.78,-24,360,0.32,360);
+    this.constructionY=undefined;
+    this.surface(0x739887,0,-23,47.4,71,0);
+    // Vertical banks give the playable hillside a readable silhouette above the water.
+    for(const x of [-23.7,23.7])for(let z=-57.5;z<12;z++){
+      const y=groundY(x,z);
+      this.box(0x55796e,x,-(y+0.64)/2,z,0.30,y+0.64,1.06);
+    }
+    for(let x=-23.5;x<24;x++){
+      const y=groundY(x,-58.5);
+      this.box(0x587b74,x,-(y+.60)/2,-58.5,1.04,y+.60,.28);
+    }
     // Interlocking footprints and a river inlet, with the walkable shore paths kept to the east.
     // Street below the residence: porch, footpath, kerb and a quiet public road.
     this.box(0x859495,-5,-0.16,9.7,55,0.34,8.1);
@@ -93,13 +150,13 @@ export class MapNeighborhood {
     this.roadBench(-16.6,6.48);
     this.tree(0.5,6.48,4,1.18);
     this.floor(0x96ae81,-6,-4,26,23,0.028);
-    this.floor(0x83aa92,13,-11,14.7,18,0.028);
-    this.floor(0xa38fa1,-6.4,-22.7,27.5,13.2,0.028);
-    this.floor(0x95a7ac,-8.2,-33.6,24.2,9.75,0.028);
-    this.floor(0x81afa2,13,-35.7,15.75,17.4,0.028);
-    this.floor(0xb6a197,-7.5,-48.7,25.4,13.6,0.028);
+    this.floor(0x83aa92,13,-11,14.7,18,0.030);
+    this.floor(0xa38fa1,-6.4,-22.7,27.5,13.2,0.032);
+    this.floor(0x95a7ac,-8.2,-33.6,24.2,9.75,0.034);
+    this.floor(0x81afa2,13,-35.7,15.75,17.4,0.036);
+    this.floor(0xb6a197,-7.5,-48.7,25.4,13.6,0.038);
     const water={x:-22.05,z:-16.25};
-    this.floor(0x77b0c2,water.x,water.z,3.1,12.6,0.043);
+    this.floor(0x6dafc0,water.x,water.z,3.1,12.6,0.043);
     this.solid.push({...water,hx:1.55,hz:6.3});
     for(let i=0;i<15;i++){
       this.box(0xa4cdd1,-22.2+(i%3)*0.38,0.048,-22+i*0.72,0.62,0.009,0.075);
@@ -111,7 +168,7 @@ export class MapNeighborhood {
         const a=line[p-1],b=line[p];
         const house = (r:RoadPoint)=>r.x>-15.3 && r.x<-2.1 && r.z<1.08 && r.z>-12.8;
         if(house(a)||house(b))continue;
-        this.band(a,b,row===1?1.52:1.86,[0xc8ba9f,0xb29ca5,0xb5bdc0,0xc1c1aa,0xd1b49f][row],0.053);
+        this.band(a,b,row===1?1.52:1.86,[0xc8ba9f,0xb29ca5,0xb5bdc0,0xc1c1aa,0xd1b49f][row],0.054+row*0.002);
         const d=Math.hypot(a.x-b.x,a.z-b.z);
         if(d>2.4){
           for(let j=1;j<d;j+=0.80){
@@ -135,6 +192,80 @@ export class MapNeighborhood {
     const lamps=[[-13.4,4.9],[-7.7,4.9],[-0.3,-8.0],[8.8,-7.8],[18.3,-11.4],[11,-21],[-2,-18.2],[-6.8,-26],[-20,-27],[-9,-32.1],
       [0.1,-37.1],[5.4,-28],[19.9,-29.2],[20.6,-39.3],[8,-43.1],[-9.1,-43.6],[-16.3,-44.7],[-9.1,-54.4]];
     lamps.forEach(([x,z])=>this.streetLamp(x,z));
+  }
+
+  private landmarks():void {
+    // A water-bound neighborhood, with docks on both sides and a layered skyline.
+    this.constructionY=0;
+    for(let i=0;i<66;i++){
+      const x=-42+(i*19%85),z=-62+(i*13%79);
+      if(Math.abs(x)<25&&z>-59&&z<14)continue;
+      this.box(i%3?0x76aaba:0x98c3c5,x,-0.596,z,1.25+(i%4)*.48,.016,.10);
+    }
+    for(const [i,x,z] of [[0,-41,-50],[1,-33,-65],[2,-14,-70],[3,7,-72],[4,31,-71],[5,43,-57],[6,38,-29]]){
+      const m=this.mesh(granite,i%2?0x759393:0x67868f,x,1.3,z,9+i%3*2,6+i%3*1.2,8);
+      m.rotation.y=i*.62;
+    }
+    this.constructionY=undefined;
+    for(const [i,x,z] of [[0,-22,-27],[1,22,-22],[2,-21.5,-38],[3,22,-36],[4,19,-53],[5,-21.9,-52]]){
+      for(let k=0;k<6;k++){
+        const ox=(k%3-1)*.47,oz=(k-2.5)*.74;
+        const stone=this.mesh(granite,i%2?0x759594:0x8c9d9a,x+ox,.15,z+oz,.72,.64+(k%3)*.22,.91);
+        stone.rotation.y=k*1.2;
+      }
+    }
+    // Streetfront architecture silhouettes; the player's own home is still a cutaway.
+    for(const [i,x] of [-19,-13,-6,3,9,16,21].entries()){
+      const w=3.9+(i%2)*.6,h=3.2+(i%3)*.68,z=13.7;
+      const colors=[0xdfa575,0xa3b6aa,0xd68f81,0xdebe91,0x93a8b9,0xbfa2aa,0xd7ad81];
+      this.box(colors[i],x,h/2,z,w,h,2.55);
+      this.box(0x596a78,x,h,z,w+.33,.21,2.79);
+      for(const dx of [-1.15,0,1.15]){
+        this.box(0x647889,x+dx,h-.85,z-1.30,.63,.74,.08);
+        this.box(0xe5d6ab,x+dx,h-.85,z-1.35,.46,.56,.08);
+        this.box(0x9b7a70,x+dx,.95,z-1.32,.59,1.46,.08);
+      }
+    }
+    // Segmented bay railing, a dock and kayaks on the waterside.
+    for(let i=0;i<10;i++) {
+      const z=-11.2-i*1.13;
+      this.post(0x536874,-20.22,z,.84,.086);
+      if(i<9)this.box(0xc3a786,-20.22,.80,z-.565,.095,.11,1.13,true);
+    }
+    this.constructionY=0;
+    this.box(0x916953,-25.78,-.12,-14,4.32,.30,2.68);
+    for(let i=0;i<18;i++)this.box(0xcca27a,-27.82+i*.236,.045,-14,.213,.044,2.56);
+    for(const x of [-27.42,-24.28])for(const z of [-15.18,-12.82])this.post(0x765c57,x,z,.62,.14);
+    for(const [i,z] of [-16.5,-19.1].entries()){
+      this.mesh(granite,i?0xc16c69:0xe5ab60,-26.0,-.26,z,.57,.31,1.35).rotation.y=i*.22;
+      this.mesh(granite,0x58616b,-26.0,-.08,z,.26,.12,.53).rotation.y=i*.22;
+    }
+    this.constructionY=undefined;
+    // A looping pocket park between the road and the courtyard, with a fountain.
+    this.mesh(cylinder,0xbeb2a2,5.30,.12,-1.1,1.50,.24,1.50);
+    this.mesh(cylinder,0x609daf,5.30,.26,-1.1,1.31,.08,1.31);
+    this.mesh(cylinder,0xe5cba6,5.30,.46,-1.1,.36,.49,.36);
+    this.mesh(cylinder,0x9fc2c2,5.30,.74,-1.1,.09,.38,.09);
+    this.solid.push({x:5.30,z:-1.1,hx:1.32,hz:1.32});
+    for(const [i,x,z] of [[0,3,.3],[1,7.3,.4],[2,8.5,-1.35],[3,4.3,2.4]])this.tree(x,z,i,.93);
+    this.roadBench(3.2,-2.7);
+    this.sign(5.5,1.00,1.08,'转角公园','河湾社区',0x537b75,1.7);
+    // The final lookout reads as a destination from above and has a real raised plaza.
+    const x=-6.1,z=-56.8;
+    for(const dx of [-3.55,3.55]){
+      this.box(0xc18b75,x+dx,1.48,z,.47,2.96,.63,true);
+      this.box(0xf1bc90,x+dx,3.02,z,.72,.24,.86);
+    }
+    this.box(0xf0b588,x,3.0,z,7.4,.28,.62);
+    this.sign(x,2.63,z+.33,'成为自己','21 · 落日观景台',0x7f5460,2.53);
+    for(let i=0;i<7;i++)this.box(i%2?0x68a18d:0x87af9a,-20+i*6.65,.31,-57.8,3.5,.61,.85);
+    this.constructionY=0;
+    // Warm layers of shoreline behind the summit (outside the playable boundary).
+    for(const [x,z,h] of [[-33,-73,10],[-19,-76,14],[-7,-78,11],[7,-79,16],[23,-73,10],[35,-65,12]]){
+      this.mesh(granite,0x9a9eb4,x,h*.33,z,12,h,12).rotation.y=x*.19;
+      this.mesh(granite,0x8fa8a8,x+3,h*.17,z+5,10,h*.56,8).rotation.y=.5;
+    }
+    this.constructionY=undefined;
   }
 
   private roadBench(x:number,z:number):void {
@@ -330,19 +461,21 @@ export class MapNeighborhood {
     ctx.fillText(sub,160,86,275);
     const texture=new T.CanvasTexture(board);texture.colorSpace=T.SRGBColorSpace;
     const plaque=new T.Mesh(plane,new T.MeshBasicMaterial({map:texture,toneMapped:false}));
-    plaque.position.set(x,y,z);plaque.scale.set(width,width*0.36,1);this.scene.add(plaque);
+    plaque.position.set(x,y+(this.constructionY??groundY(x,z)),z);plaque.scale.set(width,width*0.36,1);this.scene.add(plaque);
   }
 
   private encounter(g:GatePoint){
     const halo=new T.MeshBasicMaterial({transparent:true,opacity:0.44,depthWrite:false,side:T.DoubleSide});
     const light=new T.MeshBasicMaterial({toneMapped:false});
     const shadow=new T.Mesh(new T.CircleGeometry(0.81,20),new T.MeshBasicMaterial({color:0x2c2e43,transparent:true,opacity:.18,depthWrite:false}));
-    shadow.rotation.x=-Math.PI/2;shadow.position.set(g.x,0.136,g.z);this.scene.add(shadow);
+    const y=groundY(g.x,g.z);
+    const tilt=Math.atan2(groundY(g.x,g.z+.05)-groundY(g.x,g.z-.05),.10);
+    shadow.rotation.x=-Math.PI/2-tilt;shadow.position.set(g.x,y+0.152,g.z);this.scene.add(shadow);
     const ring=new T.Mesh(new T.RingGeometry(0.81,0.91,28),halo);
-    ring.rotation.x=-Math.PI/2;ring.position.set(g.x,0.141,g.z);this.scene.add(ring);
+    ring.rotation.x=-Math.PI/2-tilt;ring.position.set(g.x,y+0.158,g.z);this.scene.add(ring);
     const beacon=new T.Mesh(new T.OctahedronGeometry(0.20),light);
-    beacon.position.set(g.x,2.90,g.z);this.scene.add(beacon);
-    const sign=new T.Mesh(granite,light);sign.scale.set(0.10,0.10,0.10);sign.position.set(g.x,0.19,g.z+0.97);this.scene.add(sign);
+    beacon.position.set(g.x,y+2.90,g.z);this.scene.add(beacon);
+    const sign=new T.Mesh(granite,light);sign.scale.set(0.10,0.10,0.10);sign.position.set(g.x,groundY(g.x,g.z+.97)+0.19,g.z+0.97);this.scene.add(sign);
     return {halo,light,beacon,sign};
   }
 }

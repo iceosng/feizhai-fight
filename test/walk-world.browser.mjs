@@ -29,7 +29,7 @@ const tickSetup=()=>{
   Object.defineProperty(performance,'now',{value:()=>now});
   window.requestAnimationFrame=fn=>{frames.set(++id,fn);return id;};
   window.cancelAnimationFrame=i=>frames.delete(i);
-  window.__tick=()=>{now+=40;const items=[...frames.values()];frames.clear();items.forEach(cb=>cb(now));};
+  window.__tick=(ms=40)=>{now+=ms;const items=[...frames.values()];frames.clear();items.forEach(cb=>cb(now));};
   for(const Con of [window.WebGLRenderingContext,window.WebGL2RenderingContext])
     for(const method of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced'])
       if(Con?.prototype[method]){
@@ -71,6 +71,18 @@ const walk=points=>page.evaluate(points=>{
         if(h)key(h,false); if(v)key(v,false);
       }
     }
+    // Fine correction uses shorter real movement frames rather than teleporting
+    // or treating keyboard-step quantization at the arrival point as a collision.
+    for(let t=0;t<14;t++){
+      [x,z]=pos();
+      const dx=p.x-x,dz=p.z-z;
+      const h=Math.abs(dx)>.057?(dx>0?'KeyD':'KeyA'):null;
+      const v=Math.abs(dz)>.057?(dz>0?'KeyS':'KeyW'):null;
+      if(!h&&!v)break;
+      if(h)key(h,true); if(v)key(v,true);
+      window.__tick(16);
+      if(h)key(h,false); if(v)key(v,false);
+    }
     [x,z]=pos();
     if(Math.hypot(p.x-x,p.z-z)>.34)throw new Error('Collision on authored route: '+JSON.stringify({target:p,actual:[x,z]}));
   }
@@ -92,6 +104,20 @@ try{
   assert.equal(await near(),1);
   assert.match(await page.$eval('#walk-venue',el=>el.textContent),/自家门外/);
   await shot('01-家门外的外卖巨人');
+  await page.click('#walk-overview');
+  await page.evaluate(()=>{for(let i=0;i<20;i++)window.__tick();});
+  assert.equal(await page.$eval('#walk-world',el=>el.dataset.mapView),'overview');
+  assert.equal(await page.$eval('#walk-overview',el=>el.getAttribute('aria-pressed')),'true');
+  await shot('00-习惯之路立体全景');
+  await page.keyboard.press('m');
+  await page.evaluate(()=>window.__tick());
+  assert.equal(await page.$eval('#walk-world',el=>el.dataset.mapView),'follow');
+  const originY=await page.$eval('#walk-world',el=>Number(el.dataset.avatarY));
+  const loop=SIDE_PATHS.at(-1);
+  await walk([...loop].reverse());
+  await walk(loop);
+  assert.equal(await near(),1,'the park shortcut returns to the front door');
+  assert.equal(await status(),'ready','exploration must not progress the save');
 
   const motion = await page.evaluate(()=>{
     const screen = document.querySelector('#walk-world');
@@ -193,6 +219,10 @@ try{
   await page.click('#open-walk');
   await visible('#walk-world');
   assert.equal(await near(),21);
+  await page.evaluate(()=>window.__tick());
+  const summitY=await page.$eval('#walk-world',el=>Number(el.dataset.avatarY));
+  assert(summitY-originY>5,'the character must climb more than five map units to the summit');
+  await shot('05-坡顶落日观景台');
   const repeats=Number(process.env.WALK_ROUTE_REPEATS??1);
   assert(Number.isInteger(repeats)&&repeats>0);
   for(let trial=1;trial<=repeats;trial++){
@@ -225,6 +255,10 @@ try{
   await mobile.goto(url);
   await mobile.tap('#open-walk');
   await mobile.waitForSelector('#walk-world',{visible:true});
+  await mobile.tap('#walk-overview');
+  await mobile.evaluate(()=>{for(let i=0;i<20;i++)window.__tick();});
+  assert.equal(await mobile.$eval('#walk-world',el=>el.dataset.mapView),'overview','touch toggles the overview');
+  await mobile.tap('#walk-overview');
   const right=await (await mobile.$('[data-walk-key="KeyD"]')).boundingBox();
   await mobile.evaluate(()=>window.__tick());
   const before=await mobile.$eval('#walk-world',el=>Number(el.dataset.avatarX));

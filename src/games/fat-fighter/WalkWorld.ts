@@ -3,6 +3,7 @@ import { CAMPAIGN, checkInStatus, checkInTotal, type Progress } from './Campaign
 import { heroAppearance, growthLevel } from './HeroGrowth';
 import { createBoxer } from './characters/BoxerModel';
 import { DISTRICTS, IN_BOUNDS, SIDE_PATHS, WALK_LINKS, WALK_ROUTE, nearGate, gateUnlocks } from './WalkRoute';
+import { groundY } from './WalkTerrain';
 import { MapNeighborhood } from './MapNeighborhood';
 import { campaignOpponent } from './characters/Obstacle';
 import type { NpcFighter } from './fighters/NpcFighter';
@@ -16,11 +17,13 @@ const READY = 0xffd082, DONE = 0xa7f1d1, LOCKED = 0x9ca8c0;
 
 export class WalkWorld {
   readonly scene = new T.Scene();
-  readonly camera = new T.OrthographicCamera(-10,10,9,-9,0.1,100);
+  readonly camera = new T.PerspectiveCamera(42,1,0.1,240);
   readonly screen = el('walk-world');
   private map = el<HTMLCanvasElement>('walk-minimap');
   private buttons = [...this.screen.querySelectorAll<HTMLButtonElement>('[data-walk-key]')];
   private enter = el<HTMLButtonElement>('walk-enter');
+  private overview=false;
+  private zoom=0;
   private readonly neighborhood: MapNeighborhood;
   private readonly residents = new Map<number,NpcFighter>();
   private readonly arrows: T.Mesh[] = [];
@@ -44,8 +47,8 @@ export class WalkWorld {
   private toast: number | undefined;
 
   constructor(private onEnter:(stage:number)=>void, private onClose:()=>void) {
-    this.scene.background = new T.Color(0x9ca7c9);
-    this.scene.fog = new T.Fog(0x9ca7c9,28,58);
+    this.scene.background = new T.Color(0xbab7cc);
+    this.scene.fog = new T.Fog(0xbab7cc,32,88);
     this.scene.add(new T.HemisphereLight(0xffe7d9,0x66829f,2.0));
     const sun = new T.DirectionalLight(0xffedca,2.15);
     sun.position.set(-8,15,9); this.scene.add(sun);
@@ -64,6 +67,7 @@ export class WalkWorld {
     this.shadow.position.y = 0.024;
     this.scene.add(this.avatar);
     this.enter.addEventListener('click',()=>this.tryEnter());
+    el('walk-overview').addEventListener('click',()=>this.toggleOverview());
     el('walk-back').addEventListener('click',()=>this.onClose());
     window.addEventListener('keydown',this.keyDown);
     window.addEventListener('keyup',e=>this.keys.delete(e.code));
@@ -102,6 +106,7 @@ export class WalkWorld {
     const gate = WALK_ROUTE[stage] ?? WALK_ROUTE[0];
     this.progress = progress;
     this.active = true;
+    this.overview=false;this.zoom=0;this.updateOverviewButton();
     this.resetInput();
     this.at.set(gate.spawn.x,gate.spawn.z);
     this.view.copy(this.at);
@@ -172,7 +177,8 @@ export class WalkWorld {
       const to=Math.atan2(this.at.x-oldX,this.at.y-oldZ);
       this.heading += Math.atan2(Math.sin(to-this.heading),Math.cos(to-this.heading))*(1-Math.exp(-14*dt));
     }
-    this.avatar.position.set(this.at.x,0,this.at.y);
+    this.avatar.position.set(this.at.x,groundY(this.at.x,this.at.y)+0.11,this.at.y);
+    this.shadow.rotation.x=-Math.PI/2-Math.atan2(groundY(this.at.x,this.at.y+.06)-groundY(this.at.x,this.at.y-.06),.12);
     this.rig.root.rotation.y=this.heading;
     this.jumpTime += dt;
     const t = this.jumpTime;
@@ -204,15 +210,22 @@ export class WalkWorld {
     this.rig.connectArms();
     this.view.lerp(this.at,1-Math.exp(-7*dt));
     const aspect=width/Math.max(1,height);
-    const half=aspect<0.77?7.3:8.1;
-    if (Math.abs(this.camera.right-half*aspect)>0.01 || this.camera.top!==half) {
-      this.camera.left=-half*aspect; this.camera.right=half*aspect;
-      this.camera.top=half; this.camera.bottom=-half;
-      this.camera.updateProjectionMatrix();
+    if (Math.abs(this.camera.aspect-aspect)>0.001) {
+      this.camera.aspect=aspect; this.camera.updateProjectionMatrix();
     }
-    const lookX=T.MathUtils.clamp(this.view.x,-16.5,16.5);
-    this.camera.position.set(lookX,13.0,this.view.y+14.2);
-    this.camera.lookAt(lookX,0,this.view.y-1.1);
+    this.zoom+=((this.overview?1:0)-this.zoom)*(1-Math.exp(-8*dt));
+    const altitude=groundY(this.view.x,this.view.y);
+    const lookX=T.MathUtils.lerp(this.view.x,0,this.zoom);
+    const lookZ=T.MathUtils.lerp(this.view.y-1.6,-23.8,this.zoom);
+    const lookY=T.MathUtils.lerp(altitude+.15,2.0,this.zoom);
+    const framing=Math.max(1,.79/aspect);
+    this.camera.position.set(lookX+23*this.zoom*framing,lookY+T.MathUtils.lerp(13.5,81,this.zoom)*framing,lookZ+T.MathUtils.lerp(16.8,61,this.zoom)*framing);
+    this.camera.lookAt(lookX,lookY,lookZ);
+    if (this.scene.fog instanceof T.Fog) {
+      this.scene.fog.near=T.MathUtils.lerp(36,135,this.zoom); this.scene.fog.far=T.MathUtils.lerp(81,228,this.zoom);
+    }
+    this.screen.dataset.avatarY=this.avatar.position.y.toFixed(2);
+    this.screen.dataset.mapView=this.overview?'overview':'follow';
     this.updateFocus();
     this.updateResidents(dt);
     let districtSite=WALK_ROUTE[0],best=Infinity;
@@ -226,7 +239,7 @@ export class WalkWorld {
     const districtLabel=el('walk-district');
     if (districtLabel.textContent!==district) districtLabel.textContent=district;
     const marker=this.neighborhood.markers[this.progress.next];
-    if(marker.beacon.visible)marker.beacon.rotation.y+=dt*1.8;
+    if(marker?.beacon.visible)marker.beacon.rotation.y+=dt*1.8;
     this.miniTick+=dt;
     if (this.miniTick>=0.06) {this.miniTick=0;this.drawMap();}
     this.screen.dataset.avatarX=this.at.x.toFixed(2);
@@ -239,9 +252,23 @@ export class WalkWorld {
     if (MOVE[e.code]) {e.preventDefault();this.keys.add(e.code);}
     else if (e.code==='ShiftLeft' || e.code==='ShiftRight') this.keys.add(e.code);
     else if (e.code==='Space' && !e.repeat && !(e.target instanceof HTMLButtonElement)) {e.preventDefault();this.jump();}
+    else if (e.code==='KeyM' && !e.repeat) {e.preventDefault();this.toggleOverview();}
     else if (e.code==='KeyE' && !e.repeat) {e.preventDefault();this.tryEnter();}
     else if (e.code==='Escape' && !e.repeat) this.onClose();
   };
+
+  private toggleOverview():void {
+    if(!this.active || this.screen.dataset.busy==='true')return;
+    this.overview=!this.overview;
+    this.updateOverviewButton();
+    this.screen.focus({preventScroll:true});
+  }
+
+  private updateOverviewButton():void {
+    const button=el<HTMLButtonElement>('walk-overview');
+    button.textContent=this.overview?'回到角色 [M]':'全景 [M]';
+    button.setAttribute('aria-pressed',String(this.overview));
+  }
 
   private tryEnter():void {
     if (!this.active || this.screen.dataset.busy==='true') return;
@@ -306,7 +333,7 @@ export class WalkWorld {
         const x=T.MathUtils.lerp(a.x,b.x,step/length),z=T.MathUtils.lerp(a.z,b.z,step/length);
         if(!this.neighborhood.walkable(x,z,0.15))continue;
         const dot=this.arrows[index++];
-        dot.position.set(x,0.148,z);dot.visible=true;
+        dot.position.set(x,groundY(x,z)+0.151,z);dot.visible=true;
       }
     }
   }
@@ -323,8 +350,7 @@ export class WalkWorld {
       npc.model.visible=distance<=16.5;
       if(!npc.model.visible)continue;
       npc.update(dt);
-      npc.model.position.x=site.x;
-      npc.model.position.z=site.z;
+      npc.model.position.set(site.x,groundY(site.x,site.z)+.10,site.z);
       // Both residents face their own approach, not a common row of doors.
       npc.model.rotation.y=Math.atan2(site.spawn.x-site.x,site.spawn.z-site.z);
     }

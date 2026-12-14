@@ -850,3 +850,12 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--mint); outline-
   white-space: normal;
 }
 #telegraph .telegraph-icon { flex: 0 0 18px; }
+
+/* Separate view toggle from the glass title panel. */
+.walk-heading > .walk-head-actions { display:flex; gap:6px; padding:0; background:none; border:none; box-shadow:none; }
+.walk-head-actions button { white-space:nowrap; }
+#walk-overview[aria-pressed=true] { color:#372d46; background:#ffda9a; }
+@media (max-width:480px) {
+  .walk-head-actions { gap:4px; }
+  .walk-head-actions button { padding-inline:.45rem; font-size:11px; }
+}
