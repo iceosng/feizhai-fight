@@ -3,12 +3,13 @@ import type { PoseSample } from '../../../core/runtime/HumanRuntime';
 import { LiveBody } from './LiveBody';
 import type { GameEvent } from '../../../core/types';
 import { createBoxer } from '../characters/BoxerModel';
+import { poseSupportLeg } from '../characters/HeroPose';
 import { type Look } from '../Campaign';
 import { heroAppearance } from '../HeroGrowth';
 import { specialMove } from '../attackMoves';
 import { ease, gelRebound, recoilMotion, playerStrikeMotion } from './fighterMotion';
 
-type StrikeKind = 'jab' | 'hook' | 'slash' | 'belly' | 'uppercut' | 'kick' | 'knee' | 'clap' | 'spread' | 'circle';
+type StrikeKind = 'jab' | 'hook' | 'slash' | 'belly' | 'uppercut' | 'kick' | 'knee' | 'clap' | 'spread' | 'circle' | 'push';
 interface Strike {
   event: GameEvent;
   kind: StrikeKind;
@@ -104,6 +105,7 @@ export class PlayerFighter {
       this.model.rotation.set(0, Math.sin(this.time * 0.9) * 0.14, 0);
       this.rig.expression(this.time, 0);
       this.rig.body.scale.set(v.silhouette, v.posture, v.depth);
+      this.rig.body.rotation.set(0,0,0);
       this.rig.head.scale.x *= v.face;
       this.rig.head.rotation.set(0, 0, 0);
       this.rig.deform(0, 0);
@@ -153,9 +155,18 @@ export class PlayerFighter {
     const joy = Math.abs(Math.sin(this.time * 8)) * celebrate;
     const clap = sourcePose?.kind === 'clap';
     const spread = sourcePose?.kind === 'spread';
+    const push = sourcePose?.kind === 'push';
     const circle = sourcePose?.kind === 'circle';
     const hookStrike = sourcePose?.kind === 'hook';
-    const low = sourcePose?.kind === 'belly' || clap;
+    const bodyShot = sourcePose?.kind === 'belly';
+    const low = bodyShot || clap;
+    const slash = sourcePose?.kind === 'slash';
+    const armSweep = hookStrike || slash;
+    const followThrough=sourcePose?ease(sourcePose.contact,sourcePose.contact+.07,poseTime)
+      *(1-ease(sourcePose.contact+.075,sourcePose.duration,poseTime)):0;
+    const twin = clap || spread || push;
+    const salute=(.80+.20*Math.sin(this.winTime*8.7))*celebrate;
+    const stagger=ease(.065,.19,this.hurtTime)*(1-ease(.19,.33,this.hurtTime));
     const spin = circle ? direction * Math.PI * 2 * ease(0, sourcePose.contact, poseTime) : 0;
     const bodyGel = windup * 0.60 + slip * 0.51 + gelRebound(this.hurtTime) * 0.95
       + gelRebound(this.contactTime) * 0.46 + bounce * 0.11 + (low ? reach * 0.45 : 0);
@@ -176,22 +187,36 @@ export class PlayerFighter {
     }
     const moving = Math.abs(previousX - this.groundX) > 0.0001;
     this.stepBlend = THREE.MathUtils.lerp(this.stepBlend, Number(moving), 1 - Math.exp(-15 * dt));
-    this.stepPhase += dt * 13;
+    this.stepPhase += dt * (moving? 13 : 8);
     const stride = Math.sin(this.stepPhase) * this.stepBlend;
+    const turningStep=Math.sign(this.groundX-previousX)*this.stepBlend;
+    const braced=block*(1-(strike?Math.max(windup,reach):0));
+    const tuckHop=hop*hop;
+    const finishDip=.045*ease(.02,.12,this.winTime)*(1-celebrate);
+    const raisedFist=this.lastSide;
 
     this.model.position.set(
       this.groundX + reach * (kick ? 1.42 : knee ? 1.56 : uppercut ? 1.21 : 1.08) - windup * 0.18 - hurt * 0.43 + lateralSlip * 0.48 - ko * 0.42,
       (0.026 + bounce * 0.028) * (1 - ko) + joy * 0.135 + Math.sin(ko * Math.PI) * 0.21 + (spread ? reach * 0.22 : 0)
-        + (uppercut ? reach * 0.22 - windup * 0.17 : 0) - duck * 0.16 + hop * 0.25 + Math.abs(stride) * 0.07,
+        + (uppercut ? reach * 0.22 - windup * 0.17 : 0) - duck * 0.16 + hop * 0.25 + Math.abs(stride) * 0.07
+        - braced*.048 - finishDip - (bodyShot?reach*.09:0),
       -lateralSlip * 0.65 + ko * 0.27
     );
     this.model.rotation.set(hurt * -0.09 - ko * 0.62 - (legStrike ? reach * 0.18 : 0) + duck * 0.15 + (uppercut ? windup * 0.14 - reach * 0.15 : 0),
       this.facing + spin + reach * 0.20 + direction * (reach * 0.16 - windup * (uppercut ? 0.31 : 0.18)) + (hookStrike ? -direction * (reach * .16 - windup * .14) : 0) - ready * 0.10,
       ko * 1.33 - reach * (uppercut ? 0.22 : 0.13) + lateralSlip * 0.31 + hurt * 0.19);
     this.rig.body.scale.set(widthScale * v.silhouette, heightScale * v.posture, widthScale * v.depth);
-    this.rig.head.rotation.set(v.slouch - reach * 0.09 - hurt * 0.18 - headGel * 0.12,
-      -0.14 + direction * (windup * 0.12 - reach * 0.13), bounce * 0.028 + hurt * 0.20 + headGel * 0.11);
-    this.rig.expression(this.time, Math.max(hurt, ko), this.victory);
+    // Visible weight transfer without moving the actual combat lane or contact clock.
+    const torsoBias=follow?0:1;
+    this.rig.body.rotation.set(
+      torsoBias*(duck*.12+braced*.10+(bodyShot?reach*.16:0)+(push?reach*.10:0)-(spread?reach*.12:0)+stagger*.08),
+      torsoBias*((armSweep ? direction*(windup*.18-reach*.16-followThrough*.20):0) - turningStep*.10
+        +(legStrike?direction*(reach*.14-windup*.10):0)),
+      torsoBias*(stride*.05-lateralSlip*.12+(twin?0:direction*salute*.07)-ko*.15));
+    this.rig.head.rotation.set(v.slouch - reach * 0.09 - hurt * 0.18 - headGel * 0.12 - duck*.18 - braced*.12 - salute*.11,
+      -0.14 + direction * (windup * 0.12 - reach * 0.13) - lateralSlip*.15 + salute*.13,
+      bounce * 0.028 + hurt * 0.20 + headGel * 0.11 - lateralSlip*.16 - ko*.24);
+    this.rig.expression(this.time, Math.max(hurt, ko), this.victory, Math.max(reach*.82,windup*.76,braced*.75,slip*.45));
     this.rig.head.scale.x *= v.face;
     this.rig.deform(bodyGel * 0.56, headGel * 0.58);
 
@@ -199,7 +224,7 @@ export class PlayerFighter {
       const rest = this.rig.gloveRest[index];
       const footRest = this.rig.footRest[index];
       const side = index === 0 ? -1 : 1;
-      const punching = (sourcePose?.side === index || clap || spread) && !legStrike;
+      const punching = (sourcePose?.side === index || twin) && !legStrike;
       const hit = punching ? reach : 0;
       const load = punching ? windup : 0;
       const preparing = index !== this.lastSide ? ready : 0;
@@ -209,27 +234,43 @@ export class PlayerFighter {
       const handGuard = punching ? block * (1 - hit) * (1 - load) : Math.max(block, offHand);
       const upperHand = uppercut && punching;
       const tucked = (!punching ? slip * 0.22 : 0);
+      const saluteArm=index===raisedFist?salute:salute*.25;
+      const knockOutArm=ko*(index===0?.34:.66);
       glove.position.set(
-        rest.x - side * (handGuard * 0.22 + tucked) + hit * (index === 0 ? 0.57 : 0.19) + side * (load * 0.16 + arc * hook * 0.42 + preparing * 0.11),
-        rest.y + bounce * 0.03 + handGuard * 0.33 + tucked * 0.55 + joy * 0.18 + celebrate * 0.44 + preparing * 0.16
-          + hit * (low ? -0.30 : jab ? 0.23 : 0.32) + upper * (hit * (upperHand ? 0.47 : 0.33) - load * (upperHand ? 0.48 : 0.40)) - hurt * 0.20 - ko * 0.40,
-        rest.z + handGuard * 0.13 + hit * (upperHand ? 0.82 : jab ? 0.95 : 0.78 + upper * 0.05) - load * (upperHand ? 0.34 : 0.25) - hurt * 0.18 - preparing * 0.20
+        rest.x - side * (handGuard * 0.22 + tucked) + hit * (index === 0 ? 0.57 : 0.19) + side * (load * 0.16 + arc * hook * 0.42 + preparing * 0.11
+          +saluteArm*.25+knockOutArm*.45+(legStrike?reach*.13:0)),
+        rest.y + bounce * 0.03 + handGuard * 0.33 + tucked * 0.55 + joy * 0.12 + saluteArm * .94 - (index===raisedFist?0:celebrate*.14) + preparing * 0.16
+          + hit * (low ? -0.30 : jab ? 0.23 : 0.32) + upper * (hit * (upperHand ? 0.47 : 0.33) - load * (upperHand ? 0.48 : 0.40))
+          - hurt * 0.20 - knockOutArm*.63 + (!punching?braced*side*.068+duck*.12+tuckHop*.12:0),
+        rest.z + handGuard * 0.13 + hit * (upperHand ? 0.82 : jab ? 0.95 : 0.78 + upper * 0.05) - load * (upperHand ? 0.34 : 0.25)
+          - hurt * 0.18 - preparing * 0.20-saluteArm*.37+(!punching?braced*.10+duck*.07:0)
       );
-      glove.rotation.set(-hit * (upperHand ? 1.72 : 1.17) - handGuard * 0.22 + (upperHand ? load * 0.22 : 0),
-        hit * hook * -side * 0.52, -side * (0.29 + hit * 0.23 - handGuard * 0.08));
+      glove.rotation.set(-hit * (upperHand ? 1.72 : 1.17) - handGuard * 0.22 + (upperHand ? load * 0.22 : 0)-saluteArm*.34,
+        hit * hook * -side * 0.52, -side * (0.29 + hit * 0.23 - handGuard * 0.08+saluteArm*.30+knockOutArm*.51));
       if (hookStrike && punching) {
         // Wind laterally, sweep inward through contact, then close back to guard.
-        glove.position.x += side * (.14 * load + .16 * arc - .20 * hit);
-        glove.position.z -= .10 * hit;
+        glove.position.x += side * (.24 * load + .20 * arc - .24 * hit - .19*followThrough);
+        glove.position.y += .15*load-.08*followThrough;
+        glove.position.z -= .14 * hit;
         glove.rotation.y -= side * .32 * hit;
       }
       if (sourcePose?.kind === 'slash' && punching) {
-        glove.position.set(rest.x + side * (.35*load-.49*hit), rest.y + .62*load-.37*hit, rest.z+.16*load+.70*hit);
+        glove.position.set(rest.x + side * (.40*load-.50*hit-.13*followThrough), rest.y + .69*load-.39*hit-.15*followThrough, rest.z+.16*load+.70*hit);
         glove.rotation.set(-1.22*hit,.36*side*hit,-side*(.24+.62*load-.53*hit));
       }
       if (clap || spread) {
         glove.position.x = rest.x + side * (clap ? load * 0.42 - hit * 0.46 : hit * 0.51 - load * 0.32);
         glove.rotation.y = side * (clap ? -hit * 0.82 : hit * 0.42);
+        if(clap)glove.position.y+=.15*load-.055*followThrough;
+        if(spread)glove.position.y+=.21*hit;
+      }
+      if(push && punching){
+        glove.position.set(side*(.52+.13*load-.17*hit),1.32+.08*load+.04*hit,.50-.22*load+.79*hit);
+        glove.rotation.set(-hit*1.12,.15*side,-side*(.21+.09*hit));
+      }
+      if(bodyShot && punching) {
+        glove.position.y-=.09*hit;
+        glove.rotation.z-=side*.10*hit;
       }
       const gloveGel = (punching ? gelRebound(this.contactTime) * 0.085 : 0) + block * 0.025;
       glove.scale.set(1 + gloveGel, 1 - gloveGel * 0.54, 1 + gloveGel * 0.15);
@@ -240,11 +281,13 @@ export class PlayerFighter {
       leg.rotation.set(0, 0, 0);
       leg.scale.setScalar(1);
       boot.position.set(
-        footRest.x + lateralSlip * 0.10 + stride * side * 0.11,
-        drive * (legStrike ? 0 : 0.06) + load * 0.04 + hop * 0.11 + Math.max(0, stride * side) * 0.15,
-        footRest.z + drive * (legStrike ? 0 : 0.15) + stride * side * 0.13
+        footRest.x + lateralSlip * 0.14 + stride * side * 0.15 + side*(braced*.060+duck*.085+ko*.18),
+        drive * (legStrike ? 0 : 0.06) + load * 0.04 + hop*(index===0?.19:.10)
+          + Math.max(0, stride * side) * 0.15+duck*.10+braced*.043+ko*.12*(index+1),
+        footRest.z + drive * (legStrike ? 0 : 0.15) + stride * side * 0.19
+          + tuckHop*(index===0?.16:-.09)-ko*.21*side+braced*.075*side
       );
-      boot.rotation.set(drive * -0.22, side * .17, 0);
+      boot.rotation.set(drive * -0.22-tuckHop*.29+stride*side*.15-ko*.30,side*(.17+braced*.10+ko*.33),0);
       if (kicking) {
         const bend = new THREE.Vector3(0, -.34 + windup * .41 + drive * (knee ? .56 : .28),
           .36 * windup + drive * (knee ? .58 : .52));
@@ -253,6 +296,10 @@ export class PlayerFighter {
         boot.position.set(footRest.x, .38 * windup + drive * (knee ? .36 : .49),
           footRest.z + .12 * windup + drive * (knee ? .25 : .95));
         boot.rotation.x = .42 * windup + drive * (knee ? .52 : -.58);
+        const variation=direction*(knee?.048:.11);
+        boot.position.x+=variation*drive;
+      } else {
+        poseSupportLeg(this.rig,index,1+duck*.24+braced*.14);
       }
     }
     this.liveWeight = follow && !this.fallen && !this.victory
@@ -264,7 +311,7 @@ export class PlayerFighter {
     const impact = reachedContact ? {
       event: strike.event,
       beforeFrameEnd: Math.max(0, before + dt - strike.contact),
-      point: strike.kind === 'clap' || strike.kind === 'spread' || (follow && strike.event.name==='stab')
+      point: strike.kind === 'clap' || strike.kind === 'spread' || strike.kind === 'push'
         ? this.rig.gloves[0].getWorldPosition(new THREE.Vector3()).lerp(this.rig.gloves[1].getWorldPosition(new THREE.Vector3()), 0.5)
         : strike.kind === 'knee' ? this.rig.legs[strike.side].localToWorld(new THREE.Vector3(0, -.34, .055))
         : striker.localToWorld(new THREE.Vector3(0, follow && strike.kind !== 'kick' ? .22 : .06, .22))
@@ -288,7 +335,8 @@ export class PlayerFighter {
     const special = specialMove(event.name);
     const kind = special ?? (
       event.name.startsWith('uppercut') ? 'uppercut'
-        : event.name.startsWith('body_') || event.name === 'stab' ? 'belly'
+        : event.name === 'stab' ? 'push'
+        : event.name.startsWith('body_') ? 'belly'
         : event.name.startsWith('slash') ? 'slash'
         : event.name.startsWith('hook') ? 'hook'
         : event.name.startsWith('kick') ? 'kick' : event.name.startsWith('knee') ? 'knee' : 'jab'
@@ -342,6 +390,7 @@ export class PlayerFighter {
       THREE.MathUtils.lerp(seat.origin.z, point.z - 0.065, travel)
     );
     this.model.rotation.set(-0.18 * curl + 0.14 * dip + bounce * 0.11, THREE.MathUtils.lerp(seat.facing, 0.12, travel), -hop * 0.12 + bounce * 0.08);
+    this.rig.body.rotation.set(0,0,0);
     this.rig.body.scale.set(1 + curl * 0.10 + dip * 0.06 + bounce * 0.14, 1 - curl * 0.24 - dip * 0.12 - bounce * 0.16,
       1 + curl * 0.08 + bounce * 0.10);
     this.rig.head.rotation.set(-0.06 * hop - bounce * 0.14, 0.06 * showOff, -0.11 * showOff + bounce * 0.12);
@@ -352,7 +401,8 @@ export class PlayerFighter {
       const leg = this.rig.legs[index];
       const boot = this.rig.footRest[index];
       const angle = curl * (1.04 + side * 0.09);
-      leg.rotation.x = -angle;
+      leg.rotation.set(-angle,0,0);
+      leg.scale.setScalar(1);
       foot.position.set(boot.x, leg.position.y - leg.position.y * Math.cos(angle), boot.z + leg.position.y * Math.sin(angle));
       foot.rotation.x = -angle * 0.28;
       const glove = this.rig.gloves[index];

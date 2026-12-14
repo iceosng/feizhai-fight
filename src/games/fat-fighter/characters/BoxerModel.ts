@@ -207,7 +207,7 @@ export interface BoxerModel {
   head: THREE.Object3D;
   connectArms: (elbows?: readonly THREE.Vector3[]) => void;
   deform(amount: number, faceAmount: number): void;
-  expression(time: number, impact: number, joy?: boolean): void;
+  expression(time: number, impact: number, joy?: boolean, effort?: number): void;
 }
 
 export function createBoxer(style: BoxerStyle, outfit: OutfitColors = {}): BoxerModel {
@@ -442,10 +442,13 @@ export function createBoxer(style: BoxerStyle, outfit: OutfitColors = {}): Boxer
       hoodie.morphTargetInfluences![0] = amount;
       face.morphTargetInfluences![0] = faceAmount;
     },
-    expression(time, impact, joy = false) {
+    expression(time, impact, joy = false, effort = 0) {
       const blink = Math.pow(Math.max(0, Math.cos(time * 1.56 - 2.35)), 110);
       const squeezed = Math.max(blink * 0.91, impact * 0.72, joy ? 0.61 : 0);
-      for (const eye of eyes) eye.scale.y = 1 - squeezed;
+      for (const [i,eye] of eyes.entries()) {
+        eye.scale.y=1-Math.max(squeezed,effort*.19);
+        eye.rotation.z=(i===0?-1:1)*effort*.13;
+      }
       grin.visible = impact < 0.42;
       ouch.visible = !grin.visible;
       head.scale.set(1.14 + impact * 0.11, 1.13 - impact * 0.11, 1.13);

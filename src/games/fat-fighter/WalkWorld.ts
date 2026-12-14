@@ -2,6 +2,7 @@ import * as T from 'three';
 import { CAMPAIGN, checkInStatus, checkInTotal, type Progress } from './Campaign';
 import { heroAppearance, growthLevel } from './HeroGrowth';
 import { createBoxer } from './characters/BoxerModel';
+import { poseExplorationHero } from './characters/HeroPose';
 import { DISTRICTS, IN_BOUNDS, SIDE_PATHS, WALK_LINKS, WALK_ROUTE, nearGate, gateUnlocks } from './WalkRoute';
 import { groundY, inside, SUNSET_HOUSE, stairSurfaceY, walkSurfaceY } from './WalkTerrain';
 import { MapNeighborhood } from './MapNeighborhood';
@@ -38,6 +39,9 @@ export class WalkWorld {
   private at = new T.Vector2();
   private heading = 0.35;
   private stride = 0;
+  private turn=0;
+  private time=0;
+  private slouch=0;
   private sway = 0;
   private runBlend = 0;
   private jumpTime = Infinity;
@@ -113,10 +117,11 @@ export class WalkWorld {
     this.view.copy(this.at);
     this.viewY=walkSurfaceY(this.at.x,this.at.y);
     this.heading = Math.PI;
-    this.stride = this.sway = this.runBlend = 0;
+    this.stride = this.sway = this.runBlend = this.turn = this.time = 0;
     this.jumpTime = Infinity;
     const style = heroAppearance(growthLevel(progress),progress.look);
     this.rig.setOutfit(style.outfit);
+    this.slouch=style.slouch;
     this.rig.setGrowthDetails?.(style.t*13,progress.look);
     this.rig.body.scale.set(style.silhouette,style.posture,style.depth);
     this.neighborhood.markers.forEach((visual,i)=>{
@@ -160,6 +165,7 @@ export class WalkWorld {
 
   update(dt:number,width:number,height:number):void {
     if (!this.active) return;
+    this.time+=dt;
     let x=0,z=0;
     if (this.screen.dataset.busy !== 'true') for (const key of new Set([...this.keys,...this.pointers.values()])) {
       x += MOVE[key]?.[0] ?? 0; z += MOVE[key]?.[1] ?? 0;
@@ -174,11 +180,15 @@ export class WalkWorld {
     const movement=distance>1e-4;
     this.sway += ((movement?1:0)-this.sway)*(1-Math.exp(-12*dt));
     this.runBlend += ((movement && running ? 1 : 0)-this.runBlend)*(1-Math.exp(-10*dt));
+    let turn=0;
     if (movement) {
-      this.stride += distance*(2.45 - .20*this.runBlend);
+      this.stride += distance*(4.04-.69*this.runBlend);
       const to=Math.atan2(this.at.x-oldX,this.at.y-oldZ);
-      this.heading += Math.atan2(Math.sin(to-this.heading),Math.cos(to-this.heading))*(1-Math.exp(-14*dt));
+      const delta=Math.atan2(Math.sin(to-this.heading),Math.cos(to-this.heading));
+      this.heading += delta*(1-Math.exp(-14*dt));
+      turn=T.MathUtils.clamp(delta,-1,1);
     }
+    this.turn+=(turn-this.turn)*(1-Math.exp(-11*dt));
     const floorY=walkSurfaceY(this.at.x,this.at.y);
     this.avatar.position.set(this.at.x,floorY+0.11,this.at.y);
     const footSlope=inside(this.at.x,this.at.y,SUNSET_HOUSE.stair)
@@ -188,33 +198,10 @@ export class WalkWorld {
     this.shadow.rotation.x=-Math.PI/2-Math.atan(footSlope);
     this.rig.root.rotation.y=this.heading;
     this.jumpTime += dt;
-    const t = this.jumpTime;
-    const flight = T.MathUtils.clamp((t-.10)/.52,0,1);
-    const air = 4*flight*(1-flight);
-    const dip = t < .10 ? Math.sin(Math.PI*t/.10)*.10 : 0;
-    const land = t > .62 && t < .77 ? Math.sin(Math.PI*(t-.62)/.15)*.13 : 0;
-    const stepWeight = (1-air)*(1-Math.min(1,(dip+land)*5));
-    const stride = Math.sin(this.stride)*this.sway*stepWeight;
-    this.rig.root.position.y = air*.77 - dip - land + Math.abs(stride)*(.035+this.runBlend*.035);
-    this.rig.root.rotation.x = this.runBlend*.15*(1-air) - air*.08;
-    this.rig.legs.forEach((leg,i)=>{
-      const step=(i===0?1:-1)*stride;
-      leg.rotation.x=step*(.57+this.runBlend*.24) - air*(i===0?.50:.36) - (dip+land)*2.3;
-    });
-    this.rig.feet.forEach((foot,i)=>{
-      const rest=this.rig.footRest[i]; const step=(i===0?1:-1)*stride;
-      foot.position.set(rest.x,rest.y+Math.max(0,step)*(.095+this.runBlend*.12)+air*(i===0?.23:.16)+dip+land,
-        rest.z+step*(.22+this.runBlend*.15)+air*(i===0?.13:-.08));
-      foot.rotation.x = -step*.20 - air*.25;
-    });
-    this.rig.gloves.forEach((glove,i)=>{
-      const side=i===0?-1:1;
-      glove.position.set(side*0.60,0.91+side*stride*.04+air*.27,0.20+side*stride*(.16+.11*this.runBlend)+air*.14);
-      glove.rotation.set(-air*.30,0,-side*(.15+air*.14));
-    });
-    this.screen.dataset.motion = t < .77 ? 'jump' : movement ? (running ? 'run' : 'walk') : 'idle';
-    this.screen.dataset.jumpHeight = (air*.77).toFixed(3);
-    this.rig.connectArms();
+    const pose=poseExplorationHero(this.rig,{time:this.time,stride:this.stride,move:this.sway,run:this.runBlend,
+      jump:this.jumpTime,turn:this.turn,grade:footSlope*Math.cos(this.heading),slouch:this.slouch});
+    this.screen.dataset.motion = this.jumpTime < .77 ? 'jump' : movement ? (running ? 'run' : 'walk') : 'idle';
+    this.screen.dataset.jumpHeight = pose.height.toFixed(3);
     this.view.lerp(this.at,1-Math.exp(-7*dt));
     const aspect=width/Math.max(1,height);
     if (Math.abs(this.camera.aspect-aspect)>0.001) {
