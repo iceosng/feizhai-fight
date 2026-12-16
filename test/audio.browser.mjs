@@ -77,7 +77,7 @@ try {
     return data.some(x=>Math.abs(x)>.001);
   },{polling:30});
   await page.evaluate(async()=>{
-    const names=['whiff','hit','heavy','shield','guard','parry','evade','windup','unblockable','success','defeat','stamp','click','step'];
+    const names=['whiff','hit','heavy','shield','guard','parry','evade','windup','unblockable','success','defeat','stamp','click','step','xiaoman-select'];
     if (!window.__sound.context) throw Error('No context');
     // Check every published sample, even optional actions not exercised below.
     const values=await Promise.all(names.map(async x=>{
@@ -100,6 +100,13 @@ try {
   assert.equal(await count(),quiet,'muting effects should not schedule a source');
   await setting('effects',78);
   await page.click('#audio-settings button[type="submit"]');
+  const beforeHero = await count();
+  await page.click('[data-hero-choice="xiaoman"]');
+  await scheduled('/fx/xiaoman-select.mp3',beforeHero);
+  const afterHero = await count();
+  await page.click('[data-hero-choice="xiaoman"]');
+  assert(!(await page.evaluate(n=>window.__sound.starts.slice(n).some(e=>e.name.includes('xiaoman-select')),afterHero)));
+  await page.click('[data-hero-choice="original"]');
   await page.click('#start-btn');
   await theme('home');
   await scheduled('/voices/delivery-intro-1.mp3');
@@ -137,7 +144,7 @@ try {
   assert.equal(await page.$eval('#music-level',el=>el.value),'66');
   assert.ok(await page.$eval('#audio-settings',el=>el.getBoundingClientRect().width<360),'mobile dialog fits');
   assert.deepEqual(errors,[]);
-  console.log('PASS actual Web Audio mix renders PCM; 5 loops and 14 decoded FX; menus and crossfades; voice duck, separate mute/persistence; whiff/hit and solo pause; mobile layout');
+  console.log('PASS actual Web Audio mix renders PCM; 5 loops and 15 decoded FX; menus and crossfades; voice duck, separate mute/persistence; whiff/hit and solo pause; mobile layout');
 } finally {
   await browser.close();
   if(app) { app.httpServer.closeAllConnections?.(); await new Promise(r=>app.httpServer.close(r)); }

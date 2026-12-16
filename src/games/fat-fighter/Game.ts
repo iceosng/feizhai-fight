@@ -16,6 +16,8 @@ import { Combat, moveBaseDamage, type OpponentCue } from './Combat';
 import { PlayerFighter } from './fighters/PlayerFighter';
 import type { NpcFighter } from './fighters/NpcFighter';
 import { campaignOpponent } from './characters/Obstacle';
+import type { BoxerAvatar } from './characters/BoxerModel';
+import { XIAOMAN_INTRO, XIAOMAN_RETRY, XIAOMAN_VICTORY } from './XiaomanTalk';
 import { StageTalk, STAGE_TALK } from './StageTalk';
 import { VoicePlayer } from './VoicePlayer';
 import { GROWTH_NAMES, growthLevel } from './HeroGrowth';
@@ -65,7 +67,16 @@ export class Game {
     this.fromWorld = true;
     await this.startRound(index);
   }
+  private avatar: BoxerAvatar = 'original';
   private player = new PlayerFighter();
+
+  setAvatar(avatar: BoxerAvatar): boolean {
+    if (this.state !== 'idle' || this.demonstration) return false;
+    this.avatar = avatar;
+    this.player.setAvatar(avatar);
+    this.applyGrowth(true);
+    return true;
+  }
   private npc: NpcFighter | null = null;
   private combat: Combat;
   private signatureFx?: SignatureEffects;
@@ -629,11 +640,11 @@ export class Game {
     this.hud.setFightCues(0, 0);
     if (!preview) {
       this.npc?.dispose(this.arena.scene);
-      this.npc = campaignOpponent(stage, i);
+      this.npc = campaignOpponent(stage, i, this.avatar);
       this.npc.init(this.arena.scene);
     }
 
-    this.hud.setNames('你', stage.name);
+    this.hud.setNames(this.avatar === 'xiaoman' ? '小满' : '你', stage.name);
     this.hud.setRound(`${i + 1} / ${CAMPAIGN.length}`);
     this.hud.setPlayerHp(120, 120);
     this.hud.setNpcHp(stage.hp, stage.hp);
@@ -641,7 +652,8 @@ export class Game {
     const cue = retry ? 'retry' : 'intro';
     const text = this.talk.next(cue);
     const ms = this.voice?.say([text], true) ?? 0;
-    this.hud.dialogue(`「${text}」`, Math.max(2100, ms + 180), cue);
+    const reply = this.avatar === 'xiaoman' ? (retry ? XIAOMAN_RETRY : XIAOMAN_INTRO[i]) : '';
+    this.hud.dialogue(`「${text}」${reply ? '\n小满：' + reply : ''}`, Math.max(2100, ms + 180), cue);
     const variants = STAGE_TALK[stage.id as keyof typeof STAGE_TALK];
     this.voice?.warm([this.talk.concession(), ...variants.win, ...variants.lose]);
     await this.hud.banner(`第 ${i + 1} 关 · ${stage.name}`, 1510);
@@ -748,10 +760,11 @@ export class Game {
       this.npc?.onKO();
       if (!last) this.player.onVictory();
       const boss = this.talk.concession();
-      const hero = this.talk.next('win');
-      const ms = this.voice?.say([boss, hero], true) ?? 0;
+      const xiaoman = this.avatar === 'xiaoman';
+      const hero = xiaoman ? XIAOMAN_VICTORY[this.round] : this.talk.next('win');
+      const ms = this.voice?.say(xiaoman ? [boss] : [boss, hero], true) ?? 0;
       const linger = Math.max(2750, ms + 320);
-      this.hud.dialogue(`${stage.name}：${boss}\n你：${hero}`, linger + 80, 'win');
+      this.hud.dialogue(`${stage.name}：${boss}\n${xiaoman ? '小满' : '你'}：${hero}`, linger + 80, 'win');
       const result = !advanced ? '重打成功 · 首通记录保留'
         : last ? '战役通关 · 去镜前看看'
         : this.round === 0 ? '首通 · 下一站：家里卧室'

@@ -2,7 +2,7 @@ import './audio.css';
 
 export type Theme = 'menu' | 'home' | 'market' | 'tower' | 'roof';
 export type Effect = 'whiff' | 'hit' | 'heavy' | 'shield' | 'guard' | 'parry' | 'evade' | 'windup' |
-  'unblockable' | 'success' | 'defeat' | 'stamp' | 'click' | 'step';
+  'unblockable' | 'success' | 'defeat' | 'stamp' | 'click' | 'step' | 'xiaoman-select';
 type Channel = 'music' | 'effects' | 'voice';
 type Track = { source: AudioBufferSourceNode; fade: GainNode; name: Theme };
 const storeKey = 'fat-fighter.mix.v1';
@@ -11,7 +11,7 @@ const gains: Record<Channel, number> = { music: .54, effects: .71, voice: .95 };
 const maxEffectVoices = 12;
 const reservedWarningVoices = 2;
 const effects: Effect[] = ['whiff','hit','heavy','shield','guard','parry','evade','windup',
-  'unblockable','success','defeat','stamp','click','step'];
+  'unblockable','success','defeat','stamp','click','step','xiaoman-select'];
 
 export function chapterScore(chapter: number): Theme {
   return chapter >= 20 ? 'roof' : chapter >= 10 ? 'tower' : chapter >= 5 ? 'market' : 'home';

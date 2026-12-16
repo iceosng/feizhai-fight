@@ -2,7 +2,7 @@ import type { Theme } from './FighterAudio';
 import * as T from 'three';
 import { CAMPAIGN, checkInStatus, checkInTotal, type Progress } from './Campaign';
 import { heroAppearance, growthLevel } from './HeroGrowth';
-import { createBoxer } from './characters/BoxerModel';
+import { createBoxer, type BoxerAvatar } from './characters/BoxerModel';
 import { poseExplorationHero } from './characters/HeroPose';
 import { DISTRICTS, IN_BOUNDS, SIDE_PATHS, WALK_LINKS, WALK_ROUTE, nearGate, gateUnlocks } from './WalkRoute';
 import { groundY, inside, SUNSET_HOUSE, stairSurfaceY, walkSurfaceY } from './WalkTerrain';
@@ -144,7 +144,7 @@ export class WalkWorld {
     this.scene.add(this.porchPools);
   }
 
-  show(progress:Progress, stage = 0, note = ''): void {
+  show(progress:Progress, stage = 0, note = '', avatar: BoxerAvatar = 'original'): void {
     const gate = WALK_ROUTE[stage] ?? WALK_ROUTE[0];
     this.progress = progress;
     // Use the existing campaign clear, not the separate daily habit stamp.
@@ -162,6 +162,7 @@ export class WalkWorld {
     this.heading = Math.PI;
     this.stride = this.sway = this.runBlend = this.turn = this.time = 0;
     this.jumpTime = Infinity;
+    this.rig.setAvatar(avatar);
     const style = heroAppearance(growthLevel(progress),progress.look);
     this.rig.setOutfit(style.outfit);
     this.slouch=style.slouch;

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { sculptFace, sculptHair, sculptHoodie, sculptMitten, sculptQuiff, sculptShoe, type BoxerStyle } from './BoxerSculptures';
 import { mold } from './softMesh';
+import { sculptXiaoman, xiaomanOutfit } from './XiaomanStyle';
 
 const PALETTES = {
   player: { skin: 0xf2b98d, hair: 0x25334a, top: 0x369e92, pants: 0x2a364d, trim: 0xc7fff1, glove: 0x56cdb9, cuff: 0x285c63 },
@@ -193,7 +194,10 @@ function connectBoxerLeg(body: THREE.Object3D, thigh: THREE.Group, boot: THREE.G
 
 export type OutfitColors = Partial<Record<'top' | 'pants' | 'trim' | 'cuff' | 'glove', number>>;
 
+export type BoxerAvatar = 'original' | 'xiaoman';
+
 export interface BoxerModel {
+  setAvatar(avatar: BoxerAvatar, keepOutfit?: boolean): void;
   setOutfit(colors: OutfitColors): void;
   setGrowthDetails?(phase: number, variant?: 'original' | 'cool' | 'bright'): void;
   root: THREE.Group;
@@ -301,8 +305,9 @@ export function createBoxer(style: BoxerStyle, outfit: OutfitColors = {}): Boxer
   head.position.set(0, 1.99, 0.075);
   head.scale.set(1.14, 1.13, 1.13);
   const face = kit.part(head, sculptFace(width), c.skin, 0, 0, 0);
-  kit.part(head, sculptHair(width, style), c.hair, 0, 0, 0);
+  const originalHair: THREE.Object3D[] = [kit.part(head, sculptHair(width, style), c.hair, 0, 0, 0)];
   const quiff = kit.part(head, sculptQuiff(style), c.hair, 0, 0, 0);
+  originalHair.push(quiff);
   if (style === 'rival') {
     kit.piping(head, c.trim, [[-0.523 * width, 0.178, 0.050], [-0.386 * width, 0.194, 0.285],
       [0, 0.217, 0.410], [0.391 * width, 0.177, 0.315], [0.536 * width, 0.148, 0.037]], 0.039);
@@ -310,8 +315,8 @@ export function createBoxer(style: BoxerStyle, outfit: OutfitColors = {}): Boxer
     kit.piping(head, 0xff9478, [[0.425, 0.187, 0.352], [0.49, 0.158, 0.291], [0.558, 0.13, 0.237]], 0.025);
   } else {
     const shine = style === 'boss' ? 0xffe1f2 : 0x495c75;
-    kit.piping(head, shine, [[-0.312, 0.451, 0.286], [-0.27, 0.537, 0.247], [-0.206, 0.593, 0.198], [-0.146, 0.612, 0.167]], 0.013);
-    kit.piping(head, shine, [[-0.226, 0.448, 0.361], [-0.198, 0.513, 0.302], [-0.155, 0.552, 0.267]], 0.011);
+    originalHair.push(kit.piping(head, shine, [[-0.312, 0.451, 0.286], [-0.27, 0.537, 0.247], [-0.206, 0.593, 0.198], [-0.146, 0.612, 0.167]], 0.013));
+    originalHair.push(kit.piping(head, shine, [[-0.226, 0.448, 0.361], [-0.198, 0.513, 0.302], [-0.155, 0.552, 0.267]], 0.011));
   }
   const eyes: THREE.Group[] = [];
   for (const side of [-1, 1]) {
@@ -331,7 +336,9 @@ export function createBoxer(style: BoxerStyle, outfit: OutfitColors = {}): Boxer
     kit.oval(eye, ink, side * 0.004, -0.001, lens + 0.03, 0.055, 0.078, 0.023);
     kit.oval(eye, 0xffffff, -0.018, 0.031, lens + 0.049, 0.018, 0.022, 0.009);
     kit.oval(eye, 0xf4bfae, 0.023, -0.026, lens + 0.047, 0.008, 0.01, 0.006);
-    kit.oval(head, c.hair, eye.position.x, 0.151, 0.420, 0.104, 0.025, 0.026).rotation.z = side * 0.11;
+    const brow = kit.oval(head, c.hair, eye.position.x, 0.151, 0.420, 0.104, 0.025, 0.026);
+    brow.rotation.z = side * 0.11;
+    originalHair.push(brow);
     const cheekX = side * 0.325 * width;
     kit.oval(head, 0xf09283, cheekX, -0.122, 0.385, 0.112, 0.062, 0.032).rotation.y = side * 0.38;
     for (let i = 0; i < 3; i++) kit.oval(head, 0xffad92, cheekX + side * i * 0.026, -0.124 + i * 0.012, 0.415 - i * 0.008, 0.01, 0.009, 0.005);
@@ -410,28 +417,56 @@ export function createBoxer(style: BoxerStyle, outfit: OutfitColors = {}): Boxer
     }
     kit.box(shades, 0x4298cb, 0, 0.311, 0.380, 0.11, 0.023, 0.022, 0.008);
   }
-  const setGrowthDetails = (phase: number, variant: 'original' | 'cool' | 'bright' = 'original') => {
+  let avatar: BoxerAvatar = 'original';
+  let keepOutfit = false;
+  let phase = 0;
+  let finish: 'original' | 'cool' | 'bright' = 'original';
+  let currentOutfit = outfit;
+  let xiaoman: ReturnType<typeof sculptXiaoman> | undefined;
+  const outfitKeys = ['top', 'pants', 'trim', 'cuff', 'glove'] as const;
+  const refreshOutfit = () => {
+    const colors = avatar === 'xiaoman' && !keepOutfit ? xiaomanOutfit(phase, finish) : currentOutfit;
+    for (const key of outfitKeys) kit.material(c[key]).color.setHex(colors[key] ?? c[key]);
+  };
+  const refreshGrowth = () => {
     if (style !== 'player') return;
     const t = Math.max(0, Math.min(1, phase / 13));
+    const isXiaoman = avatar === 'xiaoman';
     varsity.visible = phase >= 4;
     piping.visible = phase >= 7;
     pins.visible = phase >= 10;
-    sweep.visible = phase >= 6;
-    glimmer.visible = phase >= 13 && variant === 'bright';
-    shades.visible = phase >= 13 && variant === 'cool';
+    sweep.visible = !isXiaoman && phase >= 6;
+    glimmer.visible = !isXiaoman && phase >= 13 && finish === 'bright';
+    shades.visible = phase >= 13 && finish === 'cool';
     quiff.scale.set(1 + t * 0.23, 1 - t * 0.46, 1);
     quiff.rotation.z = -t * 0.26;
     sweep.scale.setScalar(0.82 + t * 0.18);
-    grin.rotation.z = 0.17 - t * 0.23;
+    grin.rotation.z = isXiaoman ? -0.26 + t * 0.16 : 0.17 - t * 0.23;
+    for (const piece of originalHair) piece.visible = !isXiaoman;
+    xiaoman?.show(isXiaoman, phase, finish);
+  };
+  const setAvatar = (next: BoxerAvatar, preserveOutfit = false) => {
+    if (style !== 'player' || (avatar === next && keepOutfit === preserveOutfit)) return;
+    avatar = next;
+    keepOutfit = preserveOutfit;
+    if (avatar === 'xiaoman') xiaoman ??= sculptXiaoman(kit, head, body, eyes);
+    refreshGrowth();
+    refreshOutfit();
+  };
+  const setGrowthDetails = (nextPhase: number, variant: 'original' | 'cool' | 'bright' = 'original') => {
+    phase = nextPhase;
+    finish = variant;
+    refreshGrowth();
+    if (avatar === 'xiaoman') refreshOutfit();
+  };
+  const setOutfit = (colors: OutfitColors) => {
+    currentOutfit = colors;
+    refreshOutfit();
   };
   setGrowthDetails(0);
-  const outfitKeys = ['top', 'pants', 'trim', 'cuff', 'glove'] as const;
-  const setOutfit = (colors: OutfitColors) => {
-    for (const key of outfitKeys) kit.material(c[key]).color.setHex(colors[key] ?? c[key]);
-  };
   setOutfit(outfit);
   return {
-    setOutfit, setGrowthDetails, root, body, head, gloves, feet, legs, attackShins,
+    setAvatar, setOutfit, setGrowthDetails, root, body, head, gloves, feet, legs, attackShins,
     gloveRest: gloves.map((glove) => glove.position.clone()),
     footRest: feet.map((foot) => foot.position.clone()),
     connectArms: (elbows) => {

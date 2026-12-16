@@ -1,7 +1,7 @@
 import * as T from 'three';
 import type { Stage } from '../Campaign';
 import { NpcFighter } from '../fighters/NpcFighter';
-import { boxingGlove, connectGlove, createBoxer, sculptor } from './BoxerModel';
+import { boxingGlove, connectGlove, createBoxer, sculptor, type BoxerAvatar } from './BoxerModel';
 import { MilkTea } from './MilkTea';
 import { signatureFor } from '../Signatures';
 
@@ -11,8 +11,8 @@ const GOLD = 0xffc766;
 
 /** The opponents have distinct body geometry. Only the strike clock and arm
  * connectors are shared; the milk tea and the mirror each have their own rig. */
-export function campaignOpponent(stage: Stage, _index: number): NpcFighter {
-  const npc=stage.id==='boba'?new PearlTyrant():stage.id==='future'?new MirrorRival(stage):new ToonObstacle(stage);
+export function campaignOpponent(stage: Stage, _index: number, avatar: BoxerAvatar = 'original'): NpcFighter {
+  const npc=stage.id==='boba'?new PearlTyrant():stage.id==='future'?new MirrorRival(stage, avatar):new ToonObstacle(stage);
   const signature=signatureFor(stage.id);
   return signature?npc.setChoreography(signature.pattern):npc;
 }
@@ -38,16 +38,17 @@ class PearlTyrant extends MilkTea {
 
 class MirrorRival extends NpcFighter {
   get displayName() { return this.stage.name; }
-  constructor(private readonly stage: Stage) { super(); }
+  constructor(private readonly stage: Stage, private readonly avatar: BoxerAvatar) { super(); }
   protected override hitHeights = { face: 2.18, chin: 1.88, belly: 1.16, feet: 0.31 };
   protected override buildModel() {
     this.boxer = createBoxer('player', { top: 0x414d8d, glove: 0x798af1, trim: 0xe5ebff, pants: 0x26294a, cuff: 0x353960 });
+    this.boxer.setAvatar(this.avatar, true);
     this.boxer.root.scale.set(0.82, 1.03, 0.82);
     const { head, body } = this.boxer;
     const k = sculptor();
     // Swept crystalline quiff + opaque reflections retain the hero's face,
     // but the tense angular pose reads like a different person at a distance.
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < (this.avatar === 'xiaoman' ? 0 : 3); i++) {
       const spike = k.part(head, new T.ConeGeometry(0.16 - i * 0.023, 0.37 - i * 0.066, 4), i === 0 ? 0x6977c1 : 0x343565,
         0.16 - i * 0.20, 0.29 + i * 0.01, 0.11 - i * 0.051);
       spike.rotation.z = -0.72;

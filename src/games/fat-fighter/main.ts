@@ -12,6 +12,7 @@ import { Arena } from './Arena';
 import { WalkWorld } from './WalkWorld';
 import { checkInStatus } from './Campaign';
 import { Game } from './Game';
+import type { BoxerAvatar } from './characters/BoxerModel';
 import { LESSONS, avatarMove, bodyLessonAction, drawControl, type TrainingMode } from './ActionLessons';
 import { HUD } from './HUD';
 import { bindResponsiveLayout } from './ResponsiveLayout';
@@ -120,6 +121,37 @@ let rendering = false;
 let noticeTimer = 0;
 let inputReady = true;
 
+const HERO_PREFERENCE = 'fat-fighter.hero-choice.v1';
+let hero: BoxerAvatar = 'original';
+const heroButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-hero-choice]')];
+function setHero(value: BoxerAvatar, save = false): void {
+  if (!game.setAvatar(value)) return;
+  hero = value;
+  root.dataset.hero = hero;
+  for (const button of heroButtons) button.setAttribute('aria-pressed', String(button.dataset.heroChoice === hero));
+  if (save) {
+    try { localStorage.setItem(profileStorageKey(HERO_PREFERENCE), hero); } catch { /* Choice stays for this session. */ }
+  }
+}
+function readHero(): void {
+  let choice: BoxerAvatar = 'original';
+  try { if (localStorage.getItem(profileStorageKey(HERO_PREFERENCE)) === 'xiaoman') choice = 'xiaoman'; } catch { /* Keep default. */ }
+  setHero(choice);
+}
+for (const button of heroButtons) button.addEventListener('click', () => {
+  if (intro.hidden || walkingWorld || practice) return;
+  const choice = button.dataset.heroChoice === 'xiaoman' ? 'xiaoman' : 'original';
+  if (choice === hero) return;
+  setHero(choice, true);
+  audio.unlock();
+  const sound = () => {
+    if (hero === choice && !intro.hidden) audio.play(choice === 'xiaoman' ? 'xiaoman-select' : 'click', .68);
+  };
+  const context = audio.context();
+  if (context?.state === 'running') sound();
+  else if (context) void context.resume().then(sound).catch(() => undefined);
+});
+
 let world: WalkWorld | undefined;
 let walkingWorld = false;
 
@@ -137,7 +169,7 @@ function openWorld(stage?: number, note = ''): void {
   const next=game.campaignProgress.cleared ? 0 : game.campaignProgress.next;
   // Reopening the campaign at Day 21 still starts downstairs; an explicit
   // return from the fight keeps the player on the roof with the challenger.
-  world.show(game.campaignProgress, stage ?? (next===20 ? 19 : next), note);
+  world.show(game.campaignProgress, stage ?? (next===20 ? 19 : next), note, hero);
   arena.resize();
 }
 
@@ -940,7 +972,7 @@ root.addEventListener('click', e => {
   if (!(e.target instanceof Element)) return;
   const button=e.target.closest('button:not([disabled])');
   if (button?.closest('#intro-screen, .top-nav, #check-in-map, #account-dialog, #victory-screen') &&
-    !button.matches('[data-habit-claim], #voice-toggle')) audio.play('click',.65);
+    !button.matches('[data-habit-claim], [data-hero-choice], #voice-toggle')) audio.play('click',.65);
 });
 // Keyboard and on-screen walk controls work in every fight input mode.
 const walkKeys=new Set<string>();
@@ -984,7 +1016,8 @@ bindResponsiveLayout(root,()=>{ if(rendering)arena.resize(); });
 try {
   arena.init();
   game.init();
-  bindAccountGate(() => game.refreshProfile(), () => {
+  readHero();
+  bindAccountGate(() => { game.refreshProfile(); readHero(); }, () => {
     try {
       const restoreKey = profileStorageKey(RESTORED);
       const restored = sessionStorage.getItem(restoreKey);

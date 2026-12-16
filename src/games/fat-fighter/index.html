@@ -56,6 +56,15 @@
         <div class="intro-actions">
           <p id="start-error" role="status"></p>
           <p id="first-route" class="first-route">第 1 关：打倒门口的外卖巨人。无需登录或摄像头，直接开打。</p>
+          <div id="hero-choice" role="group" aria-label="选择主角">
+            <span class="hero-choice-label" aria-hidden="true">主角</span>
+            <button type="button" data-hero-choice="original" aria-pressed="true">
+              <span><strong>阿宅</strong><small>沙发拳王</small></span><i aria-hidden="true">✓</i>
+            </button>
+            <button type="button" data-hero-choice="xiaoman" aria-pressed="false">
+              <span><strong>小满</strong><small>嘴甜拳不甜</small></span><i aria-hidden="true">✓</i>
+            </button>
+          </div>
           <button id="start-btn" class="primary-button" type="button" data-mode="touch"><span><span class="label-desktop">键盘开打</span><span class="label-mobile">触屏开打</span></span><span class="button-arrow" aria-hidden="true">→</span></button>
           <button id="open-training" class="camera-button training-entry" type="button"><span>动作教学</span><small>逐招示范 · 可单独练</small></button>
           <button id="open-body-training" class="camera-button training-entry body-training-entry" type="button"><span>先练全身动作</span><small>看 3D 出招 · 打训练靶</small></button>

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { PoseSample } from '../../../core/runtime/HumanRuntime';
 import { LiveBody } from './LiveBody';
 import type { GameEvent } from '../../../core/types';
-import { createBoxer } from '../characters/BoxerModel';
+import { createBoxer, type BoxerAvatar } from '../characters/BoxerModel';
 import { poseSupportLeg } from '../characters/HeroPose';
 import { type Look } from '../Campaign';
 import { heroAppearance } from '../HeroGrowth';
@@ -72,6 +72,7 @@ export class PlayerFighter {
   private styleTarget = heroAppearance(0, 'original');
   private visual = { ...this.styleTarget };
 
+  setAvatar(avatar: BoxerAvatar): void { this.rig.setAvatar(avatar); }
   setLook(look: Look): void { this.setGrowth(this.growth, look); }
 
   setGrowth(level: number, look = this.look, immediate = false): void {

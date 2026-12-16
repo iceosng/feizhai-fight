@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 const suites = {
   smoke: ['smoke'],
   fighter: ['fatfighter.smoke'],
-  motion: ['hand-landmarks.motion', 'recognition.motion', 'animation.motion', 'boxer-bones.motion', 'fight-effects.motion', 'extended.motion', 'body-combat.motion', 'body-diverse.motion'],
+  motion: ['hand-landmarks.motion', 'recognition.motion', 'animation.motion', 'boxer-bones.motion', 'avatar-rig.motion', 'fight-effects.motion', 'extended.motion', 'body-combat.motion', 'body-diverse.motion'],
   'hero-pose': ['hero-pose.motion'],
   'pose-lab': ['pose-lab.motion'],
   'pose-continuous': ['pose-continuous.motion'],
