@@ -237,12 +237,12 @@ export class Arena {
   }
 
   updateCamera(): void {
-    const viewHeight = this.portrait ? Math.max(3.45, 3.2 / this.camera.aspect) : Math.max(3.66, 5.95 / this.camera.aspect);
+    const viewHeight = this.portrait ? Math.max(4.02, 3.48 / this.camera.aspect) : Math.max(3.66, 5.95 / this.camera.aspect);
     const distance = (viewHeight + this.cameraLift * 0.31) / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
     const shakeX = Math.sin(this.shakePhase*62) * this.shakeAmount;
     const shakeY = Math.sin(this.shakePhase*49) * this.shakeAmount*.52;
     this.camera.position.set(shakeX, 1.37 + distance * 0.2 + shakeY + this.cameraLift * 0.27, distance);
-    this.camera.lookAt(0, 1.35 + this.cameraLift * 0.51, 0);
+    this.camera.lookAt(0, (this.portrait ? 1.55 : 1.35) + this.cameraLift * 0.51, 0);
   }
 
   positionShadows(player: THREE.Vector3, npc?: THREE.Vector3): void {

@@ -21,7 +21,7 @@ export const XIAOMAN_INTRO: readonly string[] = [
   '别人都在播高光，我刚爬楼那段要不要也播？',
   '电梯说下班就下班？有这个胆子，我佩服。',
   '你可以擦走空格，前面的字可别给我抹了。',
-  '你也戴这枚柿子夹？好，今天不跟镜子说客套话。',
+  '你也戴这个蝴蝶结？好，今天不跟镜子说客套话。',
 ];
 
 export const XIAOMAN_VICTORY: readonly string[] = [
@@ -45,7 +45,7 @@ export const XIAOMAN_VICTORY: readonly string[] = [
   '你的高光继续播，我走我的楼梯。',
   '电梯还在休息。我已经到了，没催它。',
   '空一格就空一格，今天这页接着写。',
-  '柿子夹戴正了。镜子不用替我打分，我认得自己。',
+  '蝴蝶结戴正了。镜子不用替我打分，我认得自己。',
 ];
 
-export const XIAOMAN_RETRY = '等我把柿子夹扶正。刚才那招，这回我想换个办法。';
+export const XIAOMAN_RETRY = '等我把蝴蝶结扶正。刚才那招，这回我想换个办法。';

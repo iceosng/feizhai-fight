@@ -917,12 +917,12 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--mint); outline-
 }
 .habit-quick { min-height: 34px; color: #b3f5de; }
 
-/* Give the taller double buns their own space in the rooftop portrait. */
-#game[data-hero="xiaoman"][data-phase="mirror"] #arena-canvas { top: 13%; height: 70%; }
+/* Leave headroom for the reference hairstyles in the rooftop portrait. */
+#game[data-phase="mirror"] #arena-canvas { top: 13%; height: 70%; }
 @media (min-width: 800px), (min-width: 630px) and (orientation: landscape) {
-  #game[data-hero="xiaoman"] #mirror-screen header { inset: max(13%, 62px) auto auto 4%; width: 29%; }
-  #game[data-hero="xiaoman"] #mirror-title { font-size: clamp(26px, 4vw, 48px); }
+  #game #mirror-screen header { inset: max(13%, 62px) auto auto 4%; width: 29%; }
+  #game #mirror-title { font-size: clamp(26px, 4vw, 48px); }
 }
 @media (max-width: 629px), (max-width: 799px) and (orientation: portrait) {
-  #game[data-hero="xiaoman"][data-phase="mirror"] #arena-canvas { top: max(15%, 92px); height: 65%; }
+  #game[data-phase="mirror"] #arena-canvas { top: max(15%, 92px); height: 65%; }
 }

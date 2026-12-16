@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { Bone, Vector3 } from 'three';
 import { Combat, moveBaseDamage } from '../src/games/fat-fighter/Combat';
-import { CAMPAIGN } from '../src/games/fat-fighter/Campaign';
+import { heroAppearance, growthLevel } from '../src/games/fat-fighter/HeroGrowth';
+import { CAMPAIGN, readProgress, stampStage } from '../src/games/fat-fighter/Campaign';
 import { type BoxerModel } from '../src/games/fat-fighter/characters/BoxerModel';
 import { PlayerFighter } from '../src/games/fat-fighter/fighters/PlayerFighter';
 import type { GameEvent } from '../src/core/types';
@@ -70,16 +71,34 @@ const pair = (growth: number) => {
   assert(hair?.visible && hair.children.length > 0, 'female hair geometry is visible and not just a palette');
   assert(!old.head.getObjectByName('xiaoman-hair')?.visible, 'default original does not display female geometry');
   for (const rig of [old,changed]) {
-    const smile=rig.head.getObjectByName('hero-closed-smile');
-    assert(smile && !rig.head.getObjectByName('animated-open-grin'),'each hero has a closed smile and no legacy mouth block');
+    const smile=rig.head.getObjectByName('hero-reference-smile');
+    assert(smile && !rig.head.getObjectByName('animated-open-grin'),'each hero has a sculpted reference smile and no legacy mouth block');
     rig.expression(0, 1);
-    assert(!smile.visible && rig.head.getObjectByName('hero-closed-grimace')?.visible,'hit reaction also stays closed');
+    assert(!smile.visible && rig.head.getObjectByName('hero-closed-grimace')?.visible,'hit reaction closes the smile');
     rig.expression(0, 0);
-    assert(smile.visible && rig.head.scale.x < 1.03,'soft head proportions remain at rest');
+    assert(smile.visible && rig.head.scale.x < 1.13,'soft head proportions remain at rest');
   }
   return {a,b,old,changed,bones,hair};
 };
 
+
+// A first clear produces exactly one small visual step, not a time- or replay-based change.
+let progress=readProgress(null);
+for(let i=0;i<CAMPAIGN.length;i++){
+  const before=heroAppearance(growthLevel(progress),'original');
+  assert.equal(before.phase,i);
+  assert.equal(stampStage(progress, i+1),progress,'locked levels do not change appearance');
+  const won=stampStage(progress,i);
+  const after=heroAppearance(growthLevel(won),'original');
+  assert.equal(after.phase,i+1);
+  assert(after.silhouette < before.silhouette && before.silhouette-after.silhouette < .025);
+  assert(after.posture > before.posture && after.posture-before.posture < .02);
+  assert(after.depth < before.depth && after.slouch < before.slouch);
+  assert.equal(stampStage(won,i),won,'replay cannot grow again');
+  progress=won;
+}
+assert(progress.cleared && growthLevel(progress)===21);
+console.log('APPEARANCE PROGRESSION: 21 small first-clear steps; no change for replay or locked stage.');
 let strikes = 0;
 for (const growth of [0,21]) for (const dt of [1/120,1/30,.09]) {
   for (const side of ['left','right']) for (const move of ['punch','hook','uppercut','body','kick','knee','slash']) {

@@ -85,8 +85,12 @@ export class PlayerFighter {
   }
 
   setPortrait(active: boolean): void {
+    this.portrait = false;
+    this.rig.body.position.y = 0;
+    this.rig.setPortraitHands(false);
     this.reset();
     this.portrait = active;
+    this.rig.setPortraitHands(active);
   }
 
   init(scene: THREE.Scene): void {
@@ -106,14 +110,21 @@ export class PlayerFighter {
       this.model.rotation.set(0, Math.sin(this.time * 0.9) * 0.14, 0);
       this.rig.expression(this.time, 0);
       this.rig.body.scale.set(v.silhouette, v.posture, v.depth);
+      const lift = .23*v.t;
+      this.rig.body.position.y = lift;
       this.rig.body.rotation.set(0,0,0);
       this.rig.head.scale.x *= v.face;
+      for (const [i,foot] of this.rig.feet.entries()) {
+        foot.position.copy(this.rig.footRest[i]);
+        foot.position.y -= lift/v.posture;
+        foot.rotation.set(0,i===0?-.15:.15,0);
+      }
       this.rig.head.rotation.set(0, 0, 0);
       this.rig.deform(0, 0);
       for (const [index, glove] of this.rig.gloves.entries()) {
         const side = index === 0 ? -1 : 1;
-        glove.position.set(side * 0.61, 0.89 + Math.sin(this.time * 2.3) * 0.02, 0.23);
-        glove.rotation.set(0, 0, -side * 0.16);
+        glove.position.set(side * 0.65, .82 + Math.sin(this.time * 2.3) * .014, .095);
+        glove.rotation.set(-.18, 0, side * -.25 + Math.PI);
       }
       this.rig.connectArms();
       return null;

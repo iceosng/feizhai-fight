@@ -115,10 +115,21 @@ try{
   await click('#view-look');
   await visible('#outfit-options');
   assert.equal(await hero(),'xiaoman');
+  await click('[data-look="original"]');
+  assert.equal(await page.$eval('[data-look="original"]',el=>el.getAttribute('aria-pressed')),'true');
+  assert.equal(await page.$eval('#game',el=>el.dataset.growth),'21');
+  await tick(12);
+  await shot('04-小满-最终天台-测试存档');
   await click('[data-look="bright"]');
   assert.equal(await page.$eval('[data-look="bright"]',el=>el.getAttribute('aria-pressed')),'true');
-  await tick(12);
-  await shot('04-小满-天台造型-测试存档');
+  await click('#back-chapters');
+  await phase('menu');
+  await click('[data-hero-choice="original"]');
+  await click('#view-look');
+  await visible('#outfit-options');
+  await click('[data-look="original"]');
+  assert.equal(await page.$eval('#game',el=>el.dataset.growth),'21');
+  await shot('05-阿宅-最终天台-测试存档');
   assert.deepEqual(errors,[]);
   console.log('Avatar browser: original ↔ xiaoman, reload, training, first fight damage, 3D walk, and rooftop wardrobe via disposable cleared-game fixture.');
 }finally{
