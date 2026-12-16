@@ -57,6 +57,12 @@ try{
   await page.goto(entry,{waitUntil:'domcontentloaded'});
   await visible('[data-hero-choice="original"]');
   assert.equal(await hero(),'original','fresh guest still defaults to the original hero');
+  await click('#start-btn');
+  await phase('fight');
+  await tick(8);
+  await shot('00-阿宅-门口第一战');
+  await click('#fight-back');
+  await phase('menu');
   await click('[data-hero-choice="xiaoman"]');
   assert.equal(await hero(),'xiaoman');
   assert.equal(await page.$eval('[data-hero-choice="xiaoman"]',el=>el.getAttribute('aria-pressed')),'true');

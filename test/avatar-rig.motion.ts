@@ -36,6 +36,11 @@ function audit(a: BoxerModel, b: BoxerModel, baseline: Bone[][]) {
       'visual glove uses the actual contact transform');
     same(ankle.children[0].localToWorld(new Vector3(.1,.15,.2)), foot.localToWorld(new Vector3(.1,.15,.2)),
       'visual shoe uses the actual contact transform');
+    const padding = wrist.getObjectByName('hero-glove-silhouette');
+    const sole = ankle.getObjectByName('hero-shoe-silhouette');
+    assert(padding && sole && padding.scale.x < 1 && sole.scale.z < 1,'only visible glove and shoe volume is reduced');
+    same(padding.localToWorld(socket.wrist.clone()),wristWorld,'visible glove cuff remains fixed around wrist');
+    same(sole.localToWorld(socket.ankle.clone()),ankleWorld,'visible shoe opening stays at ankle');
     for (const [j,joint] of joints.entries()) same(joint.getWorldPosition(new Vector3()),
       matching[j].getWorldPosition(new Vector3()), `${joint.name}: unchanged animation trajectory`);
   }
@@ -64,6 +69,14 @@ const pair = (growth: number) => {
   const hair = changed.head.getObjectByName('xiaoman-hair');
   assert(hair?.visible && hair.children.length > 0, 'female hair geometry is visible and not just a palette');
   assert(!old.head.getObjectByName('xiaoman-hair')?.visible, 'default original does not display female geometry');
+  for (const rig of [old,changed]) {
+    const smile=rig.head.getObjectByName('hero-closed-smile');
+    assert(smile && !rig.head.getObjectByName('animated-open-grin'),'each hero has a closed smile and no legacy mouth block');
+    rig.expression(0, 1);
+    assert(!smile.visible && rig.head.getObjectByName('hero-closed-grimace')?.visible,'hit reaction also stays closed');
+    rig.expression(0, 0);
+    assert(smile.visible && rig.head.scale.x < 1.03,'soft head proportions remain at rest');
+  }
   return {a,b,old,changed,bones,hair};
 };
 

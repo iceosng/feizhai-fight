@@ -2,16 +2,16 @@ import * as THREE from 'three';
 import type { OutfitColors, sculptor } from './BoxerModel';
 import { mold } from './softMesh';
 
-/** Distinct lacquered-plum, persimmon and cream palette. Finale variants
+/** Distinct soft lavender, rose and cream palette with a persimmon pin. Finale variants
  * stay warm or shift toward a deeper overnight training kit. */
 export function xiaomanOutfit(phase: number, look: 'original' | 'cool' | 'bright'): OutfitColors {
   const t = THREE.MathUtils.clamp(phase / 13, 0, 1);
-  const start = { top: 0xee8745, pants: 0x573453, trim: 0xffedc3, cuff: 0x703456, glove: 0xef7347 };
+  const start = { top: 0xa58bd5, pants: 0x51436e, trim: 0xffeed9, cuff: 0x62466f, glove: 0xd48ea6 };
   const target = look === 'cool'
     ? { top: 0x6b4b9f, pants: 0x342d59, trim: 0xc1f4e9, cuff: 0x432840, glove: 0xab68bd }
     : look === 'bright'
       ? { top: 0xffd16b, pants: 0x874260, trim: 0xfff5d1, cuff: 0xa14353, glove: 0xff8969 }
-      : { top: 0xf5af52, pants: 0x69385c, trim: 0xffefba, cuff: 0x733448, glove: 0xf58353 };
+      : { top: 0xad8fda, pants: 0x64517c, trim: 0xffeed9, cuff: 0x73465f, glove: 0xdc969b };
   const result: OutfitColors = {};
   for (const key of ['top','pants','trim','cuff','glove'] as const) {
     result[key] = new THREE.Color(start[key]).lerp(new THREE.Color(target[key]), t).getHex();
@@ -20,7 +20,7 @@ export function xiaomanOutfit(phase: number, look: 'original' | 'cool' | 'bright
 }
 
 export function sculptXiaoman(kit: ReturnType<typeof sculptor>, head: THREE.Object3D,
-    body: THREE.Object3D, eyes: readonly THREE.Group[]) {
+    body: THREE.Object3D) {
   const hairstyle = new THREE.Group();
   hairstyle.name = 'xiaoman-hair';
   const uniform = new THREE.Group();
@@ -45,15 +45,15 @@ export function sculptXiaoman(kit: ReturnType<typeof sculptor>, head: THREE.Obje
     }
   }), base, 0, 0, 0);
   for (const side of [-1,1]) {
-    const x=side*(side === -1 ? .465 : .479), y=side===-1?.535:.589;
-    kit.oval(hairstyle, fringe, x,y,-.106,.222,.222,.209).rotation.z=side*.27;
-    kit.oval(hairstyle, base, x+side*.055,y+.055,-.153,.203,.218,.204).rotation.z=side*.38;
+    const x=side*(side === -1 ? .435 : .469), y=side===-1?.469:.522;
+    kit.oval(hairstyle, fringe, x,y,-.159,.184,.188,.177).rotation.z=side*.27;
+    kit.oval(hairstyle, base, x+side*.049,y+.064,-.171,.166,.18,.164).rotation.z=side*.38;
     kit.piping(hairstyle, backlight, [
-      [x+side*.02,y+.20,-.041],[x+side*.114,y+.15,.015],[x+side*.146,y+.044,.047],[x+side*.097,y-.044,.071]
+      [x+side*.02,y+.197,-.114],[x+side*.09,y+.15,-.048],[x+side*.128,y+.058,-.024],[x+side*.098,y-.015,-.019]
     ],.012);
     // Two cheek-length curls keep the side view recognizable without changing head sockets.
-    kit.oval(hairstyle, fringe, side*.491,.061,.146,.089,.254,.121).rotation.z=side*-.13;
-    kit.oval(hairstyle, base, side*.481,-.148,.142,.064,.106,.086).rotation.z=side*.29;
+    kit.oval(hairstyle, fringe, side*.489,.059,.127,.083,.233,.111).rotation.z=side*-.13;
+    kit.oval(hairstyle, base, side*.477,-.143,.128,.059,.086,.070).rotation.z=side*.29;
     kit.oval(hairstyle, bronze, side*.533,-.216,.153,.055,.055,.034);
     kit.oval(hairstyle, 0xf39a48, side*.534,-.217,.182,.027,.027,.011);
   }
@@ -72,16 +72,6 @@ export function sculptXiaoman(kit: ReturnType<typeof sculptor>, head: THREE.Obje
   kit.oval(hairstyle,0x69a359,.438,.409,.454,.048,.016,.014).rotation.z=.28;
   kit.oval(hairstyle,0x86b968,.478,.395,.455,.043,.016,.014).rotation.z=-.26;
   kit.piping(hairstyle,0x5b5948,[[.436,.392,.465],[.438,.415,.466],[.456,.434,.454]],.007);
-  kit.piping(hairstyle,base,[[-.271,.132,.423],[-.218,.184,.417],[-.154,.189,.412],[-.091,.170,.420]],.020);
-  kit.piping(hairstyle,base,[[.089,.144,.422],[.151,.156,.426],[.205,.148,.423],[.271,.127,.415]],.018);
-  const lids=eyes.map((eye,i)=>{
-    const lashes = new THREE.Group();
-    eye.add(lashes);
-    const sign=i?1:-1;
-    kit.piping(lashes,base,[[sign*.055,.090,.043],[sign*.10,.082,.037],[sign*.132,.053,.033]],.013);
-    kit.piping(lashes,base,[[sign*.102,.075,.039],[sign*.135,.083,.038],[sign*.150,.104,.029]],.010);
-    return lashes;
-  });
 
   // Two ivory track stripes over each shoulder and the little patch logo.
   for(const side of [-1,1]){
@@ -107,7 +97,6 @@ export function sculptXiaoman(kit: ReturnType<typeof sculptor>, head: THREE.Obje
   return {
     show(visible:boolean, phase:number, look: 'original' | 'cool' | 'bright'){
       hairstyle.visible=uniform.visible=visible;
-      for(const lid of lids)lid.visible=visible;
       finalPin.visible=visible && phase>=13 && look==='bright';
     }
   };
