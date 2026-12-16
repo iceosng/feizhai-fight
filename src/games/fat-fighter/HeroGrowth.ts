@@ -4,10 +4,10 @@ import type { OutfitColors } from './characters/BoxerModel';
 
 const KEYS = ['top', 'pants', 'trim', 'glove', 'cuff'] as const;
 const milestones: readonly Required<OutfitColors>[] = [
-  { top: 0xffe9c4, pants: 0xa96135, trim: 0xfff4db, glove: 0xf0cc9a, cuff: 0xf4d8a9 },
-  { top: 0xffeaca, pants: 0xa96536, trim: 0xfff4db, glove: 0xf0ce9f, cuff: 0xf4d8a9 },
-  { top: 0xffeace, pants: 0xaa6a3a, trim: 0xfff5de, glove: 0xf4d3a6, cuff: 0xf4dbaf },
-  { top: 0xffecd0, pants: 0xad6b3b, trim: 0xfff6e0, glove: 0xf4d5a8, cuff: 0xf6deb5 },
+  { top: 0xf5e0ba, pants: 0xa96135, trim: 0xfff4db, glove: 0xf0cc9a, cuff: 0xf4d8a9 },
+  { top: 0xf5e0bd, pants: 0xa96536, trim: 0xfff4db, glove: 0xf0ce9f, cuff: 0xf4d8a9 },
+  { top: 0xf7e1bf, pants: 0xaa6a3a, trim: 0xfff5de, glove: 0xf4d3a6, cuff: 0xf4dbaf },
+  { top: 0xf8e5c3, pants: 0xad6b3b, trim: 0xfff6e0, glove: 0xf4d5a8, cuff: 0xf6deb5 },
 ];
 export const GROWTH_NAMES = [
   '开局造型', '站稳脚跟', '脚步轻一点', '抬起头来', '轮廓初变',

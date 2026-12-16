@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { sculptFace, sculptHair, sculptHoodie, sculptMitten, sculptQuiff, sculptShoe, type BoxerStyle } from './BoxerSculptures';
 import { mold } from './softMesh';
+import { SmoothLimb } from './SmoothLimb';
+import { cloneBlenderHero, discardBlenderHero } from './BlenderHeroes';
 import { sculptXiaoman, xiaomanOutfit } from './XiaomanStyle';
 import { sculptReferenceBoy } from './ReferenceBoy';
 
@@ -137,15 +139,14 @@ function connectBoxerArm(
   bare.name = 'hero-portrait-hand';
   bare.visible = false;
   hand.add(bare);
-  kit.oval(bare,skin,0,.105,.032,.102,.132,.077);
-  kit.oval(bare,skin,-side*.087,.079,.076,.050,.075,.045).rotation.z=side*.41;
-  for(let i=0;i<3;i++) kit.oval(bare,skin,-.056+i*.054,.191,.038,.033,.065,.051);
-  const sleeveMesh = kit.oval(upper, sleeve, 0, 0, 0, .21, 1, .20);
-  const lowerMesh = kit.oval(lower, sleeve, 0, 0, 0, .14, 1, .138);
-  const cuff = kit.oval(lower, sleeve, 0, 0, 0, .115, .047, .113);
-  const skinMat=kit.material(skin), sleeveMat=kit.material(sleeve);
-  sleeveMesh.name = `upper-arm-${side}`;
-  lowerMesh.name = `forearm-${side}`;
+  kit.part(bare,mold([
+    [-.010,.059,.045,0],[.039,.078,.058,.018],[.096,.090,.068,.031],
+    [.144,.085,.061,.039],[.194,.065,.050,.040],[.227,.025,.027,.036],[.235,.002,.003,.035]
+  ],{roundness:.80,sculpt(p,a,h){p.y+=.009*Math.cos(a*5)*Math.max(0,h-.63);}}),skin,0,0,0);
+  kit.oval(bare,skin,-side*.062,.105,.061,.046,.069,.034).rotation.z=side*.39;
+  const cuff = kit.oval(lower, sleeve, 0, 0, 0, .116, .055, .113);
+  const limb = new SmoothLimb(body,`smooth-arm-${side}`,kit.material(sleeve),kit.material(skin),6);
+  const shoulderBase=new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);
   const wrist = new THREE.Vector3(), elbow = new THREE.Vector3(), segment = new THREE.Vector3();
   const lowerRot = new THREE.Quaternion();
@@ -161,19 +162,17 @@ function connectBoxerArm(
     const upperLength = segment.length();
     upper.quaternion.setFromUnitVectors(up, upperLength > 1e-6 ? segment.normalize() : up);
     lower.position.set(0, upperLength, 0);
-    sleeveMesh.position.y = upperLength * .5;
-    sleeveMesh.scale.y = sleeveMesh.position.y + .105;
     segment.subVectors(wrist, elbow);
     const lowerLength = segment.length();
     lowerRot.setFromUnitVectors(up, lowerLength > 1e-6 ? segment.normalize() : up);
     lower.quaternion.copy(upper.quaternion).invert().multiply(lowerRot);
-    lowerMesh.position.y = lowerLength * .5;
     const dress = avatar === 'xiaoman';
-    sleeveMesh.scale.x = dress ? .194 : .21;
-    sleeveMesh.scale.z = dress ? .193 : .20;
-    lowerMesh.material = dress ? skinMat : sleeveMat;
-    lowerMesh.scale.set(dress ? .125 : .148, lowerMesh.position.y + .105, dress ? .119 : .146);
-    cuff.position.y = lowerLength-.025;
+    // Sink the first, tapered ring beneath the solid garment. A full-width
+    // open ring here reads as a detached shoulder even when the elbow is smooth.
+    shoulderBase.copy(shoulder);
+    shoulderBase.x-=side*.145; shoulderBase.y-=.071; shoulderBase.z-=.025;
+    limb.fit(shoulderBase,elbow,wrist,dress?[.084,.139,.150,.111,.106,.107,.088]:[.085,.158,.151,.139,.139,.132,.105],dress);
+    cuff.position.y = lowerLength-.024;
     cuff.visible = !dress;
     hand.position.set(0, lowerLength, 0);
     hand.quaternion.copy(lowerRot).invert().multiply(glove.quaternion);
@@ -183,7 +182,8 @@ function connectBoxerArm(
 }
 
 const ANKLE_SOCKET = new THREE.Vector3(0, .16, .022);
-function connectBoxerLeg(body: THREE.Object3D, thigh: THREE.Group, boot: THREE.Group, shin: THREE.Object3D, side: number): () => void {
+function connectBoxerLeg(body: THREE.Object3D, thigh: THREE.Group, boot: THREE.Group, shin: THREE.Object3D, side: number,
+  pants: THREE.Material, skin: THREE.Material): (avatar:BoxerAvatar)=>void {
   const hip = bone(body, `hip-${side}`);
   const knee = bone(hip, `knee-${side}`);
   const ankle = bone(knee, `ankle-${side}`);
@@ -194,10 +194,12 @@ function connectBoxerLeg(body: THREE.Object3D, thigh: THREE.Group, boot: THREE.G
   upper.add(...thigh.children.slice());
   silhouette(shoe, ANKLE_SOCKET, HERO_SHOE_VOLUME, 'hero-shoe-silhouette').add(...boot.children.slice());
   knee.add(shin);
+  upper.visible = shin.visible = false;
+  const limb=new SmoothLimb(body,`smooth-leg-${side}`,pants,skin,6);
   const down = new THREE.Vector3(0, -1, 0);
   const joint = new THREE.Vector3(), anklePoint = new THREE.Vector3(), segment = new THREE.Vector3();
   const lowerRot = new THREE.Quaternion();
-  return () => {
+  return avatar => {
     hip.position.copy(thigh.position);
     hip.quaternion.copy(thigh.quaternion);
     upper.scale.copy(thigh.scale);
@@ -211,7 +213,9 @@ function connectBoxerLeg(body: THREE.Object3D, thigh: THREE.Group, boot: THREE.G
     shin.position.set(0, -length * .5, 0);
     shin.quaternion.identity();
     shin.scale.y = length * .5 + .085;
-    shin.visible = true;
+    shin.visible = false;
+    const dress=avatar==='xiaoman';
+    limb.fit(hip.position,joint,anklePoint,dress?[.151,.153,.137,.119,.119,.117,.101]:[.171,.171,.156,.137,.136,.134,.115],dress);
     ankle.position.set(0, -length, 0);
     ankle.quaternion.copy(lowerRot).invert().multiply(boot.quaternion);
     shoe.scale.copy(boot.scale);
@@ -261,7 +265,12 @@ export function createBoxer(style: BoxerStyle, outfit: OutfitColors = {}): Boxer
   const girlAccessories: THREE.Object3D[] = [];
   const boyExternalShoe: THREE.Object3D[] = [];
   const exposedKnees: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[] = [];
-  kit.oval(body, c.pants, 0, 0.72, 0, 0.48 * width, 0.24, 0.34);
+  kit.oval(body,c.pants,0,.711,0,(style==='player'?.433:.48)*width,style==='player'?.182:.24,.334);
+  if(style==='player')for(const color of [c.top,c.pants,c.skin]){
+    const material=kit.material(color);
+    material.roughness=color===c.skin?.68:.79;
+    if(material instanceof THREE.MeshPhysicalMaterial)material.clearcoat=.035;
+  }
   const hoodie = kit.part(body, sculptHoodie(width), c.top, 0, 0, 0);
   const legacyHood = kit.piping(body, c.cuff, [
     [-0.245 * width, 1.459, 0.167], [-0.29 * width, 1.578, -0.02], [-0.17 * width, 1.64, -0.18],
@@ -483,14 +492,81 @@ export function createBoxer(style: BoxerStyle, outfit: OutfitColors = {}): Boxer
       : connectGlove(kit, body, glove, shoulder, c.top, c.skin, side);
   });
   armLinks.forEach((link) => link());
-  const legLinks = style === 'player' ? legs.map((leg, i) => connectBoxerLeg(body, leg, feet[i], attackShins[i], i ? 1 : -1)) : [];
-  legLinks.forEach((link) => link());
+  const legLinks = style === 'player' ? legs.map((leg, i) => connectBoxerLeg(body, leg, feet[i], attackShins[i], i ? 1 : -1,kit.material(c.pants),kit.material(c.skin))) : [];
+  legLinks.forEach((link) => link('original'));
   let avatar: BoxerAvatar = 'original';
   let keepOutfit = false;
   let phase = 0;
   let finish: 'original' | 'cool' | 'bright' = 'original';
   let currentOutfit = outfit;
   let xiaoman: ReturnType<typeof sculptXiaoman> | undefined;
+  let blender: ReturnType<typeof cloneBlenderHero>;
+  let blenderVariant: BoxerAvatar | undefined;
+  let blenderMirror = false;
+  const hidden=new Map<THREE.Object3D,boolean>();
+  const hide = (object:THREE.Object3D) => {
+    if(!hidden.has(object))hidden.set(object,object.visible);
+    object.visible=false;
+  };
+  const detach = () => {
+    if(!blender)return;
+    discardBlenderHero(blender);
+    blender=undefined;
+    blenderVariant=undefined;
+    delete root.userData.blenderAvatar;
+    for(const [node,old] of hidden)node.visible=old;
+    hidden.clear();
+  };
+  const hideOldDesign = () => {
+    if(!blender)return;
+    for(const node of head.children)if(node!==blender.head)hide(node);
+    hide(hoodie);
+    hide(legacyHood);
+    for(const name of ['reference-boy-hoodie','xiaoman-uniform']){
+      const part=body.getObjectByName(name);
+      if(part)hide(part);
+    }
+  };
+  const tintBlender = () => {
+    if(!blender)return;
+    const tint = keepOutfit ? 0x8895d8 : finish==='cool' ? 0x6c78ae : finish==='bright' ? 0xf1bb92 : null;
+    blender.outfit.traverse(node=>{
+      if(!(node instanceof THREE.Mesh))return;
+      for(const material of Array.isArray(node.material)?node.material:[node.material])if(material instanceof THREE.MeshStandardMaterial){
+        const looks = /fleece|knit|hood exterior|satin bodice|second ruffle/i.test(material.name);
+        const base=material.userData.heroAlbedo ??= material.color.toArray();
+        material.color.fromArray(base);
+        if(tint !== null && (keepOutfit || looks))material.color.lerp(new THREE.Color(tint),keepOutfit?.62:.32);
+      }
+    });
+  };
+  const attachBlender = () => {
+    if(style!=='player'||(blenderVariant===avatar&&blenderMirror===keepOutfit))return;
+    const asset=cloneBlenderHero(avatar);
+    if(!asset)return;
+    detach();
+    blender=asset;
+    blenderVariant=avatar;
+    blenderMirror=keepOutfit;
+    root.userData.blenderAvatar=avatar;
+    for(const name of ['EYE_L','EYE_R']){
+      const eye=asset.head.getObjectByName(name);
+      if(eye){
+        // Sink the oversized eye shells into the face. At profile there
+        // should not be a white button floating in front of the eyelid.
+        eye.position.z-=avatar==='xiaoman'?.030:.015;
+        if(avatar==='xiaoman'){
+          eye.rotation.y=Math.sign(eye.position.x)*.238;
+          eye.scale.z*=.68;
+        }
+      }
+    }
+    tintBlender();
+    head.add(asset.head);
+    body.add(asset.outfit);
+    hideOldDesign();
+  };
+
   const outfitKeys = ['top', 'pants', 'trim', 'cuff', 'glove'] as const;
   const refreshOutfit = () => {
     const colors = avatar === 'xiaoman' && !keepOutfit ? xiaomanOutfit(phase, finish) : currentOutfit;
@@ -509,14 +585,18 @@ export function createBoxer(style: BoxerStyle, outfit: OutfitColors = {}): Boxer
     }
     referenceBoy?.show(!isXiaoman, phase, finish);
     xiaoman?.show(isXiaoman, phase, finish, keepOutfit);
+    tintBlender();
+    hideOldDesign();
   };
   const setAvatar = (next: BoxerAvatar, preserveOutfit = false) => {
     if (style !== 'player' || (avatar === next && keepOutfit === preserveOutfit)) return;
+    detach();
     avatar = next;
     keepOutfit = preserveOutfit;
     if (avatar === 'xiaoman') xiaoman ??= sculptXiaoman(kit, head, body);
     refreshGrowth();
     refreshOutfit();
+    attachBlender();
   };
   const setGrowthDetails = (nextPhase: number, variant: 'original' | 'cool' | 'bright' = 'original') => {
     phase = nextPhase;
@@ -544,8 +624,9 @@ export function createBoxer(style: BoxerStyle, outfit: OutfitColors = {}): Boxer
     gloveRest: gloves.map((glove) => glove.position.clone()),
     footRest: feet.map((foot) => foot.position.clone()),
     connectArms: (elbows) => {
+      attachBlender();
       armLinks.forEach((link, i) => link(elbows?.[i],avatar));
-      legLinks.forEach((link) => link());
+      legLinks.forEach((link) => link(avatar));
     },
     deform(amount, faceAmount) {
       hoodie.morphTargetInfluences![0] = amount;
@@ -563,6 +644,20 @@ export function createBoxer(style: BoxerStyle, outfit: OutfitColors = {}): Boxer
       grin.visible = impact < 0.42;
       ouch.visible = !grin.visible;
       if (softHero) {
+        attachBlender();
+        if(blender){
+          // Old expression meshes keep ticking but never redraw over Blender's face.
+          grin.visible=ouch.visible=false;
+          for (const id of ['EYE_L','EYE_R']){
+            const eye=blender.head.getObjectByName(id);
+            if(eye)eye.scale.y=Math.max(.14,1-squeezed);
+          }
+          const pony=blender.head.getObjectByName('PONYTAIL');
+          if(pony){
+            pony.rotation.z=.042*Math.sin(time*3)+effort*.052*Math.sin(time*5);
+            pony.rotation.y=.038*Math.sin(time*2.6);
+          }
+        }
         const growth = Math.min(1,Math.max(0,phase/13));
         const elastic = .012 * Math.sin(time * 2.5) + impact * .047;
         head.scale.set(1.055 + growth*.055 + elastic, 1.038 - growth*.208 - elastic, 1.015 - growth*.075 + elastic*.4);

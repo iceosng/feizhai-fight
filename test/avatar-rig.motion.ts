@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { Bone, Vector3 } from 'three';
+import { Bone, Mesh, Vector3 } from 'three';
 import { Combat, moveBaseDamage } from '../src/games/fat-fighter/Combat';
 import { heroAppearance, growthLevel } from '../src/games/fat-fighter/HeroGrowth';
 import { CAMPAIGN, readProgress, stampStage } from '../src/games/fat-fighter/Campaign';
@@ -42,6 +42,19 @@ function audit(a: BoxerModel, b: BoxerModel, baseline: Bone[][]) {
     assert(padding && sole && padding.scale.x < 1 && sole.scale.z < 1,'only visible glove and shoe volume is reduced');
     same(padding.localToWorld(socket.wrist.clone()),wristWorld,'visible glove cuff remains fixed around wrist');
     same(sole.localToWorld(socket.ankle.clone()),ankleWorld,'visible shoe opening stays at ankle');
+    for (const [kind,end] of [['arm',wristWorld],['leg',ankleWorld]] as const) {
+      const sleeve=b.body.getObjectByName(`smooth-${kind}-${side}`);
+      assert(sleeve instanceof Mesh);
+      const p=sleeve.geometry.getAttribute('position'), ring=16;
+      const center=new Vector3();
+      for(let j=p.count-ring;j<p.count;j++)center.add(new Vector3().fromBufferAttribute(p,j));
+      sleeve.localToWorld(center.multiplyScalar(1/ring));
+      assert(center.distanceTo(end)<1e-6,`continuous ${kind} ends on its mechanical joint`);
+      for(const index of [0,ring*9,p.count-ring]){
+        const across=new Vector3().fromBufferAttribute(p,index).distanceTo(new Vector3().fromBufferAttribute(p,index+ring/2));
+        assert(across>.14&&across<.37,'continuous mesh has no collapsed joint ring');
+      }
+    }
     for (const [j,joint] of joints.entries()) same(joint.getWorldPosition(new Vector3()),
       matching[j].getWorldPosition(new Vector3()), `${joint.name}: unchanged animation trajectory`);
   }

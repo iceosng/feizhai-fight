@@ -56,10 +56,14 @@ try{
   if(shots)await mkdir(shots,{recursive:true});
   await page.goto(entry,{waitUntil:'domcontentloaded'});
   await visible('[data-hero-choice="original"]');
+  if(process.env.REQUIRE_BLENDER_HEROES==='1'){
+    await page.waitForFunction(()=>document.querySelector('#game').dataset.blenderHeroes==='2',{timeout:15000});
+  }
   assert.equal(await hero(),'original','fresh guest still defaults to the original hero');
   await click('#start-btn');
   await phase('fight');
   await tick(8);
+  if(process.env.REQUIRE_BLENDER_HEROES==='1')assert.equal(await page.$eval('#game',el=>el.dataset.heroArt),'original');
   await shot('00-阿宅-门口第一战');
   await click('#fight-back');
   await phase('menu');
@@ -85,6 +89,7 @@ try{
   assert.match(await page.$eval('#npc-name',el=>el.textContent),/外卖巨人/);
   assert.match(await page.$eval('#dialogue',el=>el.textContent),/小满：\S+/,'female hero has her own localized line in the real opening');
   await tick(8);
+  if(process.env.REQUIRE_BLENDER_HEROES==='1')assert.equal(await page.$eval('#game',el=>el.dataset.heroArt),'xiaoman');
   await shot('02-小满-门口第一战');
   const hp=()=>page.$eval('#npc-hp-value',el=>Number.parseInt(el.textContent));
   const before=await hp();

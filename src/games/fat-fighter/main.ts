@@ -13,6 +13,7 @@ import { WalkWorld } from './WalkWorld';
 import { checkInStatus } from './Campaign';
 import { Game } from './Game';
 import type { BoxerAvatar } from './characters/BoxerModel';
+import { prepareBlenderHeroes } from './characters/BlenderHeroes';
 import { LESSONS, avatarMove, bodyLessonAction, drawControl, type TrainingMode } from './ActionLessons';
 import { HUD } from './HUD';
 import { bindResponsiveLayout } from './ResponsiveLayout';
@@ -528,6 +529,7 @@ function render(): void {
     return;
   }
   game.update(dt);
+  if(root.dataset.heroArt!==game.heroArt)root.dataset.heroArt=game.heroArt;
   if (practiceWalk) {
     practiceWalk.elapsed += dt;
     if (practiceWalk.elapsed >= 0.38) {
@@ -1017,6 +1019,7 @@ try {
   arena.init();
   game.init();
   readHero();
+  void prepareBlenderHeroes().then(count=>{ root.dataset.blenderHeroes=String(count); });
   bindAccountGate(() => { game.refreshProfile(); readHero(); }, () => {
     try {
       const restoreKey = profileStorageKey(RESTORED);

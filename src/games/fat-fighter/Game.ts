@@ -59,6 +59,7 @@ export class Game {
   private fromWorld = false;
   onWorldWin?: (stage: number, firstWin: boolean) => void;
   get campaignProgress(): Progress { return { ...this.progress }; }
+  get heroArt(): string { return this.player.model.userData.blenderAvatar ?? 'procedural'; }
   get activeWorldStage(): number | undefined { return this.fromWorld ? this.round : undefined; }
 
   async startWorldStage(index: number): Promise<void> {
