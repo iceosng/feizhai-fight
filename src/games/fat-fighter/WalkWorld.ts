@@ -16,6 +16,7 @@ const MOVE: Record<string, readonly [number, number]> = {
   KeyW: [0,-1], ArrowUp: [0,-1], KeyS: [0,1], ArrowDown: [0,1]
 };
 const READY = 0xffd082, DONE = 0xa7f1d1, LOCKED = 0x9ca8c0;
+const PORCH_DARK = 0x746868, PORCH_WARM = 0xffd38f;
 
 export class WalkWorld {
   readonly scene = new T.Scene();
@@ -27,6 +28,8 @@ export class WalkWorld {
   private overview=false;
   private zoom=0;
   private readonly neighborhood: MapNeighborhood;
+  private readonly porchGlass = new T.MeshBasicMaterial({ color: PORCH_DARK, toneMapped:false });
+  private readonly porchPools = new T.Group();
   private readonly residents = new Map<number,NpcFighter>();
   private readonly arrows: T.Mesh[] = [];
   private rig = createBoxer('player');
@@ -65,6 +68,7 @@ export class WalkWorld {
     const sun = new T.DirectionalLight(0xffedca,2.15);
     sun.position.set(-8,15,9); this.scene.add(sun);
     this.neighborhood = new MapNeighborhood(this.scene);
+    this.addPorchLanterns();
     const glow = new T.MeshBasicMaterial({ color: 0xffe2a3, transparent: true, opacity: 0.60, toneMapped: false, depthWrite: false });
     const geometry = new T.CircleGeometry(0.105, 5);
     for(let i=0;i<38;i++){
@@ -114,9 +118,40 @@ export class WalkWorld {
     }
   }
 
+  private addPorchLanterns(): void {
+    const glass = new T.BoxGeometry(0.32,0.34,0.24);
+    const trim = new T.BoxGeometry(0.41,0.09,0.30);
+    const metal = new T.MeshStandardMaterial({ color:0x523442, roughness:0.85 });
+    const pool = new T.CircleGeometry(0.74,24);
+    const poolMaterial = new T.MeshBasicMaterial({
+      color:0xffca84, transparent:true, opacity:0.31, depthWrite:false, toneMapped:false,
+    });
+    for (const x of [-12.44,-9.56]) {
+      const lantern = new T.Mesh(glass,this.porchGlass);
+      lantern.position.set(x,1.78,1.32);
+      this.scene.add(lantern);
+      for (const y of [1.58,1.98]) {
+        const cap = new T.Mesh(trim,metal);
+        cap.position.set(x,y,1.32);
+        this.scene.add(cap);
+      }
+      const spill = new T.Mesh(pool,poolMaterial);
+      spill.rotation.x=-Math.PI/2;
+      spill.position.set(x,0.133,2.08);
+      this.porchPools.add(spill);
+    }
+    this.porchPools.visible=false;
+    this.scene.add(this.porchPools);
+  }
+
   show(progress:Progress, stage = 0, note = ''): void {
     const gate = WALK_ROUTE[stage] ?? WALK_ROUTE[0];
     this.progress = progress;
+    // Use the existing campaign clear, not the separate daily habit stamp.
+    const porchLit=checkInStatus(progress,0)==='stamped';
+    this.porchGlass.color.setHex(porchLit?PORCH_WARM:PORCH_DARK);
+    this.porchPools.visible=porchLit;
+    this.screen.dataset.porchLight=porchLit?'warm':'off';
     this.active = true;
     this.overview=false;this.zoom=0;this.updateOverviewButton();
     this.stepDistance=0;this.stepSide=false;this.score=undefined;this.candidateScore=undefined;this.scoreDwell=0;
@@ -143,7 +178,7 @@ export class WalkWorld {
     this.updateTrail();
     this.screen.hidden = false;
     this.screen.focus({preventScroll:true});
-    el('walk-count').textContent = `已签到 ${checkInTotal(progress)} / 21`;
+    el('walk-count').textContent = `已通关 ${checkInTotal(progress)} / 21`;
     this.setBusy(false);
     this.updateFocus(true);
     this.message(note);
@@ -352,7 +387,7 @@ export class WalkWorld {
     const target=this.progress.cleared?'你已通关，可自由重打。':this.progress.next===20?'沿金色脚印从公寓侧门上楼，最后一关在屋顶。':`沿地上的金色脚印，去${WALK_ROUTE[this.progress.next].place}。`;
     el('walk-venue').textContent=gate?`第 ${gate.index+1} 关 · ${gate.place}`:'沿路寻找下一位对手';
     el('walk-gate-detail').textContent=gate
-      ? status==='locked'?`未解锁 · 需先通过第 ${gate.index} 关`:`${CAMPAIGN[gate.index].name} · ${status==='ready'?'待挑战':'已签到，可重打'}`
+      ? status==='locked'?`未解锁 · 需先通过第 ${gate.index} 关`:`${CAMPAIGN[gate.index].name} · ${status==='ready'?'待挑战':'已通关，可重打'}`
       : target;
     el('walk-enter-label').textContent=busy?'正在进入…':status==='locked'?'关卡未解锁':'发起挑战';
   }

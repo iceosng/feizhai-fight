@@ -9,12 +9,13 @@ const routes=await rolldown({input:'src/games/fat-fighter/WalkRoute.ts',platform
 const {output} = await routes.generate({format:'esm'});
 const {WALK_ROUTE,WALK_LINKS,SIDE_PATHS}=await import('data:text/javascript;base64,'+Buffer.from(output[0].code).toString('base64'));
 await routes.close();
-const server=await preview({preview:{host:'127.0.0.1',port:5198,strictPort:true}});
+const port=Number(process.env.WALK_PORT??5198);
+const server=await preview({preview:{host:'127.0.0.1',port,strictPort:true}});
 const browser=await puppeteer.launch({
   executablePath:process.env.CHROME_BIN||'/usr/bin/chromium',headless:true,pipe:true,
   args:['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader']
 });
-const url='http://127.0.0.1:5198/src/games/fat-fighter/index.html';
+const url=`http://127.0.0.1:${port}/src/games/fat-fighter/index.html`;
 const key='fat-fighter.become-yourself.v1';
 const shots=process.env.WALK_SHOTS;
 const page=await browser.newPage();
@@ -102,6 +103,8 @@ try{
   await page.click('#open-walk');
   await visible('#walk-world');
   assert.equal(await near(),1);
+  const porchLight=()=>page.$eval('#walk-world',el=>el.dataset.porchLight);
+  assert.equal(await porchLight(),'off','fresh progress leaves the porch dark');
   assert.match(await page.$eval('#walk-venue',el=>el.textContent),/自家门外/);
   await shot('01-家门外的外卖巨人');
   await page.click('#walk-overview');
@@ -194,6 +197,8 @@ try{
   await visible('#walk-world');
   assert.equal(await near(),1);
   assert.equal(await status(),'stamped');
+  assert.equal(await porchLight(),'warm','first clear lights the porch in the same return');
+  await shot('09-打赢外卖巨人后亮起的门灯');
   await walk(WALK_LINKS[0]);
   assert.equal(await near(),2);
   assert.equal(await status(),'ready');
@@ -210,7 +215,8 @@ try{
   await visible('#walk-world');
   assert.equal(await near(),2);
   assert.equal(await status(),'ready');
-  assert.equal(await page.$eval('#walk-count',el=>el.textContent),'已签到 1 / 21');
+  assert.equal(await page.$eval('#walk-count',el=>el.textContent),'已通关 1 / 21');
+  assert.equal(await porchLight(),'warm','losing a later round does not undo the first clear');
   console.log('Home passage: door outside, collision with partition, actual turn into bedroom, lock, win, loss and return verified.');
 
   // A separate QA save starts at the day-20 site. Approach the apartment from
@@ -220,6 +226,7 @@ try{
   await page.reload();
   await page.click('#open-walk');
   await visible('#walk-world');
+  assert.equal(await porchLight(),'warm','an existing save lights the porch after reload');
   const floor=()=>page.$eval('#walk-world',el=>el.dataset.floor);
   const height=()=>page.$eval('#walk-world',el=>Number(el.dataset.avatarY));
   await walk([point(-13.8,-47.82),point(-7.47,-47.82),point(-7.47,-48.57)]);

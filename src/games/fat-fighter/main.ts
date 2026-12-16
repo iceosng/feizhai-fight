@@ -178,7 +178,7 @@ async function enterWorldStage(index:number): Promise<void> {
   }
 }
 
-game.onWorldWin = (index, first) => openWorld(index, first ? `已签到 · 第 ${index+2} 关已解锁，跟着脚印走！` : '重打成功 · 这关已经盖过章。');
+game.onWorldWin = (index, first) => openWorld(index, first ? `首通成功 · 第 ${index+2} 关已解锁，跟着脚印走！` : '重打成功 · 首通记录保留。');
 
 function isFighting(): boolean {
   return !audioDialog.open && inputReady && root.dataset.phase === 'fight';
@@ -840,7 +840,7 @@ element('save-export').addEventListener('click',()=>{
   const file=new Blob([encodeBackup(progress)],{type:'application/json;charset=utf-8'});
   const url=URL.createObjectURL(file),link=document.createElement('a');
   link.href=url;
-  link.download=`肥宅格斗-签到-${checkInTotal(progress)}关-${new Date().toISOString().slice(0,10)}.json`;
+  link.download=`肥宅格斗-进度-${checkInTotal(progress)}关-${new Date().toISOString().slice(0,10)}.json`;
   document.body.append(link);link.click();link.remove();
   window.setTimeout(()=>URL.revokeObjectURL(url),1500);
   saveStatus.textContent='备份已请求下载，保存好 JSON 文件。';
@@ -859,8 +859,8 @@ saveFile.addEventListener('change',async()=>{
     const current=readProgress(original),from=checkInTotal(current),to=checkInTotal(progress);
     const fromDays=current.habit?.days.length??0,toDays=progress.habit?.days.length??0;
     pendingSave={progress,original};
-    element('save-summary').textContent=`当前已签到 ${from} 关，备份已签到 ${to} 关。日常印章：当前 ${fromDays} 天，备份 ${toDays} 天。${to<from || toDays<fromDays?'确认后会减少当前进度。':'确认后用备份替换本机通关记录、印章和造型。'}`;
-    saveStatus.textContent='请先核对进度，确认前不会改动当前签到。';
+    element('save-summary').textContent=`当前已通关 ${from} 关，备份已通关 ${to} 关。日常打卡：当前 ${fromDays} 天，备份 ${toDays} 天。${to<from || toDays<fromDays?'确认后会减少当前进度。':'确认后用备份替换本机通关记录、印章和造型。'}`;
+    saveStatus.textContent='请先核对进度，确认前不会改动当前进度。';
     saveConfirm.hidden=false;
   } catch(error) {
     if(id===importTicket&&checkInMap.open)saveStatus.textContent=error instanceof Error?error.message:'备份无法读取。';
@@ -873,14 +873,14 @@ element('save-apply').addEventListener('click',()=>{
   try {
     if(localStorage.getItem(activeCampaignKey())!==original) {
       clearPendingSave();
-      saveStatus.textContent='另一标签页的签到已更新。请刷新后重新选备份。';
+      saveStatus.textContent='另一标签页的进度已更新。请刷新后重新选备份。';
       return;
     }
     localStorage.setItem(activeCampaignKey(),JSON.stringify({...progress,version:SAVE_VERSION}));
     try { sessionStorage.setItem(profileStorageKey(RESTORED),String(checkInTotal(progress))); } catch { /* Optional notice. */ }
     location.reload();
   } catch {
-    saveStatus.textContent='浏览器不允许保存，未能恢复签到。';
+    saveStatus.textContent='浏览器不允许保存，未能恢复进度。';
   }
 });
 checkInMap.addEventListener('close',()=>{importTicket++;clearPendingSave();});
@@ -991,7 +991,7 @@ try {
       if (restored !== null && !root.querySelector('dialog[open]') && !intro.hidden) {
         sessionStorage.removeItem(restoreKey);
         checkInMap.showModal();
-        saveStatus.textContent = `签到已恢复：${restored} / 21 关。`;
+        saveStatus.textContent = `进度已恢复：${restored} / 21 关。`;
       }
     } catch { /* Private browsing. */ }
   });

@@ -54,7 +54,7 @@ try {
   await page.reload();
   const read=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);
   await page.click('#open-check-in');
-  assert.equal(await page.$eval('#check-in-count',e=>e.textContent),'已签到 7 / 21');
+  assert.equal(await page.$eval('#check-in-count',e=>e.textContent),'已通关 7 / 21');
   const client=await page.createCDPSession();
   await client.send('Page.setDownloadBehavior',{behavior:'allow',downloadPath:resolve(folder,'exports')});
   await page.click('#save-export');
@@ -76,7 +76,7 @@ try {
   await writeFile(resolve(folder,'older.json'),JSON.stringify({...exported,progress:older}),'utf8');
   await input.uploadFile(resolve(folder,'older.json'));
   await page.waitForFunction(()=>!document.querySelector('#save-confirm').hidden);
-  assert.match(await page.$eval('#save-summary',e=>e.textContent),/当前已签到 7 关.*备份已签到 2 关.*减少/);
+  assert.match(await page.$eval('#save-summary',e=>e.textContent),/当前已通关 7 关.*备份已通关 2 关.*减少/);
   assert.deepEqual(await read(),initial);
   await page.click('#save-cancel');assert.deepEqual(await read(),initial);
   await input.uploadFile(resolve(folder,'exports',downloaded));
@@ -91,7 +91,7 @@ try {
   await (await page.$('#save-file')).uploadFile(resolve(folder,'older.json'));
   await page.waitForFunction(()=>!document.querySelector('#save-confirm').hidden);
   await Promise.all([page.waitForNavigation(),page.click('#save-apply')]);
-  await page.waitForFunction(()=>document.querySelector('#check-in-count').textContent==='已签到 2 / 21');
+  await page.waitForFunction(()=>document.querySelector('#check-in-count').textContent==='已通关 2 / 21');
   assert.deepEqual(await read(),older);
   assert.match(await page.$eval('#save-status',e=>e.textContent),/已恢复/);
   assert.equal(await page.$eval('#check-in-grid [data-day="3"]',e=>e.dataset.status),'ready');

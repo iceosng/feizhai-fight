@@ -26,9 +26,12 @@ export class BodyFootwork {
     const x= (j.left_shoulder.raw.x+j.right_shoulder.raw.x)*.19+(j.left_hip.raw.x+j.right_hip.raw.x)*.31;
     const last=this.previous;
     this.previous={x,at:now};
-    if(!last || now-last.at>175 || this.neutral===undefined){
+    if(!last || now-last.at>400 || this.neutral===undefined){
       this.neutral=x;this.requested=0;return 0;
     }
+    // A brief dropped-frame gap is not a new stance. Pause walking and
+    // require a fresh hold, without treating a shifted pose as neutral.
+    if(now-last.at>175){this.requested=0;return 0;}
     const feetOk=BODY_SIDES.every(side=>bodyPointVisible(j[`${side}_ankle`],.48));
     const planted=feetOk && Math.abs(j.left_ankle.raw.y-j.right_ankle.raw.y) < .24*scale
       && BODY_SIDES.every(side=> j[`${side}_ankle`].raw.y - j[`${side}_hip`].raw.y > .83*scale);

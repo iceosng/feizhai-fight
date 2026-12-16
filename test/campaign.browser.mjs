@@ -80,9 +80,10 @@ try {
     await page.reload();
     assert.equal(await page.$eval('#chapter-select', (e) => e.value), '12');
     assert.equal(await page.$eval('#view-look', (e) => e.hidden), true);
-    assert.equal(await page.$eval('#check-in-count', (e) => e.textContent), '已签到 12 / 21');
+    assert.equal(await page.$eval('#check-in-count', (e) => e.textContent), '已通关 12 / 21');
     await seed(null);
     assert.equal(await page.$$eval('#chapter-select option:enabled', (opts) => opts.length), 1);
+    assert.equal(await page.$eval('#habit-entry-count', el => el.textContent), '日常打卡 0 / 21 天');
     await page.click('#open-check-in');
     await page.waitForSelector('#check-in-map[open]', {visible: true});
     assert.equal(await page.$$eval('#check-in-grid button:disabled', els => els.length), 20);
@@ -100,8 +101,8 @@ try {
       await page.evaluate(() => { for (let t = 0; t < 2400 && document.querySelector('#game').dataset.phase === 'fight'; t++) window.__tick(); });
       await visible('#restart-btn');
       const quote = await page.$eval('#defeat-quote', (el) => el.textContent);
-      assert.match(await page.$eval('#victory-stats', el=>el.textContent), /本次未签到/);
-      assert.equal(await page.$eval('#check-in-count', el=>el.textContent), `已签到 ${i-1} / 21`);
+      assert.match(await page.$eval('#victory-stats', el=>el.textContent), i === 21 ? /通关后就能去镜前看看/ : /通关后解锁下一关/);
+      assert.equal(await page.$eval('#check-in-count', el=>el.textContent), `已通关 ${i-1} / 21`);
       if(i < 21) assert.equal(await page.$eval(`#check-in-grid [data-day="${i+1}"]`, el=>el.disabled), true);
       assert.match(quote, /^「.{8,}」$/);
       defeatQuotes.add(quote);
@@ -138,14 +139,16 @@ try {
         if (guarding) hold(false);
         return [root.dataset.phase, document.querySelector('#player-hp').style.width,
           document.querySelector('#npc-hp').style.width, document.querySelector('#dialogue').dataset.cue,
-          document.querySelector('#dialogue').textContent];
+          document.querySelector('#dialogue').textContent, document.querySelector('#banner-text').textContent];
       }, i);
       assert.equal(outcome[0], 'end', `failed to finish round ${i}: ${outcome}`);
       assert.equal(outcome[2], '0%', `won round ${i}: ${outcome}`);
       assert.equal(outcome[3], 'win');
       assert.match(outcome[4], /你：/);
+      assert.equal(outcome[5], i === 1 ? '首通 · 下一站：家里卧室' :
+        i === 21 ? '战役通关 · 去镜前看看' : `第 ${i} 关 · 首通`);
       assert.equal(await page.$eval('#game', (el) => el.dataset.growth), String(i));
-      assert.equal(await page.$eval('#check-in-count', el=>el.textContent), `已签到 ${i} / 21`);
+      assert.equal(await page.$eval('#check-in-count', el=>el.textContent), `已通关 ${i} / 21`);
       assert.equal(await page.$eval(`#check-in-grid [data-day="${i}"]`, el=>el.dataset.status), 'stamped');
       if(i < 21) assert.equal(await page.$eval(`#check-in-grid [data-day="${i+1}"]`, el=>el.dataset.status), 'ready');
       console.log('Defeat + retry + win', i, quote, outcome[4].replace('\n', ' / '));

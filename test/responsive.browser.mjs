@@ -98,7 +98,10 @@ try{
   await layout(pc,'desktop','landscape');
   assert.match(await pc.$eval('#start-btn',e=>e.innerText),/键盘开打/);
   assert((await bounds(pc,'.intro-heading')).left<130,'desktop menu belongs to the left rail');
-  await visible(pc,'#open-body-training');
+  const pcStart = await visible(pc,'#start-btn');
+  const pcTraining = await visible(pc,'#open-body-training');
+  assert(pcStart.bottom < pcTraining.top, 'primary action must precede camera training');
+  assert(pcTraining.bottom < (await bounds(pc,'#open-account')).top, 'first-play controls must precede sign-in');
   await shot(pc,'01-PC首页');
   await start(pc);
   await fightUi(pc,false);
@@ -158,6 +161,7 @@ try{
     const q=await pageView(v);
     await layout(q,v.isMobile?'mobile':'desktop',v.width>v.height?'landscape':'portrait');
     assert(await scrollFree(q));
+    await visible(q,'#start-btn');
     await choose(q,'#open-body-training');await tick(q);
     await visible(q,'#training-exit');
     assert(await q.$eval('#action-training',el=>el.scrollWidth<=el.clientWidth+1));

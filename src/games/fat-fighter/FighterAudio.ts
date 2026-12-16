@@ -8,6 +8,8 @@ type Track = { source: AudioBufferSourceNode; fade: GainNode; name: Theme };
 const storeKey = 'fat-fighter.mix.v1';
 const defaults: Record<Channel, number> = { music: .58, effects: .78, voice: .93 };
 const gains: Record<Channel, number> = { music: .54, effects: .71, voice: .95 };
+const maxEffectVoices = 12;
+const reservedWarningVoices = 2;
 const effects: Effect[] = ['whiff','hit','heavy','shield','guard','parry','evade','windup',
   'unblockable','success','defeat','stamp','click','step'];
 
@@ -121,11 +123,14 @@ export class FighterAudio {
     if (!ctx || ctx.state !== 'running' || !this.settings.effects || document.hidden) return;
     const now = ctx.currentTime;
     const cooldown = name === 'step' ? .19 : name === 'click' ? .07 : .045;
-    if (this.active.size >= 12 || now - (this.lastAt.get(name) ?? -Infinity) < cooldown) return;
+    // Keep ordinary effects from exhausting both warning voices during a burst.
+    const voiceLimit = name === 'windup' || name === 'unblockable'
+      ? maxEffectVoices : maxEffectVoices - reservedWarningVoices;
+    if (this.active.size >= voiceLimit || now - (this.lastAt.get(name) ?? -Infinity) < cooldown) return;
     this.lastAt.set(name, now);
     const play = (buffer: AudioBuffer) => {
       if (this.ctx !== ctx || ctx.state !== 'running' || document.hidden || !this.settings.effects ||
-        ctx.currentTime - now > .22 || this.active.size >= 12) return;
+        ctx.currentTime - now > .22 || this.active.size >= voiceLimit) return;
       const source = ctx.createBufferSource();
       source.buffer = buffer;
       source.playbackRate.value = Math.max(.65, Math.min(1.35, rate));

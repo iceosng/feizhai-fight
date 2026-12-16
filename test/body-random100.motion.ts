@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { BodyPosePipeline } from '../src/games/fat-fighter/BodyPosePipeline';
+import { BodyFootwork } from '../src/games/fat-fighter/BodyFootwork';
 import type { PoseProfile } from '../src/games/fat-fighter/PoseProfile';
 import { LiveBody } from '../src/games/fat-fighter/fighters/LiveBody';
 import { createBoxer } from '../src/games/fat-fighter/characters/BoxerModel';
@@ -93,7 +94,7 @@ function replay(c:Case, seed:number, harsh:boolean) {
   let previousSample:PoseSample|null=null;
   const pointArray=()=>[
     ...rig.root.position.toArray(), ...rig.head.rotation.toArray().slice(0,3) as number[],
-    ...rig.gloves.flatMap(g=>g.position.toArray()),...rig.feet.flatMap(f=>f.position.toArray())
+    ...rig.gloves.flatMap(g=>g.position.toArray()),...rig.feet.flatMap(f=>f.position.toArray()), rig.root.rotation.z
   ];
   const tracking = (sample:PoseSample|null, dt:number) => {
     const out=body.step(sample,time);
@@ -124,7 +125,8 @@ function replay(c:Case, seed:number, harsh:boolean) {
     finite &&= pts.every(Number.isFinite) && rig.legs.every(l=>Number.isFinite(l.scale.y));
     if(origin.length && w>.75){
       const indices=c.kind==='kick'||c.kind==='knee'?[12,13,14,15,16,17]:c.kind==='duck'||c.kind==='jump'?[1]:
-        c.kind==='slip'?[0,3,4,5]:[6,7,8,9,10,11];
+        // A held dodge shifts/leans the torso, not necessarily the gloves.
+        c.kind==='opposite-return'?[0,18]:c.kind==='slip'?[0,3,4,5]:[6,7,8,9,10,11];
       maxRedirect=Math.max(maxRedirect,...indices.map(i=>Math.abs(pts[i]-origin[i])));
       motion ||= maxRedirect>(c.kind==='slip'?.085:.065);
     }
@@ -379,6 +381,38 @@ const guard = todos.find(test => test.kind === 'guard')!;
 for (const seed of profile==='full'?[1682678277, 3777049689, 2311568619, 3981042143, 3556144255]:[]) {
   const result = replay(guard, seed, true);
   assert(result.recognition && result.combat, `slow/noisy guard replay ${seed}`);
+}
+if(profile==='full'){
+  // Full-stack replay: a 179 ms gap whilst deflected must not turn the return
+  // to the original neutral stance into a sustained walk to the right.
+  const leftWalk = relevant.find(c=>c.kind==='walk-shift'&&c.side==='left')!;
+  const gapReplay = replay(leftWalk,1908305307,true);
+  assert(gapReplay.recognition, 'return after 179 ms gap: '+gapReplay.walk.join(','));
+
+  // Both legs remain in frame. First move left, then discriminate neutral,
+  // intentionally moving right, and a real reframe after a tracking reset.
+  const footwork = new BodyFootwork();
+  let clock=0;
+  const feed=(shift:number,dt=40,ready=true)=>{
+    clock+=dt;
+    const joints = Object.fromEntries(Object.entries(neutral).map(([key,[x,y,z=0]])=>
+      [key,{raw:{x:x+shift,y,z},confidence:.95}])) as PoseSample['joints'];
+    return footwork.update({source:'footwork-fixture',frame:clock,timestamp:clock,joints},clock,ready,false,[]);
+  };
+  const hold=(x:number)=>Array.from({length:10},()=>feed(x));
+  const shiftTo=(from:number,to:number)=>Array.from({length:12},(_,i)=>feed(from+(to-from)*(i+1)/12));
+  hold(0); shiftTo(0,.10);
+  assert.equal(hold(.10).at(-1),-1);
+  assert.equal(feed(.10,179),0);
+  assert.equal(shiftTo(.10,0).includes(1),false);
+  assert(hold(0).every(w=>w===0));
+  shiftTo(0,-.10);
+  assert.equal(hold(-.10).at(-1),1,'intentional opposite shift still works');
+  assert.equal(feed(.12,650),0);
+  assert(hold(.12).every(w=>w===0),'long frame gap adopts the new framing');
+  feed(0,40,false);
+  assert(hold(-.12).every(w=>w===0),'reacquisition recalibrates at the new stance');
+  console.log('FOOTWORK GAP: original gap seed, deliberate opposite shift, reframe and tracking loss passed.');
 }
 const rounds=Number(process.env.BODY_RANDOM_ROUNDS??100);
 assert(Number.isInteger(rounds)&&rounds>0);

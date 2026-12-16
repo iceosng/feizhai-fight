@@ -260,7 +260,7 @@ export class Game {
       tile.dataset.day = String(i + 1);
       tile.dataset.status = status;
       tile.disabled = status === 'locked';
-      const caption = status === 'stamped' ? '已签到' : status === 'ready' ? '待挑战' : '未解锁';
+      const caption = status === 'stamped' ? '已通关' : status === 'ready' ? '待挑战' : '未解锁';
       tile.title = `${name} · ${caption}`;
       tile.setAttribute('aria-label', tile.title);
       if (status === 'ready') tile.setAttribute('aria-current', 'step');
@@ -279,7 +279,7 @@ export class Game {
     }
     select.value = String(this.progress.next);
     const count = checkInTotal(this.progress);
-    const progress = `已签到 ${count} / ${CAMPAIGN.length}`;
+    const progress = `已通关 ${count} / ${CAMPAIGN.length}`;
     document.querySelector('#check-in-count')!.textContent = progress;
     document.querySelector('#check-in-map-count')!.textContent = progress;
     document.querySelector<HTMLButtonElement>('#view-look')!.hidden = !this.progress.cleared;
@@ -290,9 +290,9 @@ export class Game {
     const count = this.progress.habit?.days.length ?? 0;
     const state = habitStatus(this.progress.habit, localDay());
     const headline = document.getElementById('habit-tally')!;
-    headline.textContent = `日常签到 ${count} / ${HABIT_GOAL} 天`;
+    headline.textContent = `日常打卡 ${count} / ${HABIT_GOAL} 天`;
     const countLabel = document.getElementById('habit-entry-count');
-    if (countLabel) countLabel.textContent = state === 'ready' ? '今日任务完成 · 可签到' : headline.textContent;
+    if (countLabel) countLabel.textContent = state === 'ready' ? '今日任务完成 · 可打卡' : headline.textContent;
     const detail = document.getElementById('habit-daily-task')!;
     detail.textContent = ({
       idle: '今日任务：出过招并打完任意一局，胜负都算。已通关的关卡也可以重打。',
@@ -307,7 +307,7 @@ export class Game {
       : `下一站：第 ${this.progress.next + 1} 关 · ${STAGE_LOCATIONS[this.progress.next]}`;
     const milestone = currentMilestone(count);
     const award = document.getElementById('habit-last-reward')!;
-    award.textContent = milestone ? `已获称号「${milestone.title}」` : '每次签到得 1 枚习惯印章。';
+    award.textContent = milestone ? `已获称号「${milestone.title}」` : '每日首次打卡得 1 枚习惯印章。';
     for (const badge of document.querySelectorAll<HTMLElement>('[data-habit-milestone]')) {
       const reward = HABIT_MILESTONES.find(item => item.day === Number(badge.dataset.habitMilestone));
       if (reward) {
@@ -752,7 +752,11 @@ export class Game {
       const ms = this.voice?.say([boss, hero], true) ?? 0;
       const linger = Math.max(2750, ms + 320);
       this.hud.dialogue(`${stage.name}：${boss}\n你：${hero}`, linger + 80, 'win');
-      await this.hud.banner(advanced ? `第 ${this.round + 1} 天 · 签到成功` : '过关 · 已签到', linger, ms > 2750 ? () => this.voice?.stop() : undefined);
+      const result = !advanced ? '重打成功 · 首通记录保留'
+        : last ? '战役通关 · 去镜前看看'
+        : this.round === 0 ? '首通 · 下一站：家里卧室'
+        : `第 ${this.round + 1} 关 · 首通`;
+      await this.hud.banner(result, linger, ms > 2750 ? () => this.voice?.stop() : undefined);
       if (last) this.beginReflection();
       else if (this.fromWorld && this.onWorldWin) {
         const played = this.round;
@@ -848,8 +852,9 @@ export class Game {
     this.state = 'defeat';
     const screen = document.getElementById('victory-screen')!;
     screen.querySelector('h1')!.textContent = '再试一次';
-    document.getElementById('victory-stats')!.textContent = `第 ${this.round + 1} 天 · ${CAMPAIGN[this.round].name}。` +
-      (checkInStatus(this.progress, this.round) === 'ready' ? ' 本次未签到，通关后才解锁下一关。' : ' 已签到的进度不受影响。');
+    const next = this.round === CAMPAIGN.length - 1 ? ' 通关后就能去镜前看看。' : ' 通关后解锁下一关。';
+    document.getElementById('victory-stats')!.textContent = `第 ${this.round + 1} 关 · ${CAMPAIGN[this.round].name}。` +
+      (checkInStatus(this.progress, this.round) === 'ready' ? next : ' 已通关的进度不受影响。');
     document.getElementById('defeat-quote')!.textContent = line;
     screen.classList.remove('hidden');
     document.getElementById('restart-btn')!.focus();
