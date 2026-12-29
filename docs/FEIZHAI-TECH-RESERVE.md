@@ -362,3 +362,8 @@ python scripts/real-video/score.py manifest.json /path/to/results --release-gate
 
 - 增加 [Maïva Hamadouche 训练片](https://commons.wikimedia.org/wiki/File:(_Objectif_Tokyo_2020_)_Portrait_Ma%C3%AFva_Hamadouche.webm)（CC BY3.0），并结合Alex Chui Quan、TPowell tricking、Savate训练1；真实原视频13段2810帧。侧向近侧手 moderate 双开肘证据仅在实际可见低双膝时允许，避免高踢回收平衡手；实拍侧向正例1/4→2/4。
 - 战绳的两侧持续低肘低腕垂直轨迹用有界760ms实际观察窗口区分；仍允许真实近期前向双空间开拳峰，即使最终确认时手已收回。实拍战绳误攻5→0，原生39标签与旧低帧率三相位结果完全不降。实际数据和失败回退见 REAL-VIDEO-PHASE30.md。
+
+### 第31轮补充：真实VFR展示时间及底边侧腿回收
+
+- 用FFprobe逐帧展示时间戳重新跑真实VFR素材，而不是用平均FPS假定恒定采样。六段Colombia教学实测66–84ms采样差，旧平均速率最多偏75ms。新的视频时间轴与四项自动化测试见 REAL-VIDEO-PHASE31.md。
+- [Magda Wiet-Hénin纪录片](https://commons.wikimedia.org/wiki/File:Sport_en_France_-_Maxine_rencontre_Magda_Wiet-H%C3%A9nin_-_Objectif_Paris_2024.webm) 连续弹力带实拍侧踢。底边出画的支撑鞋不能补出假击中，但可见的中低位侧伸/回收可用于抑制平衡手误击。真实原片/ROI四个误拳和一个误下闪消除；正例仍2/4，旧22条7244帧和作者12条4127帧无事件变化。撤回单帧侧向开肘/开膝误判候选。

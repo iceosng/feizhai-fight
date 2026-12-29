@@ -687,6 +687,34 @@ export class ArmMotionEvidence {
     if(!this.canPush())for(const s of BODY_SIDES)if(this.pending[s]){this.arms[s]=empty();delete this.references[s];}
     this.history.push({at:now,arms});
   }
+  /** During a measured leg reservation, balancing-arm observations
+   * must not remain queued as an attack for the first free frame.
+   * Preserve hand-use/cooldown state, but restart the measured trajectory. */
+  discardLegMotion(now:number){
+    this.history=[];this.pending={};this.anchors={};this.references={};this.strikePeaks={};
+    this.arms={left:empty(),right:empty()};this.lowVerticalHistory=[];this.profileStraight.reset();
+    this.start=now-200;this.pushAligned=false;
+  }
+  /** After a strong lateral leg reservation, trust a fresh observed
+   * quiet glove rather than a balance-swing return. Do not need a frontal
+   * stance (side-view recovery is valid), but still require actual samples. */
+  isPostLegResting(side:Side,now:number){
+    const hs=this.history.filter(f=>now-f.at<=170);
+    if(hs.length===2){
+      const gap=hs[1].at-hs[0].at,a=hs[0].arms[side],b=hs[1].arms[side];
+      if(gap>=85&&gap<=150&&a&&b&&a.elbow<=105&&b.elbow<=105&&
+        Math.abs(b.reach-a.reach)<.12&&dist(a.metric,b.metric)<.15&&
+        Math.hypot(a.image.x-b.image.x,a.image.y-b.image.y)<.15)return true;
+    }
+    if(hs.length<3||now-hs[0].at<80)return false;
+    const first=hs[0].arms[side];
+    if(!first)return false;
+    return hs.every(f=>{
+      const a=f.arms[side];
+      return !!a&&(a.elbow<=115||a.image.y>.45&&a.metric.y>.35)&&
+       dist(a.metric,first.metric)<.23&&Math.hypot(a.image.x-first.image.x,a.image.y-first.image.y)<.23;
+    });
+  }
   isBilateralExercise(now:number){return this.available&&now<this.exerciseUntil;}
   /** A real guard often lies well ahead of the shoulder in a close webcam.
    * A reacquired hand may re-arm only after a visible, bent, quiet hold;

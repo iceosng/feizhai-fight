@@ -125,7 +125,7 @@ console.log('METRIC KICKS: both sides, sustained knees, slow chambers, moving su
 
 // A high projected leg pose can be reliable enough to suppress balancing
 // arm motions, without being reliable enough to award an attack.
-import {BodyLegs,foreshortenedKickProof} from '../src/games/fat-fighter/BodyLegs';
+import {BodyLegs,foreshortenedKickProof,sideLegReservation} from '../src/games/fat-fighter/BodyLegs';
 for(const side of ['left','right'] as const){
  const detector=new BodyLegs();let t=1000,n=0;
  const push=(high=false)=>{
@@ -167,3 +167,28 @@ for(let i=0;i<200;i++){
  assert(!foreshortenedKickProof(a,55,28,.80,-.05,-.14,NaN),'invalid scale');
 }
 console.log('FORESHORTENED KICK: 200 dual-geometry perturbations; chamber, high foot and actual extension required.');
+
+// A bottom-cropped support shoe is not an inferred hit. It is enough
+// to reserve balancing arms when the other knee and ankle visibly remain
+// raised laterally during a real recovery. Fully visible feet keep old logic.
+for(let i=0;i<200;i++){
+ const side=i%2?'left':'right',other=side==='left'?'right':'left',sign=side==='left'?-1:1,n=.004*Math.sin(i*2.31);
+ const s=make(i,1000+i*33),j=s.joints;
+ const set=(name:JointName,x:number,y:number,confidence=.96)=>j[name]={raw:v(x,y,0),confidence};
+ const cx=.5;
+ set(`${side}_hip`,cx+sign*.05,.50);
+ set(`${side}_knee`,cx+sign*.11,.52+n);
+ set(`${side}_ankle`,cx+sign*.28,.66+n);
+ set(`${other}_knee`,cx-sign*.05,.80+n);
+ set(`${other}_ankle`,cx-sign*.05,.96);
+ set(`${other}_heel`,cx-sign*.05,.98);
+ set(`${other}_foot`,cx-sign*.05,1.02);
+ assert(sideLegReservation(j,.50,.25,4/3));
+ j[`${other}_ankle`].raw.y=.86;j[`${other}_heel`].raw.y=.89;j[`${other}_foot`].raw.y=.92;
+ assert(!sideLegReservation(j,.50,.25,4/3),'normal fully visible feet do not use new exception');
+ j[`${other}_foot`].raw.y=1.02;j[`${side}_knee`].raw.y=.75;
+ assert(!sideLegReservation(j,.50,.25,4/3),'walking/standing knee is not raised');
+ j[`${side}_knee`].raw.y=.52;j[`${side}_ankle`].confidence=.3;
+ assert(!sideLegReservation(j,.50,.25,4/3),'missing active foot never assumed');
+}
+console.log('CROPPED SIDE RECOVERY: 200 mirrored observed geometry groups; no new leg damage, walking or missing active foot.');

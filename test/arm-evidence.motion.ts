@@ -513,3 +513,19 @@ for(let trial=0;trial<200;trial++){
  assert(!bilateralLowVerticalProof(returnAfterPeak),'recent verified extension preserved on follow-through/return');
 }
 console.log('BILATERAL LOW VERTICAL: 200 mirrored low exercise sequences; actual forward-opening attack retained; no missing-frame or unilateral veto.');
+
+// Cropped-side recovery cannot inherit any stale assault evidence; a new
+// visible quiet guard can re-arm even with only sparse actual observations.
+for(const dt of [33,100,140])for(let trial=0;trial<20;trial++){
+ const evidence=new ArmMotionEvidence(false);let t=1000,i=0;
+ for(let k=0;k<8;k++)evidence.update(frame(i++,t+=dt),t);
+ const raised=strike('left',1);evidence.update(frame(i++,t+=dt,raised.raw,raised.world),t);
+ evidence.discardLegMotion(t);
+ assert(!evidence.canHit('left')&&!evidence.canHit('right'));
+ assert(!evidence.isPostLegResting('left',t),'discarded leg motion cannot rearm immediately');
+ for(let k=0;k<4;k++)evidence.update(frame(i++,t+=dt),t);
+ assert(evidence.isPostLegResting('left',t),dt+'ms real quiet glove can recover');
+ assert(evidence.isPostLegResting('right',t));
+ assert(!evidence.canHit('left')&&!evidence.canHit('right'),'quiet return never creates damage');
+}
+console.log('POST-SIDE-RECOVERY: 60 normal/sparse observed quiet-glove rearm groups; cleared attack candidate never survives.');

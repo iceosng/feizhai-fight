@@ -1,0 +1,63 @@
+{
+  "provenance": "Human review 5fps stills before replay: four deliberate repeated same-leg resistance-band kicks from one foreground adult, with background people and some support-foot cropping. Original and static ROI are the same athlete and time windows; stress positives only, not formal single-player accuracy. Generic kick family, not side or claimed force.",
+  "cases": [
+    {
+      "trace": "magda-resistance-original-lite.json",
+      "group": "magda-resistance",
+      "split": "development",
+      "profile": "full",
+      "cohort": "band-kicks-original",
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 550,
+          "end_ms": 1150
+        },
+        {
+          "name": "kick",
+          "start_ms": 2550,
+          "end_ms": 3150
+        },
+        {
+          "name": "kick",
+          "start_ms": 4150,
+          "end_ms": 4800
+        },
+        {
+          "name": "kick",
+          "start_ms": 6150,
+          "end_ms": 6750
+        }
+      ]
+    },
+    {
+      "trace": "magda-resistance-roi-original-lite.json",
+      "group": "magda-resistance",
+      "split": "development",
+      "profile": "full",
+      "cohort": "band-kicks-roi",
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 550,
+          "end_ms": 1150
+        },
+        {
+          "name": "kick",
+          "start_ms": 2550,
+          "end_ms": 3150
+        },
+        {
+          "name": "kick",
+          "start_ms": 4150,
+          "end_ms": 4800
+        },
+        {
+          "name": "kick",
+          "start_ms": 6150,
+          "end_ms": 6750
+        }
+      ]
+    }
+  ]
+}

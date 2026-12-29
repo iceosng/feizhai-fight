@@ -1,4 +1,4 @@
-"""Extract the same MediaPipe Pose Landmarker model (CPU) for local CFR video.
+"""Extract the same MediaPipe Pose Landmarker model (CPU) for local video with actual presentation timestamps.
 No network calls, no audio, no images in outputs. Obtain rights to the clips.
 Run from the repository root; output stays outside the runtime and game saves.
 """
@@ -9,6 +9,7 @@ import json
 import math
 import time
 from pathlib import Path
+from video_timing import probe_pts,cadence_summary
 
 import cv2
 import mediapipe as mp
@@ -28,13 +29,16 @@ def points(landmarks,indices=LM):
     return {k:{'raw':{'x':lm[i].x,'y':lm[i].y,'z':lm[i].z},
                'confidence':max(0,min(1,lm[i].visibility or 0))} for k,i in indices.items()}
 
-def extract(file, model, variant, model_dir):
+def extract(file, model, variant, model_dir, timing='pts'):
     model_path=model_dir/f'pose_landmarker_{model}.task'
     opts=vision.PoseLandmarkerOptions(
         base_options=BaseOptions(model_asset_path=str(model_path),delegate=BaseOptions.Delegate.CPU),
         running_mode=vision.RunningMode.VIDEO,num_poses=1,min_pose_detection_confidence=.5,
         min_pose_presence_confidence=.5,min_tracking_confidence=.5)
+    pts=probe_pts(file) if timing=='pts' else None
     cap=cv2.VideoCapture(str(file));fps=cap.get(cv2.CAP_PROP_FPS)
+    if pts is not None and (not math.isfinite(fps) or fps<=0 or fps>240):
+        fps=1000*(len(pts)-1)/pts[-1] if len(pts)>1 and pts[-1]>0 else 1
     if not cap.isOpened() or not math.isfinite(fps) or fps<=0 or fps>240:
         cap.release()
         raise RuntimeError(f'Cannot decode video/fps: {file}')
@@ -46,7 +50,10 @@ def extract(file, model, variant, model_dir):
                 if not ok:break
                 if variant=='upper-crop':
                     hh,ww=bgr.shape[:2];bgr=bgr[round(.16*hh):round(.62*hh),:]
-                h,w=bgr.shape[:2];t=round(len(rows)*1000/fps)
+                h,w=bgr.shape[:2]
+                if pts is not None and len(rows)>=len(pts):
+                    raise RuntimeError(f'OpenCV decoded more frames than FFprobe: {file}')
+                t=pts[len(rows)] if pts is not None else round(len(rows)*1000/fps)
                 img=mp.Image(image_format=mp.ImageFormat.SRGB,data=cv2.cvtColor(bgr,cv2.COLOR_BGR2RGB))
                 start=time.monotonic()
                 r=detector.detect_for_video(img,t+1000)
@@ -55,18 +62,21 @@ def extract(file, model, variant, model_dir):
     finally:
         cap.release()
     if not rows:raise RuntimeError(f'No decoded frames: {file}')
+    if pts is not None and len(rows)!=len(pts):
+        raise RuntimeError(f'OpenCV/FFprobe frame-count mismatch ({len(rows)} != {len(pts)}): {file}')
     return {'format':'feizhai-video-pose-v1','name':file.name,'variant':variant,'fps':fps,'model':model,
             'model_sha256':hashlib.sha256(model_path.read_bytes()).hexdigest(),
-            'width':w,'height':h,'frames':rows}
+            'width':w,'height':h,**cadence_summary([r['t'] for r in rows],'source-pts' if pts is not None else 'explicit-cfr'),'frames':rows}
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('input',type=Path,help='one local video or folder of videos, CFR')
+    p.add_argument('input',type=Path,help='one local video or folder of videos (CFR or VFR)')
     p.add_argument('--output',type=Path,default=Path('video-replay-results'))
     p.add_argument('--models',nargs='+',choices=['lite','full'],default=['lite'])
     p.add_argument('--crop',action='append',default=[],help='glob matching videos to also crop to upper body, e.g. "front-*"')
     p.add_argument('--model-dir',type=Path,default=Path('public/models'))
     p.add_argument('--skip-existing',action='store_true')
+    p.add_argument('--timing',choices=['pts','cfr'],default='pts',help='actual frame PTS by default; use cfr only for explicitly verified constant frame rate')
     p.add_argument('--exclude',action='append',default=[],help='exclude matching file name glob')
     args=p.parse_args();args.output.mkdir(parents=True,exist_ok=True)
     files=[args.input] if args.input.is_file() else sorted(args.input.iterdir())
@@ -77,8 +87,16 @@ def main():
         for variant in variants:
             for model in args.models:
                 dest=args.output/f'{f.stem}-{variant}-{model}.json'
-                if dest.exists() and args.skip_existing:continue
-                d=extract(f,model,variant,args.model_dir)
+                if dest.exists() and args.skip_existing:
+                    # A historical average-FPS result is not a PTS replay.
+                    # Do not silently reuse it when the timing method changes.
+                    expected_timing='source-pts' if args.timing=='pts' else 'explicit-cfr'
+                    try:
+                        if json.loads(dest.read_text(encoding='utf-8')).get('frame_timing')==expected_timing:
+                            continue
+                    except (OSError,ValueError):
+                        pass
+                d=extract(f,model,variant,args.model_dir,args.timing)
                 tmp=dest.with_suffix('.tmp')
                 tmp.write_text(json.dumps(d,allow_nan=False),encoding='utf-8')
                 tmp.replace(dest)

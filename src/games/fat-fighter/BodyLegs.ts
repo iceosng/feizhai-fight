@@ -188,6 +188,31 @@ class MetricLegCue {
   }
 }
 
+/** Reserve arms during a visibly raised side-leg or its recovery, even
+ * if the supporting shoe is cropped. This is NOT evidence for a kick:
+ * only use actual visible active knee/ankle and other knee geometry.
+ * A side extension can move primarily horizontally below hip height. */
+export function sideLegReservation(j:PoseSample['joints'],hipY:number,torso:number,aspect:number){
+ if(!Number.isFinite(hipY)||!Number.isFinite(torso)||torso<=0||!Number.isFinite(aspect)||aspect<=0)return false;
+ return BODY_SIDES.some(side=>{
+  const other=side==='left'?'right':'left';
+  const k=j[`${side}_knee`],a=j[`${side}_ankle`],o=j[`${other}_knee`],h=j[`${side}_hip`];
+  if(!k||!a||!o||!h||!bodyPointVisible(k,.55)||!bodyPointVisible(a,.55)||
+   !bodyPointVisible(o,.55)||!bodyPointVisible(h,.45))return false;
+  // The existing leg reservation covers an entirely visible support
+  // foot. This extension is only for a visibly bottom-cropped shoe,
+  // not for arbitrary side stances with both feet in frame.
+  const bottom=(part:'ankle'|'heel'|'foot',min:number)=>{
+    const point=j[`${other}_${part}`];
+    return !!point&&point.confidence>=.45&&Number.isFinite(point.raw.y)&&point.raw.y>=min;
+  };
+  if(!bottom('ankle',.95)&&!bottom('heel',.985)&&!bottom('foot',.985))return false;
+  const raised=(k.raw.y-hipY)/torso,lower=(o.raw.y-hipY)/torso;
+  return raised>-.15&&raised<.35&&lower>.65&&lower-raised>.60&&
+   (a.raw.y-hipY)/torso>.30&&(a.raw.y-hipY)/torso<1.20&&Math.abs(a.raw.x-h.raw.x)*aspect/torso>.90;
+ });
+}
+
 export class BodyLegs {
   private floor?: Pose;
   private standingSince = -Infinity;
@@ -232,6 +257,10 @@ export class BodyLegs {
       });
       if(high)this.highLegUntil=now+150;
     }
+    // Unlike earning a leg hit, preventing a balancing-arm phantom
+    // does not need an inferred or cropped supporting ankle.
+    if(sample.worldJoints&&sample.imageAspect&&sideLegReservation(j,hipNow,syNow,sample.imageAspect))
+      this.highLegUntil=Math.max(this.highLegUntil,now+180);
     const highReserved=now<this.highLegUntil;
     const metricCue=now>=this.landingUntil?this.metricLeg.update(sample,now):{active:false};
     if(metricCue.side&&metricCue.kind&&now>=this.nextAt){

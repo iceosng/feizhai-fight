@@ -8,7 +8,7 @@ import { HumanRuntime, type PoseSample } from '../../core/runtime/HumanRuntime';
 import { JOINT_NAMES, type GameEvent, type JointName, type Vec3 } from '../../core/types';
 
 import { BodyEvasion, BodySweeps, bodyFacingAway } from './BodyGestures';
-import { BodyLegs, bodyPointVisible as visible } from './BodyLegs';
+import { BodyLegs, sideLegReservation, bodyPointVisible as visible } from './BodyLegs';
 import { ArmMotionEvidence } from './ArmMotionEvidence';
 
 const TORSO: JointName[] = ['left_shoulder', 'right_shoulder', 'left_hip', 'right_hip'];
@@ -51,6 +51,7 @@ export class BodyRecognition {
   private wristFrames = { left: 0, right: 0 };
   private nextArmAt = { left: -Infinity, right: -Infinity };
   private armReturn={left:false,right:false};
+  private legArmReturn={left:false,right:false};
   private foundTrack=false;
   private armRules = {
     left: [new PunchRecognizer('left'), new UppercutRecognizer('left')],
@@ -83,6 +84,21 @@ export class BodyRecognition {
     this.lastGood = now;
     const legs = this.legs.update(sample, now);
     this.evidence.update(sample,now);
+    // Discard candidate arm trajectories from an actually measured leg
+    // reservation; otherwise a delayed balancing-arm strike can leak
+    // through immediately after the leg's recovery.
+    if(sample.worldJoints&&legs.active){
+      const j=sample.joints,hip=(j.left_hip.raw.y+j.right_hip.raw.y)*.5;
+      const sy=hip-(j.left_shoulder.raw.y+j.right_shoulder.raw.y)*.5;
+      if(sample.imageAspect&&sideLegReservation(j,hip,Math.max(.065,sy),sample.imageAspect))
+        this.legArmReturn={left:true,right:true};
+      if(this.legArmReturn.left||this.legArmReturn.right)this.evidence.discardLegMotion(now);
+    }
+    if(!legs.active)for(const side of SIDES){
+      if(this.legArmReturn[side]&&this.evidence.isPostLegResting(side,now)){
+        this.legArmReturn[side]=false;this.evidence.rearmStable(side,now);
+      }
+    }
     // Invalid coordinates on a single joint must not poison the runtime's
     // smoothing history indefinitely, or disable the other visible limbs.
     let joints = sample.joints;
@@ -130,9 +146,18 @@ export class BodyRecognition {
     const wristReady = (side: typeof SIDES[number]) =>
       this.wristFrames[side] >= 4 && now - this.wristSince[side] >= WARMUP_MS;
     const bothWrists = SIDES.every(wristReady);
-    const armReady=(side:typeof SIDES[number])=>wristReady(side)&&!this.armReturn[side];
+    const armReady=(side:typeof SIDES[number])=>wristReady(side)&&!this.armReturn[side]&&!this.legArmReturn[side];
     const noseReady = this.noseFrames >= 4 && now - this.noseSince >= WARMUP_MS;
-    const dodge = noseReady && !legs.active && !this.evidence.isBilateralExercise(now) ? this.dodge.update(sample.joints,now,true) : undefined;
+    // Let normal duck/slip work with unready gloves; only suppress the
+    // downward bob of a cropped-side recovery while both observed feet
+    // are actually still at different heights.
+    const lj=sample.joints.left_ankle,rj=sample.joints.right_ankle;
+    const legScale=Math.max(.065,(sample.joints.left_hip.raw.y+sample.joints.right_hip.raw.y-
+      sample.joints.left_shoulder.raw.y-sample.joints.right_shoulder.raw.y)*.5);
+    const recoveringSide=(this.legArmReturn.left||this.legArmReturn.right)&&
+      visible(lj,.51)&&visible(rj,.51)&&Math.abs(lj.raw.y-rj.raw.y)>.25*legScale;
+    const dodge = noseReady && !legs.active && !recoveringSide && !this.evidence.isBilateralExercise(now)
+      ? this.dodge.update(sample.joints,now,true) : undefined;
     const sweeps = {
       left:this.sweeps.left.update(sample.joints,now,armReady('left') && !legs.active),
       right:this.sweeps.right.update(sample.joints,now,armReady('right') && !legs.active)
@@ -176,7 +201,7 @@ export class BodyRecognition {
       } else if (!this.pushLatched && sweeps[side].event) events.push(sweeps[side].event);
     }
     if (!bothWrists) this.block.reset();
-    if (!noseReady || legs.active || this.evidence.isBilateralExercise(now)) this.dodge.reset();
+    if (!noseReady || legs.active || recoveringSide || this.evidence.isBilateralExercise(now)) this.dodge.reset();
     if (dodge) events.push(dodge);
     if(this.evidence.available){
       for(let i=events.length-1;i>=0;i--){
@@ -239,6 +264,7 @@ export class BodyRecognition {
     if (!this.frames) return;
     this.frames = 0;
     if(this.foundTrack) this.armReturn={left:true,right:true};
+    this.legArmReturn={left:false,right:false};
     this.pushLatched = false;
     this.evidence.reset();
     this.noseFrames = 0;
