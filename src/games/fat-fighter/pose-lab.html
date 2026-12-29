@@ -77,6 +77,13 @@
   <div id="cal-result" hidden aria-live="polite"></div>
   <small>深度信号是单镜头估计，不是实测距离；此处不是动作识别率。请轻轻出拳，保持安全距离。</small>
 </section>
+<section class="calibration" id="trajectory-review" hidden aria-labelledby="trajectory-title">
+  <div class="eyebrow">半身专用 · 实验通道</div>
+  <h2 id="trajectory-title">观察独立运动轨迹</h2>
+  <p>需要脸、肩、手肘和手腕清楚入镜。只检测一次手部运动从起点到回转点的候选轨迹，不参与游戏判招、伤害或存档。</p>
+  <label><input type="checkbox" id="trajectory-test"> 打开轨迹诊断</label>
+  <p id="trajectory-result" aria-live="polite">尚未观察到完整候选轨迹。</p>
+</section>
 <section class="detail">
   <div><h2>判招结果</h2><p id="analysis">先做一次动作。骨架点飘、角色没跟上、判招没触发，分别看三块画面。</p></div>
   <div><h2>动作时间线</h2><p id="event-empty">还没有识别事件。</p><ul id="events" aria-label="识别事件"></ul></div>

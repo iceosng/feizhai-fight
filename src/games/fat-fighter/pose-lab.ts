@@ -4,6 +4,7 @@ import type { PoseSample } from '../../core/runtime/HumanRuntime';
 import { Arena } from './Arena';
 import type { PoseProfile } from './PoseProfile';
 import { BodyPosePipeline } from './BodyPosePipeline';
+import { ProjectedArmTracker } from './ProjectedArmTracker';
 import { drawPoseSkeleton } from './PoseSkeleton';
 import { openPoseCapture, type CaptureFrame } from './PoseCapture';
 import {
@@ -40,6 +41,9 @@ let lastAnnotation='',lastDiag=0,lastRendered=0;
 const mappedPreview=el<HTMLInputElement>('mapped-preview');
 let mappedAction='';
 const currentEventNames = new Set<string>();
+const trajectoryToggle=el<HTMLInputElement>('trajectory-test');
+const trajectory=new ProjectedArmTracker();
+let trajectoryCount=0;
 const markAction=el<HTMLSelectElement>('mark-action'),markButton=el<HTMLButtonElement>('mark-action-peak'),markUndo=el<HTMLButtonElement>('mark-undo'),markNegative=el<HTMLInputElement>('mark-negative');
 const attackLabel=(action:string)=>/^(punch_|hook_|uppercut_|slash_|kick_|knee_|stab$)/.test(action);
 const getEnd=()=>clip?.frames[clip.frames.length-1]?.t??0;
@@ -119,6 +123,7 @@ calExport.addEventListener('click',()=>{
 function setStatus(msg:string){status.textContent=msg;}
 function resetRun(){
   pipeline=new BodyPosePipeline(profile);
+  trajectory.reset();trajectoryCount=0;el('trajectory-result').textContent='尚未观察到完整候选轨迹。';
   fighter?.reset();
   previousCapture=NaN;captureGap=0;lastInference=0;lastDiag=0;
   currentEventNames.clear();seenEvent.clear();events.replaceChildren();
@@ -167,6 +172,7 @@ function ui(){
   el<HTMLButtonElement>('previous').disabled=frameIndex<=0;
   el<HTMLButtonElement>('next').disabled=!clip||frameIndex>=clip.frames.length-1;
   calUI();
+  el('trajectory-review').hidden=profile!=='upper';
   const reviewing=active==='replay'&&clip?.kind==='camera'&&profile===(clip.profile??'full');
   el('review-actions').hidden=!reviewing;
   markButton.disabled=!reviewing||playing||(clip?.annotations?.length??0)>=200;
@@ -236,6 +242,13 @@ function processFrame(sample:PoseSample|null, now:number, delta:number, t:number
   width:number;height:number;ms:number;fresh:boolean;failed:boolean;
 },replay:boolean,display:boolean){
   const out=pipeline.step(sample,now);
+  if(profile==='upper'&&trajectoryToggle.checked){
+    const candidates=trajectory.update(sample?{...sample,imageAspect:frame.width/Math.max(1,frame.height)}:null,now);
+    for(const candidate of candidates){
+      trajectoryCount++;
+      el('trajectory-result').textContent=`已观察 ${trajectoryCount} 个候选 · 最近：${candidate.side==='left'?'左手':'右手'}，确认延迟 ${Math.round(candidate.at-candidate.peakAt)} ms（不是判招）`;
+    }
+  }
   if(fighter){
     fighter.observeBody(out.pose,frame.width/Math.max(1,frame.height),out.legs==='ready');
     fighter.setBodyWalk(out.walk);
@@ -386,6 +399,10 @@ selectProfile.addEventListener('change',()=>{
     setStatus(`用${profile==='upper'?'上半身':'全身'}规则重新判招。原始录像及导出模式不变。`);
   }else setStatus(profile==='upper'?'已切到上半身：脸、双肩和手腕入镜。':'已切到全身：腿招需要双脚入镜。');
   ui();
+});
+trajectoryToggle.addEventListener('change',()=>{
+  trajectory.reset();trajectoryCount=0;el('trajectory-result').textContent='尚未观察到完整候选轨迹。';
+  if(active==='replay'&&clip){const at=desired;frameIndex=-1;jumpTo(at);}
 });
 mappedPreview.addEventListener('change',()=>{
   const at=desired;
