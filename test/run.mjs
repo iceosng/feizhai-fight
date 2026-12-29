@@ -12,7 +12,7 @@ const suites = {
   'npc-pose': ['npc-pose.motion'],
   'beta-save': ['beta-save.motion', 'daily-habit.motion'],
   'body-random': ['body-random100.motion'],
-  solo: ['adaptive-boss.motion', 'battle-journal.motion'],
+  solo: ['adaptive-boss.motion', 'battle-journal.motion', 'reaction-drill.motion', 'battle-review.motion'],
   campaign: ['campaign.motion', 'health-campaign.motion', 'signatures.motion']
 };
 const suite = suites[process.argv[2]];

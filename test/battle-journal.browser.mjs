@@ -35,6 +35,8 @@ try{
  assert(rec.events.some(e=>e.kind==='health'&&e.delta<0));
  assert(rec.events.some(e=>e.action==='guard_start'));
  assert.equal(await p.$eval('#battle-journal ol',e=>e.children.length),rec.events.length);
+ assert.match(await p.$eval('.journal-analysis',e=>e.textContent),/攻击动作 1 \/ 有效命中 1/);
+ assert.match(await p.$eval('.journal-analysis',e=>e.textContent),/不代表摄像头识别准确率/);
  await p.evaluate(()=>{const slider=document.querySelector('#battle-journal input');slider.value='0';slider.dispatchEvent(new Event('input'));});
  assert.equal(await p.$eval('#battle-journal ol',e=>e.children.length),rec.events.filter(e=>e.ms===0).length);
  assert.equal(await p.evaluate(()=>localStorage.getItem('fat-fighter.become-yourself.v1')),before);

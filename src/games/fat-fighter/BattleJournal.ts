@@ -1,6 +1,7 @@
 // Local, bounded event journal. It deliberately stores no camera frames, landmarks,
 // account ID, or wall-clock timestamp per action. Playback never touches Combat.
 import { profileStorageKey } from './PlayerStorage';
+import { reviewBattle } from './BattleReview';
 export type JournalKind = 'action' | 'warning' | 'health' | 'result' | 'tracking';
 export interface BattleEvent {
   ms: number; kind: JournalKind; text: string; action?: string;
@@ -85,6 +86,7 @@ export function installBattleJournal(journal: BattleJournal): void {
   const sub=el('p','本机事件回放 · 非摄像头录像，不改变当前进度。');
   const select=el('select');select.setAttribute('aria-label','选择历史战斗');
   const summary=el('p'), hint=el('p'), health=el('p'), timeline=el('ol');
+  const analysis=el('section');analysis.className='journal-analysis';analysis.setAttribute('aria-label','战斗分析');
   timeline.className='journal-timeline'; health.setAttribute('aria-live','off');
   const controls=el('div');controls.className='journal-controls';
   let current: BattleRecord|undefined, history: BattleRecord[]=[], tick=0, timer=0, start=0, displayed=-1;
@@ -132,14 +134,21 @@ export function installBattleJournal(journal: BattleJournal): void {
     for(const e of [play,restart,exportButton,allButton,progress])e.disabled=!current;
     progress.max=String(current?.duration??0);
     hint.textContent=journal.isVolatile()?'存储不可用：仅保留本次页面内历史，请及时导出。':'最近24局，仅保存在本设备。';
-    if(!current){summary.textContent='还没有战斗记录。';health.textContent='';timeline.replaceChildren();return;}
+    if(!current){summary.textContent='还没有战斗记录。';health.textContent='';timeline.replaceChildren();analysis.replaceChildren();analysis.hidden=true;return;}
     const attacks=current.events.filter(e=>e.kind==='action' && !!e.action);
     summary.textContent=`第 ${current.stage+1} 关 · ${current.name} · ${outcomeLabel[current.outcome]} · ${modes[current.mode]??current.mode} · ${attacks.length} 次动作${current.omitted?' · 已达记录上限，省略 '+current.omitted+' 条':''}`;
+    const m=reviewBattle(current);analysis.hidden=false;
+    analysis.replaceChildren(el('strong','本局战斗分析'),
+      el('p',`伤害 ${m.dealt} · 承伤 ${m.taken} · 对手回血 ${m.healed}`),
+      el('p',`攻击动作 ${m.attacks} / 有效命中 ${m.hits} · 被挡或限制 ${m.blocked} · 挥空 ${m.whiffs}`),
+      el('p',`格挡 ${m.guards} · 闪避 ${m.evades} · 精准招架 ${m.parries}`));
+    for(const line of m.advice)analysis.append(el('p',line));
+    analysis.append(el('small','仅统计游戏中已记录事件，不代表摄像头识别准确率。'));
     draw(current.duration);
   }
   select.onchange=choose; progress.oninput=()=>{stop();draw(Number(progress.value));};
   dialog.onclose=stop;
-  dialog.append(header,sub,select,summary,hint,controls,progress,health,timeline);
+  dialog.append(header,sub,select,summary,hint,analysis,controls,progress,health,timeline);
   document.body.append(dialog);
   function open() {
     history=journal.records();select.replaceChildren();

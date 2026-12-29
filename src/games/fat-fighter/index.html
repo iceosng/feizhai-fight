@@ -174,6 +174,15 @@
             <button type="button" data-training-mode="body" aria-pressed="false">全身模式</button>
           </div>
           <p id="training-mode-guide"></p>
+          <section id="reaction-drill" aria-label="随机反应挑战">
+            <div><strong>随机反应挑战</strong><p id="drill-description">12次随机出招提示 · 不计战役进度</p></div>
+            <button id="drill-toggle" type="button">开始挑战</button>
+            <div id="drill-progress" hidden>
+              <p id="drill-status" role="status"></p>
+              <progress id="drill-timer" max="4500" value="0" aria-label="剩余出招时间"></progress>
+              <p id="drill-report"></p>
+            </div>
+          </section>
           <div class="training-layout">
             <nav class="lesson-list" aria-label="选择动作">
               <p id="training-count"></p><div id="lesson-buttons"></div>

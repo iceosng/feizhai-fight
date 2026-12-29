@@ -13,3 +13,8 @@
 #battle-journal li small{color:#b9c8de}
 #battle-journal li span{color:#ffdc83}
 #battle-journal li strong{font-weight:500;overflow-wrap:anywhere}
+
+#battle-journal .journal-analysis{background:#1c3940;border:1px solid #527b7a;border-radius:10px;padding:.6rem .8rem;margin:.65rem 0;font-size:13px;line-height:1.35}
+#battle-journal .journal-analysis strong{color:#aaf1dd;font-size:14px}
+#battle-journal .journal-analysis p{margin:.3rem 0}
+#battle-journal .journal-analysis small{color:#b9d0d0}

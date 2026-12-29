@@ -926,3 +926,15 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--mint); outline-
 @media (max-width: 629px), (max-width: 799px) and (orientation: portrait) {
   #game[data-phase="mirror"] #arena-canvas { top: max(15%, 92px); height: 65%; }
 }
+
+/* Single-player reaction drill: keep controls in the existing training room. */
+#reaction-drill { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px 12px; margin:12px 0; padding:12px 14px; border:1px solid #48616a; border-radius:12px; background:#182a35; }
+#reaction-drill strong { color:var(--mint); font-size:15px; }
+#reaction-drill p { margin:3px 0; font-size:13px; color:#d5e2e6; line-height:1.5; overflow-wrap:anywhere; }
+#reaction-drill #drill-toggle { min-width:90px; border-color:#ffc68f; color:#ffe0b0; }
+#reaction-drill button:disabled { opacity:.55; }
+#drill-progress { grid-column:1/-1; }
+#drill-timer { width:100%; height:10px; accent-color:#ffc68f; }
+#drill-status { font-weight:800; }
+#reaction-drill[data-phase="cue"] { border-color:#78ded0; }
+#reaction-drill[data-phase="complete"] { border-color:#ffc68f; }

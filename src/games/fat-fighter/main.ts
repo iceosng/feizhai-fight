@@ -1,6 +1,7 @@
 import { FighterAudio } from './FighterAudio';
 import { activeCampaignKey, profileStorageKey } from './PlayerStorage';
 import { bindAccountGate } from './AccountGate';
+import { ReactionDrill, drillSequence } from './ReactionDrill';
 import { VoicePlayer } from './VoicePlayer';
 import { LOOKS, SAVE_VERSION, checkInTotal, readProgress, type Look, type Progress } from './Campaign';
 import { decodeBackup, encodeBackup, MAX_BACKUP_BYTES } from './BetaSave';
@@ -222,6 +223,84 @@ const makeEvent = (type: GameEvent['type'], name: string, payload = {}, timestam
 });
 
 const lesson = () => LESSONS[trainingMode][practiceStep];
+const drillPanel=element('reaction-drill'),drillToggle=element<HTMLButtonElement>('drill-toggle');
+const drillProgress=element('drill-progress'),drillStatus=element('drill-status'),drillReport=element('drill-report');
+const drillTimer=element<HTMLProgressElement>('drill-timer');
+let drill:ReactionDrill|undefined;
+const drillActive=()=>!!drill&&drill.phase!=='complete';
+const drillReady=()=>practice&&inputReady&&!showingDemo&&(trainingMode==='touch'||!!stream)&&!audioDialog.open&&!document.hidden;
+const actionLabel=(id:string)=>LESSONS[trainingMode].find(row=>row[0]===id)?.[1]??id;
+let lastDrillControls='';
+function drillControls():void {
+  const active=drillActive();
+  const key=[active,showingDemo,inputReady,practiceLanding].join(':');
+  if(key===lastDrillControls)return;lastDrillControls=key;
+  for(const b of lessonButtons.querySelectorAll<HTMLButtonElement>('button'))b.disabled=active;
+  practiceNext.disabled=active;
+  practiceReplay.disabled=active||showingDemo;
+  practiceAgain.disabled=active||showingDemo||!inputReady||practiceLanding;
+}
+function updateDrillPanel():void {
+  const active=drillActive();
+  drillToggle.disabled=!active&&(!drillReady()||practiceLanding);
+  const label=active?'结束挑战':drill?.phase==='complete'?'再挑战':'开始挑战';
+  if(drillToggle.textContent!==label)drillToggle.textContent=label;
+  drillProgress.hidden=!drill;
+  drillControls();
+  if(!drill){delete drillPanel.dataset.phase;return;}
+  drillPanel.dataset.phase=drill.phase;
+  drillTimer.value=drill.remaining;
+  const summary=drill.summary();
+  const status=drill.phase==='complete'?'挑战完成':!drillReady()?'已暂停 · 等待入镜或返回画面':drill.phase==='cue'
+    ? `第 ${drill.index+1}/${drill.sequence.length} 招 · ${actionLabel(drill.action)} · ${(drill.remaining/1000).toFixed(1)} 秒`
+    :drill.phase==='ready'?'准备好 · 等出招提示':'收回准备姿势 · 下一招';
+  if(drillStatus.textContent!==status)drillStatus.textContent=status;
+  const report=`正确 ${summary.correct}/${summary.total} · 超时 ${summary.timeout} · 不匹配 ${summary.wrong}`
+    +(drill.phase==='complete'?(summary.average!==null?` · 平均游戏响应 ${summary.average}ms`:'')
+      +(summary.weak.length?`；建议单练：${summary.weak.map(actionLabel).join('、')}`:'；本轮没有超时或不匹配'):'');
+  if(drillReport.textContent!==report)drillReport.textContent=report;
+}
+function stopDrill(restore=false):void {
+  if(!drill)return;
+  drill=undefined;game.clearTrainingStrike();practiceLanding=false;practicePassed=false;practiceWalk=null;
+  updateDrillPanel();
+  if(restore&&practice)selectLesson(practiceStep);
+}
+function drillCue():void {
+  if(!drill)return;
+  const i=LESSONS[trainingMode].findIndex(row=>row[0]===drill!.action);
+  if(i<0){stopDrill(true);return;}
+  selectLesson(i,false);
+}
+function startDrill():void {
+  if(!drillReady()||practiceLanding)return;
+  game.stopDemonstration();game.clearTrainingStrike();
+  practiceLanding=practicePassed=false;practiceWalk=null;
+  drill=new ReactionDrill(drillSequence(trainingMode));
+  practiceResult.hidden=true;
+  if(bodyPractice())stageResult.textContent='等待随机提示，完成后收回准备姿势。';
+  updateDrillPanel();showPracticePrompt();
+  if(trainingMode==='touch')touchPad.focus({preventScroll:true});
+}
+function tickDrill(dt:number):void {
+  if(!practice)return;
+  if(!drillActive()){updateDrillPanel();return;}
+  const phase=drill!.phase;
+  drill!.tick(dt*1000,drillReady());
+  if(drill!.phase==='cue'&&phase!=='cue')drillCue();
+  if(drill!.phase==='rest'&&phase==='cue'){
+    practicePassed=true;practiceResult.hidden=false;practiceResult.dataset.result='retry';practiceResult.textContent='时间到。收回准备姿势，准备下一招。';
+  }
+  if(drill!.phase!==phase)showPracticePrompt();
+  if(drill!.phase==='complete'&&phase!=='complete'){
+    practicePassed=false;practiceLanding=false;game.clearTrainingStrike();
+    practiceResult.hidden=false;practiceResult.dataset.result='pass';practiceResult.textContent='挑战结束。看看上面的统计，再单独练习容易错的动作。';
+    showPracticePrompt();
+  }
+  updateDrillPanel();
+}
+drillToggle.addEventListener('click',()=>drillActive()?stopDrill(true):startDrill());
+
 const trainingGuides: Record<TrainingMode, string> = {
   touch: '不需要摄像头。用触屏或键盘跟练。',
   hand: '只看手：坐着也能玩。让整只手从手指尖到手腕都入镜，不用站起来。',
@@ -230,6 +309,11 @@ const trainingGuides: Record<TrainingMode, string> = {
 };
 
 function showPracticePrompt(): void {
+  if(drillActive()){
+    practicePrompt.textContent=!drillReady()?'等待入镜':drill!.phase==='cue'?'现在出招':'准备';
+    practiceHint.textContent='按随机提示做动作；识别丢失时暂停计时，收招后再准备下一次。';
+    training.dataset.stepState='ready';updateDrillPanel();return;
+  }
   const noCamera = trainingMode !== 'touch' && !stream;
   if (bodyPractice()) {
     stageLabel.textContent = showingDemo ? '3D 慢速示范' : !inputReady ? '训练靶 · 等待入镜' : '训练靶 · 由你出招';
@@ -284,7 +368,7 @@ function demonstratePracticeMove(): void {
   });
 }
 
-function selectLesson(index: number): void {
+function selectLesson(index: number, demo = true): void {
   practiceStep = index;
   const [, , , steps] = lesson();
   const lessons = LESSONS[trainingMode];
@@ -300,7 +384,15 @@ function selectLesson(index: number): void {
   }));
   [...lessonButtons.querySelectorAll('button')].forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
   practiceNext.textContent = index + 1 < lessons.length ? '下一个动作 →' : '回到第一个动作 ↺';
-  demonstratePracticeMove();
+  if(demo)demonstratePracticeMove();
+  else {
+    game.clearTrainingStrike();practicePassed=false;practiceLanding=false;practiceWalk=null;
+    practiceResult.hidden=true;showingDemo=false;
+    if(trainingMode==='hand'){const d=gestureDemo(avatarMove(lesson()[0]));handDemoCaption.textContent=d?drawGesture(handDemoCanvas,d.frames,d.trigger):'按提示出招';}
+    else{drawControl(handDemoCanvas,isPoseMode(trainingMode)?'body':'touch',lesson(),1.0);handDemoCaption.textContent='按提示出招';}
+    if(bodyPractice())stageResult.textContent='随机挑战 · 训练靶不还手';
+    showPracticePrompt();
+  }
 }
 
 function markPracticePasses(): void {
@@ -316,6 +408,15 @@ function markPracticePasses(): void {
 
 function recordPractice(action: string): boolean {
   if (!practice) return false;
+  if(drillActive()){
+    const result=drill!.submit(action,drillReady());
+    if(result==='ignored')return true;
+    practiceResult.hidden=false;
+    practiceResult.dataset.result=result==='correct'?'pass':'retry';
+    practiceResult.textContent=result==='correct'? `✓ 正确「${actionLabel(action)}」· 收回准备姿势`:`识别成「${actionLabel(action)}」，目标是「${actionLabel(drill!.action)}」`;
+    if(result==='correct')practicePassed=true;
+    showPracticePrompt();return true;
+  }
   if (showingDemo || practicePassed || !inputReady) return true;
   practiceResult.hidden = false;
   const current = lesson();
@@ -335,6 +436,7 @@ function recordPractice(action: string): boolean {
 }
 
 function pickTrainingMode(selected: TrainingMode): void {
+  stopDrill();
   cameraTicket++;
   cameraPending = false;
   useTouch();
@@ -393,6 +495,7 @@ function openTraining(initial: TrainingMode = 'touch'): void {
 
 function closeTraining(): void {
   if (!practice) return;
+  stopDrill();
   cameraTicket++;
   cameraPending = false;
   practice = showingDemo = practicePassed = false;
@@ -483,7 +586,7 @@ const input: FighterInput = {
   guard(held, at = performance.now()) {
     if (held && !inputReady) return;
     if (practice) {
-      if (held && bodyPractice() && !showingDemo && !practicePassed && lesson()[0] === 'guard') game.practiceDefense('guard');
+      if (held && bodyPractice() && !showingDemo && !practicePassed && lesson()[0] === 'guard' && (!drillActive() || (drillReady() && drill!.phase==='cue'))) game.practiceDefense('guard');
       if (held) recordPractice('guard');
       return;
     }
@@ -529,6 +632,7 @@ function render(): void {
     return;
   }
   game.update(dt);
+  tickDrill(dt);
   if(root.dataset.heroArt!==game.heroArt)root.dataset.heroArt=game.heroArt;
   if (practiceWalk) {
     practiceWalk.elapsed += dt;
@@ -769,6 +873,23 @@ async function startCamera(cameraMode: Exclude<Mode,'touch'>, stillActive = () =
         if (!practice) return false;
         const action = bodyLessonAction(event);
         if (!action || showingDemo || practicePassed || !inputReady || practiceLanding) return true;
+        if(drillActive()){
+          if(!drillReady()||drill!.phase!=='cue')return true;
+          if(event.type!=='attack'||action!==drill!.action){
+            if(action===drill!.action)game.practiceDefense(action);
+            recordPractice(action);return true;
+          }
+          const current=drill, index=drill!.index;
+          if(game.practiceStrike(event,damage=>{
+            practiceLanding=false;
+            if(drill!==current||drill?.index!==index)return;
+            const actual=Math.min(practiceHp||60,damage);if(!practiceHp)practiceHp=60;practiceHp-=actual;
+            targetHp.textContent=`训练靶 ${practiceHp} / 60`;stageResult.textContent=`命中训练靶 -${actual}`;
+          })){
+            practiceLanding=true;recordPractice(action);
+          }
+          return true;
+        }
         if (event.type !== 'attack' || action !== lesson()[0]) {
           if (action === lesson()[0]) game.practiceDefense(action);
           recordPractice(action);
