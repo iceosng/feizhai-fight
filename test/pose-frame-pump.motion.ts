@@ -162,3 +162,23 @@ check(media.observe(1550).at===undefined,'legacy fallback does not invent source
 check(source(1600,300,13).at===300,'new source starts fresh');
 check(source(1610,410,14).invalid===true,'implausible timing mismatch cannot prove leg');
 console.log('OBSERVATION TIMELINE: actual gaps, media seek, duplicate, wall stall, drift, and legacy verified.');
+
+// Reserving the next presentation before a CPU inference must not create
+// two outstanding callbacks or leave one alive if the observer disposes.
+for(let trial=0;trial<200;trial++){
+  const clock=new FakeFrameClock(),visibility=new FakeVisibility();
+  const events:number[]=[];
+  let staged=0;
+  const stop=runPoseFramePump(clock.video,(at,fresh)=>{
+    if(!fresh)return;
+    check(clock.videos.size===1,'next presentation reserved before inference begins');
+    events.push(at);staged++;
+    if(staged===3)stop(); // dispose from within observer
+  },clock.clock,180,180,visibility.source);
+  for(let i=1;i<=5;i++){
+    visibility.now=30*i;clock.frame(30*i,i);clock.draw(30*i,i/30);
+    check(clock.videos.size<2,'at most one outstanding video callback');
+  }
+  check(events.join(',')==='30,60,90'&&clock.videos.size===0&&clock.animations.size===0&&visibility.listeners.size===0,'observer stop cancels preregistered future callback');
+}
+console.log('EARLY PRESENTATION RESERVATION: 200 stop-during-inference and one-pending-callback scenarios passed.');

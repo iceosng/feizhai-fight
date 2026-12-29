@@ -20,13 +20,16 @@ image and world coordinates, stable scale and compact spatial geometry:
 * High cadence: >=4 observations, 100–160ms, 10–45ms inter-observation gaps,
   metric/projected peak >=120°/100°, compact <=98°/48°, measured angle,
   reach and shoulder-radius contraction, and stable 2D/world hand position.
-* Medium cadence: 4–6 observations, 145–235ms, 40–75ms gaps, stronger peak
+* Medium cadence: 4–14 observations, 145–235ms, 10–75ms mixed gaps (with an observed medium gap), stronger peak
   >=130°/120° and reach>=1.24; compact <=95°/50° and reach<=1.05,
   substantial contraction (>=35°/65°, reach>=.18, image radius>=.60).
 * When actual browser source PTS exists, require consistent valid clocks,
-  source gaps<=85ms and no mismatched clock jumps; a >45ms wall or >55ms
-  source gap makes this a medium-cadence proof only. Validate source span as
-  well as wall span. Missing wrist/world geometry, invalid/mixed source
+  source gaps<=85ms and no mismatched clock jumps. A high-cadence
+  rest suffix must itself have source gaps<=55ms; mixed medium cadence has
+  a stronger peak and a longer genuine rest. Validate source span as well
+  as wall span. A newly rearmed slot also requires subsequent image elbow
+  >=60° or metric elbow>=105° for its first straight/hook; a folded
+  adjustment does not consume the slot. Missing wrist/world geometry, invalid/mixed source
   time, leg reservation, discontinuity or an out-of-bounds gap clears peak
   evidence. Existing cooldown, guard vetoes, combat time and damage unchanged.
   The close-camera return branch keeps its previous 155ms history handling.
@@ -60,7 +63,7 @@ image and world coordinates, stable scale and compact spatial geometry:
   contacts for regression, not endorsement of the remaining false one.
 * Prior 289 trajectories/43,990 frames: 287 identical, two reviewed differences.
   Besides target MKAB, 15fps Doris workout original-wide trace added right
-  punch at3000ms in both modes. Visual audit of same reconstructed source
+  punch at3067ms in both modes. Visual audit of same reconstructed source
   confirms a genuine opening left-in-image woman's right jab at3000–3267,
   not the originally named right-front man (pose nose x=.264, shoulders
   x=.330/.245, confidence 1). This is a correct motion of the tracked person,
@@ -87,7 +90,7 @@ image and world coordinates, stable scale and compact spatial geometry:
 
 ## Tests and worker experiment
 
-400 perturbed re-arm proofs and 4,600 adversarial compact/peak/gap/scale
+400 perturbed re-arm proofs, 200 mixed-cadence fixture groups and 4,600 adversarial compact/peak/gap/scale
 counterexamples passed. 7,700 strict random scenarios, full 3900/3900 and
 upper3800/3800 recognition; report SHA256 exactly the prior revision
 (full 1b46f8c9d811cf44fe1f8449f85ed12cd96003a1c43195c1ddf4af6197de40c1,
@@ -104,3 +107,47 @@ superseded frame and rejecting queued age>45ms, gives 37.08–39.13Hz at RAF p95
 results in this experiment. Worker project not integrated; next validate
 actual 3D game, lifecycle, hidden/frozen/profile switch, mobile support and
 latency. No default model change, no synthetic accuracy claims.
+
+
+## Capture scheduling and irregular actual cadence
+
+An additional controlled A/B kept the same model and app code and moved the
+next requestVideoFrameCallback registration before synchronous inference, rather
+than after it. Exactly one future callback remains registered; the observer
+may stop immediately and cancel it. No parallel inference or queued phantom
+poses. 200 stop-inside-observer tests plus the prior 1,000 interruption cases
+pass.
+
+Two paired source repeats per mode on the exact reconstructed 345-frame clip:
+late-registration 133/139/136/133 observed frames (541/1,380, 19.27–20.15Hz)
+vs early 255/255/234/260 (1,004/1,380, 33.37–37.81Hz), all matched actual
+source frames. One early full run had a 216.7ms stall and correctly issued a
+stale interruption. The other three had no interruptions. No model or source
+change and no guessed frames. In the real software-rendered 3D game,
+both scheduling versions entered combat in two full-profile repeats each; late 11.10/12.16Hz vs
+early 11.76/11.38Hz, so the **whole game performance did not meaningfully
+improve yet**. Standalone capture delivery did. The repeated real game
+video starts at different source phases; do not treat unmatched runs as
+accuracy comparisons.
+
+The early actual 255-frame full delivery exposed another gap: mixed 16.7,
+33.3 and 50ms intervals can occur even at ~37Hz. The original regular-cadence
+return proof locked the right arm; allowing genuinely observed mixed rest
+initially exposed a false folded right glove at source1300ms. The final
+compact-restart departure rule rejects that (elbow ~93°, projected ~24°),
+keeps the slot available, and accepts the actual subsequent hook at1560ms.
+Same 255 observed frames: cold full 3->7 attack events, all 5 frozen
+broad windows 2/5->5/5, no new event at1300. Native full remains 5/5 and
+the two low-rate actual game contacts remain improved. Actual warm browser
+game against 55HP NPC on this exact early delivery, using the same held actual frame3
+preflight: before mixed re-arm three contacts (36HP, NPC19); final five
+contacts source420/14,1560/14,2520/8,2660/14,3800/5 (55HP, NPC0,
+roundEnd; after KO attack events can remain recognized without dealing HP).
+These same-source, same-observation results are not independent and are not
+physical Windows camera verification. The warm source trace differs from
+cold startup; game assertions use the delivered observation timestamps.
+
+This round did not reach the formal independent per-action 95% release gate.
+The remaining work includes real 3D-game scheduling/inference offload,
+low-frame-rate false punches from guard, target identity, genuine clear
+front/side full-body and seated sources, and physical camera/device tests.

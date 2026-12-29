@@ -62,13 +62,18 @@ export function runPoseFramePump(
   };
   const presented:VideoFrameRequestCallback=(now,metadata)=>{
     if(stopped)return;
+    // Reserve the next presentation before synchronous pose inference. A
+    // callback registered after a 20–35ms detector call can miss the next
+    // frame even though decoding kept running. JS remains single-threaded:
+    // only one future callback is outstanding and stop() cancels it,
+    // including stop() invoked from inside the current observer.
+    vfc=video.requestVideoFrameCallback(presented);
     syncVisibility();
     // mediaTime alone is not a reliable frame sequence; presentedFrames is.
     if(video.readyState>=2&&metadata.presentedFrames!==lastPresented){
       lastPresented=metadata.presentedFrames;
       emit(now,true,metadata);
     }
-    if(!stopped)vfc=video.requestVideoFrameCallback(presented);
   };
   let lastPresented=-1;
   const animation:FrameRequestCallback=(now)=>{

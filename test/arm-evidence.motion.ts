@@ -1055,3 +1055,20 @@ for(let trial=0;trial<200;trial++){
   assert(!mediumObservedCompactReturn(peak,drift,at),'moving guard');
 }
 console.log('Phase48 medium observed compact-return: 200 variants and 2,400 counterexamples passed.');
+
+import {compactRestartDeparture} from '../src/games/fat-fighter/ArmMotionEvidence';
+for(let trial=0;trial<200;trial++){
+  const dt=[16,34,50,17,45,33,50];
+  const peak={elbow:137,projectedElbow:145,reach:1.43,
+    image:{x:1.62,y:-.09},metric:{x:.79,y:.10,z:-.95},screenSpan:.16};
+  let at=3000;
+  const frames=dt.slice(0,5+trial%2).map((gap,i)=>{
+    at+=gap;return {at,arm:{elbow:82+trial%10,projectedElbow:30+trial%7,reach:.92,
+      image:{x:.30+i*.014,y:.31-i*.006},metric:{x:.17+i*.008,y:.29,z:-.78},screenSpan:.16}};
+  });
+  assert(mediumObservedCompactReturn(peak,frames,at),'mixed 20–60FPS compact return');
+  assert(!compactRestartDeparture({elbow:89+trial%13,projectedElbow:24+trial%13}),'folded guard bob is not new stroke');
+  assert(compactRestartDeparture({elbow:105+trial%12,projectedElbow:24}),'actual world opening can be foreshortened');
+  assert(compactRestartDeparture({elbow:99,projectedElbow:60+trial%12}),'actual projected opening supports hook');
+}
+console.log('Phase48 mixed delivery: 200 real-cadence-shaped fixture groups; compact restart cannot trigger a folded bob.');

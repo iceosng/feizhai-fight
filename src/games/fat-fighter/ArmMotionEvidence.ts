@@ -140,9 +140,9 @@ export function observedCompactReturn(peak:ReturnProofArm,frames:readonly {at:nu
  * longer complete resting sequence and a substantially open measured
  * peak; this is a re-arm only, never an inferred or interpolated hit. */
 export function mediumObservedCompactReturn(peak:ReturnProofArm,frames:readonly {at:number;arm?:ReturnProofArm}[],now:number){
-  if(frames.length<4||frames.length>6||frames[frames.length-1].at!==now||
+  if(frames.length<4||frames.length>14||frames[frames.length-1].at!==now||
     now-frames[0].at<145||now-frames[0].at>235||
-    frames.slice(1).some((f,i)=>f.at-frames[i].at<40||f.at-frames[i].at>75))return false;
+    frames.slice(1).some((f,i)=>f.at-frames[i].at<10||f.at-frames[i].at>75))return false;
   const first=frames[0].arm;
   if(!first||peak.elbow<130||peak.projectedElbow<120||peak.reach<1.24)return false;
   return frames.every(f=>{
@@ -153,6 +153,12 @@ export function mediumObservedCompactReturn(peak:ReturnProofArm,frames:readonly 
       a.screenSpan/peak.screenSpan>=.65&&a.screenSpan/peak.screenSpan<=1.55&&
       dist(a.metric,first.metric)<.22&&Math.hypot(a.image.x-first.image.x,a.image.y-first.image.y)<.23;
   });
+}
+
+/** Newly recovered arm slot: a folded glove adjustment is not a new
+ * stroke. At least one independent elbow stream must actually open. */
+export function compactRestartDeparture(a:Pick<Arm,'elbow'|'projectedElbow'>){
+  return a.elbow>=105||a.projectedElbow>=60;
 }
 
 /** A full arm hanging down at/behind the body's shoulder plane cannot
@@ -563,6 +569,7 @@ export class ArmMotionEvidence {
   private references:Partial<Record<Side,Arm>>={};
   private strikePeaks:Partial<Record<Side,Arm>>={};
   private anchors:Partial<Record<Side,Arm>>={};
+  private compactRestart:Partial<Record<Side,true>>={};
   private pending:Partial<Record<Side,{start:number;at:number;peak:number;best:Evidence;arm:Arm;rest:Arm;low:Arm;lowAt:number;bodyDrive?:{arm:Arm;at:number};openDrive?:{arm:Arm;at:number}}>>={};
   available=false;
   private closeMode=false;
@@ -573,10 +580,10 @@ export class ArmMotionEvidence {
   private modeDecided=false;
   get usesCloseRest(){return this.closeMode;}
   constructor(private readonly closeCandidate=false,private readonly teacher?:MotionTeacher){}
-  reset(){this.profileStraight.reset();this.history=[];this.used={};this.arms={left:empty(),right:empty()};this.references={};this.strikePeaks={};this.anchors={};this.pending={};this.closeMode=false;this.modeSamples=[];this.modeDecided=false;this.available=false;this.start=-Infinity;this.lastHit=undefined;this.shieldUntil=-Infinity;this.exerciseUntil=-Infinity;this.lowExerciseUntil=-Infinity;this.lowVerticalHistory=[];this.partialLiftHistory=[];this.partialLiftUntil={};this.pushAligned=false;}
+  reset(){this.profileStraight.reset();this.history=[];this.used={};this.arms={left:empty(),right:empty()};this.references={};this.strikePeaks={};this.anchors={};this.compactRestart={};this.pending={};this.closeMode=false;this.modeSamples=[];this.modeDecided=false;this.available=false;this.start=-Infinity;this.lastHit=undefined;this.shieldUntil=-Infinity;this.exerciseUntil=-Infinity;this.lowExerciseUntil=-Infinity;this.lowVerticalHistory=[];this.partialLiftHistory=[];this.partialLiftUntil={};this.pushAligned=false;}
   update(sample:PoseSample,now:number){
     this.arms={left:empty(),right:empty()};this.references={};this.strikePeaks={};this.pushAligned=false;
-    this.currentSourceAt=typeof sample.observationTime==='number'&&Number.isFinite(sample.observationTime)?sample.observationTime:undefined;this.currentSourceInvalid=!!sample.observationTimeInvalid;
+    this.currentSourceAt=typeof sample.observationTime==='number'&&Number.isFinite(sample.observationTime)?sample.observationTime:undefined;this.currentSourceInvalid=!!sample.observationTimeInvalid||sample.observationTime!==undefined&&!Number.isFinite(sample.observationTime);
     this.available=!!sample.worldJoints||!!sample.metricExpected||this.available;
     const metric=sample.worldJoints, image=sample.joints;
     if(!metric){this.clearReturnPeaks();this.profileStraight.reset();this.lowVerticalHistory=[];this.partialLiftHistory=[];this.partialLiftUntil={};this.history=[];this.anchors={};this.pending={};this.start=-Infinity;return;}
@@ -728,7 +735,7 @@ export class ArmMotionEvidence {
         staggeredLateralCircleProof(suffix.map(f=>({at:f.at,left:f.arms.left!,right:f.arms.right!})),Math.sign(ls.x-rs.x));
     });
     for(const s of BODY_SIDES){
-      const a=arms[s];if(!a){if(this.used[s]){delete this.used[s]!.returnPeak;delete this.used[s]!.returnPeakLast;delete this.used[s]!.returnPeakSourceLast;}for(const h of this.history)delete h.arms[s];delete this.anchors[s];delete this.pending[s];continue;}
+      const a=arms[s];if(!a){delete this.compactRestart[s];if(this.used[s]){delete this.used[s]!.returnPeak;delete this.used[s]!.returnPeakLast;delete this.used[s]!.returnPeakSourceLast;}for(const h of this.history)delete h.arms[s];delete this.anchors[s];delete this.pending[s];continue;}
       const movement=(p:Arm,q:Arm)=>Math.hypot(
         Math.hypot(p.image.x-q.image.x,p.image.y-q.image.y),
         dist(p.metric,q.metric)*.75);
@@ -803,10 +810,13 @@ export class ArmMotionEvidence {
             // source interval must not become a long held guard merely
             // because callbacks arrived late. Legacy samples use wall
             // time as before; mixed clocks cannot reach this point.
+            const sourceTimes=this.currentSourceAt===undefined?undefined:[...suffix.map(f=>f.sourceAt),this.currentSourceAt];
+            const sourceCadence=(max:number)=>!sourceTimes||sourceTimes.every((t,i)=>t!==undefined&&(!i||
+              sourceTimes[i-1]!==undefined&&t-sourceTimes[i-1]!>=10&&t-sourceTimes[i-1]!<=max));
             const highSpan=sourceSpan===undefined||sourceSpan>=90&&sourceSpan<=185;
             const mediumSpan=sourceSpan===undefined||sourceSpan>=130&&sourceSpan<=260;
-            return !used.mediumReturn&&highSpan&&observedCompactReturn(used.returnPeak!,frames,now)||
-              mediumSpan&&mediumObservedCompactReturn(used.returnPeak!,frames,now);
+            return highSpan&&sourceCadence(55)&&observedCompactReturn(used.returnPeak!,frames,now)||
+              mediumSpan&&sourceCadence(85)&&used.mediumReturn&&mediumObservedCompactReturn(used.returnPeak!,frames,now);
           });
         }
         const rearmed=this.closeMode
@@ -815,7 +825,7 @@ export class ArmMotionEvidence {
         if(now-used.at>=240&&rearmed){
           delete this.used[s];
           if(closeRecovered){this.anchors[s]=a;for(const f of this.history)if(now-f.at>155)delete f.arms[s];continue;}
-          if(confirmedReturn){for(const f of this.history)if(now-f.at>100)delete f.arms[s];continue;}
+          if(confirmedReturn){this.compactRestart[s]=true;for(const f of this.history)if(now-f.at>100)delete f.arms[s];continue;}
         }
         else continue;
       }
@@ -1035,6 +1045,12 @@ export class ArmMotionEvidence {
         if(!this.closeMode&&kind==='punch'&&a.image.y>.10&&dyImage>.10&&d.y>.17&&Math.abs(dxImage)<.18&&
           (forward<.18||a.elbow<115&&dyImage>.14&&!(forward>.35&&extension>=18&&reach>.18)))continue;
         if(!this.closeMode&&nonCloseCoverVeto(kind,a.elbow,a.headScreen,old.headScreen,projected,forward))continue;
+        // A newly unlocked compact guard is not itself a forward strike.
+        // Keep the new arm slot available but require actual departure in
+        // at least one elbow stream before classifying its first straight
+        // or hook. Other recognizers and existing arm slots are unchanged.
+        if(!this.closeMode&&this.compactRestart[s]&&(kind==='punch'||kind==='hook')&&
+          !compactRestartDeparture(a))continue;
         // Sparse frames leave less evidence for interpreting depth changes.
         // Require observable opening of the projected arm, or an unusually
         // clear metric extension with forward drive, not a bent glove's
@@ -1110,6 +1126,7 @@ export class ArmMotionEvidence {
     this.history.push({at:now,sourceAt:this.currentSourceInvalid?undefined:this.currentSourceAt,arms});
   }
   private clearReturnPeaks(){
+    this.compactRestart={};
     for(const s of BODY_SIDES)if(this.used[s]){delete this.used[s]!.returnPeak;delete this.used[s]!.returnPeakLast;delete this.used[s]!.returnPeakSourceLast;}
   }
   /** During a measured leg reservation, balancing-arm observations
@@ -1180,6 +1197,7 @@ export class ArmMotionEvidence {
     });
   }
   rearmStable(side:Side,now:number):void {
+    delete this.compactRestart[side];
     // Reacquired bent-and-quiet arm is a NEW resting pose, even if raw Z
     // stays far in front of the shoulder. Keep only the verified rest window.
     for(const f of this.history)if(now-f.at>155)delete f.arms[side];
@@ -1219,6 +1237,7 @@ export class ArmMotionEvidence {
       &&Math.min(l.score,r.score)>=Math.max(l.score,r.score)*.70;
   }
   consume(side:Side,now:number,single=true){
+    delete this.compactRestart[side];
     delete this.pending[side];
     const rest=this.references[side];if(rest){const strike=this.strikePeaks[side]??this.history[this.history.length-1]?.arms[side];
       this.used[side]={at:now,rest,strike,...(single&&!this.closeMode&&!this.currentSourceInvalid&&strike&&rest.elbow<=105&&rest.projectedElbow<=70&&

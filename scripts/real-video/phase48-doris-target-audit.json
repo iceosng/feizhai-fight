@@ -21,5 +21,5 @@
     0.89,
     0.48
   ],
-  "verified": "Tracked same left-in-image woman opens her anatomical right arm at 3.0\u20133.267s. The original wide trace tracks the woman, not the intended right-front man. New right punch at 3000 is actual movement of the tracked athlete, not a hit attributable to the old male annotation. Keep separate from independent release score; frames and group/ROI not new actors."
+  "verified": "Tracked same left-in-image woman opens her anatomical right arm at 3.0\u20133.267s. The original wide trace tracks the woman, not the intended right-front man. New right punch at 3067 is actual movement of the tracked athlete, not a hit attributable to the old male annotation. Keep separate from independent release score; frames and group/ROI not new actors."
 }

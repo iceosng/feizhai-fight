@@ -458,3 +458,9 @@ New actual MKAB sports clips 8 / 2044 native PTS, 2039 pose. Two low hands wrapp
   verifying actual nose and both shoulders in the visually annotated target
   region. Old wide Doris trace was tracking the other athlete; never
   conflate one athlete's hit with another's positive label.
+- Capture scheduling Phase48: reserve exactly one next rVFC before synchronous
+  detector work, cancellation during observer safe. Actual standalone same
+  50fps source ~19–20Hz -> ~33–38Hz; real software-rendered 3D still
+  ~11–12Hz, so worker + game profiling remains important. Irregular
+  medium return supports genuine mixed 16.7/33.3/50ms cadence while next
+  stroke must depart compact guard; no synthetic motion or new cooldown.
