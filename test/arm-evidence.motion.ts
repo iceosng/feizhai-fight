@@ -1109,3 +1109,132 @@ for(let trial=0;trial<200;trial++){
   assert(!bilateralLowInwardRetractionVeto(wrap,wb,{...wr,image:{...wr.image,y:.7}},wo,wold),'recent observed glove not low');
 }
 console.log('PHASE49: 400 perturbed guarded return and low wrap proofs; 3000 adversarial counterexamples.');
+
+// Phase50: perturb seven observed non-strike mechanisms. These geometry
+// checks are not independent people or real-world recognition accuracy.
+import {profileGuardScaleVeto, loweringExtendedSweepVeto, narrowDanglingVeto,
+  bilateralConditioningRise, compactParryStraightVeto, compactFaceCoverRiseVeto, bilateralLowRestSpreadVeto, foldedDiagonalReturnVeto,
+  closeBilateralLoweringVeto} from '../src/games/fat-fighter/ArmMotionEvidence';
+type Arm50=Parameters<typeof profileGuardScaleVeto>[0];
+for(let trial=0;trial<200;trial++){
+  const s=trial%2?1:-1,j=(trial%11-5)*.001;
+  const arm=(e:number,p:number,r:number,x:number,y:number,mx:number,my:number,mz:number,span=.093,head=1.4):Arm50=>({
+    elbow:e+j,projectedElbow:p,reach:r,image:{x:s*x,y:y+j},metric:{x:s*mx,y:my+j,z:mz},
+    elbowImage:{x:s*.3,y:.6},headScreen:head,borderY:.5,screenSpan:span,rearmQuality:false});
+  const guard=arm(75,51,.94,2.796,.133,.718,.046,-.61,.04786,1.868);
+  const old=arm(65,52,.736,2.258,.047,.457,.0045,-.576,.05465,1.421);
+  const recent=arm(69,53,.81,1.93,.17,.51,.08,-.62,.066,1.5);
+  assert(profileGuardScaleVeto(guard,old,recent));
+  assert(!profileGuardScaleVeto({...guard,elbow:130},old,recent));
+  assert(!profileGuardScaleVeto({...guard,screenSpan:old.screenSpan},old,recent));
+  assert(!profileGuardScaleVeto({...guard,metric:{...guard.metric,z:-.95}},old,recent));
+  assert(!profileGuardScaleVeto({...guard,image:{...guard.image,x:s*3.5}},old,recent));
+
+  const sweep=arm(140,159,.894,-.487,1.385,-.117,.774,.431,.085);
+  const sweepOld=arm(129,139,.979,.978,.67,.905,.209,-.308,.087);
+  const sweepRecent=arm(144,152,.8,.78,-.15,.76,-.08,-.22,.085);
+  const lowOther=arm(104,106,1.32,-.26,2.5,-.18,1.3,.16);
+  const lowOtherOld=arm(114,117,1.22,-.37,2.51,-.31,1.16,.22);
+  assert(loweringExtendedSweepVeto(sweep,sweepOld,sweepRecent,lowOther,lowOtherOld));
+  assert(!loweringExtendedSweepVeto({...sweep,metric:{...sweep.metric,z:-.7}},sweepOld,sweepRecent,lowOther,lowOtherOld));
+  assert(!loweringExtendedSweepVeto({...sweep,image:{...sweep.image,y:.65}},sweepOld,sweepRecent,lowOther,lowOtherOld));
+  assert(!loweringExtendedSweepVeto(sweep,sweepOld,sweepRecent,undefined,lowOtherOld));
+  assert(!loweringExtendedSweepVeto({...sweep,reach:1.36},sweepOld,sweepRecent,lowOther,lowOtherOld));
+
+  const d=arm(165,157,1.53,-.19,3.85,.19,1.51,.04,.066);
+  const dOld=arm(147,154,1.3,-.3,3.98,.17,1.29,-.05,.064);
+  const dRecent=arm(154,153,1.32,-.21,3.58,.11,1.30,-.12,.066);
+  assert(narrowDanglingVeto(d,dOld,dRecent));
+  assert(!narrowDanglingVeto({...d,metric:{...d.metric,z:-.6}},dOld,dRecent));
+  assert(!narrowDanglingVeto({...d,elbow:110},dOld,dRecent));
+  assert(!narrowDanglingVeto({...d,image:{...d.image,y:2.2}},dOld,dRecent));
+
+  const active=arm(138,131,1.29,-1.46,.59,-.48,.32,-1.16,.082);
+  const other=arm(108,88,1.12,-.79,.09,.02,.24,-1.09,.082);
+  const riseFrames=[{at:1800,arms:{left:arm(138,154,1.64,-.13,2.73,-.22,1.54,-.50,.085),
+    right:arm(128,169,1.35,-.16,1.34,.13,.9,-1,.085)}},
+    {at:1834,arms:{left:arm(104,89,1.2,-.44,1.54,-.27,1,-.6,.089),
+    right:arm(112,28,1.15,-.24,.15,.28,.51,-1,.089)}},
+    {at:1867,arms:{left:arm(118,112,1.38,-.88,1.77,-.25,.88,-1.03,.080),
+    right:arm(127,145,1.4,-.5,.74,.11,.65,-1.24,.08)}},
+    {at:1900,arms:{left:arm(122,109,1.38,-1.24,1.22,-.33,.58,-1.21,.082),
+    right:arm(132,155,1.36,-.85,.92,-.24,.72,-1.13,.082)}}];
+  assert(bilateralConditioningRise(active,other,riseFrames,'left',1933));
+  assert(!bilateralConditioningRise(active,undefined,riseFrames,'left',1933));
+  assert(!bilateralConditioningRise(active,other,riseFrames.map(f=>({...f,arms:{...f.arms,right:other}})),'left',1933));
+  assert(!bilateralConditioningRise(active,other,riseFrames.map((f,i)=>i===1?{...f,arms:{left:f.arms.left}}:f),'left',1933));
+  assert(!bilateralConditioningRise(active,other,riseFrames.slice(0,2),'left',1933));
+  assert(!bilateralConditioningRise(active,other,riseFrames.map((f,i)=>i===1?{...f,at:1800}:f),'left',1933));
+  assert(!bilateralConditioningRise({...active,elbow:NaN},other,riseFrames,'left',1933));
+  assert(!bilateralConditioningRise(active,other,riseFrames.map(f=>({...f,at:NaN})),'left',1933));
+  assert(!bilateralConditioningRise({...active,metric:{...active.metric,y:1}},other,riseFrames,'left',1933));
+
+  const parry=arm(98,48,.95,-.56,-.17,-.34,-.11,-.88,.193,.85);
+  const parryOld=arm(83,2,.93,-.08,.25,.18,.25,-.88,.198,.86);
+  const parryRecent=arm(89,26,.91,-.31,-.05,-.10,-.01,-.90,.192,.86);
+  const parryOther=arm(88,34,.90,-.48,.06,-.14,.11,-.89,.193);
+  const parryOtherOld=arm(87,40,.93,-.54,.14,-.25,.17,-.88,.198);
+  assert(compactParryStraightVeto(parry,parryOld,parryRecent,parryOther,parryOtherOld,parryRecent,17));
+  assert(!compactParryStraightVeto({...parry,elbow:135},parryOld,parryRecent,parryOther,parryOtherOld,parryRecent,17));
+  assert(!compactParryStraightVeto({...parry,reach:1.28},parryOld,parryRecent,parryOther,parryOtherOld,parryRecent,17));
+  assert(!compactParryStraightVeto({...parry,metric:{...parry.metric,z:-1.2}},parryOld,parryRecent,parryOther,parryOtherOld,parryRecent,17));
+  assert(!compactParryStraightVeto(parry,parryOld,parryRecent,undefined,parryOtherOld,parryRecent,17));
+  const jumpPeak=arm(108,66,1.1,-.49,.59,-.07,.52,-.97,.179,1.35);
+  const jumpOld=arm(83,7,.93,-.12,.52,.12,.49,-.78,.194,1.13);
+  const jumpLatest=arm(87,14,.95,-.23,.19,0,.30,-.90,.183,1.10);
+  assert(compactParryStraightVeto(jumpPeak,jumpOld,jumpLatest,parryOther,parryOtherOld,jumpLatest,17));
+  assert(!compactParryStraightVeto(jumpPeak,jumpOld,jumpLatest,parryOther,parryOtherOld,jumpLatest,70));
+
+  const cover=arm(103,56,1.12,-.72,-.11,-.33,-.13,-1.06,.197,.222);
+  const coverOld=arm(83,54,.97,-.76,.38,-.29,.35,-.86,.184,.772);
+  const coverOther=arm(90,.9,1,-.14,.35,.22,.26,-.94,.197,.85);
+  assert(compactFaceCoverRiseVeto(cover,coverOld,coverOther));
+  assert(!compactFaceCoverRiseVeto({...cover,headScreen:.7},coverOld,coverOther));
+  assert(!compactFaceCoverRiseVeto({...cover,metric:{...cover.metric,z:-1.25}},coverOld,coverOther));
+  assert(!compactFaceCoverRiseVeto(cover,coverOld,undefined));
+
+  const restSpread=arm(141,157,1.186,-.393,1.193,-.375,1.098,-.247,.0774);
+  const restSpreadOld=arm(122,127,1.162,-.132,1.123,-.105,1.032,-.524,.0786);
+  const restSpreadRecent=arm(128,139,1.120,-.268,1.168,-.221,1.065,-.266,.078);
+  const restSpreadOther=arm(136,170,1.214,.501,1.276,.350,1.159,-.079,.0774);
+  const restSpreadOtherOld=arm(134,154,1.179,.258,1.307,.175,1.130,-.285,.0786);
+  const restSide=s===1?'right':'left';
+  assert(bilateralLowRestSpreadVeto(restSpread,restSpreadOld,restSpreadRecent,restSpreadOther,restSpreadOtherOld,restSide,1));
+  assert(!bilateralLowRestSpreadVeto({...restSpread,metric:{...restSpread.metric,z:-.65}},restSpreadOld,restSpreadRecent,restSpreadOther,restSpreadOtherOld,restSide,1));
+  assert(!bilateralLowRestSpreadVeto(restSpread,restSpreadOld,restSpreadRecent,undefined,restSpreadOtherOld,restSide,1));
+  assert(!bilateralLowRestSpreadVeto({...restSpread,reach:1.4},restSpreadOld,restSpreadRecent,restSpreadOther,restSpreadOtherOld,restSide,1));
+  assert(!bilateralLowRestSpreadVeto({...restSpread,image:{...restSpread.image,y:.55}},restSpreadOld,restSpreadRecent,restSpreadOther,restSpreadOtherOld,restSide,1));
+  assert(!bilateralLowRestSpreadVeto(restSpread,restSpreadOld,restSpreadRecent,{...restSpreadOther,metric:{...restSpreadOther.metric,z:-.6}},restSpreadOtherOld,restSide,1));
+  assert(!bilateralLowRestSpreadVeto(restSpread,restSpreadOld,restSpreadOld,restSpreadOther,restSpreadOtherOld,restSide,1));
+
+  const turnGuard=arm(66.9,47.3,.824,1.824,.147,.622,-.028,-.541,.06503,1.376);
+  const turnOld=arm(58.1,48.6,.617,1.153,-.191,.246,-.069,-.562,.09282,.743);
+  const turnRecent=arm(61.5,49,.73,1.4,.05,.322,-.067,-.589,.079,1.0);
+  assert(profileGuardScaleVeto(turnGuard,turnOld,turnRecent));
+  assert(!profileGuardScaleVeto({...turnGuard,elbow:95},turnOld,turnRecent));
+  assert(!profileGuardScaleVeto({...turnGuard,screenSpan:.087},turnOld,turnRecent));
+  assert(!profileGuardScaleVeto({...turnGuard,metric:{...turnGuard.metric,z:-.9}},turnOld,turnRecent));
+  assert(!profileGuardScaleVeto({...turnGuard,image:{...turnGuard.image,x:s*2.7}},turnOld,turnRecent));
+
+  const diagonal=arm(62,13,.506,-.213,-.021,-.083,-.133,-.481,.202,.482);
+  const diagonalOld=arm(117,81,1.18,-.841,-.457,-.396,-.384,-1.043,.194,1.096);
+  const diagonalRecent=arm(111,76,1.08,-.55,-.22,-.20,-.19,-.99,.195,.87);
+  const diagonalOther=arm(73,38,.83,-.5,.03,-.278,.023,-.638,.2,.8);
+  assert(foldedDiagonalReturnVeto(diagonal,diagonalOld,diagonalRecent,diagonalOther));
+  assert(!foldedDiagonalReturnVeto({...diagonal,elbow:116},diagonalOld,diagonalRecent,diagonalOther));
+  assert(!foldedDiagonalReturnVeto({...diagonal,reach:1.1},diagonalOld,diagonalRecent,diagonalOther));
+  assert(!foldedDiagonalReturnVeto({...diagonal,metric:{...diagonal.metric,z:-1.2}},diagonalOld,diagonalRecent,diagonalOther));
+  assert(!foldedDiagonalReturnVeto({...diagonal,headScreen:1.1},diagonalOld,diagonalRecent,diagonalOther));
+  assert(!foldedDiagonalReturnVeto(diagonal,diagonalOld,diagonalRecent,undefined));
+
+  const lower=arm(99,2.5,1,-.19,.45,.07,.43,-.90,.303,1.07);
+  const lowerOld=arm(104,53,.98,-.48,-.48,-.25,-.48,-.81,.299,.87);
+  const lowerOther=arm(96,29,.98,.14,.59,.33,.47,-.79,.303,1.4);
+  const lowerOtherOld=arm(82,10,.85,.02,-.20,.13,-.32,-.77,.299,.72);
+  assert(closeBilateralLoweringVeto(lower,lowerOld,lowerOther,lowerOtherOld));
+  assert(!closeBilateralLoweringVeto({...lower,elbow:130},lowerOld,lowerOther,lowerOtherOld));
+  assert(!closeBilateralLoweringVeto({...lower,metric:{...lower.metric,z:-1.15}},lowerOld,lowerOther,lowerOtherOld));
+  assert(!closeBilateralLoweringVeto(lower,lowerOld,lowerOtherOld,lowerOtherOld));
+  assert(!closeBilateralLoweringVeto(lower,lowerOld,undefined,lowerOtherOld));
+}
+console.log('PHASE50: 2,200 perturbed guard, sweep, conditioning, parry, rest and lowering proofs; 9,200 counterexamples.');

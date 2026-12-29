@@ -1,0 +1,245 @@
+{
+  "provenance": "Visually pre-reviewed partial arm-negative windows. Same-source ROI and prior-author actor grouping, no readiness counted as success and no release claim. Kata source has same uploader as earlier karate recordings, conservatively development; other turns, kicks or blocks visually ambiguous and unscored.",
+  "cases": [
+    {
+      "trace": "stpatrick_guard_in-original-lite.json",
+      "group": "stpatrick-ring-all-athletes",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          850
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ],
+      "note": "Red helmet standing/walking before montage cut; background people, target uncertain."
+    },
+    {
+      "trace": "stpatrick_guard_in-original-lite.json",
+      "group": "stpatrick-ring-all-athletes",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          850
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ],
+      "note": "Red helmet standing/walking before montage cut; background people, target uncertain."
+    },
+    {
+      "trace": "stpatrick_rest-original-lite.json",
+      "group": "stpatrick-ring-all-athletes",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          2350,
+          3750
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ],
+      "note": "Front red helmet raises forearms into guard, no new attack."
+    },
+    {
+      "trace": "stpatrick_rest-original-lite.json",
+      "group": "stpatrick-ring-all-athletes",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          2350,
+          3750
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ],
+      "note": "Front red helmet raises forearms into guard, no new attack."
+    },
+    {
+      "trace": "stpatrick_rest_roi-original-lite.json",
+      "group": "stpatrick-ring-all-athletes",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          2350,
+          3750
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ],
+      "note": "Same target guard movement cropped; no independent subject."
+    },
+    {
+      "trace": "stpatrick_rest_roi-original-lite.json",
+      "group": "stpatrick-ring-all-athletes",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          2350,
+          3750
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ],
+      "note": "Same target guard movement cropped; no independent subject."
+    },
+    {
+      "trace": "evworo_adult_guard-original-lite.json",
+      "group": "evworo-author-shared-prior-boxer",
+      "split": "development",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          4400
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ],
+      "note": "Cropped adult foreground holds gloves near face and steps slightly; no intentional arm strike."
+    },
+    {
+      "trace": "evworo_adult_guard-original-lite.json",
+      "group": "evworo-author-shared-prior-boxer",
+      "split": "development",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          4400
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ],
+      "note": "Cropped adult foreground holds gloves near face and steps slightly; no intentional arm strike."
+    },
+    {
+      "trace": "kata_open-original-lite.json",
+      "group": "sdcsabac-karate-performer-shared-prior",
+      "split": "development",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          1600
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ],
+      "note": "Adult kata performer stands still facing camera before moving."
+    },
+    {
+      "trace": "kata_open-original-lite.json",
+      "group": "sdcsabac-karate-performer-shared-prior",
+      "split": "development",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          1600
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ],
+      "note": "Adult kata performer stands still facing camera before moving."
+    },
+    {
+      "trace": "kata_end-original-lite.json",
+      "group": "sdcsabac-karate-performer-shared-prior",
+      "split": "development",
+      "profile": "full",
+      "windows": [
+        [
+          1400,
+          2500
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ],
+      "note": "Adult kata performer returns to a stationary front stance."
+    },
+    {
+      "trace": "kata_end-original-lite.json",
+      "group": "sdcsabac-karate-performer-shared-prior",
+      "split": "development",
+      "profile": "upper",
+      "windows": [
+        [
+          1400,
+          2500
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ],
+      "note": "Adult kata performer returns to a stationary front stance."
+    }
+  ]
+}

@@ -258,6 +258,136 @@ export function bilateralLowInwardRetractionVeto(a:CompactGuardArm,old:CompactGu
     Math.abs(old.image.x)-Math.abs(a.image.x)>.22&&other.metric.z-oldOther.metric.z>.08;
 }
 
+/** In a near-side-profile view the shoulder denominator shrinks while
+ * the glove remains by the face. Verify the actual unnormalized screen
+ * displacement and depth, rather than treating the scale change as a hook. */
+export function profileGuardScaleVeto(a:Arm,old:Arm,recent:Arm){
+  const physicalImageTravel=Math.hypot(a.image.x*a.screenSpan-old.image.x*old.screenSpan,
+    a.image.y*a.screenSpan-old.image.y*old.screenSpan)/old.screenSpan;
+  const nearCollapsed=old.screenSpan>=.05&&a.screenSpan>=.045&&a.screenSpan<.060&&a.screenSpan<old.screenSpan*.90&&
+    a.elbow<=95&&old.elbow<=95&&recent.elbow<=95&&a.projectedElbow<=70&&old.projectedElbow<=75&&physicalImageTravel<.28;
+  // A strongly folded sideways guard at normal camera cadence can
+  // collapse from a wider starting denominator. Demand even more actual
+  // folding and near-constant raw head distance, not just scale change.
+  const turningGuard=old.screenSpan>=.075&&a.screenSpan>=.060&&a.screenSpan<.080&&a.screenSpan<old.screenSpan*.76&&
+    a.elbow<=78&&old.elbow<=75&&recent.elbow<=78&&a.projectedElbow<=60&&old.projectedElbow<=65&&
+    physicalImageTravel<.39&&Math.abs(a.headScreen*a.screenSpan-old.headScreen*old.screenSpan)<.028;
+  return (nearCollapsed||turningGuard)&&Math.abs(a.metric.z-old.metric.z)<.13&&Math.abs(a.metric.z-recent.metric.z)<.12&&
+    Math.abs(a.headScreen*a.screenSpan-old.headScreen*old.screenSpan)<.035;
+}
+
+/** A low, nearly extended arm crosses the torso while retreating in
+ * world depth. The independently observed opposite arm stays at its side;
+ * the apparent sweep can originate from a briefly mistracked wrist. */
+export function loweringExtendedSweepVeto(a:Arm,old:Arm,recent:Arm,other:Arm|undefined,oldOther:Arm|undefined){
+  return !!other&&!!oldOther&&a.elbow>=130&&old.elbow>=120&&recent.elbow>=120&&
+    a.projectedElbow>=135&&old.projectedElbow>=130&&a.reach<=1.08&&a.reach-old.reach<.10&&
+    a.image.y>1.10&&a.metric.y>.60&&a.image.y-old.image.y>.50&&a.metric.y-old.metric.y>.32&&
+    a.metric.z-old.metric.z>.38&&Math.abs(a.metric.x-old.metric.x)>.55&&
+    other.image.y>1.8&&oldOther.image.y>1.8&&other.metric.y>.95&&oldOther.metric.y>.95;
+}
+
+/** Narrow shoulder projection can hide a fully dangling arm. Raw
+ * projected wrist displacement stays tiny and depth does not advance. */
+export function narrowDanglingVeto(a:Arm,old:Arm,recent:Arm){
+  return [a,old,recent].every(x=>x.screenSpan>=.045&&x.screenSpan<.085&&x.elbow>=140&&
+    x.projectedElbow>=140&&x.image.y>3.0&&x.metric.y>1.10&&x.metric.z>-.18)&&
+    old.metric.z-a.metric.z<.10&&Math.abs(a.metric.x-old.metric.x)<.15&&
+    Math.hypot(a.image.x*a.screenSpan-old.image.x*old.screenSpan,
+    a.image.y*a.screenSpan-old.image.y*old.screenSpan)<.025;
+}
+
+/** Final kata/rest posture: both observed long low arms open outward
+ * while actually retracting in depth. Narrow-scale image drift is not
+ * forward striking; require opposite-arm corroboration and stable scale. */
+export function bilateralLowRestSpreadVeto(a:Arm,old:Arm,recent:Arm,other:Arm|undefined,oldOther:Arm|undefined,side:Side,sign:number){
+  if(!other||!oldOther||Math.abs(sign)!==1)return false;
+  const low=(x:Arm)=>x.screenSpan>=.055&&x.screenSpan<=.11&&x.image.y>.90&&x.metric.y>.88&&x.elbow>=110;
+  if(![a,old,recent,other,oldOther].every(low)||a.elbow<135||other.elbow<130||
+    a.projectedElbow<140||other.projectedElbow<150||oldOther.elbow<125||
+    Math.max(a.screenSpan,old.screenSpan,recent.screenSpan)/Math.min(a.screenSpan,old.screenSpan,recent.screenSpan)>1.15)return false;
+  const direction=side==='left'?1:-1;
+  const retreat=(p:Arm,r:Arm,d:number)=>p.metric.z-r.metric.z>.15&&p.reach-r.reach<.12&&
+    (p.image.x-r.image.x)*d*sign>.18&&(p.metric.x-r.metric.x)*d>.12&&
+    Math.abs(p.image.y-r.image.y)<.25&&Math.abs(p.metric.y-r.metric.y)<.18;
+  return retreat(a,old,direction)&&retreat(other,oldOther,-direction)&&
+    recent.metric.z-old.metric.z>.12&&a.metric.z-recent.metric.z>-.04&&a.reach-recent.reach<.10;
+}
+
+/** Two observed arms rising out of a fitness posture, not an isolated
+ * uppercut. The active arm is already long, the opposite also rises
+ * substantially during the recent contiguous real observation sequence.
+ * This only vetoes individual straight/uppercut candidates; other movement remains. */
+export function bilateralConditioningRise(a:Arm,other:Arm|undefined,
+  observations:readonly Observation[],side:Side,now:number){
+  const opposite=side==='left'?'right':'left';
+  const finite=(x:Arm)=>[x.elbow,x.projectedElbow,x.reach,x.screenSpan,...Object.values(x.image),...Object.values(x.metric)].every(Number.isFinite);
+  if(!other||!finite(a)||!finite(other)||!Number.isFinite(now)||a.elbow<125||a.projectedElbow<105||a.screenSpan<.045||a.screenSpan>.13||a.image.y>.80||a.metric.y>.47||
+    other.image.y>.55||other.metric.y>.48||a.metric.z>-.65||other.metric.z>-.65||a.reach<1.0||
+    observations.length<3||observations.some((f,i)=>!Number.isFinite(f.at)||f.at>=now||!f.arms[side]||!f.arms[opposite]||!finite(f.arms[side]!)||!finite(f.arms[opposite]!)||i>0&&
+      (f.at<=observations[i-1].at||f.at-observations[i-1].at>65))||now-observations[observations.length-1].at>65)return false;
+  if(other.elbow<100&&!observations.some(f=>now-f.at<=65&&f.arms[opposite]!.elbow>=110))return false;
+  return BODY_SIDES.every(s=>{
+    const cur=s===side?a:other;
+    return observations.some(f=>{
+      const prev=f.arms[s]!;
+      return now-f.at>=95&&now-f.at<=210&&prev.screenSpan>=.045&&prev.screenSpan<=.15&&prev.elbow>=100&&
+        prev.image.y>1.0&&prev.metric.y>.7&&prev.image.y-cur.image.y>.65&&prev.metric.y-cur.metric.y>.35&&
+        prev.image.y*prev.screenSpan-cur.image.y*cur.screenSpan>.065;
+    });
+  });
+}
+
+/** An opening projected forearm still close to its compact 3D guard can
+ * be a lateral parry instead of a straight. No independent depth drive
+ * or extension, and the opposite remains compact and observed. */
+export function compactParryStraightVeto(a:Arm,old:Arm,recent:Arm,other:Arm|undefined,
+  oldOther:Arm|undefined,latest:Arm|undefined,gap:number){
+  if(!other||!oldOther||!latest||old.elbow>95||old.projectedElbow>15||recent.elbow>105||
+    other.elbow>100||oldOther.elbow>100||a.elbow>112||a.projectedElbow>75||
+    old.metric.z-a.metric.z>=.23||a.reach-old.reach>=.20)return false;
+  const rising=a.elbow<105&&a.reach-old.reach<.08&&old.metric.z-a.metric.z<.08&&
+    old.image.y-a.image.y>.30&&old.metric.y-a.metric.y>.25&&
+    Math.abs(a.image.x-old.image.x)>.34&&Math.abs(a.metric.x-old.metric.x)>.34;
+  // A single abrupt apparent elbow opening in the otherwise held guard
+  // is not enough to accept a straight at high cadence.
+  const jump=gap>=10&&gap<=25&&a.projectedElbow-latest.projectedElbow>38&&
+    a.elbow-latest.elbow>15&&a.image.y-latest.image.y>.30&&
+    Number.isFinite(a.headScreen)&&Number.isFinite(old.headScreen)&&a.headScreen>1.0&&old.headScreen>.95&&a.metric.y-latest.metric.y>.15;
+  return rising||jump;
+}
+
+/** A raised arm retracts tightly back toward the face after a parry.
+ * A diagonal image path alone is not a slash when both elbow streams
+ * fold, reach shortens substantially and world depth retreats. */
+export function foldedDiagonalReturnVeto(a:Arm,old:Arm,recent:Arm,other:Arm|undefined){
+  return !!other&&a.elbow<=75&&a.projectedElbow<=25&&old.elbow>=105&&old.projectedElbow>=65&&
+    old.reach-a.reach>.43&&old.metric.z<a.metric.z-.35&&a.headScreen<.65&&old.headScreen>.90&&
+    old.headScreen-a.headScreen>.35&&a.image.y-old.image.y>.28&&a.metric.y-old.metric.y>.18&&
+    other.elbow<95&&recent.reach>a.reach+.22;
+}
+
+/** A compact wrist rising directly onto the face in both streams is a
+ * cover/parry, not an upward attack. Independent reach/forward drive
+ * takes precedence, as does an observed open elbow. */
+export function compactFaceCoverRiseVeto(a:Arm,old:Arm,other:Arm|undefined){
+  return !!other&&a.headScreen<.28&&old.headScreen<.9&&a.elbow<110&&old.elbow<95&&
+    a.projectedElbow<70&&old.metric.z-a.metric.z<.26&&a.reach-old.reach<.20&&
+    old.image.y-a.image.y>.35&&old.metric.y-a.metric.y>.38&&
+    Math.abs(a.metric.x-old.metric.x)<.12&&other.elbow<105&&other.projectedElbow<25;
+}
+
+/** In close mode both raised, folded gloves may descend together in a
+ * dance or guard reset. A genuine low straight opens independently;
+ * explicitly require folded peaks and weak reach/depth of BOTH arms. */
+export function closeBilateralLoweringVeto(pk:Arm,rest:Arm,otherPeak:Arm|undefined,otherRest:Arm|undefined){
+  if(!otherPeak||!otherRest)return false;
+  const lowering=(p:Arm,r:Arm)=>p.elbow<=105&&r.elbow<=108&&p.projectedElbow<32&&
+    r.image.y<-.10&&r.metric.y<-.20&&p.image.y-r.image.y>.54&&p.metric.y-r.metric.y>.53&&
+    r.metric.z-p.metric.z<.13&&p.reach-r.reach<.20;
+  return pk.projectedElbow<15&&pk.elbow-rest.elbow<10&&lowering(pk,rest)&&lowering(otherPeak,otherRest);
+}
+
 /** Close-mode guard lift: a compact glove can move toward the forehead
  * as the elbow lifts, fooling the projected straight-drive cue. Both views
  * still show a deeply bent arm and little independent forward travel. */
@@ -970,7 +1100,8 @@ export class ArmMotionEvidence {
           const passiveOpposite=kind==='punch'&&otherPending&&otherArm&&
             passiveOppositeProof(pk,rest,otherArm,otherPending.rest);
           const loweredGuard=kind==='hook'&&loweringGuardHookVeto(pk,rest);
-          const compactClose=kind==='punch'&&closeFoldedGuardVeto(pk,rest,otherArm);
+          const compactClose=kind==='punch'&&(closeFoldedGuardVeto(pk,rest,otherArm)||
+            closeBilateralLoweringVeto(pk,rest,otherPending?.arm,otherPending?.rest));
           const ruleAllowed=!compactClose&&!loweredGuard&&!passiveOpposite&&!weakReturnRise&&!foldedStrikeVeto(kind,pk.elbow,pk.projectedElbow,pk.headScreen,true)&&(kind!=='punch'||straightProof&&!nearFaceCover);
           // Optional calibration only sees already tracked, confirmed excursions.
           // The default recognizer and bilateral/presence guards remain unchanged.
@@ -1020,6 +1151,9 @@ export class ArmMotionEvidence {
       const coverHistory=!this.closeMode&&this.lastHit&&this.lastHit.side!==s&&now-this.lastHit.at<300
         ?this.history.filter(f=>now-f.at<=130&&f.at>=this.lastHit!.at&&f.arms[s]).map(f=>({at:f.at,headScreen:f.arms[s]!.headScreen,elbow:f.arms[s]!.elbow})):[];
       const heldCover=heldCoverAfterOtherHit(now,{at:now,headScreen:a.headScreen,elbow:a.elbow},coverHistory);
+      const opposite=s==='left'?'right':'left',other=arms[opposite];
+      const simultaneousLift=!this.closeMode&&!!other&&bilateralConditioningRise(a,other,
+        this.history.filter(f=>now-f.at<=210),s,now);
       for(const h of candidates){
         const old=h.arms[s]!,d=sub(a.metric,old.metric);
         const projected=Math.hypot(a.image.x-old.image.x,a.image.y-old.image.y);
@@ -1076,6 +1210,19 @@ export class ArmMotionEvidence {
         if(!this.closeMode&&kind==='punch'&&a.image.y>.10&&dyImage>.10&&d.y>.17&&Math.abs(dxImage)<.18&&
           (forward<.18||a.elbow<115&&dyImage>.14&&!(forward>.35&&extension>=18&&reach>.18)))continue;
         if(!this.closeMode&&nonCloseCoverVeto(kind,a.elbow,a.headScreen,old.headScreen,projected,forward))continue;
+        const oldOther=h.arms[opposite];
+        const nonStrikeScore=travel+projected+Math.max(0,extension)/80;
+        const confirmedStraightNonStrike=!this.closeMode&&kind==='punch'&&(compactParryStraightVeto(a,old,recent,
+          other,oldOther,lastObservation?.arms[s],gap)||bilateralLowRestSpreadVeto(a,old,recent,other,oldOther,s,Math.sign(ls.x-rs.x)));
+        const confirmedCover=!this.closeMode&&kind==='uppercut'&&compactFaceCoverRiseVeto(a,old,other);
+        const confirmedSweep=!this.closeMode&&kind==='hook'&&(profileGuardScaleVeto(a,old,recent)||
+          loweringExtendedSweepVeto(a,old,recent,other,oldOther));
+        const confirmedLift=simultaneousLift&&(kind==='punch'||kind==='uppercut');
+        const confirmedDiagonal=!this.closeMode&&kind==='slash'&&foldedDiagonalReturnVeto(a,old,recent,other);
+        if(confirmedStraightNonStrike||confirmedCover||confirmedSweep||confirmedLift||confirmedDiagonal){
+          if(!rejectedNonStrike||nonStrikeScore>rejectedNonStrike.score)rejectedNonStrike={rest:old,score:nonStrikeScore};
+          continue;
+        }
         // A newly unlocked compact guard is not itself a forward strike.
         // Keep the new arm slot available but require actual departure in
         // at least one elbow stream before classifying its first straight
@@ -1114,7 +1261,7 @@ export class ArmMotionEvidence {
           if(!rejectedNonStrike||score>rejectedNonStrike.score)rejectedNonStrike={rest:old,score};
           continue;
         }
-        if(!this.closeMode&&kind==='punch'&&(danglingStraightVeto(a,old)||trailingStraightVeto(a,old,recent)||foldedLowOutwardVeto(a,old,recent,imageOutward)||
+        if(!this.closeMode&&kind==='punch'&&(danglingStraightVeto(a,old)||narrowDanglingVeto(a,old,recent)||trailingStraightVeto(a,old,recent)||foldedLowOutwardVeto(a,old,recent,imageOutward)||
           loweringCurlVeto(a,old,arms[s==='left'?'right':'left'],h.arms[s==='left'?'right':'left'],imageOutward)||
           lowBilateralRetractionVeto(a,old,recent,arms[s==='left'?'right':'left'],h.arms[s==='left'?'right':'left'])||
           bilateralLowInwardRetractionVeto(a,old,recent,arms[s==='left'?'right':'left'],h.arms[s==='left'?'right':'left'])||

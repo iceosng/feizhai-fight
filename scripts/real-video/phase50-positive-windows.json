@@ -1,0 +1,265 @@
+{
+  "provenance": "Visual review of actual adult sporting frames before model inference: selected arm strike windows, intentionally broad family, fixed approximate target regions, crowded ring/ropes and same-source ROI stress. No label for other intervals, no independent accuracy.",
+  "cases": [
+    {
+      "trace": "stpatrick_close_pair-original-lite.json",
+      "group": "stpatrick-ring-all-athletes",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "new-crowded-ring-sports-stress",
+      "target_box": [
+        0.36,
+        0.08,
+        0.76,
+        0.8
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 1100,
+          "end_ms": 1750
+        }
+      ]
+    },
+    {
+      "trace": "stpatrick_close_pair-original-lite.json",
+      "group": "stpatrick-ring-all-athletes",
+      "split": "validation",
+      "profile": "upper",
+      "cohort": "new-crowded-ring-sports-stress",
+      "target_box": [
+        0.36,
+        0.08,
+        0.76,
+        0.8
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 1100,
+          "end_ms": 1750
+        }
+      ]
+    },
+    {
+      "trace": "stpatrick_turn-original-lite.json",
+      "group": "stpatrick-ring-all-athletes",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "new-crowded-ring-sports-stress",
+      "target_box": [
+        0.5,
+        0.08,
+        0.94,
+        0.8
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 2630,
+          "end_ms": 3050
+        }
+      ]
+    },
+    {
+      "trace": "stpatrick_turn-original-lite.json",
+      "group": "stpatrick-ring-all-athletes",
+      "split": "validation",
+      "profile": "upper",
+      "cohort": "new-crowded-ring-sports-stress",
+      "target_box": [
+        0.5,
+        0.08,
+        0.94,
+        0.8
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 2630,
+          "end_ms": 3050
+        }
+      ]
+    },
+    {
+      "trace": "stpatrick_clinch-original-lite.json",
+      "group": "stpatrick-ring-all-athletes",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "new-crowded-ring-sports-stress",
+      "target_box": [
+        0.5,
+        0.06,
+        0.89,
+        0.85
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 2220,
+          "end_ms": 2700
+        }
+      ]
+    },
+    {
+      "trace": "stpatrick_clinch-original-lite.json",
+      "group": "stpatrick-ring-all-athletes",
+      "split": "validation",
+      "profile": "upper",
+      "cohort": "new-crowded-ring-sports-stress",
+      "target_box": [
+        0.5,
+        0.06,
+        0.89,
+        0.85
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 2220,
+          "end_ms": 2700
+        }
+      ]
+    },
+    {
+      "trace": "stpatrick_wide_a-original-lite.json",
+      "group": "stpatrick-ring-all-athletes",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "new-crowded-ring-sports-stress",
+      "target_box": [
+        0.63,
+        0.1,
+        0.89,
+        0.72
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 970,
+          "end_ms": 1370
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 4650,
+          "end_ms": 5060
+        }
+      ]
+    },
+    {
+      "trace": "stpatrick_wide_a-original-lite.json",
+      "group": "stpatrick-ring-all-athletes",
+      "split": "validation",
+      "profile": "upper",
+      "cohort": "new-crowded-ring-sports-stress",
+      "target_box": [
+        0.63,
+        0.1,
+        0.89,
+        0.72
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 970,
+          "end_ms": 1370
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 4650,
+          "end_ms": 5060
+        }
+      ]
+    },
+    {
+      "trace": "stpatrick_wide_a-original-lite.json",
+      "group": "stpatrick-ring-all-athletes",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "new-crowded-ring-sports-stress",
+      "target_box": [
+        0.53,
+        0.1,
+        0.79,
+        0.72
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 2600,
+          "end_ms": 3010
+        }
+      ]
+    },
+    {
+      "trace": "stpatrick_wide_a-original-lite.json",
+      "group": "stpatrick-ring-all-athletes",
+      "split": "validation",
+      "profile": "upper",
+      "cohort": "new-crowded-ring-sports-stress",
+      "target_box": [
+        0.53,
+        0.1,
+        0.79,
+        0.72
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 2600,
+          "end_ms": 3010
+        }
+      ]
+    },
+    {
+      "trace": "stpatrick_wide_a_roi-original-lite.json",
+      "group": "stpatrick-ring-all-athletes",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "new-crowded-ring-sports-stress",
+      "target_box": [
+        0.4,
+        0.1,
+        0.89,
+        0.72
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 990,
+          "end_ms": 1370
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 4650,
+          "end_ms": 5060
+        }
+      ]
+    },
+    {
+      "trace": "stpatrick_wide_a_roi-original-lite.json",
+      "group": "stpatrick-ring-all-athletes",
+      "split": "validation",
+      "profile": "upper",
+      "cohort": "new-crowded-ring-sports-stress",
+      "target_box": [
+        0.4,
+        0.1,
+        0.89,
+        0.72
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 990,
+          "end_ms": 1370
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 4650,
+          "end_ms": 5060
+        }
+      ]
+    }
+  ]
+}
