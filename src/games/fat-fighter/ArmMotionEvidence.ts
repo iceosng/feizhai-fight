@@ -94,6 +94,48 @@ export function compactReturnProof(hit:ReturnArm|undefined,a:ReturnArm,prior:rea
     prior.every(p=>p.elbow<=105&&hit.reach-p.reach>=.10);
 }
 
+/** A compact body-height straight can fold back while its wrist travels
+ * farther from the OLD resting position due to shoulder rotation. Save
+ * actual opening geometry separately from maximal aggregate displacement.
+ * A true wide/rising arc is not promoted to a straight by this proof. */
+export function bodyOpeningProof(a:Pick<Arm,'image'|'metric'|'elbow'|'reach'|'headScreen'>,
+  rest:Pick<Arm,'image'|'metric'|'elbow'|'reach'>){
+  return rest.image.y<.5&&rest.metric.y<.5&&a.elbow>=118&&a.elbow-rest.elbow>=20&&
+    a.reach-rest.reach>=.15&&a.image.y-rest.image.y>.25&&a.metric.y-rest.metric.y>.20&&
+    Math.abs(a.image.x-rest.image.x)<.42&&a.headScreen>.65;
+}
+export function foldedReturnProof(a:Pick<Arm,'elbow'|'reach'>,peak:Pick<Arm,'elbow'|'reach'>,elapsed:number){
+  return elapsed>0&&elapsed<=165&&peak.elbow-a.elbow>=25&&peak.reach-a.reach>=.25;
+}
+
+/** A body-height straight can look like a lateral sweep in the image.
+ * A compact guard opening in BOTH elbow streams and driving downward in
+ * both observed streams is stronger evidence than horizontal sweep alone. */
+export function bodyProjectionProof(pk:Pick<Arm,'image'|'metric'|'elbow'|'projectedElbow'|'reach'|'headScreen'>,
+  rest:Pick<Arm,'image'|'metric'|'elbow'|'projectedElbow'|'reach'|'headScreen'>){
+  return rest.headScreen<.75&&pk.elbow>=115&&pk.elbow-rest.elbow>=35&&pk.projectedElbow>=115&&
+    pk.projectedElbow-rest.projectedElbow>=55&&pk.reach-rest.reach>=.12&&
+    pk.image.y-rest.image.y>.25&&pk.metric.y-rest.metric.y>.20;
+}
+/** When the opposite arm has an active trajectory and opens decisively in
+ * both views, a nearly folded passive picture with no independent forward
+ * drive should not win merely because its peak finished one frame earlier. */
+export function passiveOppositeProof(pk:Pick<Arm,'projectedElbow'|'metric'|'reach'>,
+  rest:Pick<Arm,'metric'|'reach'>,other:Pick<Arm,'image'|'elbow'|'projectedElbow'>,
+  otherRest:Pick<Arm,'image'|'elbow'|'projectedElbow'>){
+  return pk.projectedElbow<30&&rest.metric.z-pk.metric.z<.10&&pk.reach-rest.reach<.20&&
+    other.elbow-otherRest.elbow>=30&&other.projectedElbow-otherRest.projectedElbow>=55&&
+    Math.hypot(other.image.x-otherRest.image.x,other.image.y-otherRest.image.y)>.70;
+}
+
+/** Current and immediately prior visible opposite hand are both below
+ * shoulder and not rapidly lifting. No missing data is extrapolated. */
+export function edgeOtherReturned(current:Pick<Arm,'image'|'metric'>|undefined,
+  previous:Pick<Arm,'image'|'metric'>|undefined,elapsed:number){
+  return !!current&&!!previous&&elapsed>0&&elapsed<=85&&current.image.y>.25&&previous.image.y>.25&&
+    current.metric.y>.10&&previous.metric.y>.10&&Math.abs(current.image.y-previous.image.y)<.35;
+}
+
 /** Monocular depth can move both wrists while the actual picture stays still.
  * Use model-estimated metric arm geometry and shoulder-relative projected motion
  * as a second opinion. Metric landmarks are estimates, not a depth sensor.
@@ -109,7 +151,7 @@ export class ArmMotionEvidence {
   private references:Partial<Record<Side,Arm>>={};
   private strikePeaks:Partial<Record<Side,Arm>>={};
   private anchors:Partial<Record<Side,Arm>>={};
-  private pending:Partial<Record<Side,{start:number;at:number;peak:number;best:Evidence;arm:Arm;rest:Arm;low:Arm;lowAt:number}>>={};
+  private pending:Partial<Record<Side,{start:number;at:number;peak:number;best:Evidence;arm:Arm;rest:Arm;low:Arm;lowAt:number;bodyDrive?:{arm:Arm;at:number};openDrive?:{arm:Arm;at:number}}>>={};
   available=false;
   private closeMode=false;
   private pushAligned=false;
@@ -266,11 +308,17 @@ export class ArmMotionEvidence {
       // cannot define this particular action. A raised guard is not enough.
       if(this.closeMode&&!this.teacher&&!pending&&a.borderY<.14){
         const other=s==='left'?'right':'left';
-        const past=this.history.filter(h=>now-h.at>=100&&h.arms[s]&&h.arms[other]);
-        const currentOther=arms[other];
+        const past=this.history.filter(h=>now-h.at>=100&&h.arms[s]);
+        const currentOther=arms[other],lastOther=this.history[this.history.length-1]?.arms[other];
+        // A protective opposite wrist may disappear during the upstroke.
+        // Do not invent its missing history. If it has genuinely returned
+        // below shoulder on TWO consecutive visible frames, with no strong
+        // upward movement, it cannot be a simultaneous high-cover gesture.
+        const returnedOther=edgeOtherReturned(currentOther,lastOther,now-(this.history[this.history.length-1]?.at??-Infinity));
         const rise=past.find(h=>{
-          const r=h.arms[s]!,o=h.arms[other]!;
-          return currentOther&&edgeRiseProof(a,r,currentOther.image.y,o.image.y);
+          const r=h.arms[s]!,o=h.arms[other];
+          return currentOther&&(o?edgeRiseProof(a,r,currentOther.image.y,o.image.y):
+            returnedOther&&edgeRiseProof(a,r,currentOther.image.y,lastOther!.image.y));
         });
         if(rise){
           const r=rise.arms[s]!;
@@ -291,6 +339,22 @@ export class ArmMotionEvidence {
       // Confirm a small turn/settle near peak before accepting an attack.
       // No new strike may originate during its return toward the same anchor.
       if(pending){
+        if(pending.best.kind==='punch'&&a.elbow>=105&&a.elbow-pending.rest.elbow>=10&&
+          a.reach-pending.rest.reach>=.12&&(!pending.openDrive||a.reach>pending.openDrive.arm.reach))
+          pending.openDrive={arm:a,at:now};
+        if(pending.best.kind==='punch'&&bodyOpeningProof(a,pending.rest)){
+          if(!pending.bodyDrive||a.elbow+45*a.reach>pending.bodyDrive.arm.elbow+45*pending.bodyDrive.arm.reach)
+            pending.bodyDrive={arm:a,at:now};
+        }
+        const bodyDrive=pending.bodyDrive;
+        if(!this.teacher&&pending.best.kind==='punch'&&bodyDrive&&foldedReturnProof(a,bodyDrive.arm,now-bodyDrive.at)){
+          const otherHit=this.lastHit&&this.lastHit.side!==s&&now-this.lastHit.at<140;
+          if(!otherHit||pending.best.score>this.lastHit!.score*1.15){
+            this.arms[s]={...pending.best,kind:'punch',straightConfirmed:true};this.references[s]=pending.rest;
+            this.strikePeaks[s]=bodyDrive.arm;
+          }
+          delete this.pending[s];continue;
+        }
         if(a.image.y>pending.low.image.y){pending.low=a;pending.lowAt=now;}
         if(excursion>pending.peak){pending.peak=excursion;pending.at=now;pending.arm=a;}
         const finished=(now-pending.at>=35&&excursion<pending.peak*.94)||(now-pending.at>=80&&excursion>=pending.peak*.87);
@@ -310,8 +374,9 @@ export class ArmMotionEvidence {
           // shoulder rotates. Require strong anatomical extension and
           // downward displacement in both streams before overriding a hook.
           const {bodyStraight,nearFaceCover}=closeStrikeGeometry(pk,rest,pending.best.kind);
+          const projectionStraight=bodyProjectionProof(pk,rest);
           if(upper)kind='uppercut';
-          else if(bodyStraight)kind='punch';
+          else if(bodyStraight||projectionStraight)kind='punch';
           else if(hook)kind='hook';
           else if(pk.elbow-rest.elbow>20&&pk.elbow>=118&&pk.reach-rest.reach>.10)kind='punch';
           // The final stroke must prove a real punch extension, not just a
@@ -327,7 +392,13 @@ export class ArmMotionEvidence {
           // is not convincing strike geometry, even if one depth estimate
           // momentarily jumps. In an uppercut only reject that same folded
           // pose right against the face; keep ordinary rising arcs.
-          const ruleAllowed=!foldedStrikeVeto(kind,pk.elbow,pk.projectedElbow,pk.headScreen,true)&&(kind!=='punch'||straightProof&&!nearFaceCover);
+          const weakReturnRise=kind==='uppercut'&&pending.best.kind==='punch'&&pending.openDrive&&
+            foldedReturnProof(pk,pending.openDrive.arm,pending.at-pending.openDrive.at)&&
+            pk.reach<rest.reach-.20&&pk.elbow<rest.elbow-15&&lowRise<.85;
+          const otherSide=s==='left'?'right':'left',otherPending=this.pending[otherSide],otherArm=arms[otherSide];
+          const passiveOpposite=kind==='punch'&&otherPending&&otherArm&&
+            passiveOppositeProof(pk,rest,otherArm,otherPending.rest);
+          const ruleAllowed=!passiveOpposite&&!weakReturnRise&&!foldedStrikeVeto(kind,pk.elbow,pk.projectedElbow,pk.headScreen,true)&&(kind!=='punch'||straightProof&&!nearFaceCover);
           // Optional calibration only sees already tracked, confirmed excursions.
           // The default recognizer and bilateral/presence guards remain unchanged.
           const learned=this.teacher?.({side:s,at:now,peakAt:pending.at,rule:kind,ruleAllowed,features:[
@@ -336,11 +407,19 @@ export class ArmMotionEvidence {
             lowRise,low.metric.y,rest.metric.y,pk.metric.y,pk.elbow/90,
             pending.peak,(pending.at-pending.start)/400,elbowDrive,Math.min(2,pk.headScreen)
           ]});
-          if(learned==='none'||learned===undefined&&!ruleAllowed){delete this.pending[s];continue;}
+          if(learned==='none'||learned===undefined&&!ruleAllowed){
+            // A rejected folding return is still an occupied physical
+            // excursion. Wait for measured quiet recovery before allowing
+            // the same glove to start a fresh candidate. No hit or game
+            // cooldown is produced and the other arm remains independent.
+            if(weakReturnRise)this.used[s]={at:now,rest,strike:pending.openDrive!.arm};
+            else if(passiveOpposite)this.used[s]={at:now,rest,strike:pk};
+            delete this.pending[s];continue;
+          }
           if(learned!==undefined)kind=learned;
           const otherHit=this.lastHit&&this.lastHit.side!==s&&now-this.lastHit.at<140;
           if(!otherHit||pending.best.score>this.lastHit!.score*1.15){
-            this.arms[s]={...pending.best,kind};this.references[s]=rest;this.strikePeaks[s]=pk;
+            this.arms[s]={...pending.best,kind,straightConfirmed:pending.best.straightConfirmed||(projectionStraight&&kind==='punch')};this.references[s]=rest;this.strikePeaks[s]=pk;
           }
           delete this.pending[s];continue;
         }
@@ -451,12 +530,19 @@ export class ArmMotionEvidence {
         if(!current){
           let low=a,lowAt=now;
           for(const f of this.history){const p=f.arms[s];if(p&&p.image.y>low.image.y){low=p;lowAt=f.at;}}
-          this.pending[s]={start:now,at:now,peak:excursion,best,arm:a,rest:anchor,low,lowAt};
+          this.pending[s]={start:now,at:now,peak:excursion,best,arm:a,rest:anchor,low,lowAt,
+            bodyDrive:best.kind==='punch'&&bodyOpeningProof(a,anchor)?{arm:a,at:now}:undefined,
+            openDrive:best.kind==='punch'&&a.elbow>=105&&a.elbow-anchor.elbow>=10&&a.reach-anchor.reach>=.12?{arm:a,at:now}:undefined};
         }
         else if(best.score>current.best.score)current.best=best;
         // A truly bilateral push is allowed to confirm without waiting for
         // two different peak timestamps; single-hand cues stay pending.
-        if(best.forward){this.arms[s]=best;this.references[s]=anchor;}
+        // The early bilateral shortcut must use the same folded-arm veto
+        // as a confirmed individual close-camera strike. Otherwise lowering
+        // both bent gloves can manufacture a push from noisy depth alone.
+        if(best.forward&&!foldedStrikeVeto('punch',a.elbow,a.projectedElbow,a.headScreen,true)){
+          this.arms[s]=best;this.references[s]=anchor;
+        }
 
       }
     }

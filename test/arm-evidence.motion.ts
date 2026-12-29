@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {BodyPosePipeline} from '../src/games/fat-fighter/BodyPosePipeline';
-import {ArmMotionEvidence,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto,edgeRiseProof,edgeStraightProof,lowReturnVeto,compactReturnProof} from '../src/games/fat-fighter/ArmMotionEvidence';
+import {ArmMotionEvidence,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto,edgeRiseProof,edgeStraightProof,lowReturnVeto,compactReturnProof,bodyOpeningProof,foldedReturnProof,bodyProjectionProof,passiveOppositeProof,edgeOtherReturned} from '../src/games/fat-fighter/ArmMotionEvidence';
 import {decodeReplay,encodePoints,frameSample,syntheticReplay} from '../src/games/fat-fighter/PoseReplays';
 import type {PoseSample} from '../src/core/runtime/HumanRuntime';
 import {JOINT_NAMES,type Vec3,type JointName} from '../src/core/types';
@@ -331,3 +331,36 @@ for(let i=0;i<200;i++){
  assert(!compactReturnProof(peak,{...guard,reach:1.22},quiet),'reach must contract');
 }
 console.log('COMPACT GUARD: 200 mirrored groups; measured complete return to new guard can re-arm, held/missing/unstable return cannot.');
+
+// Two-coordinate evidence of a body punch followed by contraction must
+// preserve the actual opening phase. A wide hook or merely held arm is
+// not promoted into a straight, nor an opposite hand with real drive.
+for(let i=0;i<200;i++){
+ const sign=i%2?1:-1,n=.015*Math.sin(i*2.37);
+ const rest={image:{x:-.34*sign,y:.28+n},metric:{x:-.11*sign,y:.31+n,z:-1},elbow:94,projectedElbow:26,reach:1.05,headScreen:.63};
+ const opened={image:{x:-.23*sign,y:.64+n},metric:{x:-.65*sign,y:.67+n,z:-.88},elbow:121,projectedElbow:50,reach:1.28,headScreen:1.41};
+ assert(bodyOpeningProof(opened,rest));
+ assert(!bodyOpeningProof({...opened,image:{x:1.2*sign,y:.64}},rest));
+ assert(!bodyOpeningProof({...opened,metric:{...opened.metric,y:.35}},rest));
+ assert(!bodyOpeningProof({...opened,elbow:104},rest));
+ const returned={elbow:87,reach:.88};
+ assert(foldedReturnProof(returned,opened,107));
+ assert(!foldedReturnProof(returned,opened,200));
+ assert(!foldedReturnProof({...returned,reach:1.21},opened,107));
+ const compact={image:{x:-.04*sign,y:-.15+n},metric:{x:-.05*sign,y:-.02,z:-.88},elbow:73,projectedElbow:2,reach:.88,headScreen:.58};
+ const straight={image:{x:-1.09*sign,y:.30+n},metric:{x:-.48*sign,y:.30,z:-.85},elbow:118,projectedElbow:121,reach:1.04,headScreen:.8};
+ assert(bodyProjectionProof(straight,compact));
+ assert(!bodyProjectionProof({...straight,projectedElbow:50},compact));
+ const passiveRest={...rest,reach:1.04,metric:{...rest.metric,z:-1.05}};
+ const passive={...opened,projectedElbow:16,reach:1.17,metric:{...opened.metric,z:-1.0}};
+ assert(passiveOppositeProof(passive,passiveRest,straight,compact));
+ assert(!passiveOppositeProof({...passive,metric:{...passive.metric,z:-1.45}},passiveRest,straight,compact));
+ assert(!passiveOppositeProof({...passive,projectedElbow:90},passiveRest,straight,compact));
+ assert(!passiveOppositeProof(passive,passiveRest,{...straight,projectedElbow:20},compact));
+ const down={image:{x:.2*sign,y:.52+n},metric:{x:.2*sign,y:.3,z:-.8}};
+ assert(edgeOtherReturned(down,{...down,image:{...down.image,y:.72}},40));
+ assert(!edgeOtherReturned(down,undefined,40));
+ assert(!edgeOtherReturned(down,down,180));
+ assert(!edgeOtherReturned({...down,image:{...down.image,y:-.20}},down,40));
+}
+console.log('PHASE PROOF: 200 mirrored body punches, contraction, independent active vs passive opposite, and recovered low opposite-hand observations.');
