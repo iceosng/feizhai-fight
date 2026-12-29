@@ -2,11 +2,12 @@ import type { PoseSample } from '../../core/runtime/HumanRuntime';
 import type { MotionTeacher } from './PersonalMotionModel';
 import type { GameEvent, Vec3 } from '../../core/types';
 import { BODY_SIDES, bodyPointVisible } from './BodyLegs';
+import {ProfileStraightCue} from './ProfileStraightCue';
 
 type Side = typeof BODY_SIDES[number];
 type Arm = {metric:Vec3; image:{x:number;y:number}; elbowImage:{x:number;y:number}; headScreen:number; borderY:number; elbow:number; projectedElbow:number; reach:number; screenSpan:number; rearmQuality:boolean};
 type Observation = {at:number; arms: Partial<Record<Side,Arm>>};
-type Evidence = { eligible:boolean; forward:boolean; depth:number; score:number; straightConfirmed?:boolean; kind:'punch'|'hook'|'uppercut'|'slash' };
+type Evidence = { eligible:boolean; forward:boolean; depth:number; score:number; straightConfirmed?:boolean; sparseKindConfirmed?:boolean; kind:'punch'|'hook'|'uppercut'|'slash' };
 const empty=():Evidence=>({eligible:false,forward:false,depth:0,score:0,kind:'punch'});
 const dist=(a:Vec3,b:Vec3)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
 const sub=(a:Vec3,b:Vec3,unit=1):Vec3=>({x:(a.x-b.x)/unit,y:(a.y-b.y)/unit,z:(a.z-b.z)/unit});
@@ -74,6 +75,19 @@ export function edgeStraightProof(a:EdgeArm,r:EdgeArm,elapsed:number){
     r.image.y-a.image.y>.85&&r.metric.y-a.metric.y>.65&&elapsed>=25&&elapsed<=160;
 }
 
+/** Sparse close-camera observations can contain only one visible high
+ * extension peak before retraction. A strongly opening projected AND
+ * metric elbow plus an independent quiet opposite hand is enough to
+ * confirm that observed straight. Never extrapolate a missing wrist. */
+export function sparseHighStraightProof(a:Pick<Arm,'borderY'|'elbow'|'projectedElbow'|'reach'|'image'|'metric'>,
+  rest:Pick<Arm,'elbow'|'projectedElbow'|'reach'|'image'|'metric'>,
+  other:Pick<Arm,'elbow'|'image'>|undefined,previousOther:Pick<Arm,'image'>|undefined,gap:number){
+  return gap>=85&&gap<=150&&a.borderY>.015&&a.borderY<.24&&rest.elbow<=105&&
+    a.elbow>=125&&a.elbow-rest.elbow>=35&&a.projectedElbow>=105&&a.projectedElbow-rest.projectedElbow>=55&&
+    a.reach-rest.reach>=.20&&rest.image.y-a.image.y>.70&&rest.metric.y-a.metric.y>.60&&
+    a.image.y<-.75&&a.metric.y<-.45&&!!other&&!!previousOther&&other.elbow<112&&
+    Math.abs(other.image.y-previousOther.image.y)<.42;
+}
 /** A low outward arm swing that has already started folding is not
  * a new forward straight, even if an older local depth comparison jumps.
  * An actually opening elbow or increasing reach preserves the candidate. */
@@ -92,6 +106,17 @@ export function compactReturnProof(hit:ReturnArm|undefined,a:ReturnArm,prior:rea
     hit.elbow-a.elbow>=25&&hit.reach-a.reach>=.15&&
     Math.hypot(hit.image.x,hit.image.y)-Math.hypot(a.image.x,a.image.y)>=.35&&
     prior.every(p=>p.elbow<=105&&hit.reach-p.reach>=.10);
+}
+
+/** A close webcam with only 8–11 observations/s cannot always supply
+ * three resting samples in 185ms. Require two actually observed, compact,
+ * contracted returns after a real opening peak, never duplicate a frame. */
+export function sparseCompactReturnProof(hit:ReturnArm|undefined,a:ReturnArm,previous:ReturnArm|undefined,elapsed:number){
+  if(!hit||!previous||elapsed<85||elapsed>150||hit.elbow<115)return false;
+  const returned=(x:ReturnArm)=>x.elbow<=105&&hit.elbow-x.elbow>=25&&hit.reach-x.reach>=.15&&
+    Math.hypot(hit.image.x,hit.image.y)-Math.hypot(x.image.x,x.image.y)>=.35;
+  return returned(a)&&returned(previous)&&Math.hypot(a.image.x-previous.image.x,a.image.y-previous.image.y)<.30&&
+    Math.abs(a.reach-previous.reach)<.18;
 }
 
 /** A compact body-height straight can fold back while its wrist travels
@@ -165,6 +190,7 @@ export function bentLowExercise(hips:readonly [Vec3,Vec3],shoulders:readonly [Ve
  * Legacy pose samples without metric data continue to use the original rules. */
 export class ArmMotionEvidence {
   private history:Observation[]=[];
+  private readonly profileStraight=new ProfileStraightCue();
   private used: Partial<Record<Side,{at:number;rest:Arm;strike?:Arm;quietSince?:number}>>={};
   private start=-Infinity;
   private lastHit?:{side:Side;at:number;score:number};
@@ -183,16 +209,16 @@ export class ArmMotionEvidence {
   private modeDecided=false;
   get usesCloseRest(){return this.closeMode;}
   constructor(private readonly closeCandidate=false,private readonly teacher?:MotionTeacher){}
-  reset(){this.history=[];this.used={};this.arms={left:empty(),right:empty()};this.references={};this.strikePeaks={};this.anchors={};this.pending={};this.closeMode=false;this.modeSamples=[];this.modeDecided=false;this.available=false;this.start=-Infinity;this.lastHit=undefined;this.shieldUntil=-Infinity;this.exerciseUntil=-Infinity;this.lowExerciseUntil=-Infinity;this.pushAligned=false;}
+  reset(){this.profileStraight.reset();this.history=[];this.used={};this.arms={left:empty(),right:empty()};this.references={};this.strikePeaks={};this.anchors={};this.pending={};this.closeMode=false;this.modeSamples=[];this.modeDecided=false;this.available=false;this.start=-Infinity;this.lastHit=undefined;this.shieldUntil=-Infinity;this.exerciseUntil=-Infinity;this.lowExerciseUntil=-Infinity;this.pushAligned=false;}
   update(sample:PoseSample,now:number){
     this.arms={left:empty(),right:empty()};this.references={};this.strikePeaks={};this.pushAligned=false;
     this.available=!!sample.worldJoints||!!sample.metricExpected||this.available;
     const metric=sample.worldJoints, image=sample.joints;
-    if(!metric){this.history=[];this.anchors={};this.pending={};this.start=-Infinity;return;}
+    if(!metric){this.profileStraight.reset();this.history=[];this.anchors={};this.pending={};this.start=-Infinity;return;}
     const reliable=(n:keyof typeof metric)=>Number.isFinite(metric[n]?.confidence)&&metric[n].confidence>=.45
       &&Object.values(metric[n].raw).every(Number.isFinite);
     if(!BODY_SIDES.every(s=>reliable(`${s}_shoulder`)&&bodyPointVisible(image[`${s}_shoulder`],.5))){
-      this.history=[];this.anchors={};this.pending={};this.start=-Infinity;return;
+      this.profileStraight.reset();this.history=[];this.anchors={};this.pending={};this.start=-Infinity;return;
     }
     const span=dist(metric.left_shoulder.raw,metric.right_shoulder.raw);
     const physicalAspect=sample.imageAspect&&Number.isFinite(sample.imageAspect)?Math.max(.3,Math.min(3.5,sample.imageAspect)):undefined;
@@ -221,7 +247,11 @@ export class ArmMotionEvidence {
     const rearmQuality=!!physicalAspect&&centerX>=.25&&centerX<=.68&&visibleWidth>=(this.closeCandidate ? .16 : .20)&&Math.abs(px)>=.85*visibleWidth&&
       bodyPointVisible(image.nose,.55)&&(ls.y+rs.y)*.5-nose.y>.055&&
       Math.abs(nose.x-(ls.x+rs.x)*.5)*physicalAspect<.28*visibleWidth;
-    if(span<.12||span>.8||screenSpan<.045){this.history=[];this.anchors={};this.pending={};this.start=-Infinity;return;}
+    const profileSide=!this.closeMode&&!this.teacher?this.profileStraight.update(sample,now,screenSpan<.045):undefined;
+    if(span<.12||span>.8||screenSpan<.045){
+      if(profileSide&&span>=.12&&span<=.8)this.arms[profileSide]={eligible:true,forward:false,depth:0,score:1,kind:'punch',straightConfirmed:true};
+      this.history=[];this.anchors={};this.pending={};this.start=-Infinity;return;
+    }
     const arms={} as Record<Side,Arm>;
     const axis=sub(metric.left_shoulder.raw,metric.right_shoulder.raw);
     const h=Math.hypot(axis.x,axis.z);
@@ -324,7 +354,8 @@ export class ArmMotionEvidence {
         // Re-arm from its observed attack peak, not the original guard
         // coordinates. Require a sustained visible bent return on both
         // the model geometry and projected wrist-to-shoulder distance.
-        const closeRecovered=this.closeMode&&quiet&&compactReturnProof(hit,a,quietHistory.map(h=>h.arms[s]!));
+        const sparseCloseRecovered=this.closeMode&&previousAt>used.at&&sparseCompactReturnProof(hit,a,previous,now-previousAt);
+        const closeRecovered=this.closeMode&&(sparseCloseRecovered||quiet&&compactReturnProof(hit,a,quietHistory.map(h=>h.arms[s]!)));
         const rearmed=this.closeMode
           ?closeRecovered||back&&(quiet||quietFrame)||newStance&&used.quietSince!==undefined&&now-used.quietSince>=100
           :sparseReturn||(back||newStance)&&(sparseQuiet||used.quietSince!==undefined&&now-used.quietSince>=100);
@@ -339,6 +370,13 @@ export class ArmMotionEvidence {
         delete this.pending[s];continue;
       }
       const pending=this.pending[s];
+      const recentObservation=this.history[this.history.length-1];
+      const otherSideForSparse=s==='left'?'right':'left';
+      if(this.closeMode&&!this.teacher&&recentObservation&&recentObservation.arms[s]&&
+        sparseHighStraightProof(a,anchor,arms[otherSideForSparse],recentObservation.arms[otherSideForSparse],now-recentObservation.at)){
+        this.arms[s]={eligible:true,forward:false,depth:0,score:movement(a,anchor),kind:'punch',straightConfirmed:true,sparseKindConfirmed:true};
+        this.references[s]=anchor;this.strikePeaks[s]=a;delete this.pending[s];continue;
+      }
       // Near the top of a close frame the wrist may disappear before its
       // peak. Accept a fully observed rising arc, never guess the missing peak.
       // An uppercut naturally flexes through the lift, so extension alone
@@ -456,7 +494,9 @@ export class ArmMotionEvidence {
           if(learned!==undefined)kind=learned;
           const otherHit=this.lastHit&&this.lastHit.side!==s&&now-this.lastHit.at<140;
           if(!otherHit||pending.best.score>this.lastHit!.score*1.15){
-            this.arms[s]={...pending.best,kind,straightConfirmed:pending.best.straightConfirmed||(projectionStraight&&kind==='punch')};this.references[s]=rest;this.strikePeaks[s]=pk;
+            this.arms[s]={...pending.best,kind,straightConfirmed:pending.best.straightConfirmed||(projectionStraight&&kind==='punch'),
+              sparseKindConfirmed:!!recentObservation&&now-recentObservation.at>=85&&now-recentObservation.at<=150&&
+                kind==='uppercut'&&upper&&pending.lowAt<pending.at&&low.metric.y>.40&&lowRise>1.0&&pk.metric.y<.15};this.references[s]=rest;this.strikePeaks[s]=pk;
           }
           delete this.pending[s];continue;
         }
@@ -592,7 +632,16 @@ export class ArmMotionEvidence {
    * absolute image depth cannot define rest for every player. */
   isResting(side:Side,now:number):boolean{
     if(!this.available)return false;
-    const history=this.history.filter(f=>now-f.at<=155);
+    let history=this.history.filter(f=>now-f.at<=155);
+    // At actual 8–11 FPS, a returning hand can be held still for the
+    // full 200–260ms but never produce three observations in 155ms.
+    // Accept three measured sparse frames only if both intervals are
+    // in the supported range. No resampling, no missing-wrist bridge.
+    if(history.length<3){
+      const sparse=this.history.slice(-3);
+      if(sparse.length===3&&sparse.slice(1).every((f,i)=>f.at-sparse[i].at>=85&&f.at-sparse[i].at<=150))
+        history=sparse;
+    }
     if(history.length<3||now-history[0].at<100)return false;
     const first=history[0].arms[side],last=history[history.length-1]?.arms[side];
     if(!first||!last||last.elbow>115&&!(last.image.y>.45&&last.metric.y>.35))return false;
@@ -618,6 +667,7 @@ export class ArmMotionEvidence {
     return a.eligible&&(!other.eligible||this.canPush()||a.score>other.score*1.16);
   }
   confirmsStraight(side:Side){return this.arms[side].straightConfirmed===true&&this.canHit(side);}
+  confirmedSparseKind(side:Side){return this.arms[side].sparseKindConfirmed===true&&this.canHit(side)?this.arms[side].kind:undefined;}
   canPush(){
     const {left:l,right:r}=this.arms;
     // Require bilateral, similar forward extension; a turning hook or passive

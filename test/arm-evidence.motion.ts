@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import {BodyPosePipeline} from '../src/games/fat-fighter/BodyPosePipeline';
-import {ArmMotionEvidence,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto,edgeRiseProof,edgeStraightProof,lowReturnVeto,compactReturnProof,bodyOpeningProof,foldedReturnProof,bodyProjectionProof,passiveOppositeProof,edgeOtherReturned,raisedElbowExercise,bentLowExercise} from '../src/games/fat-fighter/ArmMotionEvidence';
+import {ArmMotionEvidence,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto,edgeRiseProof,edgeStraightProof,lowReturnVeto,compactReturnProof,bodyOpeningProof,foldedReturnProof,bodyProjectionProof,passiveOppositeProof,edgeOtherReturned,raisedElbowExercise,bentLowExercise,sparseCompactReturnProof,sparseHighStraightProof} from '../src/games/fat-fighter/ArmMotionEvidence';
 import {decodeReplay,encodePoints,frameSample,syntheticReplay} from '../src/games/fat-fighter/PoseReplays';
+import {profileStraightProof} from '../src/games/fat-fighter/ProfileStraightCue';
+import {bodyFacingAway} from '../src/games/fat-fighter/BodyGestures';
 import type {PoseSample} from '../src/core/runtime/HumanRuntime';
 import {JOINT_NAMES,type Vec3,type JointName} from '../src/core/types';
 const pos=(x:number,y:number,z:number):Vec3=>({x,y,z});
@@ -386,3 +388,49 @@ for(let i=0;i<200;i++){
  assert(!bentLowExercise(hips,shoulders,wrists,NaN),'invalid scale');
 }
 console.log('EXERCISE VETO: 200 mirrored raised-elbow and bent-low cases; normal guard, high/low strikes and upright stance retained.');
+
+
+// Three discrete sparse samples can prove recovery; a missing or repeated
+// frame cannot. High sparse straights require two independent angle streams
+// and an observed quiet other hand; no inferred off-screen wrist.
+for(let i=0;i<200;i++){
+ const sign=i%2?1:-1,n=.01*Math.sin(i*2.17);
+ const peak={image:{x:.35*sign,y:-1.35+n},elbow:135,reach:1.28};
+ const rest={image:{x:.10*sign,y:-.10+n},elbow:79,reach:.91};
+ assert(sparseCompactReturnProof(peak,rest,{...rest,image:{...rest.image,y:-.05+n}},103));
+ assert(!sparseCompactReturnProof(peak,rest,rest,20),'not sparse cadence');
+ assert(!sparseCompactReturnProof(peak,rest,undefined,100),'no observed return');
+ assert(!sparseCompactReturnProof(peak,rest,{...rest,reach:1.23},100),'held extension');
+ const high={...peak,borderY:.12,projectedElbow:145,metric:pos(sign*.2,-.85,-.7)};
+ const low={...rest,projectedElbow:12,metric:pos(sign*.1,.10,-.9)};
+ const other={elbow:92,image:{x:-.12*sign,y:.15}};
+ assert(sparseHighStraightProof(high,low,other,other,100));
+ assert(!sparseHighStraightProof({...high,borderY:-.01},low,other,other,100),'out of frame never fabricated');
+ assert(!sparseHighStraightProof({...high,projectedElbow:70},low,other,other,100),'two-space opening');
+ assert(!sparseHighStraightProof(high,low,undefined,other,100),'other hand must be observed');
+ const r={elbow:95,projected:78,reach:.96,forward:.50,x:.02*sign,y:.52+n};
+ const a={elbow:140,projected:152,reach:1.37,forward:1.31,x:.64*sign,y:.32+n};
+ assert(profileStraightProof(a,r));
+ assert(!profileStraightProof({...a,reach:1.06},r),'not actual extension');
+ assert(!profileStraightProof({...a,projected:88},r),'folded projected arm');
+ assert(!profileStraightProof({...a,forward:.60},r),'no actual forward drive');
+ assert(!profileStraightProof({...a,x:.03*sign},r),'shoulder scale collapse alone insufficient');
+}
+console.log('SPARSE RECOVERY & PROFILE STRAIGHT: 200 mirrored groups; verified visible return, high dual-geometry straight, and no phantom side strike.');
+
+for(const mirror of [1,-1]){
+ const f=frame(0,1000);
+ // A rear-facing face estimate with reversed eyes and nose depth behind
+ // both eyes. The side silhouette is absent, so it remains rejected.
+ const set=(k:JointName,x:number,y:number,z:number)=>f.joints[k]={raw:pos(.5+mirror*x,y,z),confidence:.98};
+ set('nose',0,.285,.08);set('left_eye',-.006,.27,0);set('right_eye',.006,.27,0);
+ set('left_ear',-.035,.27,0);set('right_ear',.035,.27,0);
+ assert(bodyFacingAway(f.joints,.28),'rear or unresolved nose stays rejected');
+ // Clear lateral nose silhouette, both ears behind the visible nose.
+ set('nose',-.033,.285,.08);set('left_eye',-.031,.27,0);set('right_eye',-.025,.27,0);
+ set('left_ear',-.013,.27,0);set('right_ear',.003,.27,0);
+ assert(!bodyFacingAway(f.joints,.28),'actual visible side face is not back-facing');
+ f.joints.left_ear.confidence=.3;
+ assert(bodyFacingAway(f.joints,.28),'missing evidence retains conservative rear veto');
+}
+console.log('SIDE PROFILE: mirrored visible nose silhouette distinguished from uncertain rear pose.');

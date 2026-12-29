@@ -152,6 +152,17 @@ export function bodyFacingAway(j: PoseSample['joints'],scale=torso(j)): boolean 
   if(Math.abs(nose.y-(left.y+right.y)*.5)>.44*scale)return false;
   const reverse=right.x-left.x;
   const noseBack=nose.z-Math.max(left.z,right.z);
+  // A visible side profile has a nose silhouette ahead of BOTH ears,
+  // even when monocular eye depth and eye ordering temporarily look
+  // reversed. A rear-facing head has no such observed silhouette.
+  // Require both reliable ears, nearly co-located eyes and consistent
+  // lateral protrusion, rather than accepting a depth-only guess.
+  if(visible(j.left_ear,.75)&&visible(j.right_ear,.75)&&Math.abs(reverse)<.085*scale){
+    const e1=j.left_ear.raw,e2=j.right_ear.raw;
+    const profileLeft=nose.x<Math.min(e1.x,e2.x)-.025*scale&&nose.x<=Math.min(left.x,right.x)+.012*scale;
+    const profileRight=nose.x>Math.max(e1.x,e2.x)+.025*scale&&nose.x>=Math.max(left.x,right.x)-.012*scale;
+    if(profileLeft||profileRight)return false;
+  }
   return (reverse>.018*scale && noseBack>.045*scale)
     || (reverse>-.145*scale && noseBack>.056*scale);
 }
