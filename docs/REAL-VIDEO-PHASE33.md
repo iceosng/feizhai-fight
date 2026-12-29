@@ -34,3 +34,5 @@
 真实源许可及标注见 Phase32/31 原清单。报告不宣称总体95%：本轮修复的是从动作到击打**游戏端可靠性**，正式独立人、真实摄像头准确率门槛不变。后续优先独立真人坐姿/正面连续拳及更多实际快拳和腿击组合。
 
 本轮另外查找独立样本：Qualcomm QEVD 官方明确研究使用条款；KungFu-Fiesta 非商业许可；[MADS](https://visal.cs.cityu.edu.hk/research/mads/) 原始视频含武术但公开主页未明确商业使用许可，约24GB，不盲目下载。[Airmen trains for Rumble in the Deid IV](https://commons.wikimedia.org/wiki/File:Airmen_trains_for_Rumble_in_the_Deid_IV_(955484).webm) 标注美国政府公共领域，尚未评价该60秒影片的可用单人镜头，后续可核验。以上未下载、未推理、未计入本轮结果。
+
+最终代码（含真实捕捉兼容时钟过期）再次执行：build、480动作、solo、3900随机全部通过，真实PTS近景完整/隐藏/冻结三种重新验证均通过。原半身浏览器教学复测9攻击、4防御、首场战斗、腿部不扣血及直拳扣血均通过（合成关键点，不是物理摄像头）。
