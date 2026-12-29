@@ -9,7 +9,7 @@ import json
 import math
 import time
 from pathlib import Path
-from video_timing import probe_pts,cadence_summary
+from video_timing import probe_pts,cadence_summary,probe_display_geometry
 
 import cv2
 import mediapipe as mp
@@ -45,6 +45,7 @@ def extract(file, model, variant, model_dir, timing='pts'):
         running_mode=vision.RunningMode.VIDEO,num_poses=1,min_pose_detection_confidence=.5,
         min_pose_presence_confidence=.5,min_tracking_confidence=.5)
     pts=probe_pts(file) if timing=='pts' else None
+    display=probe_display_geometry(file) if variant=='display-aspect' else None
     cap=cv2.VideoCapture(str(file));fps=cap.get(cv2.CAP_PROP_FPS)
     if pts is not None and (not math.isfinite(fps) or fps<=0 or fps>240):
         fps=1000*(len(pts)-1)/pts[-1] if len(pts)>1 and pts[-1]>0 else 1
@@ -57,6 +58,12 @@ def extract(file, model, variant, model_dir, timing='pts'):
             while True:
                 ok,bgr=cap.read()
                 if not ok:break
+                if display:
+                    hh,ww=bgr.shape[:2]
+                    if (ww,hh)!=(display['encoded_width'],display['encoded_height']):
+                        raise RuntimeError('Decoded geometry differs from encoded stream; cannot prove display-aspect comparison')
+                    size=(display['display_width'],display['display_height'])
+                    if size!=(ww,hh):bgr=cv2.resize(bgr,size,interpolation=cv2.INTER_LINEAR)
                 if variant=='upper-crop':
                     hh,ww=bgr.shape[:2];bgr=bgr[round(.16*hh):round(.62*hh),:]
                 h,w=bgr.shape[:2]
@@ -78,7 +85,7 @@ def extract(file, model, variant, model_dir, timing='pts'):
     return {'format':'feizhai-video-pose-v1','name':file.name,'variant':variant,'fps':fps,'model':model,
             'model_sha256':model_hash,
             'source_sha256':source_hash,
-            'width':w,'height':h,**cadence_summary([r['t'] for r in rows],'source-pts' if pts is not None else 'explicit-cfr'),'frames':rows}
+            'width':w,'height':h,**({'display_geometry':display} if display else {}),**cadence_summary([r['t'] for r in rows],'source-pts' if pts is not None else 'explicit-cfr'),'frames':rows}
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
@@ -90,12 +97,14 @@ def main():
     p.add_argument('--skip-existing',action='store_true')
     p.add_argument('--timing',choices=['pts','cfr'],default='pts',help='actual frame PTS by default; use cfr only for explicitly verified constant frame rate')
     p.add_argument('--exclude',action='append',default=[],help='exclude matching file name glob')
+    p.add_argument('--display-aspect',action='store_true',help='Experimental comparison using explicit source pixel aspect ratio (not release evidence)')
     args=p.parse_args();args.output.mkdir(parents=True,exist_ok=True)
+    if args.display_aspect and (args.crop or args.timing!='pts'):p.error('Display-aspect comparison requires exact PTS and no additional crop')
     files=[args.input] if args.input.is_file() else sorted(args.input.iterdir())
     files=[f for f in files if f.is_file() and f.suffix.lower() in {'.mp4','.mov','.webm','.avi','.mkv'} and not any(fnmatch.fnmatch(f.name,g) for g in args.exclude)]
     if not files:raise RuntimeError('No input clips')
     for f in files:
-        variants=['original']+(['upper-crop'] if any(fnmatch.fnmatch(f.name,g) for g in args.crop) else [])
+        variants=['display-aspect'] if args.display_aspect else ['original']+(['upper-crop'] if any(fnmatch.fnmatch(f.name,g) for g in args.crop) else [])
         for variant in variants:
             for model in args.models:
                 dest=args.output/f'{f.stem}-{variant}-{model}.json'
@@ -106,6 +115,7 @@ def main():
                     try:
                         cached=json.loads(dest.read_text(encoding='utf-8'))
                         if (cached.get('frame_timing')==expected_timing
+                                and (variant!='display-aspect' or cached.get('variant')==variant and cached.get('display_geometry')==probe_display_geometry(f))
                                 and cached.get('source_sha256')==file_sha256(f)
                                 and cached.get('model_sha256')==file_sha256(args.model_dir/f'pose_landmarker_{model}.task')):
                             continue

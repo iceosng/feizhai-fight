@@ -1,0 +1,25 @@
+{
+  "provenance": "PRE INFERENCE: visually inspected exact silent clips. Partial adult sports/fitness, marked broad attack windows and reviewed arm-negative windows only; multiple actors same event conservative group, some missing/cropped faces/limbs, no formal release accuracy. One yellow-glove extension around .95s; target fixed ROI not guaranteed identity. Jaci same adult in all four. Wrestling pair is ambiguous identity stress, not independent validation.",
+  "cases": [
+    {
+      "trace": "team_yellow_spar-original-lite.json",
+      "group": "all-army-2012-training-group",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase58-occluded-partial-sport",
+      "target_box": [
+        0.0,
+        0.03,
+        0.68,
+        0.99
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 790,
+          "end_ms": 1100
+        }
+      ]
+    }
+  ]
+}

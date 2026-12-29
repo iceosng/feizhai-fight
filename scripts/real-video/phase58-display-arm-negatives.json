@@ -1,0 +1,125 @@
+{
+  "note": "Phase57 frozen windows, exact same source not new labels or people",
+  "cases": [
+    {
+      "trace": "andrious_cross_stretch-display-aspect-lite.json",
+      "group": "fit-for-duty-studio-group",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase58-display-aspect-same-source",
+      "windows": [
+        [
+          0,
+          6900
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "andrious_rotate-display-aspect-lite.json",
+      "group": "fit-for-duty-studio-group",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase58-display-aspect-same-source",
+      "windows": [
+        [
+          0,
+          8900
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "payne_arms_spread-display-aspect-lite.json",
+      "group": "fit-for-duty-studio-group",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase58-display-aspect-same-source",
+      "windows": [
+        [
+          0,
+          8900
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "payne_chest_gesture-display-aspect-lite.json",
+      "group": "fit-for-duty-studio-group",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase58-display-aspect-same-source",
+      "windows": [
+        [
+          0,
+          6900
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "skaggs_chair_squat-display-aspect-lite.json",
+      "group": "fit-for-duty-skaggs-repeated",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase58-display-aspect-same-source",
+      "windows": [
+        [
+          0,
+          6900
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "skaggs_chair_squat_b-display-aspect-lite.json",
+      "group": "fit-for-duty-skaggs-repeated",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase58-display-aspect-same-source",
+      "windows": [
+        [
+          0,
+          4900
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    }
+  ]
+}

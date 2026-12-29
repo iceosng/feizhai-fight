@@ -34,6 +34,7 @@ trace={'source_sha256':'a'*64,'model_sha256':'b'*64,'variant':'original',
         **cadence_summary([0,33,66,150],'source-pts'),
         'records':[{'t':t} for t in [0,33,66,150]]}
 assert raw_video_evidence(trace)
+assert not raw_video_evidence({**trace,'variant':'display-aspect'})
 # A freshly inferred pixel substream still changes physical sampling
 # cadence. A valid child/model hash and source-PTS metadata do not make it
 # an independent native-camera test.

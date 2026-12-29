@@ -1,0 +1,225 @@
+{
+  "provenance": "PRE INFERENCE: visually inspected exact silent clips. Partial adult sports/fitness, marked broad attack windows and reviewed arm-negative windows only; multiple actors same event conservative group, some missing/cropped faces/limbs, no formal release accuracy. One yellow-glove extension around .95s; target fixed ROI not guaranteed identity. Jaci same adult in all four. Wrestling pair is ambiguous identity stress, not independent validation.",
+  "cases": [
+    {
+      "trace": "team_yellow_guard-original-lite.json",
+      "group": "all-army-2012-training-group",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase58-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          1300
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "team_yellow_rope-original-lite.json",
+      "group": "all-army-2012-training-group",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase58-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          2700
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "team_gray_rope-original-lite.json",
+      "group": "all-army-2012-training-group",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase58-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          1900
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "team_side_rope-original-lite.json",
+      "group": "all-army-2012-training-group",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase58-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          4750
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "team_brown_rope-original-lite.json",
+      "group": "all-army-2012-training-group",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase58-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          1100
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "team_coach_interview-original-lite.json",
+      "group": "all-army-2012-training-group",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase58-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          6900
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "jaci_high_knee-original-lite.json",
+      "group": "jaci-smith-running",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase58-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          4650
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "jaci_run_approach-original-lite.json",
+      "group": "jaci-smith-running",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase58-reviewed-arm-negative",
+      "windows": [
+        [
+          1450,
+          2700
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "jaci_treadmill_side-original-lite.json",
+      "group": "jaci-smith-running",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase58-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          7000
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "jaci_treadmill_front-original-lite.json",
+      "group": "jaci-smith-running",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase58-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          3100
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "mitch_wrestle_stress-original-lite.json",
+      "group": "mitch-brown-wrestling-pair",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase58-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          5300
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    }
+  ]
+}

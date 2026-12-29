@@ -103,6 +103,19 @@ export class PoseContinuity {
       spanRatio<=.75&&faceWidthRatio<=.75&&
       !!worldShoulderSpan&&!!prior.worldShoulderSpan&&prior.worldShoulderSpan>=.16&&
       worldShoulderSpan>=.10&&worldShoulderSpan/prior.worldShoulderSpan<=.82;
-    return relocation||resize||closeCut||compressedCut?'relocation':null;
+    // A cut to a lower, oblique close-up sometimes grows the independently
+    // measured face before the shoulders/hips fully settle. Simultaneous
+    // lateral and downward relocation, compressed vertical head gap and
+    // increased face scale with a modest shoulder span are contradictory
+    // to a continuous duck or lateral step. Do not use arm/leg positions.
+    const obliqueLowCut=sample.metricExpected&&dt>=50&&dt<=90&&!!nose&&!!prior.nose&&
+      centerDelta.y>=.145&&l.y>=.13&&r.y>=.13&&Math.abs(centerDelta.x)>=.085&&
+      Math.sign(l.x)===Math.sign(centerDelta.x)&&Math.sign(r.x)===Math.sign(centerDelta.x)&&
+      nose.y-prior.nose.y>=.175&&Math.abs(nose.x-prior.nose.x)>=.09&&
+      prevHeadGap>=.075&&headGap>=.025&&headGap<=.065&&headGap<=prevHeadGap*.68&&
+      spanRatio>=.95&&spanRatio<=1.35&&faceWidthRatio>=1.60&&faceHeightRatio>=1.25&&
+      !!worldShoulderSpan&&!!prior.worldShoulderSpan&&worldShoulderSpan/prior.worldShoulderSpan>=.72&&
+      worldShoulderSpan/prior.worldShoulderSpan<=.96;
+    return relocation||resize||closeCut||compressedCut||obliqueLowCut?'relocation':null;
   }
 }

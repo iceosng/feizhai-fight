@@ -1908,3 +1908,6 @@ import {runPhase57RepeatProof} from './phase57-repeat-proof';
 runPhase57RepeatProof(assert);
 import {runPhase57ToePivot} from './phase57-repeat-proof';
 runPhase57ToePivot(assert);
+
+import {runPhase58ArmProofs} from "./phase58-arm-proof";
+runPhase58ArmProofs(assert);
