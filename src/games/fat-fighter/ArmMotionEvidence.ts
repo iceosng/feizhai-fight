@@ -4,7 +4,7 @@ import type { GameEvent, Vec3 } from '../../core/types';
 import { BODY_SIDES, bodyPointVisible } from './BodyLegs';
 
 type Side = typeof BODY_SIDES[number];
-type Arm = {metric:Vec3; image:{x:number;y:number}; elbowImage:{x:number;y:number}; headScreen:number; elbow:number; reach:number; screenSpan:number; rearmQuality:boolean};
+type Arm = {metric:Vec3; image:{x:number;y:number}; elbowImage:{x:number;y:number}; headScreen:number; elbow:number; projectedElbow:number; reach:number; screenSpan:number; rearmQuality:boolean};
 type Observation = {at:number; arms: Partial<Record<Side,Arm>>};
 type Evidence = { eligible:boolean; forward:boolean; depth:number; score:number; straightConfirmed?:boolean; kind:'punch'|'hook'|'uppercut'|'slash' };
 const empty=():Evidence=>({eligible:false,forward:false,depth:0,score:0,kind:'punch'});
@@ -47,6 +47,14 @@ export function foreshortenedStraightEvidence(peak:Pick<Arm,'elbow'|'reach'|'hea
   rest:Pick<Arm,'elbow'|'reach'|'headScreen'>,forward:number,horizontal:boolean,depth:boolean){
   return horizontal&&depth&&peak.elbow>=135&&peak.elbow-rest.elbow>=35&&peak.reach-rest.reach>=.25&&
     forward>=.30&&rest.headScreen<.70&&peak.headScreen<.40;
+}
+
+/** A nearly overlapping 2D arm and a folded 3D estimate jointly
+ * contradict a straight. A face-level folded cover is not an uppercut.
+ * A genuinely extended metric elbow may still project as a small angle. */
+export function foldedStrikeVeto(kind:Evidence['kind'],elbow:number,projectedElbow:number,headScreen:number,close:boolean){
+  return projectedElbow<12&&(kind==='punch'&&elbow<95||
+    close&&kind==='uppercut'&&elbow<90&&headScreen<.35);
 }
 
 /** Monocular depth can move both wrists while the actual picture stays still.
@@ -123,11 +131,13 @@ export class ArmMotionEvidence {
       const a=angle(sh,el,w);
       if(!Number.isFinite(a))continue;
       const offset=sub(w,sh,span);
+      const imagePoint=(n:typeof shoulder|typeof elbow|typeof wrist)=>({x:image[n].raw.x*(physicalAspect??1),y:image[n].raw.y,z:0});
+      const projectedElbow=angle(imagePoint(shoulder),imagePoint(elbow),imagePoint(wrist));
       arms[s]={metric:{x:offset.x*ax+offset.z*az,y:offset.y,z:offset.z*ax-offset.x*az},image:{x:(image[wrist].raw.x-image[shoulder].raw.x)*aspect/screenSpan,
         y:(image[wrist].raw.y-image[shoulder].raw.y)/screenSpan},
         elbowImage:{x:(image[elbow].raw.x-image[shoulder].raw.x)*aspect/screenSpan,y:(image[elbow].raw.y-image[shoulder].raw.y)/screenSpan},
         headScreen:bodyPointVisible(image.nose,.45)?Math.hypot((image[wrist].raw.x-image.nose.raw.x)*aspect,image[wrist].raw.y-image.nose.raw.y)/screenSpan:Infinity,
-        elbow:a,reach:dist(w,sh)/span,screenSpan,rearmQuality};
+        elbow:a,projectedElbow,reach:dist(w,sh)/span,screenSpan,rearmQuality};
     }
     if(this.history.length&&now-this.history[this.history.length-1].at>=180)this.reset();
     this.available=true;
@@ -226,7 +236,11 @@ export class ArmMotionEvidence {
           // A bent glove moving into the face is a cover adjustment, not
           // enough proof of a straight punch. Its depth must genuinely drive
           // or the elbow must have opened away from the face.
-          const ruleAllowed=kind!=='punch'||straightProof&&!nearFaceCover;
+          // A projected angle near zero plus a strongly folded world elbow
+          // is not convincing strike geometry, even if one depth estimate
+          // momentarily jumps. In an uppercut only reject that same folded
+          // pose right against the face; keep ordinary rising arcs.
+          const ruleAllowed=!foldedStrikeVeto(kind,pk.elbow,pk.projectedElbow,pk.headScreen,true)&&(kind!=='punch'||straightProof&&!nearFaceCover);
           // Optional calibration only sees already tracked, confirmed excursions.
           // The default recognizer and bilateral/presence guards remain unchanged.
           const learned=this.teacher?.({side:s,at:now,peakAt:pending.at,rule:kind,ruleAllowed,features:[
@@ -309,6 +323,10 @@ export class ArmMotionEvidence {
         if(!this.closeMode&&kind==='punch'&&a.image.y>.10&&dyImage>.10&&d.y>.17&&Math.abs(dxImage)<.18&&
           (forward<.18||a.elbow<115&&dyImage>.14&&!(forward>.35&&extension>=18&&reach>.18)))continue;
         if(!this.closeMode&&nonCloseCoverVeto(kind,a.elbow,a.headScreen,old.headScreen,projected,forward))continue;
+        // If both views agree that the forearm is still folded, a noisy
+        // depth change of a glove returning to guard is not a straight.
+        // Never reject a foreshortened fist with an actually open metric elbow.
+        if(!this.closeMode&&foldedStrikeVeto(kind,a.elbow,a.projectedElbow,a.headScreen,false))continue;
         // The other arm may rotate the shoulder reference and cause a
         // dramatic monocular-depth change in a stationary protective glove.
         // A second strike requires an independent departure from cover or

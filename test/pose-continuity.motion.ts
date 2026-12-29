@@ -89,3 +89,36 @@ for(const profile of ['full','upper'] as const){
  assert.equal(p.step(q,at).discontinuity,'relocation','camera rotation must rewarm');
 }
 console.log('SUBJECT GEOMETRY: scale change, shoulder-only turn, isolated head motion, camera rotation.');
+
+// A camera cut from a narrow side-view to a near frontal face can expand
+// shoulders and head together while the torso estimator still uses old scale.
+// Reproduce that geometry without using participants' raw landmarks.
+for(const profile of ['full','upper'] as const){
+ for(let seed=0;seed<100;seed++){
+  let at=1000;const dt=25+seed%21;
+  const p=new BodyPosePipeline(profile);
+  const faceRig=(time:number,near:boolean,vertical=true)=>{
+   const q=rig(profile,time,0,0,1,false,true),cx=near?.49:.57,cy=near?.31:.28;
+   const set=(n:keyof typeof q.joints,x:number,y:number)=>{q.joints[n].raw.x=x;q.joints[n].raw.y=y;q.joints[n].confidence=.97;};
+   const shoulderHalf=near?.089:.033, earHalf=near?.038:.012, eyeHalf=near?.020:.008;
+   set('left_shoulder',cx+shoulderHalf,cy);set('right_shoulder',cx-shoulderHalf,cy);
+   const noseY=cy-.074;set('nose',cx,noseY);
+   set('left_eye',cx+eyeHalf,noseY-(near&&vertical?.031:.016));
+   set('right_eye',cx-eyeHalf,noseY-(near&&vertical?.031:.016));
+   set('left_ear',cx+earHalf,noseY-.012);set('right_ear',cx-earHalf,noseY-.012);
+   if(profile==='full'){
+    set('left_hip',cx+.04,cy+.25);set('right_hip',cx-.04,cy+.25);
+   }
+   return q;
+  };
+  for(let i=0;i<12;i++)p.step(faceRig(at+=dt,false),at);
+  const cut=p.step(faceRig(at+=dt,true),at);
+  assert.equal(cut.discontinuity,'relocation');assert(!cut.ready&&!cut.events.length&&!cut.pose);
+  const turn=new BodyPosePipeline(profile);
+  for(let i=0;i<12;i++)turn.step(faceRig(at+=dt,false),at);
+  // Shoulder and horizontal face width alone can grow with a turn; lack of
+  // vertical head expansion must not trigger the extra close-up cut rule.
+  assert.equal(turn.step(faceRig(at+=dt,true,false),at).discontinuity,undefined);
+ }
+}
+console.log('CLOSE-UP CUT: 200 perspective discontinuities stopped; horizontal-only face/shoulder turns retained.');

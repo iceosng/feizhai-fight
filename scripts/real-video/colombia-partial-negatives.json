@@ -1,0 +1,10 @@
+{
+  "source": "https://commons.wikimedia.org/wiki/Category:Escuela_Virtual_de_Deportes_(boxing)",
+  "author": "User:Evdcoldeportes / COLDEPORTES Escuela Virtual de Deportes, 2009",
+  "license": "CC BY-SA 2.5 Colombia https://creativecommons.org/licenses/by-sa/2.5/co/",
+  "description": "Reviewed local silent native 25 FPS clips. Two camera-cut/guard sections of red close view are negative attack windows only. Other footage is ambiguous feint or strike, deliberately unlabelled.",
+  "cases": [
+    {"trace":"blue-guard-original-lite.json","source_file":"EVD-boxeo-001.ogv","source_start_s":24,"source_duration_s":3.6,"crop":"224:172:48:20","windows":[[0,3520]],"note":"Blue athlete holds a guard and blocks partner glove; no strikes from the visible subject."},
+    {"trace":"red-close-original-lite.json","source_file":"EVD-boxeo-004.ogv","source_start_s":64,"source_duration_s":8,"crop":"224:172:48:20","windows":[[480,2350],[6000,7400]],"note":"First interval begins at hard cut to close view; athlete shifts and holds gloves near face/chest; second ducks/rocks while covering. Do not evaluate attacks outside the manually reviewed windows."}
+  ]
+}

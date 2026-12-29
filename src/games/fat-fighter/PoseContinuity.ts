@@ -4,7 +4,7 @@ import type {PoseProfile} from './PoseProfile';
 
 export type PoseDiscontinuity='relocation'|'peripheral';
 type Point={x:number;y:number};
-type Anchor={left:Point;right:Point;center:Point;aux?:Point;span:number;extent?:number;at:number;aspect:number};
+type Anchor={left:Point;right:Point;center:Point;aux?:Point;span:number;extent?:number;faceWidth?:number;faceHeight?:number;at:number;aspect:number};
 const mid=(a:Point,b:Point):Point=>({x:(a.x+b.x)*.5,y:(a.y+b.y)*.5});
 const delta=(a:Point,b:Point):Point=>({x:a.x-b.x,y:a.y-b.y});
 const len=(a:Point)=>Math.hypot(a.x,a.y);
@@ -38,7 +38,14 @@ export class PoseContinuity {
     const nose=point('nose');
     const aux=this.profile==='full'?(lh&&rh?mid(lh,rh):undefined):nose;
     const extent=aux?Math.abs(aux.y-center.y):undefined;
-    const current:Anchor={left,right,center,aux,span,extent,at:now,aspect:ratio};
+    // The torso extent can be unreliable on an abrupt close-up cut:
+    // a model may keep the old estimated hip while the real face doubles.
+    // Require independently observed head width AND vertical eye-to-nose
+    // scale, not a single shoulder/eye span that a normal turn can distort.
+    const le=point('left_ear'),re=point('right_ear'),ley=point('left_eye'),rey=point('right_eye');
+    const faceWidth=le&&re?len(delta(le,re)):undefined;
+    const faceHeight=nose&&ley&&rey?Math.abs(mid(ley,rey).y-nose.y):undefined;
+    const current:Anchor={left,right,center,aux,span,extent,faceWidth,faceHeight,at:now,aspect:ratio};
     const prior=this.previous;
     // A narrow, small head-and-shoulder projection at the extreme edge is
     // often a bystander or a clipped side view. Even high detector confidence
@@ -72,6 +79,10 @@ export class PoseContinuity {
     const extentRatio=extent!==undefined&&prior.extent!==undefined&&prior.extent>.055&&extent>.055?extent/prior.extent:1;
     const resize=sameScale(spanRatio,extentRatio,1.56+dt/220)&&
       Math.max(spanRatio,1/spanRatio,extentRatio,1/extentRatio)>1.82;
-    return relocation||resize?'relocation':null;
+    const faceWidthRatio=faceWidth!==undefined&&prior.faceWidth!==undefined&&faceWidth>.015&&prior.faceWidth>.015?faceWidth/prior.faceWidth:1;
+    const faceHeightRatio=faceHeight!==undefined&&prior.faceHeight!==undefined&&faceHeight>.012&&prior.faceHeight>.012?faceHeight/prior.faceHeight:1;
+    const closeCut=sample.metricExpected&&dt<=65&&distance>.065&&sameScale(spanRatio,faceWidthRatio,2.10)&&
+      sameScale(spanRatio,faceHeightRatio,1.65);
+    return relocation||resize||closeCut?'relocation':null;
   }
 }

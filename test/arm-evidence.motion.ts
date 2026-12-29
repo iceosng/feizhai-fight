@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {BodyPosePipeline} from '../src/games/fat-fighter/BodyPosePipeline';
-import {ArmMotionEvidence,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence} from '../src/games/fat-fighter/ArmMotionEvidence';
+import {ArmMotionEvidence,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto} from '../src/games/fat-fighter/ArmMotionEvidence';
 import {decodeReplay,encodePoints,frameSample,syntheticReplay} from '../src/games/fat-fighter/PoseReplays';
 import type {PoseSample} from '../src/core/runtime/HumanRuntime';
 import {JOINT_NAMES,type Vec3,type JointName} from '../src/core/types';
@@ -237,3 +237,19 @@ for(let seed=0;seed<100;seed++){
  assert(!foreshortenedStraightEvidence(pk,rest,.11,true,false));
 }
 console.log('ANCHOR/STRAIGHT: 100 guard-following and foreshortened-cross perturbations preserve genuine opposite punches and wide hooks.');
+
+// A closed glove in both image and metric geometry is not a straight.
+// A genuine foreshortened extension remains possible; uppercut rejection
+// is only for a folded cover against the face, not a general upward veto.
+for(let i=0;i<100;i++){
+ const j=Math.sin(i)*1.4;
+ assert(foldedStrikeVeto('punch',87+j,4+j,.66,true));
+ assert(foldedStrikeVeto('punch',78+j,5+j,.66,false));
+ assert(foldedStrikeVeto('uppercut',73+j,3+j,.25,true));
+ assert(!foldedStrikeVeto('uppercut',73+j,3+j,.25,false));
+ assert(!foldedStrikeVeto('punch',138+j,4+j,.66,true));
+ assert(!foldedStrikeVeto('punch',87+j,40+j,.66,true));
+ assert(!foldedStrikeVeto('uppercut',75+j,4+j,.8,true));
+ assert(!foldedStrikeVeto('hook',78+j,4+j,.15,true));
+}
+console.log('FOLDED ARM VETO: 100 seeded two-space geometry groups preserve extended and non-cover actions.');
