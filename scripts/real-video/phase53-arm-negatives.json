@@ -1,0 +1,129 @@
+{
+  "provenance": "PRE-INFERENCE: visually reviewed non-strike rope/guard, standing/seated conversation and footwork; exclude shot cuts and ambiguous playful gestures. Readiness reported separately; no precision claim.",
+  "cases": [
+    {
+      "trace": "pino_rope-original-lite.json",
+      "group": "triva-pino-boxing",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase53-reviewed-non-strike",
+      "windows": [
+        [
+          335,
+          4430
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "alaska_brewer_talk-original-lite.json",
+      "group": "alaska-brewer-stinsky-group",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase53-reviewed-non-strike",
+      "windows": [
+        [
+          0,
+          2860
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "herring_rope-original-lite.json",
+      "group": "jamel-herring",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase53-reviewed-non-strike",
+      "windows": [
+        [
+          0,
+          2360
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "herring_guard-original-lite.json",
+      "group": "jamel-herring",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase53-reviewed-non-strike",
+      "windows": [
+        [
+          0,
+          2190
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "mitchell_seated-original-lite.json",
+      "group": "seth-mitchell-oscar-sport-group",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase53-reviewed-non-strike",
+      "windows": [
+        [
+          0,
+          2800
+        ],
+        [
+          4550,
+          6760
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "moon_footwork_roi-original-lite.json",
+      "group": "jungsuk-moon-sport",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase53-reviewed-non-strike",
+      "windows": [
+        [
+          250,
+          1500
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    }
+  ]
+}

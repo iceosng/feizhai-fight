@@ -89,6 +89,45 @@ export class UpperSlip {
   }
 }
 
+// The second pulse may end in a real shoulder turn during its authored
+// contact animation. Preserve only that already accepted short presentation,
+// never a new attack/guard or stale subject. These are measured image/world
+// anchors, not a synthetic profile pose or a widened recognition threshold.
+type RepeatRecoveryObservation={at:number;sourceAt?:number;center:{x:number;y:number};nose:{x:number;y:number};span:number};
+export function repeatRecoveryObservation(sample:PoseSample,now:number,unit:number):RepeatRecoveryObservation|undefined{
+  const {joints:j,worldJoints:w}=sample;
+  const sourceAt=sample.observationTime;
+  if(!w||sample.observationTimeInvalid||sourceAt!==undefined&&!Number.isFinite(sourceAt)||
+    !Number.isFinite(now)||!Number.isFinite(unit)||unit<.085||bodyFacingAway(j,unit)||
+    !visible(j.nose,.85)||!visible(j.left_eye,.75)||!visible(j.right_eye,.75)||
+    !SIDES.every(s=>['shoulder','elbow','wrist'].every(part=>{
+      const key=`${s}_${part}` as keyof typeof j;
+      return visible(j[key],.80)&&w[key]?.confidence>=.80&&Object.values(w[key].raw).every(Number.isFinite);
+    })))return;
+  const l=j.left_shoulder.raw,r=j.right_shoulder.raw,n=j.nose.raw;
+  const span=dist(w.left_shoulder.raw,w.right_shoulder.raw);
+  if(span<.15||span>.75)return;
+  return {at:now,sourceAt,center:{x:(l.x+r.x)*.5,y:(l.y+r.y)*.5},nose:{x:n.x,y:n.y},span};
+}
+export function repeatRecoveryContinuous(start:RepeatRecoveryObservation,previous:RepeatRecoveryObservation,current:RepeatRecoveryObservation){
+  const elapsed=current.at-start.at,gap=current.at-previous.at;
+  if(!Number.isFinite(elapsed)||gap<10||gap>70||elapsed>175||elapsed<=0||
+    [start,previous,current].some(o=>!Object.values(o.center).every(Number.isFinite)||
+      !Object.values(o.nose).every(Number.isFinite)||!Number.isFinite(o.span)||
+      (o.sourceAt!==undefined)!==(start.sourceAt!==undefined)))return false;
+  if(start.sourceAt!==undefined){
+    const srcGap=current.sourceAt!-previous.sourceAt!,srcElapsed=current.sourceAt!-start.sourceAt;
+    if(!Number.isFinite(srcGap)||srcGap<15||srcGap>65||Math.abs(srcGap-gap)>35||
+      srcElapsed>175||srcElapsed<=0||Math.abs(srcElapsed-elapsed)>45)return false;
+  }else if(gap<20||gap>55)return false;
+  const delta=(a:{x:number;y:number},b:{x:number;y:number})=>Math.hypot(a.x-b.x,a.y-b.y);
+  return current.span/previous.span>=.82&&current.span/previous.span<=1.22&&
+    current.span/start.span>=.78&&current.span/start.span<=1.28&&
+    delta(current.center,previous.center)<.072&&delta(current.nose,previous.nose)<.050&&
+    delta(current.center,start.center)<.14&&delta(current.nose,start.nose)<.12;
+}
+type RepeatRecovery={start:RepeatRecoveryObservation;previous:RepeatRecoveryObservation;unit:number;turned:boolean};
+
 type Arm={count:number;since:number;returnRequired:boolean;next:number};
 const arm=():Arm=>({count:0,since:0,returnRequired:false,next:-Infinity});
 /** Standalone boxing strategy: upper landmarks only. Shares event names and
@@ -119,6 +158,7 @@ export class UpperBodyRecognition {
   private evidence:ArmMotionEvidence;
   private pendingGuard?:RecognitionResult;
   private reference?:UpperReference;
+  private repeatRecovery?:RepeatRecovery;
 
   constructor(teacher?:MotionTeacher){
     this.evidence=new ArmMotionEvidence(true,teacher);
@@ -134,6 +174,24 @@ export class UpperBodyRecognition {
     if(now-this.lastGood>=WINDOW)this.reset();
     const ref=sample?this.torso.measure(sample,now):null;
     const facing=!!sample&&!!ref&&!bodyFacingAway(sample.joints,ref.unit);
+    let repeatHolding=false;
+    if(this.repeatRecovery){
+      const hold=this.repeatRecovery,obs=sample?repeatRecoveryObservation(sample,now,hold.unit):undefined;
+      if(!obs||!repeatRecoveryContinuous(hold.start,hold.previous,obs)||ref&&!facing)this.repeatRecovery=undefined;
+      else{
+        hold.previous=obs;
+        if(!ref&&sample&&Math.abs(sample.joints.left_shoulder.raw.x-sample.joints.right_shoulder.raw.x)<.039){
+          hold.turned=true;
+          // Clear all recognition candidates, not the already accepted
+          // attack presentation. Re-check current genuine points each frame.
+          this.reset(true);this.profileStraight.reset();
+          const l=sample.joints.left_shoulder.raw,r=sample.joints.right_shoulder.raw;
+          this.reference={center:{x:obs.center.x,y:obs.center.y,z:(l.z+r.z)*.5},unit:hold.unit};
+          return frame(true,true);
+        }
+        repeatHolding=hold.turned;
+      }
+    }
     if(!sample||ref&&!facing){
       this.profileStraight.reset();this.profileUnit=this.profileRenderUnit=undefined;this.profileUnitAt=this.lastNormalReady=-Infinity;
     }
@@ -219,6 +277,7 @@ export class UpperBodyRecognition {
     if(!this.guard.isHolding())this.pendingGuard=undefined;
     else if(block)this.pendingGuard=block;
     const canPlay=warmed&&(faceReady||tracking.left||tracking.right);
+    if(repeatHolding)return frame(true,true);
     if(!canPlay)return frame(true);
     this.lastNormalReady=now;
     const lv=joints.left_wrist.velocity,rv=joints.right_wrist.velocity;
@@ -258,7 +317,7 @@ export class UpperBodyRecognition {
           // Only explicit strong frontal-straight evidence can overrule
           // the 2D hook cue. The fallback below emits the canonical punch.
           const sparseKind=this.evidence.confirmedSparseKind(side);
-          if(!this.evidence.canHit(side)||e.name.startsWith('hook_')&&this.evidence.confirmsStraight(side)||sparseKind&&e.name!==`${sparseKind}_${side}`)events.splice(i,1);
+          if(this.evidence.fastRepeatOf(side)!==undefined||!this.evidence.canHit(side)||e.name.startsWith('hook_')&&this.evidence.confirmsStraight(side)||sparseKind&&e.name!==`${sparseKind}_${side}`)events.splice(i,1);
         }
       }
       if(!adjustingGuard&&!events.some(e=>e.name==='stab')){
@@ -275,11 +334,21 @@ export class UpperBodyRecognition {
       accepted.push(push);this.pushLatched=!this.evidence.available;
       for(const side of SIDES){this.arms[side].next=now+205;this.evidence.consume(side,now,false);}
     }else for(const side of SIDES){
-      if(now<this.arms[side].next)continue;
+      // Only a proven second pulse referencing this hand's exact last
+      // accepted event may override the recognition timer; ordinary
+      // attacks retain 205ms, and both-arm moves never use the exception.
+      const repeatOf=this.evidence.fastRepeatOf(side);
+      if(now<this.arms[side].next&&(repeatOf===undefined||repeatOf!==this.arms[side].next-205))continue;
       const priority=(e:GameEvent)=>/^(uppercut|hook|slash)_/.test(e.name)?1:0;
       const strike=events.filter(e=>e.type==='attack'&&e.payload.side===side)
         .sort((a,b)=>priority(b)-priority(a)||b.confidence-a.confidence)[0];
-      if(strike){accepted.push(strike);this.arms[side].next=now+205;this.evidence.consume(side,now);}
+      if(strike){
+        if(typeof strike.payload.fastRepeatOf==='number'&&strike.payload.fastRepeatOf===repeatOf){
+          const obs=repeatRecoveryObservation(sample,now,ref.unit);
+          if(obs)this.repeatRecovery={start:obs,previous:obs,unit:ref.unit,turned:false};
+        }
+        accepted.push(strike);this.arms[side].next=now+205;this.evidence.consume(side,now);
+      }
     }
     if(this.pendingGuard&&bothShield){
       accepted.push({...this.pendingGuard,timestamp:sample.timestamp,humanId:human.id,payload:this.pendingGuard.payload??{}});
@@ -304,7 +373,8 @@ export class UpperBodyRecognition {
     return this.reference?this.torso.avatar(sample,this.reference):null;
   }
 
-  private reset(){
+  private reset(preserveRepeat=false){
+    if(!preserveRepeat)this.repeatRecovery=undefined;
     if(!this.count)return;
     this.count=0;this.faceFrames=0;this.previous=undefined;this.reference=undefined;
     this.slip.reset();this.pushLatched=false;this.evidence.reset();this.pendingGuard=undefined;this.guard.reset();this.arbiter.reset();this.torso.reset();

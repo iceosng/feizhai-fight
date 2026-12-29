@@ -57,6 +57,14 @@ const trace=synthetic?syntheticSlipTrace():browserPresented?presentedTrace():JSO
 const thinned=trace.frame_timing==='thinned-source-pts';
 const pixelSampled=trace.sampled_observations?.kind==='actual-pixel-selection-before-fresh-model-inference';
 const profile=process.env.PTS_PROFILE||'upper';
+// Controlled tracking-loss ablation: replace exactly one actual delivered
+// pose with null, without changing source timing. Never call it native QA.
+const controlledDropAt=process.env.PTS_CONTROLLED_DROP_AT===undefined?null:Number(process.env.PTS_CONTROLLED_DROP_AT);
+if(controlledDropAt!==null){
+  assert(!synthetic&&!browserPresented&&!process.env.PTS_CLASSIFIED&&Number.isFinite(controlledDropAt));
+  assert.equal(trace.frames.filter(r=>r.t===controlledDropAt&&r.joints).length,1,'drop must identify one real observed source time');
+}
+
 assert(['upper','full'].includes(profile));
 if(browserPresented)assert.equal(profile,trace.profile);
 if(synthetic){
@@ -114,7 +122,7 @@ const app=await createServer({server:{host:'127.0.0.1',port,strictPort:true,hmr:
         detect(_video,timestamp){
           const i=window.sourceIndex??0,r=window.ptsPlaying?frames[i]:preflight;
           if(window.ptsPlaying)window.ptsAudit.decoded.push({i,at:timestamp,t:r?.t});
-          return r?.joints?{source:'mediapipe',frame:i,timestamp,joints:r.joints,worldJoints:r.world,
+          return r?.joints&&(!window.ptsPlaying||${JSON.stringify(controlledDropAt)}===null||r.t!==${JSON.stringify(controlledDropAt)})?{source:'mediapipe',frame:i,timestamp,joints:r.joints,worldJoints:r.world,
             handIndex:r.handIndex,metricExpected:${!synthetic},imageAspect:${trace.width/trace.height}}:null;
         }
       }`;
@@ -281,7 +289,7 @@ try{
       assert.deepEqual(sourceContacts.map(({wallTime,...rest})=>rest),expected,'source-time contact windows differ');
     }
   }
-  const report={sourceContacts,trace:trace.name,synthetic,thinned,pixelSampled,browserPresented,browserObservations:trace.browser_observations,sampling:trace.sampled_observations,profile,sourceHash:trace.source_sha256,preflight:{name:calibration.name,sha256:calibration.source_sha256,frame:calibrationIndex,separate:true},frames:timeline.length,baseline,...result,errors};
+  const report={sourceContacts,controlledDropAt,trace:trace.name,synthetic,thinned,pixelSampled,browserPresented,browserObservations:trace.browser_observations,sampling:trace.sampled_observations,profile,sourceHash:trace.source_sha256,preflight:{name:calibration.name,sha256:calibration.source_sha256,frame:calibrationIndex,separate:true},frames:timeline.length,baseline,...result,errors};
   console.log(JSON.stringify(report,null,2));
   assert.deepEqual(errors,[]);
   assert.equal(result.decoded.length,timeline.length,'capture missed a controlled source observation');
@@ -346,5 +354,5 @@ try{
     assert(result.readiness.some(r=>r.state==='waiting'&&r.at-baseline.at>=650&&r.at-baseline.at<=670),'180ms watchdog must revoke readiness');
     console.log('SYNTHETIC HELD SLIP GAP PASS',events);
   }
-  console.log(synthetic?'SYNTHETIC GAME PASS':browserPresented?'BROWSER PRESENTED GAME PASS':thinned?'THINNED PTS GAME PASS':pixelSampled?'PIXEL SUBSTREAM GAME PASS':'PTS GAME PASS',result.decoded.length,synthetic?'controlled synthetic frames;':browserPresented?'actual presented observations, recorded wall and source clocks; not native inference;':thinned?'controlled delivered source subset; not native inference;':pixelSampled?'fresh inference from selected actual pixels; not native camera rate;':'source frames;',result.recognized.length,'recognitions;',result.contacts.length,'contacts;',result.damage.length,'damage resolutions');
+  console.log(controlledDropAt!==null?'CONTROLLED POSE-LOSS GAME PASS':synthetic?'SYNTHETIC GAME PASS':browserPresented?'BROWSER PRESENTED GAME PASS':thinned?'THINNED PTS GAME PASS':pixelSampled?'PIXEL SUBSTREAM GAME PASS':'PTS GAME PASS',result.decoded.length,controlledDropAt!==null?'one deliberately removed observed pose; not native accuracy;':synthetic?'controlled synthetic frames;':browserPresented?'actual presented observations, recorded wall and source clocks; not native inference;':thinned?'controlled delivered source subset; not native inference;':pixelSampled?'fresh inference from selected actual pixels; not native camera rate;':'source frames;',result.recognized.length,'recognitions;',result.contacts.length,'contacts;',result.damage.length,'damage resolutions');
 }finally{await browser.close();await app.close()}

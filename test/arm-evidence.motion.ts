@@ -1,3 +1,6 @@
+import {lowRopeHookVeto,lowGuardReentryVeto} from "../src/games/fat-fighter/ArmMotionEvidence";
+import {repeatRecoveryContinuous,repeatRecoveryObservation} from "../src/games/fat-fighter/UpperBodyRecognition";
+import {fastCloseRepeatProof} from "../src/games/fat-fighter/ArmMotionEvidence";
 import {UpperProfileStraight,upperProfileOpeningProof} from '../src/games/fat-fighter/UpperProfileStraight';
 import assert from 'node:assert/strict';
 import {BodyPosePipeline} from '../src/games/fat-fighter/BodyPosePipeline';
@@ -1462,3 +1465,125 @@ for(let i=0;i<200;i++){
 
 }
 console.log('PHASE52 LAP: 800 measured-geometry/seated-thigh/clock perturbations, 6,000 boundary/counterexamples.');
+
+// Two actual-close-pulse shape (synthetic numbers, not a measured sample).
+// Short per-hand reentry is earned only by a complete, dual-clock,
+ // bilateral, separately observed contraction and renewed opening.
+{
+ const mk=(elbow:number,projectedElbow:number,reach:number,x:number,y:number,z:number,screenSpan:number)=>({
+  elbow,projectedElbow,reach,image:{x,y},metric:{x:-.35,y:.29,z},elbowImage:{x:.1,y:.8},
+  headScreen:.8,borderY:.45,screenSpan,rearmQuality:false,segments:{upper:.65,fore:.75,confidence:.98}
+ });
+ const first=mk(123,114,1.28,-1.9,.08,-1.17,.233);
+ const returned=[mk(77,49,.94,-1.10,.42,-.78,.315),mk(64,42,.76,-1.02,.42,-.64,.298),mk(68,45,.78,-1.10,.50,-.57,.282)];
+ const departing=mk(92,78,.97,-1.86,.60,-.80,.25),peak=mk(146,149,1.46,-3.62,.79,-1.37,.168);
+ const opposite=[mk(86,35,1,-.66,.27,-.90,.315),mk(84,33,.96,-.63,.29,-.82,.298),
+  mk(84,37,.9,-.7,.44,-.74,.282),mk(79,51,.72,-.95,.55,-.63,.25),mk(121,111,.86,-1.61,.63,-.80,.168)];
+ let state=5145221;
+ const noise=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/0x100000000-.5);
+ for(let i=0;i<1000;i++){
+  const side=i%2===0?'left':'right',other=side==='left'?'right':'left';
+  const used=1000;
+  const source=i%3?500:undefined;
+  const jitter=(x:ReturnType<typeof mk>)=>({...x,elbow:x.elbow+noise()*2,projectedElbow:x.projectedElbow+noise()*2,
+    reach:x.reach+noise()*.012,metric:{...x.metric,z:x.metric.z+noise()*.012},image:{x:x.image.x+noise()*.012,y:x.image.y+noise()*.012}});
+  // Keep wall intervals valid but different from source when both exist.
+  const frames=[...returned,departing,peak].map((a,k)=>({at:used+33*(k+1)+Math.round(noise()*4),
+    sourceAt:source===undefined?undefined:source+33*(k+1),
+    arms:{[side]:jitter(a),[other]:jitter(opposite[k])}}));
+  assert(fastCloseRepeatProof(first,used,source,frames,side),'real-shaped complete independent return');
+  const prefix={at:used,sourceAt:source,arms:{[side]:mk(105,95,1.13,-1.45,.25,-.96,.28),[other]:opposite[0]}};
+  const priorSource=source===undefined?undefined:source-33;
+  assert(fastCloseRepeatProof(first,used-33,priorSource,[prefix,...frames],side),'early accepted peak with additionally observed contraction');
+  assert(!fastCloseRepeatProof(first,used-33,priorSource,[{...prefix,arms:{[side]:first,[other]:opposite[0]}},...frames],side),'not an observed initial contraction');
+  for(let j=0;j<12;j++){
+    const q=structuredClone(frames);
+    const a=q[2].arms[side]!,b=q[4].arms[side]!;
+    switch(j){
+      case 0:delete q[1].arms[side];break;
+      case 1:delete q[1].arms[other];break;
+      case 2:a.elbow=115;break;
+      case 3:a.reach=1.19;break;
+      case 4:q[1].at=q[0].at;break;
+      case 5:q[2].sourceAt=source===undefined?450:undefined;break;
+      case 6:b.projectedElbow=100;break;
+      case 7:b.metric.z=-.7;break;
+      case 8:b.screenSpan=.125;b.image.x=a.image.x*a.screenSpan/b.screenSpan;break;
+      case 9:q[4].arms[other]!.reach=1.40;break;
+      case 10:a.segments.confidence=.65;break;
+      case 11:(a as typeof a&{seatedThigh:true}).seatedThigh=true;break;
+    }
+    assert(!fastCloseRepeatProof(first,used,source,q,side),'unsafe repeat '+j);
+  }
+ }
+ console.log('Fast close repeat: 1000 perturbed double pulses / 12000 counterexamples; no missing/mixed/held/rotation-only samples.');
+}
+
+// Contact-only recovery must never infer an unseen subject. These are
+// explicitly synthetic clock/geometry counterexamples, not video samples.
+{
+ const start={at:1000,sourceAt:500,center:{x:.49,y:.43},nose:{x:.37,y:.30},span:.32};
+ let seed=53253;const n=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/0x100000000-.5);
+ for(let i=0;i<1000;i++){
+   const w=i%2===0;
+   const a={...start,sourceAt:w?500:undefined};
+   const p={...a,at:1066,sourceAt:w?566:undefined,center:{x:.51,y:.41},nose:{x:.40,y:.30},span:.32};
+   const q={...p,at:1099+Math.round(n()*6),sourceAt:w?599:undefined,
+     center:{x:.52+n()*.01,y:.41+n()*.01},nose:{x:.41+n()*.01,y:.30+n()*.01},span:.33+n()*.02};
+   assert(repeatRecoveryContinuous(a,p,q),'measured short same-subject presentation');
+   for(let kind=0;kind<8;kind++){
+     const b=structuredClone(q);
+     if(kind===0)b.at=p.at;
+     if(kind===1)b.at=p.at+90;
+     if(kind===2)b.sourceAt=w?undefined:599;
+     if(kind===3)b.span=.12;
+     if(kind===4)b.center.x=.8;
+     if(kind===5)b.nose.x=.75;
+     if(kind===6)b.nose.y=NaN;
+     if(kind===7){b.at=a.at+180;if(w)b.sourceAt=680;}
+     assert(!repeatRecoveryContinuous(a,p,b),'unsafe recovery '+kind);
+   }
+ }
+ const actual=frame(1,1000);
+ assert(!repeatRecoveryObservation({...actual,worldJoints:undefined},1000,.20),'no world geometry');
+ assert(!repeatRecoveryObservation({...actual,observationTimeInvalid:true},1000,.20),'invalid clock');
+ assert(!repeatRecoveryObservation({...actual,joints:{...actual.joints,left_wrist:{...actual.joints.left_wrist,confidence:.10}}},1000,.20),'unseen wrist');
+ console.log('Committed repeat recovery: 1000 coherent and 8000 invalid clock, geometry and identity cases.');
+}
+
+// Two newly observed exercise/guard non-strikes. Numeric synthetic
+// perturbations: no source frames or guessed joints are counted as video.
+{
+ const mk=(elbow:number,projectedElbow:number,reach:number,x:number,y:number,wx:number,wy:number,z:number,screenSpan:number)=>({
+  elbow,projectedElbow,reach,image:{x,y},metric:{x:wx,y:wy,z},elbowImage:{x:.1,y:.8},
+  headScreen:1.1,borderY:.52,screenSpan,rearmQuality:false,segments:{upper:.65,fore:.75,confidence:.92}
+ });
+ let seed=535353;const noise=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/0x100000000-.5);
+ for(let i=0;i<1000;i++){
+  const side=i%2?'left':'right',other=side==='left'?'right':'left';
+  const rest=mk(131,131,1.46,-.51,1.46,-.24,1.37,-.45,.315);
+  const peak=mk(131,143,1.22,-.715,2.405,-.01,1.16,-.377,.224);
+  const pert=(x:ReturnType<typeof mk>)=>({...x,elbow:x.elbow+noise()*2,reach:x.reach+noise()*.012});
+  const rope=[0,1,2,3].map(k=>({at:1000+k*33,sourceAt:i%3?500+k*33:undefined,sourceInvalid:false,
+   arms:{[side]:pert(peak),[other]:pert(mk(130,133,1.35,.4,2.45,.31,1.25,.06,.224))}}));
+  assert(lowRopeHookVeto(peak,rest,rope,side));
+  const sweep=[mk(146,145,1.35,-.37,2.02,-.44,1.22,-.38,.12),mk(135,127,1.34,-.28,1.95,-.42,1.20,-.42,.12),
+    mk(94,85,.96,.10,1.72,-.14,.80,-.51,.12),mk(61,54,.73,.24,1.32,-.11,.49,-.54,.12),
+    mk(69,50,.77,.40,1.08,-.12,.40,-.65,.13),mk(67,45,.77,.49,.85,-.01,.31,-.70,.14),
+    mk(71,46,.79,.57,.58,.03,.21,-.76,.156)];
+  const guard=sweep.map((x,k)=>({at:1000+k*33,sourceAt:i%3?500+k*33:undefined,sourceInvalid:false,arms:{[side]:pert(x)}}));
+  assert(lowGuardReentryVeto(guard,side));
+  for(let kind=0;kind<6;kind++){
+   const rs=structuredClone(rope),g=structuredClone(guard),pk=structuredClone(peak);
+   if(kind===0){delete rs[2].arms[other];delete g[3].arms[side];}
+   if(kind===1){rs[2].at=rs[1].at;g[2].at=g[1].at;}
+   if(kind===2){rs[2].sourceInvalid=true;g[2].sourceInvalid=true;}
+   if(kind===3){pk.reach=1.52;g[6].arms[side]!.reach=1.36;}
+   if(kind===4){pk.image.x=-1.5;g[6].arms[side]!.image.y=-.25;}
+   if(kind===5){pk.metric.z=-.90;g[0].arms[side]!.elbow=75;}
+   assert(!lowRopeHookVeto(pk,rest,rs,side),'rope counterexample '+kind);
+   assert(!lowGuardReentryVeto(g,side),'guard counterexample '+kind);
+  }
+ }
+ console.log('Rope and low guard: 2000 positive proof perturbations and 12000 non-veto counterexamples.');
+}

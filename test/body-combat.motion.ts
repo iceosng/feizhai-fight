@@ -187,3 +187,26 @@ const stalled=comboFighter.update(.05,true,true,1251); // clamped render dt, rea
 assert.equal(stalled?.event.name,'punch_left');
 for(let i=0;i<20;i++)assert.equal(comboFighter.update(.033,true,true,1251+33*(i+1)),null);
 console.log('FAST BODY COMBO: real capture-compatible clock expires buffer during a clamped rendering stall.');
+
+// Equal-hand rapid repeat is exceptional only when the recognizer
+// cites the exact previous accepted timestamp. The first contact stays
+// authoritative and the glove remains connected; interrupted reservation
+// cannot damage after readiness is revoked.
+for(let i=0;i<100;i++){
+ const f=new PlayerFighter();const side=i%2?'left':'right';
+ const first=bodyAt('hook_'+side,1000),second=bodyAt('punch_'+side,1167);
+ second.payload.fastRepeatOf=1000;
+ assert(f.onAttack(first));
+ const contacts:string[]=[];
+ for(let k=0;k<5;k++){const c=f.update(.0334,true,true,1000+(k+1)*33.4);if(c)contacts.push(c.event.name);}
+ assert.deepEqual(contacts,[first.name]);
+ assert(!f.onAttack({...second,payload:{...second.payload,fastRepeatOf:999}}),'stale evidence cannot authorize same hand');
+ assert(f.onAttack(second),'independently measured second pulse can wait for contact recovery');
+ assert(!f.onAttack(second),'no duplicate buffer');
+ if(i%5===0){f.cancelInputActions();for(let k=0;k<15;k++)assert.equal(f.update(.02,true),null);}
+ else{
+  for(let k=0;k<20;k++){const c=f.update(.02,true,true,1167+(k+1)*20);if(c)contacts.push(c.event.name);}
+  assert.deepEqual(contacts,[first.name,second.name]);
+ }
+}
+console.log('Proven same-hand animation: 100 independent synthetic admission/expiration trials.');

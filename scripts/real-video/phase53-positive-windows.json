@@ -1,0 +1,250 @@
+{
+  "provenance": "PRE-INFERENCE: visually reviewed actual decoded frame montage with exact normalized PTS. Partial windows, broad arm/kick family only; target box conservative; crop/occlusion prevents release claims. No labels for ambiguous transitions or unlabeled strokes.",
+  "cases": [
+    {
+      "trace": "pino_bag_a-original-lite.json",
+      "group": "triva-pino-boxing",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase53-arm-sport",
+      "target_box": [
+        0.45,
+        0.02,
+        0.99,
+        0.9
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 695,
+          "end_ms": 975
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1390,
+          "end_ms": 1630
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1635,
+          "end_ms": 1900
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1910,
+          "end_ms": 2150
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2380,
+          "end_ms": 2650
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2890,
+          "end_ms": 3170
+        }
+      ]
+    },
+    {
+      "trace": "alaska_woman_front-original-lite.json",
+      "group": "alaska-brewer-stinsky-group",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase53-arm-sport",
+      "target_box": [
+        0.02,
+        0.01,
+        0.8,
+        0.95
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 65,
+          "end_ms": 425
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 865,
+          "end_ms": 1270
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1710,
+          "end_ms": 1980
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2030,
+          "end_ms": 2370
+        }
+      ]
+    },
+    {
+      "trace": "alaska_woman_side-original-lite.json",
+      "group": "alaska-brewer-stinsky-group",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase53-arm-sport",
+      "target_box": [
+        0.01,
+        0.01,
+        0.75,
+        0.91
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 415,
+          "end_ms": 770
+        }
+      ]
+    },
+    {
+      "trace": "alaska_brewer_pad-original-lite.json",
+      "group": "alaska-brewer-stinsky-group",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase53-arm-sport",
+      "target_box": [
+        0.01,
+        0.01,
+        0.91,
+        0.91
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 425,
+          "end_ms": 930
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1090,
+          "end_ms": 1455
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3470,
+          "end_ms": 3940
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 4280,
+          "end_ms": 4605
+        }
+      ]
+    },
+    {
+      "trace": "mitchell_pad_wide-original-lite.json",
+      "group": "seth-mitchell-oscar-sport-group",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase53-arm-sport",
+      "target_box": [
+        0.25,
+        0.05,
+        0.98,
+        0.9
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 685,
+          "end_ms": 965
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2190,
+          "end_ms": 2505
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3280,
+          "end_ms": 3640
+        }
+      ]
+    },
+    {
+      "trace": "mitchell_pad_wide-original-lite.json",
+      "group": "seth-mitchell-oscar-sport-group",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase53-arm-sport",
+      "target_box": [
+        0.25,
+        0.05,
+        0.98,
+        0.9
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 2190,
+          "end_ms": 2505
+        }
+      ]
+    },
+    {
+      "trace": "mitchell_pad_side-original-lite.json",
+      "group": "seth-mitchell-oscar-sport-group",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase53-arm-sport",
+      "target_box": [
+        0.15,
+        0.04,
+        0.98,
+        0.94
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 90,
+          "end_ms": 310
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 420,
+          "end_ms": 590
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 600,
+          "end_ms": 800
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 900,
+          "end_ms": 1140
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2310,
+          "end_ms": 2650
+        }
+      ]
+    },
+    {
+      "trace": "moon_kick_roi-original-lite.json",
+      "group": "jungsuk-moon-sport",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase53-kick",
+      "target_box": [
+        0.04,
+        0.02,
+        0.48,
+        0.9
+      ],
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 850,
+          "end_ms": 1210
+        }
+      ]
+    }
+  ]
+}

@@ -418,11 +418,14 @@ export class PlayerFighter {
       // A fresh opposite-hand normal punch can chain, but must not cancel a
       // pending contact. Real 25fps combinations have distinct recognition
       // events 80ms apart. Reserve one such event briefly; never predict a
-      // strike, queue repeated/same-hand attacks, legs or simultaneous poses.
+      // strike, queue unproven repeats, legs or simultaneous poses. The
+      // upper-camera double-pulse proof binds a repeat to the exact prior
+      // accepted camera event; it still waits for contact + recovery.
       const normal=(e:GameEvent)=>/^(punch|hook|uppercut)_(left|right)$/.test(e.name);
       const gap=event.timestamp-prior.event.timestamp;
       if(this.queued||this.bufferedBodyCombo||prior.event.payload.input!=='body'||!normal(event)||!normal(prior.event)||
-        side===prior.side||!Number.isFinite(gap)||gap<75)return false;
+        (side===prior.side&&!(event.name.startsWith('punch_')&&event.payload.fastRepeatOf===prior.event.timestamp&&gap>=145&&gap<=230))||
+        !Number.isFinite(gap)||gap<75)return false;
       const wait=prior.contact+COMBO_RECOVERY_S-prior.time;
       if(wait>0){
         if(wait>MAX_COMBO_WAIT_S||prior.time<.045||Math.abs(gap-prior.time*1000)>90)return false;
