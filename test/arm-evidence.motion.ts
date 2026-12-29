@@ -1,6 +1,7 @@
+import {UpperProfileStraight,upperProfileOpeningProof} from '../src/games/fat-fighter/UpperProfileStraight';
 import assert from 'node:assert/strict';
 import {BodyPosePipeline} from '../src/games/fat-fighter/BodyPosePipeline';
-import {ArmMotionEvidence,quickCompactReacquire,loweringGuardHookVeto,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto,edgeRiseProof,edgeStraightProof,lowReturnVeto,compactReturnProof,bodyOpeningProof,foldedReturnProof,bodyProjectionProof,passiveOppositeProof,edgeOtherReturned,raisedElbowExercise,bentLowExercise,sparseCompactReturnProof,sparseHighStraightProof,sparseBodyStraightProof,bilateralLowVerticalProof} from '../src/games/fat-fighter/ArmMotionEvidence';
+import {ArmMotionEvidence,danglingStraightVeto,quickCompactReacquire,loweringGuardHookVeto,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto,edgeRiseProof,edgeStraightProof,lowReturnVeto,compactReturnProof,bodyOpeningProof,foldedReturnProof,bodyProjectionProof,passiveOppositeProof,edgeOtherReturned,raisedElbowExercise,bentLowExercise,sparseCompactReturnProof,sparseHighStraightProof,sparseBodyStraightProof,bilateralLowVerticalProof} from '../src/games/fat-fighter/ArmMotionEvidence';
 import {decodeReplay,encodePoints,frameSample,syntheticReplay} from '../src/games/fat-fighter/PoseReplays';
 import {profileStraightProof,compactProfileStraightProof,profileStandingProof} from '../src/games/fat-fighter/ProfileStraightCue';
 import {bodyFacingAway} from '../src/games/fat-fighter/BodyGestures';
@@ -552,3 +553,80 @@ for(let i=0;i<200;i++){
  assert(!loweringGuardHookVeto({...lower,elbow:118,reach:1.3},highGuard),'genuine extension');
 }
 console.log('QUICK COMPACT REACQUIRE: 200 mirrored groups, no missing/rest frame fabrication; guard lowering is not a hook.');
+
+// Shallow shoulder-span collapse: real 24fps near-side bag punch had two
+// compact visible arm samples, then two anatomically open samples. Far
+// wrist was occluded. These deterministic perturbations are synthetic,
+// not additional people, and cover the pure measured-geometry predicate.
+for(let i=0;i<200;i++){
+ const direction=i%2?1:-1,side=i%2?'right':'left',j=.008*Math.sin(i*2.39);
+ const arm=(elbow:number,projected:number,reach:number,forward:number,x:number,y:number)=>
+   ({elbow:elbow+j,projected:projected+j,reach:reach+j,forward:forward+j,x:direction*(x+j),y:y+j});
+ const frames=[
+  {at:1000,side:side as 'left'|'right',direction,narrow:false,arm:arm(54,32,.86,.16,.117,-.072)},
+  {at:1042,side:side as 'left'|'right',direction,narrow:true,arm:arm(59,52,.85,.23,.12,.084)},
+  {at:1084,side:side as 'left'|'right',direction,narrow:true,arm:arm(126,146,1.47,1.31,.54,.216)},
+  {at:1126,side:side as 'left'|'right',direction,narrow:true,arm:arm(125,141,1.62,1.49,.546,.135)}
+ ];
+ assert(upperProfileOpeningProof(frames),'actual sequential projected and metric opening');
+ assert(!upperProfileOpeningProof(frames.slice(1)),'no missing rest observation');
+ assert(!upperProfileOpeningProof(frames.map((f,j)=>j===3?{...f,at:1084}:f)),'no duplicate timestamp');
+ assert(!upperProfileOpeningProof(frames.map((f,j)=>j===3?{...f,at:1250}:f)),'no time-gap bridge');
+ assert(!upperProfileOpeningProof(frames.map((f,j)=>j===3?{...f,narrow:false}:f)),'ordinary front view uses its normal recognizer');
+ assert(!upperProfileOpeningProof(frames.map((f,j)=>j===3?{...f,side:side==='left'?'right' as const:'left' as const}:f)),'cannot combine two different gloves');
+ assert(!upperProfileOpeningProof(frames.map((f,j)=>j===3?{...f,arm:{...f.arm,elbow:91,reach:.89}}:f)),'folded near wrist');
+ assert(!upperProfileOpeningProof(frames.map((f,j)=>j>=2?{...f,arm:{...f.arm,forward:.2}}:f)),'no forward anatomical drive');
+ assert(!upperProfileOpeningProof(frames.map((f,j)=>j>=2?{...f,arm:{...f.arm,x:direction*.12,y:.6}}:f)),'vertical motion or guard lowering');
+ assert(!upperProfileOpeningProof(frames.map((f,j)=>j===0?{...f,arm:{...f.arm,elbow:130,reach:1.3}}:f)),'already extended arm cannot establish rest');
+}
+console.log('UPPER PROFILE: 200 mirrored compact-to-opening groups; actual two+two consecutive frame proof; no hidden wrist, duplicate, gap, vertical guard motion or already extended rest.');
+
+for(let i=0;i<200;i++){
+ const n=.009*Math.sin(i*2.17),sign=i%2?1:-1;
+ const rest={image:{x:.25*sign,y:.35},metric:pos(.15*sign,.45,-.4),screenSpan:.16};
+ const low={image:{x:.18*sign,y:1.05+n},metric:pos(.11*sign,1.4+n,.16),elbow:150+n,screenSpan:.16};
+ assert(danglingStraightVeto(low,rest),'lowering extended arm at/behind shoulder plane');
+ const veryLow={...low,image:{...low.image,y:1.8},metric:{...low.metric,y:1.6,z:.05}};
+ const alreadyLow={...rest,image:{x:.15*sign,y:2.0},metric:pos(.1*sign,1.5,-.10)};
+ assert(danglingStraightVeto(veryLow,alreadyLow),'later low return has no forward drive');
+ assert(!danglingStraightVeto({...low,metric:{...low.metric,z:-.60}},rest),'actual forward-reaching body straight');
+ assert(!danglingStraightVeto({...low,image:{...low.image,y:.15}},rest),'no corroborating low image');
+ assert(!danglingStraightVeto({...low,metric:{...low.metric,y:.30}},rest),'no corroborating low metric');
+ assert(!danglingStraightVeto({...low,elbow:97},rest),'not an unfolded dangling arm');
+ assert(!danglingStraightVeto({...low,screenSpan:.065},rest),'collapsed shoulder scale is too uncertain');
+}
+console.log('DANGLING STRAIGHT: 200 mirrored low-arm vs genuine forward body-straight perturbations.');
+
+// Exercise the stateful profile gate with deliberately constructed generic
+// image/world positions. These are synthetic control cases, not footage.
+function syntheticProfileSample(i:number,t:number,open:boolean,farVisible=false){
+ const raw:Patch={nose:pos(.46,.30,-.12),left_eye:pos(.455,.27,-.10),right_eye:pos(.45,.27,-.10),
+  left_ear:pos(.42,.27,-.02),right_ear:pos(.405,.27,-.02),
+  left_shoulder:pos(.414,.40,0),right_shoulder:pos(.40,.42,0),
+  right_elbow:open?pos(.55,.45,-.1):pos(.41,.59,-.03),
+  right_wrist:open?pos(.72,.48,-.2):pos(.43,.42,-.03),
+  left_elbow:pos(.43,.58,0),left_wrist:pos(.44,.42,0)};
+ const w:Patch={left_shoulder:pos(0,0,.18),right_shoulder:pos(0,0,-.18),
+  right_elbow:open?pos(.26,.02,-.18):pos(.04,.22,-.18),
+  right_wrist:open?pos(.54,.03,-.18):pos(.10,.04,-.18)};
+ const f=frame(i,t,raw,w);f.imageAspect=16/9;
+ f.joints.left_wrist.confidence=farVisible?.9:.2;f.joints.left_elbow.confidence=farVisible?.9:.2;
+ return f;
+}
+for(let i=0;i<20;i++){
+ const cue=new UpperProfileStraight();const times=[1000,1042,1084,1126];
+ for(let k=0;k<3;k++)assert(!cue.update(syntheticProfileSample(k,times[k],k>=2),times[k],.23,true).attack);
+ const hit=cue.update(syntheticProfileSample(3,times[3],true),times[3],.23,true);
+ assert.equal(hit.attack,'right');
+ const miss=syntheticProfileSample(4,1168,true);miss.joints.right_wrist.confidence=.1;
+ assert(!cue.update(miss,1168,.23,false,true).active,'missing actual near wrist releases readiness');
+ cue.reset();
+ for(let k=0;k<4;k++)assert(!cue.update(syntheticProfileSample(k,times[k],k>=2,k===1),times[k],.23,true).attack,'far wrist visible breaks special profile proof');
+ cue.reset();
+ for(let k=0;k<4;k++)assert(!cue.update(syntheticProfileSample(k,times[k],k>=2),times[k],.23,false).attack,'cannot bypass ordinary warmup permission');
+ cue.reset();
+ for(let k=0;k<3;k++)cue.update(syntheticProfileSample(k,times[k],k>=2),times[k],.23,true);
+ cue.update(null,1100,.23,false);
+ assert(!cue.update(syntheticProfileSample(3,1126,true),1126,.23,true).attack,'hard interruption clears prior observations');
+}
+console.log('UPPER PROFILE STATE: explicit occlusion, warmup, missing wrist, and hard interruption tests passed.');

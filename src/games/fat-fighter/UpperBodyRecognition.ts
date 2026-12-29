@@ -11,6 +11,7 @@ import type { BodyFrame } from './BodyRecognition';
 import { BODY_SIDES as SIDES, bodyPointVisible as visible } from './BodyLegs';
 import type { MotionTeacher } from './PersonalMotionModel';
 import { ArmMotionEvidence } from './ArmMotionEvidence';
+import { UpperProfileStraight } from './UpperProfileStraight';
 import { UpperTorso, UPPER_JOINTS, type UpperReference } from './PoseProfile';
 
 type Side = typeof SIDES[number];
@@ -69,6 +70,12 @@ const arm=():Arm=>({count:0,since:0,returnRequired:false,next:-Infinity});
  * rule primitives with the game, but no full-body recognition or state. */
 export class UpperBodyRecognition {
   private readonly torso=new UpperTorso();
+  private readonly profileStraight=new UpperProfileStraight();
+  private readonly useProfileStraight:boolean;
+  private profileUnit?:number;
+  private profileRenderUnit?:number;
+  private profileUnitAt=-Infinity;
+  private lastNormalReady=-Infinity;
   private readonly slip=new UpperSlip();
   private readonly guard=new BlockRecognizer({raise:.035,speed:1.65,settleMs:115});
   private readonly push=new StabRecognizer();
@@ -90,13 +97,40 @@ export class UpperBodyRecognition {
 
   constructor(teacher?:MotionTeacher){
     this.evidence=new ArmMotionEvidence(true,teacher);
+    // Respect an explicit personalized decision model, as in the shared
+    // evidence profile fallback. Ordinary game camera uses this rule.
+    this.useProfileStraight=!teacher;
     for(const rule of [...this.cues.left,...this.cues.right,this.push])this.arbiter.add(rule);
   }
 
   update(sample:PoseSample|null,now:number):BodyFrame {
     if(now-this.lastGood>=WINDOW)this.reset();
     const ref=sample?this.torso.measure(sample,now):null;
-    if(!sample||!ref||bodyFacingAway(sample.joints,ref.unit)){
+    const facing=!!sample&&!!ref&&!bodyFacingAway(sample.joints,ref.unit);
+    if(!sample||ref&&!facing){
+      this.profileStraight.reset();this.profileUnit=this.profileRenderUnit=undefined;this.profileUnitAt=this.lastNormalReady=-Infinity;
+    }
+    if(ref&&facing){this.profileUnit=ref.unit;this.profileUnitAt=now;}
+    // A briefly turned, one-glove close profile can have real visible
+    // shoulders but virtually zero projected shoulder width. Use only the
+    // narrow independent upper-body proof, never an invented pelvis or
+    // previous wrist. A camera cut/null sample still clears everything.
+    const profile=this.useProfileStraight?this.profileStraight.update(ref&&!facing?null:sample,now,now-this.profileUnitAt<=260?this.profileUnit:undefined,
+      !ref&&now-this.lastNormalReady<=180&&SIDES.every(s=>now>=this.arms[s].next),facing):{active:false,attack:undefined};
+    if(sample&&profile.active&&this.profileUnit!==undefined){
+      this.reset();
+      const l=sample.joints.left_shoulder.raw,r=sample.joints.right_shoulder.raw;
+      if(profile.attack||this.profileRenderUnit===undefined)this.profileRenderUnit=this.profileUnit;
+      this.reference={center:{x:(l.x+r.x)*.5,y:(l.y+r.y)*.5,z:(l.z+r.z)*.5},unit:this.profileRenderUnit};
+      if(profile.attack){
+        this.arms[profile.attack].next=now+205;
+        return {...frame(true,true),events:[{type:'attack',name:'punch_'+profile.attack,timestamp:now,humanId:'human-0',
+          confidence:.84,payload:{side:profile.attack,power:.84,subtype:'punch'}}]};
+      }
+      return frame(true,true);
+    }
+    this.profileRenderUnit=undefined;
+    if(!sample||!ref||!facing){
       this.reset();
       return frame();
     }
@@ -158,6 +192,7 @@ export class UpperBodyRecognition {
     else if(block)this.pendingGuard=block;
     const canPlay=warmed&&(faceReady||tracking.left||tracking.right);
     if(!canPlay)return frame(true);
+    this.lastNormalReady=now;
     const lv=joints.left_wrist.velocity,rv=joints.right_wrist.velocity;
     const outward=Math.sign(raw.left_shoulder.raw.x-raw.right_shoulder.raw.x);
     // An elbow can be hidden behind a raised glove. Wrist symmetry still

@@ -1,0 +1,62 @@
+{
+  "provenance": "Frame-by-frame review of independently sourced public-domain 2025 training shot before classifier replay. Two clearly visible extensions in close, two wide (including a far side bag punch); wide/ROI same exact shots. Back-facing/cropped strike not included; generic arm-strike family only, not formal exact classification/F1.",
+  "cases": [
+    {
+      "trace": "airmen-close-original-lite.json",
+      "group": "moore-af-2025",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "airmen-close",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 850,
+          "end_ms": 1140
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1300,
+          "end_ms": 1570
+        }
+      ]
+    },
+    {
+      "trace": "airmen-wide-original-lite.json",
+      "group": "moore-af-2025",
+      "split": "development",
+      "profile": "full",
+      "cohort": "airmen-wide",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 175,
+          "end_ms": 460
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 570,
+          "end_ms": 970
+        }
+      ]
+    },
+    {
+      "trace": "airmen-wide-roi-original-lite.json",
+      "group": "moore-af-2025",
+      "split": "development",
+      "profile": "full",
+      "cohort": "airmen-wide-roi",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 175,
+          "end_ms": 460
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 570,
+          "end_ms": 970
+        }
+      ]
+    }
+  ]
+}

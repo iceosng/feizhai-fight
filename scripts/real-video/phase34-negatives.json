@@ -1,0 +1,53 @@
+{
+  "provenance": "Manually reviewed no deliberate arm strikes before classifier replay. Short single-person guard/footwork and interview crop; interview may not become ready. Other multicamera/partner windows only stress.",
+  "cases": [
+    {
+      "trace": "airmen-close-original-lite.json",
+      "group": "moore-af-2025",
+      "split": "development",
+      "windows": [
+        [
+          0,
+          740
+        ]
+      ],
+      "note": "Guard and movement before first punch"
+    },
+    {
+      "trace": "airmen-wide-original-lite.json",
+      "group": "moore-af-2025",
+      "split": "development",
+      "windows": [
+        [
+          1000,
+          1410
+        ]
+      ],
+      "note": "Footwork, guard after punches"
+    },
+    {
+      "trace": "airmen-wide-roi-original-lite.json",
+      "group": "moore-af-2025",
+      "split": "development",
+      "windows": [
+        [
+          1000,
+          1410
+        ]
+      ],
+      "note": "Same footwork, ROI"
+    },
+    {
+      "trace": "airmen-interview-original-lite.json",
+      "group": "moore-af-2025",
+      "split": "development",
+      "windows": [
+        [
+          0,
+          7900
+        ]
+      ],
+      "note": "Speaking, no fighting; hands mostly outside frame"
+    }
+  ]
+}

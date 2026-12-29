@@ -50,6 +50,17 @@ export function quickCompactReacquire(recent:readonly {at:number;arm?:QuickRestA
   });
 }
 
+/** A full arm hanging down at/behind the body's shoulder plane cannot
+ * establish a forward straight merely because its elbow has unfolded.
+ * Require the real image and metric streams to show downward excursion
+ * from the measured reference, or already very low geometry with no
+ * forward drive. This addresses lowering weights
+ * and rising from squats, without rejecting a forward body-height punch. */
+export function danglingStraightVeto(a:Pick<Arm,'image'|'metric'|'elbow'|'screenSpan'>,old:Pick<Arm,'image'|'metric'|'screenSpan'>){
+  return a.screenSpan>=.085&&old.screenSpan>=.085&&a.elbow>=130&&a.image.y>.40&&a.metric.y>.72&&a.metric.z>-.12&&
+    (a.image.y-old.image.y>.15&&a.metric.y-old.metric.y>.20||
+     a.image.y>.65&&old.metric.z-a.metric.z<.12);
+}
 /** A protecting glove can approach/cover a face as the shoulders turn.
  * The veto is deliberately only for bent, weakly driven non-close candidates. */
 export function nonCloseCoverVeto(kind:Evidence['kind'],elbow:number,head:number,oldHead:number,projected:number,forward:number){
@@ -590,6 +601,7 @@ export class ArmMotionEvidence {
       const afterOther=this.lastHit&&this.lastHit.side!==s&&now-this.lastHit.at<260?this.lastHit.at-33:-Infinity;
       const candidates=this.history.filter(h=>now-h.at>=100&&h.at>=this.start+120&&h.at>=afterOther&&h.arms[s]);
       let best:Evidence=empty(),bestRest:Arm|undefined;
+      let rejectedDangling:{rest:Arm;score:number}|undefined;
       // At 8–10 FPS a valid adjacent observation can be 100–125 ms
       // old. Never fabricate intermediate frames or bridge the 180 ms
       // interruption boundary. Preserve the normal high-FPS window.
@@ -683,8 +695,20 @@ export class ArmMotionEvidence {
         if(kind==='punch'&&a.image.y>.57&&a.image.y>old.image.y+.07&&
           !(forward>.35&&a.elbow>=130&&extension>=18))continue;
         const score=travel+projected+Math.max(0,extension)/80;
+        if(!this.closeMode&&kind==='punch'&&danglingStraightVeto(a,old)){
+          if(!rejectedDangling||score>rejectedDangling.score)rejectedDangling={rest:old,score};
+          continue;
+        }
         if(score>best.score){best={eligible:true,forward:forward>=.22&&extension>=11&&reach>=.10
           &&(!this.closeMode||anchor.metric.z-a.metric.z>.18&&a.elbow-anchor.elbow>=10&&a.reach-anchor.reach>.06),depth:forward,score,kind,straightConfirmed:foreshortenedStraight};bestRest=old;}
+      }
+      // A rejected dangling excursion still occupied this physical arm.
+      // Clear its trajectory until an observed return, not a game hit or
+      // a global cooldown. Otherwise a later sample of the same lowering
+      // cycle can simply re-trigger the false attack.
+      if(!bestRest&&rejectedDangling){
+        this.used[s]={at:now,rest:rejectedDangling.rest,strike:a};
+        continue;
       }
       if(bestRest&&!(this.lastHit&&this.lastHit.side!==s&&now-this.lastHit.at<260&&best.score<this.lastHit.score*.95)){
         if(!this.closeMode){this.arms[s]=best;this.references[s]=bestRest;continue;}
