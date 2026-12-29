@@ -1,0 +1,187 @@
+// Replay previously inferred, licensed local source observations through the
+// actual camera frame pump and round UI. Never ship or commit source traces.
+// Virtual browser time preserves each decoded PTS; repeated RAFs are not
+// additional camera frames. Not a physical camera or pose-model test.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import puppeteer from 'puppeteer-core';
+import {createServer} from 'vite';
+
+const input=process.env.PTS_TRACE;
+if(!input)throw new Error('Set PTS_TRACE to a local source-PTS observation JSON file');
+const trace=JSON.parse(readFileSync(input,'utf8'));
+const profile=process.env.PTS_PROFILE||'upper';
+assert(['upper','full'].includes(profile));
+assert.equal(trace.frame_timing,'source-pts');
+assert(trace.frames.length>=10&&trace.model_sha256);
+assert(trace.source_sha256||process.env.PTS_ALLOW_LEGACY==='1','source SHA missing: explicitly opt into historical observations for development only');
+assert.equal(trace.frames[0].t,0);
+assert(trace.frames.every((f,i)=>Number.isFinite(f.t)&&(!i||f.t>trace.frames[i-1].t)));
+const port=Number(process.env.PTS_PORT||5274);
+const app=await createServer({server:{host:'127.0.0.1',port,strictPort:true,hmr:false},plugins:[{
+  name:'real-pts-camera-fixture',enforce:'pre',transform(src,id){
+    if(id.endsWith('/MediaPipePoseAdapter.ts'))return `
+      const frames=${JSON.stringify(trace.frames)};
+      export class MediaPipePoseAdapter {
+        async init(){} dispose(){}
+        detect(_video,timestamp){
+          const i=window.sourceIndex??0,r=frames[i];
+          if(window.ptsPlaying)window.ptsAudit.decoded.push({i,at:timestamp,t:r?.t});
+          return r?.joints?{source:'mediapipe',frame:i,timestamp,joints:r.joints,worldJoints:r.world,
+            handIndex:r.handIndex,metricExpected:true,imageAspect:${trace.width/trace.height}}:null;
+        }
+      }`;
+    if(id.endsWith('/fat-fighter/Game.ts'))return src+`
+      const attack=Game.prototype.onPlayerAttack;
+      Game.prototype.onPlayerAttack=function(e){
+        if(window.ptsPlaying)window.ptsAudit.recognized.push({name:e.name,at:e.timestamp,ready:this.inputReady,phase:this.state});
+        return attack.call(this,e);
+      };
+      const advance=Game.prototype.update;
+      Game.prototype.update=function(dt){
+        const result=advance.call(this,dt);
+        if(window.ptsPlaying)window.ptsAudit.state={clock:this.fightClock,ready:this.inputReady,
+          npcHp:this.combat.npcHp,playerHp:this.combat.playerHp,phase:this.state};
+        return result;
+      };
+    `;
+    if(id.endsWith('/fighters/PlayerFighter.ts'))return src+`
+      const start=PlayerFighter.prototype.onAttack;
+      PlayerFighter.prototype.onAttack=function(e){
+        const accepted=start.call(this,e);
+        if(window.ptsPlaying)window.ptsAudit.admission.push({name:e.name,at:e.timestamp,accepted});
+        return accepted;
+      };
+      const advance=PlayerFighter.prototype.update;
+      PlayerFighter.prototype.update=function(...args){
+        const contact=advance.apply(this,args);
+        if(window.ptsPlaying&&contact)window.ptsAudit.contacts.push({name:contact.event.name,at:contact.event.timestamp,renderAt:performance.now()});
+        return contact;
+      };
+    `;
+    if(id.endsWith('/fat-fighter/Combat.ts'))return src+`
+      const impact=Combat.prototype.onPlayerAttack;
+      Combat.prototype.onPlayerAttack=function(e,at){
+        const before=this.npcHp;
+        const result=impact.call(this,e,at);
+        if(window.ptsPlaying)window.ptsAudit.damage.push({name:e.name,at:e.timestamp,hitClock:at,before,after:this.npcHp});
+        return result;
+      };
+    `;
+  }
+}]});
+await app.listen();
+const browser=await puppeteer.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/chromium',headless:true,pipe:true,args:[
+  '--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader',
+  '--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'
+]});
+try{
+  const page=await browser.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.setViewport({width:1160,height:780});
+  await page.evaluateOnNewDocument(({width,height})=>{
+    const raf=new Map(),vfc=new Map();let now=0,id=0,presented=0;
+    window.sourceIndex=0;window.ptsPlaying=false;window.ptsPending=()=>vfc.size;
+    let hidden=false;Object.defineProperty(document,'hidden',{configurable:true,get:()=>hidden});
+    window.hideNow=()=>{hidden=true;document.dispatchEvent(new Event('visibilitychange'))};
+    window.ptsAudit={decoded:[],recognized:[],admission:[],contacts:[],damage:[],state:null};
+    Object.defineProperty(performance,'now',{value:()=>now});
+    window.requestAnimationFrame=fn=>{raf.set(++id,fn);return id};
+    window.cancelAnimationFrame=key=>raf.delete(key);
+    HTMLVideoElement.prototype.requestVideoFrameCallback=function(fn){vfc.set(++id,fn);return id};
+    HTMLVideoElement.prototype.cancelVideoFrameCallback=function(key){vfc.delete(key)};
+    Object.defineProperty(HTMLVideoElement.prototype,'videoWidth',{get:()=>width});
+    Object.defineProperty(HTMLVideoElement.prototype,'videoHeight',{get:()=>height});
+    const render=()=>{const q=[...raf.values()];raf.clear();for(const fn of q)fn(now)};
+    const emit=(i,t,repeat=false)=>{
+      window.sourceIndex=i;
+      if(!repeat)presented++;
+      const q=[...vfc.values()];vfc.clear();
+      for(const fn of q)fn(now,{presentedFrames:presented,mediaTime:t/1000,expectedDisplayTime:now,presentationTime:now,width,height});
+    };
+    // A 120 Hz render loop is faster than real capture. Landmarks are still
+    // delivered once per source PTS. Explicit duplicates exercise the pump.
+    window.advance=(delta,index,t,duplicate=false)=>{
+      const target=now+delta;
+      while(now+8<target){now+=8;render()}
+      now=target;
+      if(index!==null)emit(index,t,duplicate);
+      render();
+    };
+    const raw=window.setTimeout.bind(window);
+    window.setTimeout=(fn,delay,...args)=>raw(fn,[1510,520].includes(delay)?20:delay,...args);
+    for(const p of [WebGLRenderingContext.prototype,WebGL2RenderingContext.prototype])
+      for(const method of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced'])
+        if(p[method])p[method]=()=>{};
+    Math.random=()=>.01;
+    localStorage.removeItem('fat-fighter.become-yourself.v1');
+  },{width:trace.width,height:trace.height});
+  await page.goto(`http://127.0.0.1:${port}/src/games/fat-fighter/index.html${profile==='upper'?'?upper':''}`);
+  await page.click(`button[data-mode="${profile==='upper'?'upper':'body'}"]`);
+  await page.waitForFunction(()=>document.querySelector('#camera-check')?.open&&document.querySelector('#webcam')?.readyState>=2,{timeout:15000,polling:50});
+  await page.waitForFunction(()=>window.ptsPending()>0,{timeout:15000,polling:50});
+  // Hold a single actual initial pose for synthetic preflight only. Then
+  // force the watchdog to clear all state before replaying real observations.
+  await page.evaluate(()=>{for(let i=0;i<24;i++)window.advance(33,0,i*33)});
+  console.log('PRECHECK',await page.evaluate(()=>({pending:window.ptsPending(),state:document.querySelector('#camera-check')?.dataset.state,track:document.querySelector('#game')?.dataset.tracking})),errors);
+  await page.waitForFunction(()=>document.querySelector('#camera-check')?.dataset.state==='ready',{timeout:7000,polling:50});
+  await page.click('#camera-check-go');
+  await page.waitForFunction(()=>document.querySelector('#game')?.dataset.phase==='fight',{timeout:15000,polling:50});
+  await page.evaluate(()=>window.advance(210,null,0));
+  assert.equal(await page.$eval('#game',e=>e.dataset.tracking),'waiting');
+  const baseline=await page.evaluate(()=>{window.ptsPlaying=true;return {at:performance.now(),hp:document.querySelector('#npc-hp-value').textContent}});
+  const horizon=process.env.PTS_STOP_AT?Number(process.env.PTS_STOP_AT):Infinity;
+  const timeline=trace.frames.map((f,i)=>({i,t:f.t,delta:i?f.t-trace.frames[i-1].t:0})).filter(r=>r.t<=horizon);
+  await page.evaluate(({rows,interrupt})=>{
+    for(const row of rows){
+      window.advance(row.delta,row.i,row.t);
+      // Duplicate callback identity at the still-visible same source frame.
+      if(row.i%7===0)window.advance(0,row.i,row.t,true);
+    }
+    // No fresh source observations: watchdog must clear residual attacks
+    // rather than treating the final frame as continued incoming motion.
+    if(interrupt==='hidden')window.hideNow();
+    window.advance(300,null,0);
+  },{rows:timeline,interrupt:process.env.PTS_INTERRUPT||'freeze'});
+  const result=await page.evaluate(()=>window.ptsAudit);
+  const report={trace:trace.name,profile,sourceHash:trace.source_sha256,frames:timeline.length,baseline,...result,errors};
+  console.log(JSON.stringify(report,null,2));
+  assert.deepEqual(errors,[]);
+  assert.equal(result.decoded.length,timeline.length,'capture missed a controlled source observation');
+  assert.equal(new Set(result.decoded.map(x=>x.i)).size,result.decoded.length,'duplicate source frame inferred twice');
+  for(const d of result.decoded)assert.equal(d.at-baseline.at,trace.frames[d.i].t,'source observation PTS drift');
+  if(process.env.PTS_CLASSIFIED){
+    const oracle=JSON.parse(readFileSync(process.env.PTS_CLASSIFIED,'utf8'));
+    assert.equal(oracle.source_sha256,trace.source_sha256,'oracle is not the same source');
+    assert.equal(oracle.model_sha256,trace.model_sha256,'oracle is not the same model');
+    const expected=oracle.records.filter(r=>r.t<=horizon).flatMap(r=>r[profile].events.filter(e=>e.type==='attack').map(e=>[r.t,e.name]));
+    assert.deepEqual(result.recognized.map(e=>[e.at-baseline.at,e.name]),expected,'game capture classification differs from offline PTS replay');
+  }
+  if(process.env.PTS_NO_ATTACK==='1'){assert.equal(result.recognized.length,0,'negative source produced attack');assert.equal(result.contacts.length,0);assert.equal(result.damage.length,0)}
+  else assert(result.recognized.length,'no real-source attacks reach the game');
+  assert(result.contacts.length<=result.admission.filter(x=>x.accepted).length,'phantom contact');
+  assert.equal(new Set(result.contacts.map(x=>x.name+':'+x.at)).size,result.contacts.length,'duplicate contact');
+  const admitted=new Set(result.admission.filter(x=>x.accepted).map(x=>x.name+':'+x.at));
+  assert(result.contacts.every(c=>admitted.has(c.name+':'+c.at)),'contact without accepted event');
+  for(const c of result.contacts)if(/^(punch|hook|uppercut)_(left|right)$/.test(c.name)&&process.env.PTS_MAX_ARM_LATENCY)
+    assert(c.renderAt-c.at<=Number(process.env.PTS_MAX_ARM_LATENCY),'unbounded buffered-strike delay');
+  assert.equal(new Set(result.damage.map(x=>x.name+':'+x.at)).size,result.damage.length,'duplicate damage resolution');
+  const contacts=new Set(result.contacts.map(x=>x.name+':'+x.at));
+  assert(result.damage.every(d=>contacts.has(d.name+':'+d.at)&&d.before>=d.after),'damage without contact or health increased');
+  assert.equal(result.state.ready,false,'watchdog failed to revoke readiness');
+  // Optional reviewed expectations are checked against actual animation
+  // contacts, not merely recognition callbacks.
+  if(process.env.PTS_EXPECT){const wanted=JSON.parse(process.env.PTS_EXPECT);
+    for(const e of wanted)assert(result.contacts.some(c=>c.name===e.name&&c.at-baseline.at>=e.start&&c.at-baseline.at<=e.end),`missing contact ${JSON.stringify(e)}`);
+  }
+  if(process.env.PTS_EXPECT_DAMAGE){for(const e of JSON.parse(process.env.PTS_EXPECT_DAMAGE)){
+    const hits=result.damage.filter(c=>c.name===e.name&&c.at-baseline.at===e.t);
+    assert.equal(hits.length,1,'missing or duplicate damage at '+JSON.stringify(e));
+    assert.equal(hits[0].before-hits[0].after,e.damage);
+  }}
+  if(process.env.PTS_FORBID){for(const e of JSON.parse(process.env.PTS_FORBID)){
+    assert(!result.contacts.some(c=>c.name===e.name&&c.at-baseline.at===e.t),'interrupted source produced stale contact '+JSON.stringify(e));
+    assert(!result.damage.some(c=>c.name===e.name&&c.at-baseline.at===e.t),'interrupted source produced stale damage');
+  }}
+  console.log('PTS GAME PASS',result.decoded.length,'source frames;',result.recognized.length,'recognitions;',result.contacts.length,'contacts;',result.damage.length,'damage resolutions');
+}finally{await browser.close();await app.close()}

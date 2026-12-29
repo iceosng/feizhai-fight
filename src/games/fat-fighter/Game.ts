@@ -415,7 +415,7 @@ export class Game {
     const follow = this.bodyCameraOn && !this.demonstration && (this.state === 'idle' || this.state === 'fighting');
     if (this.state === 'fighting' && (!this.inputReady || this.audioPaused)) {
       this.player.setAutoFootworkTarget(null);
-      if (follow) this.player.update(dt, true);
+      if (follow) this.player.update(dt, true, true, this.clockFrameAt);
       return;
     }
     if (this.state === 'reflection') {
@@ -427,7 +427,7 @@ export class Game {
     const motionDt = this.demonstration ? dt * 0.72 : dt;
     this.player.setAutoFootworkTarget(this.state==='fighting'&&this.autoFootwork
       ?seatedFootworkTarget(this.fightClock,this.manualFootworkUntil,this.manualFootworkHeld):null);
-    const contact = this.player.update(motionDt, follow);
+    const contact = this.player.update(motionDt, follow, true, this.clockFrameAt);
     if (this.npc?.update(motionDt)) {
       const floor = this.npc.model.position.clone().setY(0.05);
       this.arena.effects.spawn('dust', floor);

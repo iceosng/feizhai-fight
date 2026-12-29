@@ -30,7 +30,8 @@
     "test:pose-frame-pump": "node test/pose-frame-pump.browser.mjs",
     "test:pose-calibration": "node test/pose-calibration.browser.mjs",
     "test:arm-evidence": "node test/run.mjs arm-evidence",
-    "test:video-replay": "node scripts/real-video/replay.mjs"
+    "test:video-replay": "node scripts/real-video/replay.mjs",
+    "test:real-pts-fight": "node test/real-pts-fight.browser.mjs"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "^0.10.14",

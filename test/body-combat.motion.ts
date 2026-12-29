@@ -125,3 +125,65 @@ for(let trial=1;trial<=100;trial++){
  assert.deepEqual(contacts,[first+'_'+side,second+'_'+other]);
 }
 console.log('BODY COMBO: 100 varied-FPS left/right jab/hook/uppercut chains with finite, blended glove positions and exactly two contacts.');
+
+// The browser source-PTS replay caught a real 80ms opposite-hand combo:
+// the left jab was accepted but the independently confirmed right hook
+// vanished before the first animation contact. Short single-event buffer;
+// no guessed pose, same-side shot, leg, stale event or extra queued hit.
+for(let trial=1;trial<=200;trial++){
+ comboFighter.reset();
+ let seed=trial;
+ const delta=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return .008+(seed/4294967296)*.025;};
+ const side=trial%2?'left':'right',other=side==='left'?'right':'left';
+ const first=bodyAt('punch_'+side,1000),second=bodyAt('hook_'+other,1080);
+ assert(comboFighter.onAttack(first));
+ const contacts:string[]=[];
+ let t=0;
+ while(t<.08-1e-8){
+  const dt=Math.min(delta(),.08-t);t+=dt;
+  const c=comboFighter.update(dt,true);if(c)contacts.push(c.event.name);
+ }
+ assert.equal(contacts.length,0,'first contact not yet delivered');
+ assert(!comboFighter.onAttack(bodyAt('hook_'+other,1050)),'stale or nearly simultaneous camera event');
+ assert(!comboFighter.onAttack(bodyAt('punch_'+side,1080)),'same-side repeat');
+ assert(!comboFighter.onAttack(bodyAt('kick_'+other,1080)),'no leg buffering');
+ assert(comboFighter.onAttack(second),'independent early opposite hand admitted');
+ assert(!comboFighter.onAttack(second),'duplicate cannot queue a second copy');
+ assert(!comboFighter.onAttack(bodyAt('uppercut_'+other,1120)),'capacity one');
+ for(let i=0;i<45;i++){
+  const contact=comboFighter.update(delta(),true);
+  if(contact)contacts.push(contact.event.name);
+ }
+ assert.deepEqual(contacts,[first.name,second.name],'each confirmed strike contacts once and in order');
+ // Capture interruption before contact or while waiting cancels both.
+ comboFighter.reset();
+ assert(comboFighter.onAttack(first));comboFighter.update(.08,true);
+ assert(comboFighter.onAttack(second));
+ if(trial%2===0)comboFighter.update(.04,true); // first has contacted, second still reserved
+ comboFighter.cancelInputActions();
+ for(let i=0;i<25;i++)assert.equal(comboFighter.update(delta(),true),null,'no delayed contact after a hard pause');
+}
+console.log('FAST BODY COMBO: 200 mirrored variable-FPS 80ms real-inspired input pairs; exact contacts, bounded queue, duplicate/leg/stale rejection and hard-pause cancellation.');
+
+// No backlog when an input would wait too long, or the virtual rendering
+// clock is starved. The first valid contact is retained; the stale buffer
+// cannot surface on a later frame.
+comboFighter.reset();
+assert(comboFighter.onAttack(bodyAt('hook_left',1000)));
+comboFighter.update(.08,true);
+assert(!comboFighter.onAttack(bodyAt('punch_right',1080)),'hook recovery would require more than the maximum wait');
+comboFighter.reset();
+assert(comboFighter.onAttack(bodyAt('punch_left',1000)));comboFighter.update(.08,true);
+assert(!comboFighter.onAttack(bodyAt('hook_right',NaN)));
+assert(comboFighter.onAttack(bodyAt('hook_right',1080)));
+assert.equal(comboFighter.update(.20,true)?.event.name,'punch_left');
+for(let i=0;i<20;i++)assert.equal(comboFighter.update(.033,true),null,'expired early combo cannot surface');
+console.log('FAST BODY COMBO: excessive wait, nonfinite timestamp and buffer expiration rejected.');
+
+comboFighter.reset();
+assert(comboFighter.onAttack(bodyAt('punch_left',1000)));comboFighter.update(.08,true,true,1080);
+assert(comboFighter.onAttack(bodyAt('hook_right',1080)));
+const stalled=comboFighter.update(.05,true,true,1251); // clamped render dt, real input already expired
+assert.equal(stalled?.event.name,'punch_left');
+for(let i=0;i<20;i++)assert.equal(comboFighter.update(.033,true,true,1251+33*(i+1)),null);
+console.log('FAST BODY COMBO: real capture-compatible clock expires buffer during a clamped rendering stall.');

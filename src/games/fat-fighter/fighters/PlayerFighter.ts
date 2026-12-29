@@ -19,6 +19,16 @@ interface Strike {
   duration: number;
 }
 
+interface BufferedBodyCombo {
+  event:GameEvent;
+  kind:StrikeKind;
+  side:number;
+  waited:number;
+}
+const COMBO_RECOVERY_S=.060;
+const MAX_COMBO_WAIT_S=.110;
+const MAX_COMBO_AGE_S=.150;
+
 interface ComboRecovery {
   side:number;
   time:number;
@@ -53,6 +63,7 @@ export class PlayerFighter {
   private time = 0;
   private strike: Strike | null = null;
   private queued: GameEvent | null = null;
+  private bufferedBodyCombo:BufferedBodyCombo|null=null;
   private comboRecovery:ComboRecovery|null=null;
   private lastSide = 1;
   private dodgeTime = Infinity;
@@ -108,7 +119,7 @@ export class PlayerFighter {
     scene.add(this.model);
   }
 
-  update(dt: number, follow = false, mapped = true): { event: GameEvent; point: THREE.Vector3; beforeFrameEnd: number } | null {
+  update(dt: number, follow = false, mapped = true, frameNow?:number): { event: GameEvent; point: THREE.Vector3; beforeFrameEnd: number } | null {
     this.time += dt;
     const v = this.visual;
     const blend = 1 - Math.exp(-5.4 * dt);
@@ -358,8 +369,28 @@ export class PlayerFighter {
         : strike.kind === 'knee' ? this.rig.legs[strike.side].localToWorld(new THREE.Vector3(0, -.34, .055))
         : striker.localToWorld(new THREE.Vector3(0, .06, .22))
     } : null;
+    // A separately recognized, very fast opposite-hand strike may arrive
+    // before this animation can deliver its first contact. Promote exactly
+    // one buffered strike only after contact + recovery, with a strict age
+    // bound. The contact above remains authoritative for this frame.
+    const buffered=this.bufferedBodyCombo;
+    if(buffered){
+      buffered.waited+=dt;
+      const sourceAge=frameNow===undefined?0:frameNow-buffered.event.timestamp;
+      // Rendering dt is clamped after a main-thread stall. The real game
+      // also supplies its capture-compatible clock so such a stall cannot
+      // extend the lifetime of an old camera input.
+      if(buffered.waited>MAX_COMBO_AGE_S||!Number.isFinite(sourceAge)||sourceAge>MAX_COMBO_AGE_S*1000)this.bufferedBodyCombo=null;
+      else if(strike.time>=strike.contact+COMBO_RECOVERY_S){
+        this.bufferedBodyCombo=null;
+        this.captureComboRecovery(strike);
+        this.beginStrike(buffered.event,buffered.kind,buffered.side);
+        return impact;
+      }
+    }
     if (strike.time >= strike.duration) {
       this.strike = null;
+      this.bufferedBodyCombo=null;
       const next = this.queued;
       this.queued = null;
       if (next) this.onAttack(next);
@@ -380,22 +411,42 @@ export class PlayerFighter {
     const side = event.name.endsWith('_left') ? 0 : event.name.endsWith('_right') ? 1 : 1 - this.lastSide;
     const prior=this.strike;
     if(prior){
-      if(event.payload.input!=='body'){this.queued=event;return true;}
-      // A fresh opposite-hand normal punch may interrupt the recovery only
-      // AFTER the previous contact has been delivered. No body action is
-      // ever queued, repeated, delayed, or allowed to cancel a pending hit.
+      if(event.payload.input!=='body'){
+        if(this.bufferedBodyCombo)return false;
+        this.queued=event;return true;
+      }
+      // A fresh opposite-hand normal punch can chain, but must not cancel a
+      // pending contact. Real 25fps combinations have distinct recognition
+      // events 80ms apart. Reserve one such event briefly; never predict a
+      // strike, queue repeated/same-hand attacks, legs or simultaneous poses.
       const normal=(e:GameEvent)=>/^(punch|hook|uppercut)_(left|right)$/.test(e.name);
-      if(this.queued||prior.event.payload.input!=='body'||!normal(event)||!normal(prior.event)||
-        side===prior.side||prior.time<prior.contact+.060||
-        !Number.isFinite(event.timestamp)||event.timestamp-prior.event.timestamp<110)return false;
-      const glove=this.rig.gloves[prior.side];
-      this.comboRecovery={side:prior.side,time:0,glove:glove.position.clone(),
-        gloveRotation:glove.quaternion.clone(),root:this.model.position.clone(),rootRotation:this.model.quaternion.clone()};
+      const gap=event.timestamp-prior.event.timestamp;
+      if(this.queued||this.bufferedBodyCombo||prior.event.payload.input!=='body'||!normal(event)||!normal(prior.event)||
+        side===prior.side||!Number.isFinite(gap)||gap<75)return false;
+      const wait=prior.contact+COMBO_RECOVERY_S-prior.time;
+      if(wait>0){
+        if(wait>MAX_COMBO_WAIT_S||prior.time<.045||Math.abs(gap-prior.time*1000)>90)return false;
+        this.bufferedBodyCombo={event,kind,side,waited:0};
+        return true;
+      }
+      if(gap<110)return false;
+      this.captureComboRecovery(prior);
     }
+    this.beginStrike(event,kind,side);
+    return true;
+  }
+
+  private captureComboRecovery(prior:Strike):void{
+    const glove=this.rig.gloves[prior.side];
+    this.comboRecovery={side:prior.side,time:0,glove:glove.position.clone(),
+      gloveRotation:glove.quaternion.clone(),root:this.model.position.clone(),rootRotation:this.model.quaternion.clone()};
+  }
+
+  private beginStrike(event:GameEvent,kind:StrikeKind,side:number):void{
+    const special=specialMove(event.name);
     this.lastSide = side;
     const contact = kind === 'jab' ? 0.104 : kind === 'circle' ? 0.38 : kind === 'clap' || kind === 'spread' ? 0.23 : kind === 'kick' ? .23 : kind === 'knee' ? .19 : 0.15;
     this.strike = { event, kind, side, time: 0, contact, duration: contact + (special || kind === 'kick' || kind === 'knee' ? 0.27 : 0.17) };
-    return true;
   }
 
   onDodge(direction: unknown): void {
@@ -483,6 +534,7 @@ export class PlayerFighter {
 
   private clearAttacks(): void {
     this.strike = this.queued = null;
+    this.bufferedBodyCombo=null;
     this.comboRecovery=null;
   }
 
