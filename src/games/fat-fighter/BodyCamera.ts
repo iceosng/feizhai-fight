@@ -15,6 +15,7 @@ export async function startBodyCamera(
   const pipeline=new BodyPosePipeline(profile);
   const ctx=canvas.getContext('2d')!;
   let tracked=false,guarding=false,legStatus:BodyFrame['legs']|undefined,framingKey='';
+  let pendingDistanceAt:number|undefined;
   const setGuard=(active:boolean)=>{
     if(guarding!==active)onGuard(active);
     guarding=active;
@@ -24,9 +25,11 @@ export async function startBodyCamera(
     const output=pipeline.step(sample,now);
     if(output.ready!==tracked){tracked=output.ready;onTracking(tracked);}
     if(onFraming){
-      const frame=cameraFraming(profile,sample,output);
+      const frame=cameraFraming(profile,sample,output,width/Math.max(1,height));
+      // Do not flash a distance warning during a brief shoulder turn.
+      if(frame.reason==='distance')pendingDistanceAt??=now;else pendingDistanceAt=undefined;
       const key=frame.reason+':'+frame.ready;
-      if(key!==framingKey){framingKey=key;onFraming(frame);}
+      if(key!==framingKey&&(pendingDistanceAt===undefined||now-pendingDistanceAt>=350)){framingKey=key;onFraming(frame);}
     }
     setGuard(output.guard);
     game.setCameraWalk(output.walk);

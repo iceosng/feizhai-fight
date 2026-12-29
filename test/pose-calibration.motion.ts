@@ -38,3 +38,18 @@ const unstable=new PoseCalibration('upper');unstable.begin('guard');
 for(let i=0;i<100;i++)unstable.observe(frame(i*33,undefined,0,1,i%2?.6:1,false),true,4/3);
 unstable.end();check(!unstable.summary().phases.guard.stable,'changed distance flagged');
 console.log('Pose calibration diagnostic PASS: independent profiles, motion separation, no motion, low confidence, duplicates and gaps, unstable framing');
+
+import {cameraFraming} from '../src/games/fat-fighter/CameraFraming';
+const ready={visible:true,ready:true,guard:false,legs:'ready' as const,events:[]};
+for(const profile of ['full','upper'] as const){
+ const near=frame(1,undefined,0,1,1,profile==='full');
+ near.metricExpected=true;
+ check(cameraFraming(profile,near,ready,4/3).ready,'near visible player can enter');
+ const far=frame(2,undefined,0,1,.30,profile==='full');
+ far.metricExpected=true;
+ check(cameraFraming(profile,far,ready,4/3).reason==='distance',profile+' far body gives actionable distance guidance');
+ // Previous trace formats and keyboard/synthetic modes are unchanged.
+ far.metricExpected=false;
+ check(cameraFraming(profile,far,ready,4/3).ready,'legacy input unchanged');
+}
+console.log('CAMERA DISTANCE: valid framing ready, far high-confidence pose prompts adjustment in both modes.');

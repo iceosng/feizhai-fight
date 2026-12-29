@@ -5,12 +5,12 @@ import type { PoseProfile } from './PoseProfile';
 
 export interface CameraFraming {
   ready: boolean;
-  reason: 'empty'|'shoulders'|'hips'|'face'|'wrists'|'one-arm'|'steadiness'|'ready';
+  reason: 'empty'|'shoulders'|'hips'|'face'|'wrists'|'one-arm'|'distance'|'steadiness'|'ready';
   text: string;
 }
 
 /** Interpret the actual capture, not the virtual hips added to upper-body rendering. */
-export function cameraFraming(profile:PoseProfile, sample:PoseSample|null, frame:BodyFrame):CameraFraming {
+export function cameraFraming(profile:PoseProfile, sample:PoseSample|null, frame:BodyFrame, aspect?:number):CameraFraming {
   const result=(reason:CameraFraming['reason'],text:string,ready=false):CameraFraming=>({reason,text,ready});
   const upper=profile==='upper';
   if(!sample)return result('empty',upper?'没看到人。坐稳或站稳，把脸和双肩移到画面中央。':'没看到人。正对镜头站稳，把身体移到画面中央。');
@@ -22,6 +22,22 @@ export function cameraFraming(profile:PoseProfile, sample:PoseSample|null, frame
     return result('hips','全身模式还需要髋部。后退一步，或把镜头稍微往下调。只想打拳可改用上半身模式。');
   }
   if(upper&&!bodyPointVisible(j.nose,.42))return result('face','脸没拍清。抬一点镜头，正对摄像头，别遮住脸。');
+  // Compare lengths in image-height units, not width-normalized x alone.
+  // Far silhouettes can have high landmark confidence but unreliable depth
+  // and elbow geometry. At the setup screen tell players how to fix framing.
+  // This is an advisory/entry check; never change combat event scores.
+  if(sample.metricExpected&&aspect&&Number.isFinite(aspect)&&aspect>0){
+    const l=j.left_shoulder.raw,r=j.right_shoulder.raw;
+    const shoulderSpan=Math.hypot((l.x-r.x)*aspect,l.y-r.y);
+    const shoulderY=(l.y+r.y)*.5;
+    const extent=upper?shoulderY-j.nose.raw.y:
+      (j.left_hip.raw.y+j.right_hip.raw.y)*.5-shoulderY;
+    const tooSmall=upper?shoulderSpan<.115&&extent<.105:
+      shoulderSpan<.10&&extent<.155;
+    if(tooSmall)return result('distance',upper
+      ?'你离镜头有点远。靠近摄像头，让脸、肩膀和前臂占画面更大位置。'
+      :'你在画面里太小了。靠近一点，让全身占画面高度约三分之二，同时双脚不出画。');
+  }
   const armCount=BODY_SIDES.filter(side=>bodyPointVisible(j[`${side}_wrist`],upper ? .45 : .43)
     && (!upper||bodyPointVisible(j[`${side}_elbow`],.41))).length;
   if(!armCount)return result('wrists',upper?'手肘或手腕没拍到。把双手放在胸口前，让手肘也留在画面里。':'没看清手腕。把双手放在胸口前，别让手腕出画。');

@@ -1,0 +1,376 @@
+{
+  "source": "https://commons.wikimedia.org/wiki/Category:Hawk_Eye_-_Diagnostic_Sports_Center_%C5%A0abac",
+  "description": "Front-camera straight punches with actual anatomical sides reviewed on 10fps zoomed contact sheets; defense drills assumed no attacks from source titles and visual review; excludes side-view ambiguous punches, kicks, and mixed movements. Same performer/session. Upper pipeline tested full-frame footage, not physical crop.",
+  "cases": [
+    {
+      "trace": "Karate,_Choku_zuki,_prednji_plan-original-lite.json",
+      "group": "sdcsabac-karate-performer",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "punch_right",
+          "start_ms": 950,
+          "end_ms": 1300
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 1450,
+          "end_ms": 1850
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 1960,
+          "end_ms": 2280
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 2420,
+          "end_ms": 2750
+        }
+      ]
+    },
+    {
+      "trace": "Karate,_Choku_zuki,_prednji_plan-original-lite.json",
+      "group": "sdcsabac-karate-performer",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "punch_right",
+          "start_ms": 950,
+          "end_ms": 1300
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 1450,
+          "end_ms": 1850
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 1960,
+          "end_ms": 2280
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 2420,
+          "end_ms": 2750
+        }
+      ]
+    },
+    {
+      "trace": "Karate,_Djaku_zuki,_prednji_plan-original-lite.json",
+      "group": "sdcsabac-karate-performer",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "punch_left",
+          "start_ms": 1530,
+          "end_ms": 1940
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 2780,
+          "end_ms": 3050
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 3960,
+          "end_ms": 4280
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 5030,
+          "end_ms": 5350
+        }
+      ]
+    },
+    {
+      "trace": "Karate,_Djaku_zuki,_prednji_plan-original-lite.json",
+      "group": "sdcsabac-karate-performer",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "punch_left",
+          "start_ms": 1530,
+          "end_ms": 1940
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 2780,
+          "end_ms": 3050
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 3960,
+          "end_ms": 4280
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 5030,
+          "end_ms": 5350
+        }
+      ]
+    },
+    {
+      "trace": "Kizami_zuki,_prednji_plan-original-lite.json",
+      "group": "sdcsabac-karate-performer",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "punch_left",
+          "start_ms": 1090,
+          "end_ms": 1430
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 4050,
+          "end_ms": 4430
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 12380,
+          "end_ms": 12750
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 15400,
+          "end_ms": 15820
+        }
+      ]
+    },
+    {
+      "trace": "Kizami_zuki,_prednji_plan-original-lite.json",
+      "group": "sdcsabac-karate-performer",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "punch_left",
+          "start_ms": 1090,
+          "end_ms": 1430
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 4050,
+          "end_ms": 4430
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 12380,
+          "end_ms": 12750
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 15400,
+          "end_ms": 15820
+        }
+      ]
+    },
+    {
+      "trace": "Oi_zuki,_prednji_plan-original-lite.json",
+      "group": "sdcsabac-karate-performer",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "punch_left",
+          "start_ms": 2640,
+          "end_ms": 2980
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 3230,
+          "end_ms": 3590
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 4510,
+          "end_ms": 4930
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 5690,
+          "end_ms": 6080
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 7070,
+          "end_ms": 7460
+        }
+      ]
+    },
+    {
+      "trace": "Oi_zuki,_prednji_plan-original-lite.json",
+      "group": "sdcsabac-karate-performer",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "punch_left",
+          "start_ms": 2640,
+          "end_ms": 2980
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 3230,
+          "end_ms": 3590
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 4510,
+          "end_ms": 4930
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 5690,
+          "end_ms": 6080
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 7070,
+          "end_ms": 7460
+        }
+      ]
+    },
+    {
+      "trace": "Karate,_Age_uke,_bocni_plan-original-lite.json",
+      "group": "sdcsabac-karate-performer",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "Karate,_Age_uke,_bocni_plan-original-lite.json",
+      "group": "sdcsabac-karate-performer",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "Karate,_Age_uke,_prednji_plan-original-lite.json",
+      "group": "sdcsabac-karate-performer",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "Karate,_Age_uke,_prednji_plan-original-lite.json",
+      "group": "sdcsabac-karate-performer",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "Karate,_Gedan_barai,_bocni_plan-original-lite.json",
+      "group": "sdcsabac-karate-performer",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "Karate,_Gedan_barai,_bocni_plan-original-lite.json",
+      "group": "sdcsabac-karate-performer",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "Karate,_Gedan_barai,_prednji_plan-original-lite.json",
+      "group": "sdcsabac-karate-performer",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "Karate,_Gedan_barai,_prednji_plan-original-lite.json",
+      "group": "sdcsabac-karate-performer",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "Shuto_uke,_bocni_plan-original-lite.json",
+      "group": "sdcsabac-karate-performer",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "Shuto_uke,_bocni_plan-original-lite.json",
+      "group": "sdcsabac-karate-performer",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "Shuto_uke,_prednji_plan-original-lite.json",
+      "group": "sdcsabac-karate-performer",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "Shuto_uke,_prednji_plan-original-lite.json",
+      "group": "sdcsabac-karate-performer",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "Soto_uke,_prednji_plan-original-lite.json",
+      "group": "sdcsabac-karate-performer",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "Soto_uke,_prednji_plan-original-lite.json",
+      "group": "sdcsabac-karate-performer",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "Ude_uke,_bocni_plan-original-lite.json",
+      "group": "sdcsabac-karate-performer",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "Ude_uke,_bocni_plan-original-lite.json",
+      "group": "sdcsabac-karate-performer",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    }
+  ]
+}
