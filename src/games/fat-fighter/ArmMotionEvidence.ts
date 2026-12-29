@@ -88,6 +88,25 @@ export function sparseHighStraightProof(a:Pick<Arm,'borderY'|'elbow'|'projectedE
     a.image.y<-.75&&a.metric.y<-.45&&!!other&&!!previousOther&&other.elbow<112&&
     Math.abs(other.image.y-previousOther.image.y)<.42;
 }
+/** A sparse body straight is not an upward high punch. Confirm a real
+ * downward opening from a compact guard and reject simultaneous lowering
+ * unless the OTHER hand is actually folded/non-extending. Two observed
+ * strong openings may prove a foreshortened (smaller 2D angle) body shot. */
+export function sparseBodyStraightProof(a:Pick<Arm,'borderY'|'elbow'|'projectedElbow'|'reach'|'image'|'metric'>,
+  rest:Pick<Arm,'elbow'|'projectedElbow'|'reach'|'image'|'metric'>,
+  previous:Pick<Arm,'elbow'|'projectedElbow'|'reach'|'image'|'metric'>|undefined,
+  other:Pick<Arm,'elbow'|'projectedElbow'|'reach'>|undefined,previousOther:Pick<Arm,'reach'>|undefined,gap:number){
+  if(gap<85||gap>150||!other||!previousOther||!previous||a.borderY<=.015||a.borderY>=.985||
+    rest.elbow>105||rest.image.y>.45||rest.metric.y>.45||
+    a.elbow<125||a.elbow-rest.elbow<32||a.reach-rest.reach<.25||
+    a.image.y-rest.image.y<.30||a.metric.y-rest.metric.y<.25||
+    other.elbow>=112||other.projectedElbow>=35||other.reach>previousOther.reach+.05)return false;
+  const strongProjection=a.projectedElbow>=105&&a.projectedElbow-rest.projectedElbow>=50;
+  const consecutiveOpening=a.projectedElbow>=60&&a.projectedElbow-rest.projectedElbow>=45&&
+    previous.elbow>=115&&previous.elbow-rest.elbow>=25&&previous.projectedElbow>=60&&
+    previous.reach-rest.reach>=.20&&previous.image.y-rest.image.y>.25&&previous.metric.y-rest.metric.y>.20;
+  return strongProjection||consecutiveOpening;
+}
 /** A low outward arm swing that has already started folding is not
  * a new forward straight, even if an older local depth comparison jumps.
  * An actually opening elbow or increasing reach preserves the candidate. */
@@ -373,7 +392,8 @@ export class ArmMotionEvidence {
       const recentObservation=this.history[this.history.length-1];
       const otherSideForSparse=s==='left'?'right':'left';
       if(this.closeMode&&!this.teacher&&recentObservation&&recentObservation.arms[s]&&
-        sparseHighStraightProof(a,anchor,arms[otherSideForSparse],recentObservation.arms[otherSideForSparse],now-recentObservation.at)){
+        (sparseHighStraightProof(a,anchor,arms[otherSideForSparse],recentObservation.arms[otherSideForSparse],now-recentObservation.at)||
+          sparseBodyStraightProof(a,anchor,recentObservation.arms[s],arms[otherSideForSparse],recentObservation.arms[otherSideForSparse],now-recentObservation.at))){
         this.arms[s]={eligible:true,forward:false,depth:0,score:movement(a,anchor),kind:'punch',straightConfirmed:true,sparseKindConfirmed:true};
         this.references[s]=anchor;this.strikePeaks[s]=a;delete this.pending[s];continue;
       }

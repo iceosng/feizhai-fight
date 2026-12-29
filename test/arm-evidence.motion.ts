@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {BodyPosePipeline} from '../src/games/fat-fighter/BodyPosePipeline';
-import {ArmMotionEvidence,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto,edgeRiseProof,edgeStraightProof,lowReturnVeto,compactReturnProof,bodyOpeningProof,foldedReturnProof,bodyProjectionProof,passiveOppositeProof,edgeOtherReturned,raisedElbowExercise,bentLowExercise,sparseCompactReturnProof,sparseHighStraightProof} from '../src/games/fat-fighter/ArmMotionEvidence';
+import {ArmMotionEvidence,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto,edgeRiseProof,edgeStraightProof,lowReturnVeto,compactReturnProof,bodyOpeningProof,foldedReturnProof,bodyProjectionProof,passiveOppositeProof,edgeOtherReturned,raisedElbowExercise,bentLowExercise,sparseCompactReturnProof,sparseHighStraightProof,sparseBodyStraightProof} from '../src/games/fat-fighter/ArmMotionEvidence';
 import {decodeReplay,encodePoints,frameSample,syntheticReplay} from '../src/games/fat-fighter/PoseReplays';
 import {profileStraightProof} from '../src/games/fat-fighter/ProfileStraightCue';
 import {bodyFacingAway} from '../src/games/fat-fighter/BodyGestures';
@@ -434,3 +434,23 @@ for(const mirror of [1,-1]){
  assert(bodyFacingAway(f.joints,.28),'missing evidence retains conservative rear veto');
 }
 console.log('SIDE PROFILE: mirrored visible nose silhouette distinguished from uncertain rear pose.');
+
+// Sparse downward body straight: require actual opening in two spaces,
+// visible, folded opposite wrist and observed recovery rather than a drop.
+for(let i=0;i<200;i++){
+ const n=.008*Math.sin(i*1.73),sign=i%2?1:-1;
+ const guard={elbow:85,projectedElbow:15,reach:.88,image:pos(.1*sign,-.20+n,0),metric:pos(.1*sign,-.15+n,0)};
+ const open={borderY:.65,elbow:135,projectedElbow:125,reach:1.30,image:pos(.4*sign,.40+n,0),metric:pos(.3*sign,.35+n,0)};
+ const other={elbow:88,projectedElbow:20,reach:.90};
+ const earlier={...open,elbow:120,projectedElbow:70,reach:1.16};
+ assert(sparseBodyStraightProof(open,guard,guard,other,other,100));
+ assert(sparseBodyStraightProof({...open,projectedElbow:75},guard,earlier,other,other,100));
+ assert(!sparseBodyStraightProof({...open,projectedElbow:75},guard,guard,other,other,100));
+ assert(!sparseBodyStraightProof(open,guard,guard,{...other,elbow:132},other,100));
+ assert(!sparseBodyStraightProof(open,guard,guard,{...other,reach:1.05},other,100));
+ assert(!sparseBodyStraightProof({...open,metric:guard.metric},guard,guard,other,other,100));
+ assert(!sparseBodyStraightProof({...open,borderY:.995},guard,guard,other,other,100));
+ assert(!sparseBodyStraightProof(open,guard,undefined,other,other,100));
+ assert(!sparseBodyStraightProof(open,guard,guard,other,other,33));
+}
+console.log('SPARSE BODY STRAIGHT: 200 mirrored proof groups; dual geometry, folded opposite hand, actual consecutive opening and boundary/gap veto.');
