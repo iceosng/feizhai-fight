@@ -1,0 +1,588 @@
+{
+  "source": "https://github.com/mithuGit/Thai-Boxing-Assistant/tree/a368592/data/test",
+  "description": "Source label runs merged across <=3 unlabeled frames; 30-fps exact windows, clip suffix count verified. Head/body hook maps to game hook. Core front kick; extended side/low/rounder mapped to generic kick for stress only. Upper kick videos expected no attacks. No pose/identity data included; same test performer visually verified; source paper reports three other performers in training; development because rules tuned here; side view.",
+  "cases": [
+    {
+      "trace": "TEST_front_kick_left_7-original-lite.json",
+      "group": "thai-club-test-performer",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "kick_left",
+          "start_ms": 800,
+          "end_ms": 1633
+        },
+        {
+          "name": "kick_left",
+          "start_ms": 4333,
+          "end_ms": 5700
+        },
+        {
+          "name": "kick_left",
+          "start_ms": 7667,
+          "end_ms": 8800
+        },
+        {
+          "name": "kick_left",
+          "start_ms": 11033,
+          "end_ms": 12133
+        },
+        {
+          "name": "kick_left",
+          "start_ms": 14633,
+          "end_ms": 16000
+        },
+        {
+          "name": "kick_left",
+          "start_ms": 18400,
+          "end_ms": 19733
+        },
+        {
+          "name": "kick_left",
+          "start_ms": 22233,
+          "end_ms": 23300
+        }
+      ]
+    },
+    {
+      "trace": "TEST_front_kick_left_7-original-lite.json",
+      "group": "thai-club-test-performer",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "TEST_front_kick_right_7-original-lite.json",
+      "group": "thai-club-test-performer",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "kick_right",
+          "start_ms": 500,
+          "end_ms": 1667
+        },
+        {
+          "name": "kick_right",
+          "start_ms": 3767,
+          "end_ms": 4833
+        },
+        {
+          "name": "kick_right",
+          "start_ms": 7067,
+          "end_ms": 8100
+        },
+        {
+          "name": "kick_right",
+          "start_ms": 10733,
+          "end_ms": 11667
+        },
+        {
+          "name": "kick_right",
+          "start_ms": 14033,
+          "end_ms": 15400
+        },
+        {
+          "name": "kick_right",
+          "start_ms": 17800,
+          "end_ms": 18767
+        },
+        {
+          "name": "kick_right",
+          "start_ms": 21100,
+          "end_ms": 22167
+        }
+      ]
+    },
+    {
+      "trace": "TEST_front_kick_right_7-original-lite.json",
+      "group": "thai-club-test-performer",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "TEST_left_hook_body_6-original-lite.json",
+      "group": "thai-club-test-performer",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "hook_left",
+          "start_ms": 800,
+          "end_ms": 1767
+        },
+        {
+          "name": "hook_left",
+          "start_ms": 4100,
+          "end_ms": 5267
+        },
+        {
+          "name": "hook_left",
+          "start_ms": 7867,
+          "end_ms": 9067
+        },
+        {
+          "name": "hook_left",
+          "start_ms": 10900,
+          "end_ms": 11867
+        },
+        {
+          "name": "hook_left",
+          "start_ms": 15167,
+          "end_ms": 16467
+        },
+        {
+          "name": "hook_left",
+          "start_ms": 18500,
+          "end_ms": 19700
+        }
+      ]
+    },
+    {
+      "trace": "TEST_left_hook_body_6-original-lite.json",
+      "group": "thai-club-test-performer",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "hook_left",
+          "start_ms": 800,
+          "end_ms": 1767
+        },
+        {
+          "name": "hook_left",
+          "start_ms": 4100,
+          "end_ms": 5267
+        },
+        {
+          "name": "hook_left",
+          "start_ms": 7867,
+          "end_ms": 9067
+        },
+        {
+          "name": "hook_left",
+          "start_ms": 10900,
+          "end_ms": 11867
+        },
+        {
+          "name": "hook_left",
+          "start_ms": 15167,
+          "end_ms": 16467
+        },
+        {
+          "name": "hook_left",
+          "start_ms": 18500,
+          "end_ms": 19700
+        }
+      ]
+    },
+    {
+      "trace": "TEST_left_hook_head_7-original-lite.json",
+      "group": "thai-club-test-performer",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "hook_left",
+          "start_ms": 500,
+          "end_ms": 1433
+        },
+        {
+          "name": "hook_left",
+          "start_ms": 3133,
+          "end_ms": 4300
+        },
+        {
+          "name": "hook_left",
+          "start_ms": 6600,
+          "end_ms": 7633
+        },
+        {
+          "name": "hook_left",
+          "start_ms": 14100,
+          "end_ms": 15300
+        },
+        {
+          "name": "hook_left",
+          "start_ms": 17200,
+          "end_ms": 18133
+        },
+        {
+          "name": "hook_left",
+          "start_ms": 19867,
+          "end_ms": 20800
+        },
+        {
+          "name": "hook_left",
+          "start_ms": 22467,
+          "end_ms": 23500
+        }
+      ]
+    },
+    {
+      "trace": "TEST_left_hook_head_7-original-lite.json",
+      "group": "thai-club-test-performer",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "hook_left",
+          "start_ms": 500,
+          "end_ms": 1433
+        },
+        {
+          "name": "hook_left",
+          "start_ms": 3133,
+          "end_ms": 4300
+        },
+        {
+          "name": "hook_left",
+          "start_ms": 6600,
+          "end_ms": 7633
+        },
+        {
+          "name": "hook_left",
+          "start_ms": 14100,
+          "end_ms": 15300
+        },
+        {
+          "name": "hook_left",
+          "start_ms": 17200,
+          "end_ms": 18133
+        },
+        {
+          "name": "hook_left",
+          "start_ms": 19867,
+          "end_ms": 20800
+        },
+        {
+          "name": "hook_left",
+          "start_ms": 22467,
+          "end_ms": 23500
+        }
+      ]
+    },
+    {
+      "trace": "TEST_right_hook_body_6-original-lite.json",
+      "group": "thai-club-test-performer",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "hook_right",
+          "start_ms": 400,
+          "end_ms": 1967
+        },
+        {
+          "name": "hook_right",
+          "start_ms": 4167,
+          "end_ms": 5267
+        },
+        {
+          "name": "hook_right",
+          "start_ms": 7867,
+          "end_ms": 8933
+        },
+        {
+          "name": "hook_right",
+          "start_ms": 11533,
+          "end_ms": 12567
+        },
+        {
+          "name": "hook_right",
+          "start_ms": 15000,
+          "end_ms": 16267
+        },
+        {
+          "name": "hook_right",
+          "start_ms": 19233,
+          "end_ms": 20133
+        }
+      ]
+    },
+    {
+      "trace": "TEST_right_hook_body_6-original-lite.json",
+      "group": "thai-club-test-performer",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "hook_right",
+          "start_ms": 400,
+          "end_ms": 1967
+        },
+        {
+          "name": "hook_right",
+          "start_ms": 4167,
+          "end_ms": 5267
+        },
+        {
+          "name": "hook_right",
+          "start_ms": 7867,
+          "end_ms": 8933
+        },
+        {
+          "name": "hook_right",
+          "start_ms": 11533,
+          "end_ms": 12567
+        },
+        {
+          "name": "hook_right",
+          "start_ms": 15000,
+          "end_ms": 16267
+        },
+        {
+          "name": "hook_right",
+          "start_ms": 19233,
+          "end_ms": 20133
+        }
+      ]
+    },
+    {
+      "trace": "TEST_right_hook_head_6-original-lite.json",
+      "group": "thai-club-test-performer",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "hook_right",
+          "start_ms": 700,
+          "end_ms": 2100
+        },
+        {
+          "name": "hook_right",
+          "start_ms": 3167,
+          "end_ms": 4567
+        },
+        {
+          "name": "hook_right",
+          "start_ms": 5500,
+          "end_ms": 6933
+        },
+        {
+          "name": "hook_right",
+          "start_ms": 7733,
+          "end_ms": 9200
+        },
+        {
+          "name": "hook_right",
+          "start_ms": 9800,
+          "end_ms": 11300
+        },
+        {
+          "name": "hook_right",
+          "start_ms": 11900,
+          "end_ms": 13267
+        }
+      ]
+    },
+    {
+      "trace": "TEST_right_hook_head_6-original-lite.json",
+      "group": "thai-club-test-performer",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "hook_right",
+          "start_ms": 700,
+          "end_ms": 2100
+        },
+        {
+          "name": "hook_right",
+          "start_ms": 3167,
+          "end_ms": 4567
+        },
+        {
+          "name": "hook_right",
+          "start_ms": 5500,
+          "end_ms": 6933
+        },
+        {
+          "name": "hook_right",
+          "start_ms": 7733,
+          "end_ms": 9200
+        },
+        {
+          "name": "hook_right",
+          "start_ms": 9800,
+          "end_ms": 11300
+        },
+        {
+          "name": "hook_right",
+          "start_ms": 11900,
+          "end_ms": 13267
+        }
+      ]
+    },
+    {
+      "trace": "TEST_straight_left_6-original-lite.json",
+      "group": "thai-club-test-performer",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "punch_left",
+          "start_ms": 867,
+          "end_ms": 1833
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 2433,
+          "end_ms": 3567
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 3933,
+          "end_ms": 5267
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 5567,
+          "end_ms": 6367
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 6867,
+          "end_ms": 8267
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 8467,
+          "end_ms": 9500
+        }
+      ]
+    },
+    {
+      "trace": "TEST_straight_left_6-original-lite.json",
+      "group": "thai-club-test-performer",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "punch_left",
+          "start_ms": 867,
+          "end_ms": 1833
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 2433,
+          "end_ms": 3567
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 3933,
+          "end_ms": 5267
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 5567,
+          "end_ms": 6367
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 6867,
+          "end_ms": 8267
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 8467,
+          "end_ms": 9500
+        }
+      ]
+    },
+    {
+      "trace": "TEST_straight_right_6-original-lite.json",
+      "group": "thai-club-test-performer",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "punch_right",
+          "start_ms": 533,
+          "end_ms": 1967
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 3600,
+          "end_ms": 5000
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 6467,
+          "end_ms": 7900
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 9267,
+          "end_ms": 10767
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 12233,
+          "end_ms": 13433
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 15133,
+          "end_ms": 16667
+        }
+      ]
+    },
+    {
+      "trace": "TEST_straight_right_6-original-lite.json",
+      "group": "thai-club-test-performer",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "punch_right",
+          "start_ms": 533,
+          "end_ms": 1967
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 3600,
+          "end_ms": 5000
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 6467,
+          "end_ms": 7900
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 9267,
+          "end_ms": 10767
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 12233,
+          "end_ms": 13433
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 15133,
+          "end_ms": 16667
+        }
+      ]
+    }
+  ]
+}

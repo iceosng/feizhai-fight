@@ -53,3 +53,14 @@ for(const profile of ['full','upper'] as const){
  check(cameraFraming(profile,far,ready,4/3).ready,'legacy input unchanged');
 }
 console.log('CAMERA DISTANCE: valid framing ready, far high-confidence pose prompts adjustment in both modes.');
+const sideView=frame(3,undefined,0,1,1,false);
+sideView.metricExpected=true;
+sideView.joints.left_shoulder.raw.x=.48;
+sideView.joints.right_shoulder.raw.x=.52;
+sideView.joints.nose.raw.x=.56;
+sideView.worldJoints={
+  left_shoulder:{raw:{x:.04,y:0,z:-.18},confidence:.97},
+  right_shoulder:{raw:{x:-.04,y:0,z:.18},confidence:.97},
+} as PoseSample['joints'];
+check(cameraFraming('upper',sideView,ready,16/9).reason==='side-view','near profile advises turning instead of approaching');
+console.log('CAMERA SIDE VIEW: clear near side profile gives orientation hint.');

@@ -5,7 +5,7 @@ import type { PoseProfile } from './PoseProfile';
 
 export interface CameraFraming {
   ready: boolean;
-  reason: 'empty'|'shoulders'|'hips'|'face'|'wrists'|'one-arm'|'distance'|'steadiness'|'ready';
+  reason: 'empty'|'shoulders'|'hips'|'face'|'wrists'|'one-arm'|'distance'|'side-view'|'steadiness'|'ready';
   text: string;
 }
 
@@ -30,6 +30,17 @@ export function cameraFraming(profile:PoseProfile, sample:PoseSample|null, frame
     const l=j.left_shoulder.raw,r=j.right_shoulder.raw;
     const shoulderSpan=Math.hypot((l.x-r.x)*aspect,l.y-r.y);
     const shoulderY=(l.y+r.y)*.5;
+    const world=sample.worldJoints;
+    if(world&&bodyPointVisible(j.nose,.42)){
+      const wl=world.left_shoulder,wr=world.right_shoulder;
+      const x=wl.raw.x-wr.raw.x,z=wl.raw.z-wr.raw.z;
+      const axis=Math.hypot(x,z);
+      const faceOffset=Math.abs(j.nose.raw.x-(l.x+r.x)*.5)*aspect;
+      // A full profile hides the far glove even from a sharp close camera.
+      // Do not tell that person to move closer; ask them to turn instead.
+      if(wl.confidence>=.45&&wr.confidence>=.45&&axis>.12&&Math.abs(x)/axis<.40&&faceOffset>.045
+        &&shoulderSpan<.12)return result('side-view','身体太侧了。稍微转向镜头，让两肩和两只拳都拍清（不用完全正面）。');
+    }
     const extent=upper?shoulderY-j.nose.raw.y:
       (j.left_hip.raw.y+j.right_hip.raw.y)*.5-shoulderY;
     const tooSmall=upper?shoulderSpan<.115&&extent<.105:

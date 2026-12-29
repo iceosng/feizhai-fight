@@ -27,7 +27,7 @@ export async function startBodyCamera(
     if(onFraming){
       const frame=cameraFraming(profile,sample,output,width/Math.max(1,height));
       // Do not flash a distance warning during a brief shoulder turn.
-      if(frame.reason==='distance')pendingDistanceAt??=now;else pendingDistanceAt=undefined;
+      if(frame.reason==='distance'||frame.reason==='side-view')pendingDistanceAt??=now;else pendingDistanceAt=undefined;
       const key=frame.reason+':'+frame.ready;
       if(key!==framingKey&&(pendingDistanceAt===undefined||now-pendingDistanceAt>=350)){framingKey=key;onFraming(frame);}
     }

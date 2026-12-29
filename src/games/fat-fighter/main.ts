@@ -724,7 +724,7 @@ function showCheckTracking(ready:boolean):void {
     ?checkFraming?.text??'等待第一个清楚的画面，先正对镜头。'
     :ready?'识别到手部，可以开打。':'举起一只张开的手，让手指和手腕完整入镜。';
   if(checkStatus.textContent!==message)checkStatus.textContent=message;
-  const hideFullLegs=cameraCheck.dataset.mode==='body'&&(!checkFraming||['empty','shoulders','hips','distance'].includes(checkFraming.reason));
+  const hideFullLegs=cameraCheck.dataset.mode==='body'&&(!checkFraming||['empty','shoulders','hips','distance','side-view'].includes(checkFraming.reason));
   const legs=body&&!hideFullLegs?checkLegMessage:'';
   if(checkLegs.textContent!==legs)checkLegs.textContent=legs;
 }
@@ -977,7 +977,7 @@ async function startCamera(cameraMode: Exclude<Mode,'touch'>, stillActive = () =
         if(cameraCheck.open&&cameraCheck.dataset.mode===cameraMode){
           checkFraming=framing;
           showCheckTracking(inputReady);
-        }else if(framing.reason==='distance'){
+        }else if(framing.reason==='distance'||framing.reason==='side-view'){
           cameraStatus.textContent=framing.text;
           if(practice&&!showingDemo)trainingBodyStatus.textContent=framing.text;
         }else if(framing.ready&&inputReady){

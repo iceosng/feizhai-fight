@@ -1,0 +1,288 @@
+{
+  "source": "https://github.com/mithuGit/Thai-Boxing-Assistant/tree/a368592/data/test",
+  "description": "Source label runs merged across <=3 unlabeled frames; 30-fps exact windows, clip suffix count verified. Head/body hook maps to game hook. Core front kick; extended side/low/rounder mapped to generic kick for stress only. Upper kick videos expected no attacks. No pose/identity data included; same test performer visually verified; source paper reports three other performers in training; development because rules tuned here; side view.",
+  "cases": [
+    {
+      "trace": "TEST_left_low_kick_6-original-lite.json",
+      "group": "thai-club-test-performer",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "kick_left",
+          "start_ms": 600,
+          "end_ms": 1767
+        },
+        {
+          "name": "kick_left",
+          "start_ms": 4300,
+          "end_ms": 5633
+        },
+        {
+          "name": "kick_left",
+          "start_ms": 9533,
+          "end_ms": 10767
+        },
+        {
+          "name": "kick_left",
+          "start_ms": 14433,
+          "end_ms": 15733
+        },
+        {
+          "name": "kick_left",
+          "start_ms": 19100,
+          "end_ms": 20333
+        },
+        {
+          "name": "kick_left",
+          "start_ms": 23433,
+          "end_ms": 24800
+        }
+      ]
+    },
+    {
+      "trace": "TEST_left_low_kick_6-original-lite.json",
+      "group": "thai-club-test-performer",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "TEST_left_rounters_kick_6-original-lite.json",
+      "group": "thai-club-test-performer",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "kick_left",
+          "start_ms": 800,
+          "end_ms": 2000
+        },
+        {
+          "name": "kick_left",
+          "start_ms": 4367,
+          "end_ms": 5600
+        },
+        {
+          "name": "kick_left",
+          "start_ms": 8867,
+          "end_ms": 10200
+        },
+        {
+          "name": "kick_left",
+          "start_ms": 12900,
+          "end_ms": 14400
+        },
+        {
+          "name": "kick_left",
+          "start_ms": 17100,
+          "end_ms": 18567
+        },
+        {
+          "name": "kick_left",
+          "start_ms": 21333,
+          "end_ms": 22800
+        }
+      ]
+    },
+    {
+      "trace": "TEST_left_rounters_kick_6-original-lite.json",
+      "group": "thai-club-test-performer",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "TEST_right_low_kick_6-original-lite.json",
+      "group": "thai-club-test-performer",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "kick_right",
+          "start_ms": 967,
+          "end_ms": 2100
+        },
+        {
+          "name": "kick_right",
+          "start_ms": 4933,
+          "end_ms": 6067
+        },
+        {
+          "name": "kick_right",
+          "start_ms": 9233,
+          "end_ms": 10433
+        },
+        {
+          "name": "kick_right",
+          "start_ms": 13300,
+          "end_ms": 14533
+        },
+        {
+          "name": "kick_right",
+          "start_ms": 17567,
+          "end_ms": 18767
+        },
+        {
+          "name": "kick_right",
+          "start_ms": 21900,
+          "end_ms": 22933
+        }
+      ]
+    },
+    {
+      "trace": "TEST_right_low_kick_6-original-lite.json",
+      "group": "thai-club-test-performer",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "TEST_right_rounters_kick_6-original-lite.json",
+      "group": "thai-club-test-performer",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "kick_right",
+          "start_ms": 800,
+          "end_ms": 1967
+        },
+        {
+          "name": "kick_right",
+          "start_ms": 4100,
+          "end_ms": 5300
+        },
+        {
+          "name": "kick_right",
+          "start_ms": 7633,
+          "end_ms": 8767
+        },
+        {
+          "name": "kick_right",
+          "start_ms": 10900,
+          "end_ms": 12133
+        },
+        {
+          "name": "kick_right",
+          "start_ms": 14667,
+          "end_ms": 15967
+        },
+        {
+          "name": "kick_right",
+          "start_ms": 18333,
+          "end_ms": 19533
+        }
+      ]
+    },
+    {
+      "trace": "TEST_right_rounters_kick_6-original-lite.json",
+      "group": "thai-club-test-performer",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "TEST_side_kick_left_6-original-lite.json",
+      "group": "thai-club-test-performer",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "kick_left",
+          "start_ms": 733,
+          "end_ms": 2600
+        },
+        {
+          "name": "kick_left",
+          "start_ms": 4767,
+          "end_ms": 7033
+        },
+        {
+          "name": "kick_left",
+          "start_ms": 9267,
+          "end_ms": 11433
+        },
+        {
+          "name": "kick_left",
+          "start_ms": 13900,
+          "end_ms": 16033
+        },
+        {
+          "name": "kick_left",
+          "start_ms": 17300,
+          "end_ms": 19867
+        },
+        {
+          "name": "kick_left",
+          "start_ms": 21467,
+          "end_ms": 23467
+        }
+      ]
+    },
+    {
+      "trace": "TEST_side_kick_left_6-original-lite.json",
+      "group": "thai-club-test-performer",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "TEST_side_kick_right_6-original-lite.json",
+      "group": "thai-club-test-performer",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "kick_right",
+          "start_ms": 667,
+          "end_ms": 2600
+        },
+        {
+          "name": "kick_right",
+          "start_ms": 4567,
+          "end_ms": 6567
+        },
+        {
+          "name": "kick_right",
+          "start_ms": 9000,
+          "end_ms": 10933
+        },
+        {
+          "name": "kick_right",
+          "start_ms": 13533,
+          "end_ms": 15533
+        },
+        {
+          "name": "kick_right",
+          "start_ms": 17967,
+          "end_ms": 19867
+        },
+        {
+          "name": "kick_right",
+          "start_ms": 21500,
+          "end_ms": 23533
+        }
+      ]
+    },
+    {
+      "trace": "TEST_side_kick_right_6-original-lite.json",
+      "group": "thai-club-test-performer",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    }
+  ]
+}

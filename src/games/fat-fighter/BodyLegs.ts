@@ -16,7 +16,7 @@ type Phase = { at: number; samples: number; fired: boolean };
 type JumpFrame={at:number;hip:number;feet:[number,number];spread:number;knees:[number,number];legReach:number};
 
 
-type MetricLift = {side:Side; measuredSide:Side; at:number; minAngle:number; flexFootY:number; samples:number; fired:boolean; support:{x:number;y:number}};
+type MetricLift = {side:Side; measuredSide:Side; at:number; minAngle:number; flexFootY:number; samples:number; fired:boolean; highSince?:number; support:{x:number;y:number}};
 type MetricFootFrame = {at:number; feet:Record<Side,{x:number;y:number}>};
 /** A lifted leg must be supported by the other visible planted foot. The
  * bend -> extension transition is measured in metric pose geometry rather
@@ -55,6 +55,7 @@ class MetricLegCue {
       return {knee:(k.y-h.y)/span,ankle:(a.y-h.y)/span,bend};
     };
     const body={left:data('left'),right:data('right')};
+    const stableSupport:Record<Side,boolean>={left:false,right:false};
     const candidates=BODY_SIDES.filter(s=>{
       const o=s==='left'?'right':'left',a=body[s],b=body[o];
       const supportVisible=(['heel','foot'] as const).some(part=>bodyPointVisible(j[`${o}_${part}`],.43));
@@ -63,7 +64,11 @@ class MetricLegCue {
       // assigned to that foot in the earlier frame.
       const supportStable=this.history.some(f=>now-f.at>=90&&now-f.at<=185&&BODY_SIDES.some(old=>
         Math.abs(f.feet[old].y-feet[o].y)<.13*torso&&Math.abs(f.feet[old].x-feet[o].x)<.18*torso));
-      return supportVisible&&supportStable&&b.bend>112&&b.knee>.55&&b.ankle>1.15
+      stableSupport[s]=supportStable;
+      // Observe the chamber while the support foot is settling. Only accept
+      // a strike after plant stability is proven; otherwise quick step-kicks
+      // lose the only flexed-knee frame before the old 90ms test is ready.
+      return supportVisible&&b.bend>112&&b.knee>.55&&b.ankle>1.15
         &&a.knee<.55&&a.ankle<1.60&&Number.isFinite(a.bend)
         &&feet[o].y-hipY>.67*torso&&(feet[o].y-feet[s].y)>.23*torso
         &&j[`${o}_knee`].raw.y-j[`${s}_knee`].raw.y>.19*torso;
@@ -91,10 +96,15 @@ class MetricLegCue {
     if(a.bend<p.minAngle){p.minAngle=a.bend;p.flexFootY=a.ankle;}
     if(now-p.at>950){this.phase=undefined;return {active:false};}
     const extend=a.bend>=115&&a.bend-p.minAngle>=27&&p.flexFootY-a.ankle>.24;
-    if(now>=this.next&&p.samples>=2&&extend){
+    if(now>=this.next&&p.samples>=2&&extend&&stableSupport[side]){
       p.fired=true;this.next=now+360;return {active:true,side:p.side,kind:'kick'};
     }
-    if(now>=this.next&&p.samples>=4&&now-p.at>=320&&a.bend<100&&a.knee<.20){
+    // Time the actual high bent knee, not the first small lifting frame.
+    // Otherwise a preliminary step consumes the kick as a knee strike before
+    // the shin extends. Allow brief flexion but require a sustained chamber.
+    if(a.bend<100&&a.knee<.20)p.highSince??=now;
+    else p.highSince=undefined;
+    if(now>=this.next&&p.samples>=4&&stableSupport[side]&&p.highSince!==undefined&&now-p.highSince>=200&&now-p.at>=320){
       p.fired=true;this.next=now+360;return {active:true,side:p.side,kind:'knee'};
     }
     return {active:true};
@@ -279,7 +289,7 @@ export class BodyLegs {
       const shinForward = (curr[side].kz - curr[side].z - (floor[side].kz - floor[side].z)) / scale;
       const kick = depth > .38 && shinForward > .19;
       // A lift becomes a knee attack only after a brief hold, giving extension priority.
-      if (kick || now - phase.at >= 230) {
+      if (kick || !metric && now - phase.at >= 230) {
         phase.fired = true;
         this.nextAt = now + 330;
         return { status: 'ready', event: send(`${kick ? 'kick' : 'knee'}_${side}`, side), active };
