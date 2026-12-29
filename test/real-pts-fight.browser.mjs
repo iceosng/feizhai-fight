@@ -118,6 +118,19 @@ const app=await createServer({server:{host:'127.0.0.1',port,strictPort:true,hmr:
             handIndex:r.handIndex,metricExpected:${!synthetic},imageAspect:${trace.width/trace.height}}:null;
         }
       }`;
+    if(process.env.PTS_DIAGNOSTICS==='1'&&id.endsWith('/fat-fighter/BodyPosePipeline.ts'))return src+`
+      const step=BodyPosePipeline.prototype.step;
+      BodyPosePipeline.prototype.step=function(sample,now){
+        const output=step.call(this,sample,now);
+        if(window.ptsPlaying&&sample){
+          window.ptsAudit.diagnostics??=[];
+          window.ptsAudit.diagnostics.push({i:window.sourceIndex,at:now,observationTime:sample.observationTime,
+            observationTimeInvalid:sample.observationTimeInvalid,events:output.events.map(e=>e.name),
+            ...(this.fullDiagnosticSnapshot?{full:this.fullDiagnosticSnapshot(now)}:{}),
+            ...(this.upperDiagnosticSnapshot?{upper:this.upperDiagnosticSnapshot(now)}:{})});
+        }
+        return output;
+      };`;
     if(id.endsWith('/fat-fighter/Game.ts'))return src+`
       const attack=Game.prototype.onPlayerAttack;
       Game.prototype.onPlayerAttack=function(e){

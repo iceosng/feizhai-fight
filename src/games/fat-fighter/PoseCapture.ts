@@ -16,10 +16,13 @@ export interface CaptureFrame {
   width:number;
   height:number;
   failed:boolean;
+  execution?:'main'|'worker';
+  deliveryAt?:number;
+  paintHz?:number;
 }
 export type PoseModelQuality='lite'|'full';
-export type PoseCaptureOptions={quality?:PoseModelQuality;delegate?:'GPU'|'CPU'};
-export type PoseCaptureControl=CaptureControl&{readonly quality:PoseModelQuality;readonly delegate:'GPU'|'CPU'};
+export type PoseCaptureOptions={quality?:PoseModelQuality;delegate?:'GPU'|'CPU';execution?:'main'|'worker'};
+export type PoseCaptureControl=CaptureControl&{readonly quality:PoseModelQuality;readonly delegate:'GPU'|'CPU';readonly execution?:'main'|'worker'};
 export async function openPoseCapture(video:HTMLVideoElement, observe:(frame:CaptureFrame)=>void,profile:PoseProfile|(()=>PoseProfile)='full',options:PoseCaptureOptions={}):Promise<PoseCaptureControl> {
   // A model is chosen once for this capture lease. A delegate fallback
   // uses the same model, does not mix model histories, or silently change
@@ -27,6 +30,16 @@ export async function openPoseCapture(video:HTMLVideoElement, observe:(frame:Cap
   const quality:PoseModelQuality=options.quality==='full'?'full':'lite';
   const modelPath=`${import.meta.env.BASE_URL}models/pose_landmarker_${quality}.task`;
   let delegate:'GPU'|'CPU'=options.delegate??defaultPoseDelegate();
+  // Deliberate opt-in for the CPU compatibility path only. Keep normal
+  // game behavior and GPU users unchanged until full device validation.
+  const requested=options.execution??(typeof location!=='undefined'&&new URLSearchParams(location.search).get('poseWorker')==='1'?'worker':'main');
+  if(requested==='worker'&&delegate==='CPU'){
+    try{
+      const {openWorkerPoseCapture}=await import('./WorkerPoseCapture');
+      return await openWorkerPoseCapture(video,observe,typeof profile==='function'?profile:()=>profile,quality,modelPath,
+        ()=>openPoseCapture(video,observe,profile,{...options,execution:'main',delegate:'CPU'}));
+    }catch(error){console.warn('Experimental pose worker unavailable; using main thread',error);}
+  }
   let detector=new MediaPipePoseAdapter({modelPath,delegate});
   try {await detector.init();}
   catch(error) {
@@ -62,7 +75,7 @@ export async function openPoseCapture(video:HTMLVideoElement, observe:(frame:Cap
     if(fresh&&!interrupted&&!failed&&recovery.observe(now,!!sample,aspect)){
       sample=null;timeline.reset();interrupted=true;interruptionReason=undefined;
     }
-    observe({now,sample,fresh,interrupted,interruptionReason,ms:fresh?performance.now()-start:0,width:video.videoWidth,height:video.videoHeight,failed});
+    observe({now,sample,fresh,interrupted,interruptionReason,ms:fresh?performance.now()-start:0,width:video.videoWidth,height:video.videoHeight,failed,execution:'main',deliveryAt:performance.now()});
   });
-  return Object.assign(()=>{stopPump();detector.dispose();},{check:stopPump.check,quality,delegate});
+  return Object.assign(()=>{stopPump();detector.dispose();},{check:stopPump.check,quality,delegate,execution:'main' as const,backend:()=> 'main' as const});
 }

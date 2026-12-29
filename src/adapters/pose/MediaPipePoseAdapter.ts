@@ -35,6 +35,8 @@ export interface MediaPipeAdapterOptions {
   wasmBase?: string;
   /** 'lite' | 'full' | 'heavy' delegate quality vs speed hint (uses GPU when available). */
   delegate?: 'GPU' | 'CPU';
+  /** Resolved absolute asset paths for an isolated worker. */
+  fileset?: Awaited<ReturnType<typeof resolveVisionFiles>>;
 }
 
 const DEFAULTS = {
@@ -46,7 +48,7 @@ export class MediaPipePoseAdapter {
   readonly source = 'mediapipe';
   private landmarker: PoseLandmarker | null = null;
   private frame = 0;
-  private marginCanvas?:HTMLCanvasElement;
+  private marginCanvas?:HTMLCanvasElement|OffscreenCanvas;
   private opts: MediaPipeAdapterOptions & { modelPath: string; delegate: 'GPU' | 'CPU' };
 
   constructor(options: MediaPipeAdapterOptions = {}) {
@@ -54,7 +56,7 @@ export class MediaPipePoseAdapter {
   }
 
   async init(): Promise<void> {
-    const fileset = await resolveVisionFiles(this.opts.wasmBase);
+    const fileset = this.opts.fileset ?? await resolveVisionFiles(this.opts.wasmBase);
     this.landmarker = await PoseLandmarker.createFromOptions(fileset, {
       baseOptions: { modelAssetPath: this.opts.modelPath, delegate: this.opts.delegate },
       runningMode: 'VIDEO',
@@ -67,16 +69,21 @@ export class MediaPipePoseAdapter {
 
   /** Run detection on the current video frame. Returns null when no person is found. */
   detect(video: HTMLVideoElement, timestampMs: number, padded=false): PoseSample | null {
+    return this.detectFrame(video,timestampMs,video.videoWidth,video.videoHeight,padded);
+  }
+
+  /** Same canonical model output on the main thread or an isolated worker. */
+  detectFrame(source:HTMLVideoElement|VideoFrame|ImageBitmap,timestampMs:number,w:number,h:number,padded=false):PoseSample|null {
     if (!this.landmarker) throw new Error('MediaPipePoseAdapter.init() must be awaited first');
-    let input:HTMLVideoElement|HTMLCanvasElement=video, scaleY=1;
-    if(padded&&video.videoWidth>0&&video.videoHeight>0){
-      const canvas=this.marginCanvas??=document.createElement('canvas');
-      const w=video.videoWidth,h=video.videoHeight,extended=poseMarginHeight(h);
+    let input:TexImageSource=source, scaleY=1;
+    if(padded&&w>0&&h>0){
+      const canvas=this.marginCanvas??=typeof document==='undefined'?new OffscreenCanvas(w,h):document.createElement('canvas');
+      const extended=poseMarginHeight(h);
       if(canvas.width!==w||canvas.height!==extended){canvas.width=w;canvas.height=extended;}
-      const ctx=canvas.getContext('2d');
+      const ctx=canvas.getContext('2d') as CanvasRenderingContext2D|OffscreenCanvasRenderingContext2D|null;
       if(ctx){
         ctx.fillStyle='#777';ctx.fillRect(0,h,w,extended-h);
-        ctx.drawImage(video,0,0,w,h);
+        ctx.drawImage(source,0,0,w,h);
         input=canvas;scaleY=extended/h;
       }
     }
@@ -104,7 +111,7 @@ export class MediaPipePoseAdapter {
     }
     const indexPoint=(i:number)=>{const lm=pose[i];return remapPoseMargin({x:lm.x,y:lm.y,z:lm.z??0},Number.isFinite(lm.visibility)?Math.max(0,Math.min(1,lm.visibility)):0,scaleY);};
     const handIndex={left:indexPoint(19),right:indexPoint(20)};
-    return { source: this.source, timestamp: timestampMs, frame: this.frame++, joints, worldJoints, handIndex, metricExpected: true, imageAspect: video.videoWidth / Math.max(1,video.videoHeight) };
+    return { source: this.source, timestamp: timestampMs, frame: this.frame++, joints, worldJoints, handIndex, metricExpected: true, imageAspect: w / Math.max(1,h) };
   }
 
   dispose(): void {

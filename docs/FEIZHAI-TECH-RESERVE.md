@@ -464,3 +464,8 @@ New actual MKAB sports clips 8 / 2044 native PTS, 2039 pose. Two low hands wrapp
   ~11–12Hz, so worker + game profiling remains important. Irregular
   medium return supports genuine mixed 16.7/33.3/50ms cadence while next
   stroke must depart compact guard; no synthetic motion or new cooldown.
+
+### Phase49：低频实际护架误拳与游戏内 worker
+- 非近景单臂直拳：双腕真实向上收回护架、投影肘折合和实际横向/半径缩短，拒绝前推假象且不消耗出拳槽。双低手绑定装备时真实深度向后、手腕向内、伸长很小，使用已有非攻击回位分支。两次历史浏览器同实际帧和同预检，护架假拳取消且真实连续拳恢复，缠带8HP→0。旧307条原始/子流和144受控抽帧完全不变。
+- 实际3D中的 opt-in CPU worker（`?poseWorker=1`）：模块专用本地WASM、共享同模型映射和垫边；VideoFrame一次转移、最多1工作+1最新候选、旧帧释放、epoch边界、捕获时间与结果到达时间分离，180ms看门狗按最后实际可用输入。软件渲染只限3D paint 20→15Hz；游戏逻辑RAF约57Hz，实际摄像头观察21–24Hz，先前单线程约12–14Hz；实际paint降至14–18Hz、仍有中断，默认保留原路径，后续需真实硬件测。
+- 两种模型执行路径同69个实际解码帧测得图像和世界坐标完全一致（不等于识别率）；GitHub Pages 子路径构建真实视频进入战斗。新增15原生实际片段的18个部分负窗口发现12误攻，下一轮先修真实弓步/护架/抬膝平衡和舞蹈误拳，不能把未就绪算正确。见 REAL-VIDEO-PHASE49.md。

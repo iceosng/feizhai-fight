@@ -667,7 +667,7 @@ function render(): void {
       recordPractice(walk.action);
     }
   }
-  if (!practice || bodyPractice()) arena.render(dt);
+  if (!practice || bodyPractice()) arena.render(dt,closeCameraInput?.paintHz?.()??0);
   requestAnimationFrame(render);
 }
 

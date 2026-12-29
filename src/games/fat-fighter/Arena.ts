@@ -10,6 +10,9 @@ export class Arena {
   camera!: THREE.PerspectiveCamera;
   readonly effects: FightEffects;
   private clock = new THREE.Clock();
+  private softwareRenderer=false;
+  private lastPaint=-Infinity;
+  private pendingPaintDt=0;
   private shakeAmount = 0;
   private shakePhase = 0;
   private cameraLift = 0;
@@ -108,7 +111,7 @@ export class Arena {
     // A known software renderer shares CPU resources with pose inference.
     // Lower only the 3D backbuffer cost; layout, HUD, bones and contact
     // timing stay identical. Hardware keeps its existing visual preset.
-    const software=defaultPoseDelegate()==='CPU';
+    const software=defaultPoseDelegate()==='CPU';this.softwareRenderer=software;
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !software, alpha: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, software ? .55 : 1.75));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -260,7 +263,14 @@ export class Arena {
     }
   }
 
-  render(dt: number): void {
+  render(dt: number, poseWorkerHz=0): void {
+    // Software rasterization and an inference worker compete for the same
+    // CPU time. Limit only 3D paints for the experimental software path.
+    // Game.update/input watchdog/animation still run on every RAF; render
+    // effects/scenery receive the accumulated elapsed simulation time.
+    const now=performance.now();this.pendingPaintDt+=dt;
+    if(this.softwareRenderer&&poseWorkerHz>0&&now-this.lastPaint<1000/poseWorkerHz-1)return;
+    dt=this.pendingPaintDt;this.pendingPaintDt=0;this.lastPaint=now;
     if (this.shakeAmount > 0 || Math.abs(this.liftTarget - this.cameraLift) > 0.002) {
       this.cameraLift = THREE.MathUtils.lerp(this.cameraLift, this.liftTarget, 1 - Math.exp(-dt * 9.5));
       this.shakePhase += dt;

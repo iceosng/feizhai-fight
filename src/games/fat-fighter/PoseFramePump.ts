@@ -21,7 +21,7 @@ const browserVisibility:Visibility|undefined=typeof document==='undefined'?undef
 const browserClock:Clock={request:cb=>requestAnimationFrame(cb),cancel:id=>cancelAnimationFrame(id)};
 
 export type CaptureInterruption='stale'|'hidden'|'source';
-export type CaptureControl=(()=>void)&{check:()=>void};
+export type CaptureControl=(()=>void)&{check:()=>void;backend?:()=>'main'|'worker';paintHz?:()=>number};
 
 export function runPoseFramePump(
   video:VideoLike, observe:(now:number,fresh:boolean,interrupted:boolean,reason?:CaptureInterruption,metadata?:VideoFrameCallbackMetadata)=>void, clock:Clock=browserClock, watchdogMs=CAPTURE_WATCHDOG_MS, stalePollMs=watchdogMs, visibility=browserVisibility

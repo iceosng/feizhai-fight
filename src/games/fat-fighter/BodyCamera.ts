@@ -69,5 +69,5 @@ export async function startBodyCamera(
       game.setCameraWalk(0);
       game.clearBodyCamera();
     }else guarding=false;
-  },{check:stop.check});
+  },{check:stop.check,backend:stop.backend,paintHz:stop.paintHz});
 }

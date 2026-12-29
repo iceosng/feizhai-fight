@@ -1,0 +1,359 @@
+{
+  "provenance": "Visually pre-reviewed selected sports exercise/guard intervals before reading recognizer results. Multiple people, shot cuts and cropped camera; never count missing readiness as success. ROI same source not independent. No claims of overall precision or release accuracy. Occasional open-hand double push resemblance left unscored.",
+  "cases": [
+    {
+      "trace": "humphreys_knee_close-original-lite.json",
+      "group": "humphreys-fitness",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          3100
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ],
+      "note": "Alternating overhead hands and knee lifts; no deliberate arm strike."
+    },
+    {
+      "trace": "humphreys_knee_close-original-lite.json",
+      "group": "humphreys-fitness",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          3100
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ],
+      "note": "Alternating overhead hands and knee lifts; no deliberate arm strike."
+    },
+    {
+      "trace": "humphreys_lunge_group-original-lite.json",
+      "group": "humphreys-fitness",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          2600
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ],
+      "note": "Overhead arm spread then lunge, not punches."
+    },
+    {
+      "trace": "humphreys_lunge_group-original-lite.json",
+      "group": "humphreys-fitness",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          2600
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ],
+      "note": "Overhead arm spread then lunge, not punches."
+    },
+    {
+      "trace": "humphreys_lunge_group_roi-original-lite.json",
+      "group": "humphreys-fitness",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          2600
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ],
+      "note": "Same lunge target crop; not independent."
+    },
+    {
+      "trace": "humphreys_lunge_group_roi-original-lite.json",
+      "group": "humphreys-fitness",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          2600
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ],
+      "note": "Same lunge target crop; not independent."
+    },
+    {
+      "trace": "humphreys_pink_full-original-lite.json",
+      "group": "humphreys-fitness",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          400,
+          1300
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ],
+      "note": "After already-started jab, guard and footwork; no new arm attack."
+    },
+    {
+      "trace": "humphreys_pink_full-original-lite.json",
+      "group": "humphreys-fitness",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          400,
+          1300
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ],
+      "note": "After already-started jab, guard and footwork; no new arm attack."
+    },
+    {
+      "trace": "humphreys_pink_full_roi-original-lite.json",
+      "group": "humphreys-fitness",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          400,
+          1300
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ],
+      "note": "Same guard-return crop; no new punch."
+    },
+    {
+      "trace": "humphreys_pink_full_roi-original-lite.json",
+      "group": "humphreys-fitness",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          400,
+          1300
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ],
+      "note": "Same guard-return crop; no new punch."
+    },
+    {
+      "trace": "humphreys_cardio_knees-original-lite.json",
+      "group": "humphreys-fitness",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          3650
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash"
+      ],
+      "note": "Group knee conditioning with two open hands; bilateral push resemblance left unscored."
+    },
+    {
+      "trace": "humphreys_cardio_knees-original-lite.json",
+      "group": "humphreys-fitness",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          3650
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash"
+      ],
+      "note": "Group knee conditioning with two open hands; bilateral push resemblance left unscored."
+    },
+    {
+      "trace": "humphreys_zumba-original-lite.json",
+      "group": "humphreys-fitness",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          4750
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash"
+      ],
+      "note": "Dance, overhead/wide hands and scene changes; no intentional boxing."
+    },
+    {
+      "trace": "humphreys_zumba-original-lite.json",
+      "group": "humphreys-fitness",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          4750
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash"
+      ],
+      "note": "Dance, overhead/wide hands and scene changes; no intentional boxing."
+    },
+    {
+      "trace": "humphreys_press-original-lite.json",
+      "group": "humphreys-fitness",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          4750
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ],
+      "note": "Barbell squats/presses; no intentional punches."
+    },
+    {
+      "trace": "humphreys_press-original-lite.json",
+      "group": "humphreys-fitness",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          4750
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ],
+      "note": "Barbell squats/presses; no intentional punches."
+    },
+    {
+      "trace": "sandiego_yellow_pad_roi-original-lite.json",
+      "group": "sandiego-boxing",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          500,
+          3800
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash"
+      ],
+      "note": "Selected yellow athlete opens his hands to parry coach pad; no obvious new closed-fist strike. Crop foreground coach partial; identity uncertain."
+    },
+    {
+      "trace": "sandiego_yellow_pad_roi-original-lite.json",
+      "group": "sandiego-boxing",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          500,
+          3800
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash"
+      ],
+      "note": "Selected yellow athlete opens his hands to parry coach pad; no obvious new closed-fist strike. Crop foreground coach partial; identity uncertain."
+    }
+  ]
+}

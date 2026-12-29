@@ -227,6 +227,37 @@ export function compactBilateralGuardVeto(a:CompactGuardArm,old:CompactGuardArm,
     old.headScreen-a.headScreen>.20&&a.headScreen<.88&&Math.abs(other.image.x)<.30;
 }
 
+/** Low folded gloves returning upward and inward to guard after a
+ * combination. An apparent depth drift with negligible actual reach
+ * gain and a folding projected elbow is not a new straight. The opposite
+ * compact glove must independently return upward too. */
+export function bilateralGuardReturnVeto(a:CompactGuardArm,old:CompactGuardArm,recent:CompactGuardArm,
+  other:CompactGuardArm|undefined,oldOther:CompactGuardArm|undefined){
+  return !!other&&!!oldOther&&a.elbow<=100&&old.elbow<=95&&recent.elbow<=100&&
+    a.projectedElbow<=38&&old.projectedElbow>=45&&old.projectedElbow-a.projectedElbow>=20&&
+    a.reach<=.98&&a.reach-old.reach<.10&&old.metric.z-a.metric.z<.20&&
+    a.image.y>.50&&old.image.y>.78&&old.image.y-a.image.y>.24&&a.metric.y>.30&&
+    Math.hypot(old.image.x,old.image.y)-Math.hypot(a.image.x,a.image.y)>.25&&
+    Math.abs(old.metric.x)-Math.abs(a.metric.x)>.22&&Math.abs(a.metric.x)<.20&&
+    other.elbow<100&&oldOther.elbow<100&&other.projectedElbow<48&&
+    oldOther.image.y-other.image.y>.25&&oldOther.metric.y-other.metric.y>.10;
+}
+
+/** Bilateral low equipment/wrap manipulation at sparse cadence: a
+ * seemingly opening elbow actually accompanies inward motion and
+ * retreating world depth, with both wrists still low. The previous
+ * frame can be the deepest retraction and the last sample can move
+ * locally forward again; it is the full measured excursion, not the
+ * last noisy derivative, that contradicts a straight. */
+export function bilateralLowInwardRetractionVeto(a:CompactGuardArm,old:CompactGuardArm,recent:CompactGuardArm,
+  other:CompactGuardArm|undefined,oldOther:CompactGuardArm|undefined){
+  return !!other&&!!oldOther&&a.image.y>1.40&&old.image.y>1.40&&recent.image.y>1.40&&
+    other.image.y>1.40&&oldOther.image.y>1.25&&a.metric.y>.95&&old.metric.y>.65&&recent.metric.y>.90&&
+    other.metric.y>.95&&oldOther.metric.y>.65&&old.elbow<120&&a.elbow>=120&&
+    a.metric.z-old.metric.z>.12&&a.metric.y-old.metric.y>.10&&a.reach-old.reach<.13&&
+    Math.abs(old.image.x)-Math.abs(a.image.x)>.22&&other.metric.z-oldOther.metric.z>.08;
+}
+
 /** Close-mode guard lift: a compact glove can move toward the forehead
  * as the elbow lifts, fooling the projected straight-drive cue. Both views
  * still show a deeply bent arm and little independent forward travel. */
@@ -1066,6 +1097,7 @@ export class ArmMotionEvidence {
         // A second strike requires an independent departure from cover or
         // an open elbow; do not merely impose a slower two-hand cooldown.
         if(!this.closeMode&&kind==='punch'&&heldCover)continue;
+        if(!this.closeMode&&kind==='punch'&&bilateralGuardReturnVeto(a,old,recent,arms[s==='left'?'right':'left'],h.arms[s==='left'?'right':'left']))continue;
         if(!this.closeMode&&kind==='punch'&&a.elbow<105&&d.y>.10&&dyImage>.12&&Math.abs(dxImage)<.27&&forward<.35)continue;
         // Low outward balancing movements after a turn may appear to have
         // depth drive relative to an old frame. Require a coherent current
@@ -1085,6 +1117,7 @@ export class ArmMotionEvidence {
         if(!this.closeMode&&kind==='punch'&&(danglingStraightVeto(a,old)||trailingStraightVeto(a,old,recent)||foldedLowOutwardVeto(a,old,recent,imageOutward)||
           loweringCurlVeto(a,old,arms[s==='left'?'right':'left'],h.arms[s==='left'?'right':'left'],imageOutward)||
           lowBilateralRetractionVeto(a,old,recent,arms[s==='left'?'right':'left'],h.arms[s==='left'?'right':'left'])||
+          bilateralLowInwardRetractionVeto(a,old,recent,arms[s==='left'?'right':'left'],h.arms[s==='left'?'right':'left'])||
           lateralPress&&a.elbow<112&&forward<.30&&extension<35||lowSpread||staggeredCircle)){
           if(!rejectedNonStrike||score>rejectedNonStrike.score)rejectedNonStrike={rest:old,score};
           continue;
@@ -1218,7 +1251,7 @@ export class ArmMotionEvidence {
         const candidate=this.pending[side],used=this.used[side];
         return [side,{observed:!!observation,eligible:this.arms[side].eligible,canHit:this.canHit(side),
           kind:this.arms[side].kind,pending:!!candidate,peakKind:candidate?.best.kind??null,pendingRest:candidate?structuredClone(candidate.rest):null,pendingPeak:candidate?structuredClone(candidate.arm):null,
-          waitingForReturn:!!used,elbow:observation?.elbow??null,projectedElbow:observation?.projectedElbow??null,
+          waitingForReturn:!!used,usedAt:used?.at??null,usedRest:used?structuredClone(used.rest):null,usedStrike:used?.strike?structuredClone(used.strike):null,elbow:observation?.elbow??null,projectedElbow:observation?.projectedElbow??null,
           reach:observation?.reach??null,image:observation?{...observation.image}:null,metric:observation?{...observation.metric}:null}];
       }))};
   }

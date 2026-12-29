@@ -1072,3 +1072,40 @@ for(let trial=0;trial<200;trial++){
   assert(compactRestartDeparture({elbow:99,projectedElbow:60+trial%12}),'actual projected opening supports hook');
 }
 console.log('Phase48 mixed delivery: 200 real-cadence-shaped fixture groups; compact restart cannot trigger a folded bob.');
+
+// Phase49: measured false strikes in the actual browser delivery histories
+// (guard return at source900 and hand wrap at420). Fixtures perturb only
+// geometry; they are not independent video or recognition accuracy.
+import {bilateralGuardReturnVeto,bilateralLowInwardRetractionVeto} from '../src/games/fat-fighter/ArmMotionEvidence';
+for(let trial=0;trial<200;trial++){
+  const sign=trial%2?1:-1,jitter=(trial%11-5)*.001;
+  const guard={elbow:93+jitter,projectedElbow:29,reach:.853,image:{x:sign*.331,y:.744+jitter},metric:{x:sign*.023,y:.455,z:-.720},headScreen:1.87};
+  const old={elbow:78,projectedElbow:56,reach:.845,image:{x:sign*.763,y:1.108},metric:{x:sign*.371,y:.471,z:-.596},headScreen:1.97};
+  const recent={elbow:85,projectedElbow:57,reach:.886,image:{x:sign*.967,y:.963},metric:{x:sign*.441,y:.413,z:-.648},headScreen:1.9};
+  const other={elbow:78,projectedElbow:29,reach:.841,image:{x:sign*.49,y:.304},metric:{x:sign*-.128,y:.174,z:-.813},headScreen:.9};
+  const oldOther={elbow:78,projectedElbow:33,reach:.750,image:{x:sign*.393,y:.728},metric:{x:sign*-.14,y:.342,z:-.652},headScreen:1.3};
+  assert(bilateralGuardReturnVeto(guard,old,recent,other,oldOther),'measured folded bilateral return');
+  assert(!bilateralGuardReturnVeto({...guard,elbow:114},old,recent,other,oldOther),'actual open elbow');
+  assert(!bilateralGuardReturnVeto({...guard,projectedElbow:105},old,recent,other,oldOther),'actual projected opening');
+  assert(!bilateralGuardReturnVeto({...guard,reach:1.15},old,recent,other,oldOther),'actual reach');
+  assert(!bilateralGuardReturnVeto({...guard,metric:{...guard.metric,z:-.96}},old,recent,other,oldOther),'actual forward drive');
+  assert(!bilateralGuardReturnVeto({...guard,image:{x:sign*.82,y:1.08}},old,recent,other,oldOther),'not inward return');
+  assert(!bilateralGuardReturnVeto(guard,old,recent,{...other,image:oldOther.image},oldOther),'opposite glove not returning');
+  assert(!bilateralGuardReturnVeto(guard,old,recent,undefined,oldOther),'opposite not observed');
+  assert(!bilateralGuardReturnVeto(guard,old,recent,other,undefined),'opposite baseline not observed');
+
+  const wrap={elbow:136+jitter,projectedElbow:138,reach:1.198,image:{x:sign*.400,y:1.557+jitter},metric:{x:sign*.266,y:1.137,z:-.267},headScreen:2.40};
+  const wb={elbow:93,projectedElbow:80,reach:1.107,image:{x:sign*.896,y:1.555},metric:{x:sign*.615,y:.789,z:-.475},headScreen:2.68};
+  const wr={elbow:140,projectedElbow:116,reach:1.179,image:{x:sign*.219,y:1.913},metric:{x:sign*.134,y:1.164,z:-.131},headScreen:2.3};
+  const wo={elbow:124,projectedElbow:107,reach:1.193,image:{x:sign*-.094,y:1.642},metric:{x:sign*-.067,y:1.191,z:-.033},headScreen:2.4};
+  const wold={elbow:62,projectedElbow:20,reach:.737,image:{x:sign*.019,y:1.370},metric:{x:sign*.037,y:.711,z:-.193},headScreen:2.2};
+  assert(bilateralLowInwardRetractionVeto(wrap,wb,wr,wo,wold),'measured low bilateral inward retraction');
+  assert(!bilateralLowInwardRetractionVeto({...wrap,metric:{...wrap.metric,z:-.85}},wb,wr,wo,wold),'actual forward strike');
+  assert(!bilateralLowInwardRetractionVeto({...wrap,reach:1.45},wb,wr,wo,wold),'major reach gain');
+  assert(!bilateralLowInwardRetractionVeto({...wrap,image:{x:sign*.99,y:1.55}},wb,wr,wo,wold),'not inward');
+  assert(!bilateralLowInwardRetractionVeto({...wrap,image:{...wrap.image,y:.8}},wb,wr,wo,wold),'not low');
+  assert(!bilateralLowInwardRetractionVeto(wrap,wb,wr,{...wo,metric:{...wo.metric,z:-.45}},wold),'other glove independently drives forward');
+  assert(!bilateralLowInwardRetractionVeto(wrap,wb,wr,undefined,wold),'opposite missing');
+  assert(!bilateralLowInwardRetractionVeto(wrap,wb,{...wr,image:{...wr.image,y:.7}},wo,wold),'recent observed glove not low');
+}
+console.log('PHASE49: 400 perturbed guarded return and low wrap proofs; 3000 adversarial counterexamples.');
