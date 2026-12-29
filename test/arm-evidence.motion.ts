@@ -1238,3 +1238,122 @@ for(let trial=0;trial<200;trial++){
   assert(!closeBilateralLoweringVeto(lower,lowerOld,undefined,lowerOtherOld));
 }
 console.log('PHASE50: 2,200 perturbed guard, sweep, conditioning, parry, rest and lowering proofs; 9,200 counterexamples.');
+
+// Phase 51: an occluded distant arm can be fitted to the wrong person;
+// a stationary or retreating glove can look like an uppercut at close
+// range. Keep the vetoes conditional on measured evidence, not direction alone.
+import {collapsedArmAssociation,lateralParryRiseVeto,closeOutwardParryVeto,pairedParryOtherVeto,closeSingleLoweringVeto,closeCompressedGuardPlateau,closeTurningRiseVeto} from '../src/games/fat-fighter/ArmMotionEvidence';
+type Arm51=Parameters<typeof collapsedArmAssociation>[0];
+for(let i=0;i<200;i++){
+ const sign=i%2?1:-1,j=(i%9-4)*.001;
+ const arm=(e:number,p:number,r:number,x:number,y:number,mx:number,my:number,mz:number,span=.092,head=.65):Arm51=>({
+   elbow:e+j,projectedElbow:p,reach:r,image:{x:sign*x,y},metric:{x:sign*mx,y:my,z:mz},
+   elbowImage:{x:sign*(x-.10),y:y+.10},headScreen:head,borderY:.5,screenSpan:span,rearmQuality:true});
+ const prev={...arm(150,150,1.25,.2,1,.2,1,-.40),segments:{upper:.60,fore:.70,confidence:.93}};
+ const current={...arm(120,150,.55,.2,1,.2,1,-.40),segments:{upper:.24+j,fore:.32,confidence:.65}};
+ const other={...prev,segments:{upper:.66,fore:.72,confidence:.98}};
+ assert(collapsedArmAssociation(current,prev,other,33));
+ assert(!collapsedArmAssociation(current,prev,other,100));
+ assert(!collapsedArmAssociation(current,undefined,other,33));
+ assert(!collapsedArmAssociation(current,prev,undefined,33));
+ assert(!collapsedArmAssociation({...current,segments:{...current.segments,confidence:.95}},prev,other,33));
+ assert(!collapsedArmAssociation({...current,segments:{...current.segments,fore:.65}},prev,other,33));
+ assert(!collapsedArmAssociation({...current,elbow:75},prev,other,33));
+ assert(!collapsedArmAssociation({...current,screenSpan:.17},prev,other,33));
+ assert(!collapsedArmAssociation(current,prev,{...other,segments:{...other.segments,confidence:.62}},33));
+
+ const old=arm(85,30,.95,.0,.40,.15,.43,-.89,.19,.8);
+ const a=arm(90,35,.93,.45,-.05,.48,-.05,-.93,.19,.8);
+ const recent=arm(93,35,.94,.2,.13,.3,.2,-.92,.19,.8);
+ const guard=arm(89,28,.91,.2,.12,.12,.17,-.9,.19,.6);
+ assert(lateralParryRiseVeto(a,old,recent,guard,guard));
+ assert(!lateralParryRiseVeto({...a,reach:1.3},old,recent,guard,guard));
+ assert(!lateralParryRiseVeto({...a,metric:{...a.metric,z:-1.30}},old,recent,guard,guard));
+ assert(!lateralParryRiseVeto(a,old,recent,undefined,guard));
+ const coverOld=arm(90,43,.9,.05,.5,.12,.55,-.8,.19,.78);
+ const cover=arm(110,70,1.1,.1,-.15,.18,-.12,-1,.19,.10);
+ const guardBelow={...guard,image:{...guard.image,y:.45},metric:{...guard.metric,y:.5}};
+ assert(lateralParryRiseVeto(cover,coverOld,recent,guardBelow,guard));
+ assert(!lateralParryRiseVeto(cover,coverOld,recent,guard,guard));
+ const outwardOld=arm(91,33,.95,0,.50,0,.50,-.82,.21,.8);
+ const outward=arm(112,65,1.03,.60,-.25,.55,-.29,-.92,.21,.85);
+ assert(closeOutwardParryVeto(outward,outwardOld,guard,sign===1?'left':'right',1));
+ assert(!closeOutwardParryVeto(outward,outwardOld,guard,sign===1?'right':'left',1));
+ assert(!closeOutwardParryVeto({...outward,reach:1.4},outwardOld,guard,sign===1?'left':'right',1));
+ assert(!closeOutwardParryVeto({...outward,metric:{...outward.metric,z:-1.4}},outwardOld,guard,sign===1?'left':'right',1));
+ assert(!closeOutwardParryVeto(outward,outwardOld,undefined,sign===1?'left':'right',1));
+
+ const driftOld=arm(90,55,1,.10,.12,.10,.12,-.95,.2,.7);
+ const drift=arm(93,35,.98,.19,.14,.19,.15,-1,.2,.5);
+ assert(pairedParryOtherVeto(drift,driftOld,cover,'punch'));
+ assert(!pairedParryOtherVeto({...drift,reach:1.35},driftOld,cover,'punch'));
+ assert(!pairedParryOtherVeto(drift,driftOld,undefined,'punch'));
+ assert(!pairedParryOtherVeto(drift,driftOld,cover,'uppercut'));
+ const dropOld=arm(124,65,1,.1,.4,.1,.5,-.85,.2,.8);
+ const drop=arm(125,70,1,.15,.85,.2,.9,-.6,.2,1.2);
+ assert(pairedParryOtherVeto(drop,dropOld,cover,'hook'));
+ assert(!pairedParryOtherVeto(drop,dropOld,guard,'hook'));
+ assert(!pairedParryOtherVeto({...drop,metric:{...drop.metric,z:-1.3}},dropOld,cover,'hook'));
+
+ const lowOld=arm(93,15,.95,.15,.05,.10,.05,-.92,.23,.7);
+ const low=arm(91,24,.95,.20,.55,.10,.53,-.75,.23,1);
+ assert(closeSingleLoweringVeto(low,lowOld,guard));
+ assert(!closeSingleLoweringVeto({...low,metric:{...low.metric,z:-1.1}},lowOld,guard));
+ assert(!closeSingleLoweringVeto({...low,reach:1.3},lowOld,guard));
+ assert(!closeSingleLoweringVeto(low,lowOld,undefined));
+ const plateRest={...lowOld,elbowImage:{x:sign*.70,y:.05}};
+ const plate=arm(120,135,.97,.19,.62,.17,.60,-.99,.23,1);
+ const plateau=Array.from({length:5},(_,k)=>({at:1000+k*30,arm:{...plate,image:{...plate.image,y:.64+k*.004}}}));
+ assert(closeCompressedGuardPlateau(plate,plateRest,guard,plateau,1120,1000));
+ assert(!closeCompressedGuardPlateau(plate,plateRest,guard,plateau.slice(1),1120,1000));
+ assert(!closeCompressedGuardPlateau(plate,plateRest,guard,plateau.map((f,k)=>k===2?{at:f.at}:f),1120,1000));
+ assert(!closeCompressedGuardPlateau(plate,plateRest,guard,plateau.map((f,k)=>k===1?{...f,at:1000}:f),1120,1000));
+ assert(!closeCompressedGuardPlateau(plate,plateRest,guard,plateau.map((f,k)=>k===2?{...f,arm:{...plate,metric:{...plate.metric,z:-1.5}}}:f),1120,1000));
+ assert(!closeCompressedGuardPlateau({...plate,metric:{...plate.metric,z:-1.4}},plateRest,guard,plateau,1120,1000));
+ assert(!closeCompressedGuardPlateau(plate,{...plateRest,elbowImage:plateRest.image},guard,plateau,1120,1000));
+ assert(!closeCompressedGuardPlateau(plate,plateRest,guard,plateau.map((f,k)=>k===2?{...f,at:NaN}:f),1120,1000));
+ assert(!closeCompressedGuardPlateau(plate,plateRest,undefined,plateau,1120,1000));
+
+ const turnRest=arm(100,70,1.2,.1,.75,.2,.6,-.8,.23,.8);
+ const turn=arm(105,85,1.04,.1,-.25,.26,-.2,-.83,.14,.8);
+ const cross=arm(135,155,1.3,2.1,.12,.6,.19,-.7,.14,.9);
+ assert(closeTurningRiseVeto(turn,turnRest,cross));
+ assert(!closeTurningRiseVeto({...turn,screenSpan:.21},turnRest,cross));
+ assert(!closeTurningRiseVeto({...turn,metric:{...turn.metric,z:-1.2}},turnRest,cross));
+ assert(!closeTurningRiseVeto({...turn,reach:1.3},turnRest,cross));
+ assert(!closeTurningRiseVeto(turn,turnRest,undefined));
+}
+console.log('PHASE51: 1,800 perturbed measured non-strike proof cases and 7,200 boundary/counterexample cases (synthetic).');
+
+// Actual fresh video: an adult steps with both palms at the hips, while
+// the estimated shoulder-to-wrist reach lengthens during a body bob.
+// Three actual observations with both hips are required; forward punches,
+// missing hips, stale observations and a true hand departure are protected.
+import {handsOnWaistVeto} from '../src/games/fat-fighter/ArmMotionEvidence';
+for(let i=0;i<200;i++){
+ const sign=i%2?1:-1,j=(i%11-5)*.001;
+ const arm=(elbow:number,projectedElbow:number,reach:number,x:number,y:number,mx:number,my:number,mz:number,hx:number,hy:number):Arm51=>({
+   elbow:elbow+j,projectedElbow,reach,image:{x:sign*x,y},metric:{x:sign*mx,y:my,z:mz},elbowImage:{x:sign*.58,y:.78},headScreen:2.8,borderY:.46,screenSpan:.096,rearmQuality:false,hipImage:{x:sign*hx,y:hy}});
+ const old=arm(104,103,1.11,.114,1.778,.258,1.049,-.273,.25,-.35);
+ const recent=arm(114,107,1.22,.23,1.75,.31,1.15,-.24,.35,-.54);
+ const a=arm(123,108,1.32,.294,1.737,.400,1.214,-.335,.37,-.54);
+ const oldOther=arm(120,114,1.16,-.07,1.50,-.03,1.14,-.26,-.48,-.50);
+ const recentOther=arm(122,124,1.15,-.06,1.56,.04,1.11,-.31,-.48,-.57);
+ const other=arm(129,130,1.18,0,1.559,.13,1.12,-.36,-.48,-.56);
+ const mid=arm(108,104,1.18,.20,1.73,.28,1.12,-.21,.37,-.51);
+ const midOther=arm(119,112,1.21,-.05,1.55,.02,1.17,-.31,-.45,-.46);
+ const frames=[{at:3200,arms:{left:old,right:oldOther}},{at:3267,arms:{left:mid,right:midOther}},{at:3333,arms:{left:recent,right:recentOther}}];
+ const check=(x=a,o:Arm51|undefined=other,h=frames,side:'left'|'right'='left')=>handsOnWaistVeto(x,old,recent,o,oldOther,recentOther,h,side,3400);
+ assert(check());
+ assert(!check({...a,metric:{...a.metric,z:-.85}}));
+ assert(!check({...a,hipImage:undefined}));
+ assert(!check({...a,hipImage:{x:sign*.75,y:-.69}}));
+ assert(!check({...a,projectedElbow:140}));
+ assert(!check({...a,metric:{...a.metric,y:.65}}));
+ assert(!handsOnWaistVeto(a,old,recent,undefined,oldOther,recentOther,frames,'left',3400));
+ assert(!check(a,other,frames.filter((_,k)=>k!==1)));
+ assert(!check(a,other,frames.map((f,k)=>k===1?{...f,at:3200}:f)));
+ assert(!check(a,other,frames.map((f,k)=>k===1?{...f,arms:{left:{...mid,hipImage:undefined},right:midOther}}:f)));
+ assert(!check(a,other,frames.map((f,k)=>k===1?{...f,at:NaN}:f)));
+}
+console.log('PHASE51 WAIST: 200 measured-geometry perturbations and 2,000 counterexamples (synthetic).');

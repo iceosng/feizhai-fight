@@ -1,0 +1,165 @@
+{
+  "provenance": "Visually frozen on actual video frames at 4 Hz before running either classifier. Group source and repeat views may include prior performers; no distinct-person claim. Strength clips remain intentionally unscored because aerobic arm extension can resemble a strike. Partial arm-negative windows only.",
+  "cases": [
+    {
+      "trace": "basic_front_still-original-lite.json",
+      "group": "dvids-154378-basic-cardio-group",
+      "split": "development",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          5300
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ],
+      "note": "Front adult group quiet standing/shrug; no observed strike"
+    },
+    {
+      "trace": "basic_front_still-original-lite.json",
+      "group": "dvids-154378-basic-cardio-group",
+      "split": "development",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          5300
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ],
+      "note": "Front adult group quiet standing/shrug; no observed strike"
+    },
+    {
+      "trace": "basic_side_upper-original-lite.json",
+      "group": "dvids-154378-basic-cardio-group",
+      "split": "development",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          4600
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ],
+      "note": "Single adult close shot, low arm swing/side steps; exclude edit at end"
+    },
+    {
+      "trace": "basic_side_upper-original-lite.json",
+      "group": "dvids-154378-basic-cardio-group",
+      "split": "development",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          4600
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ],
+      "note": "Single adult close shot, low arm swing/side steps; exclude edit at end"
+    },
+    {
+      "trace": "basic_step_wide-original-lite.json",
+      "group": "dvids-154378-basic-cardio-group",
+      "split": "development",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          3300
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ],
+      "note": "Group frontal lateral steps with hands near chest/hips, no arm strike"
+    },
+    {
+      "trace": "basic_step_wide-original-lite.json",
+      "group": "dvids-154378-basic-cardio-group",
+      "split": "development",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          3300
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ],
+      "note": "Group frontal lateral steps with hands near chest/hips, no arm strike"
+    },
+    {
+      "trace": "basic_diagonal-original-lite.json",
+      "group": "dvids-154378-basic-cardio-group",
+      "split": "development",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          4000
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ],
+      "note": "Diagonal group stepping, hands at hips; no arm strike"
+    },
+    {
+      "trace": "basic_diagonal-original-lite.json",
+      "group": "dvids-154378-basic-cardio-group",
+      "split": "development",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          4000
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ],
+      "note": "Diagonal group stepping, hands at hips; no arm strike"
+    }
+  ]
+}
