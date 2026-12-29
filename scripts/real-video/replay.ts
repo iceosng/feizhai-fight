@@ -16,7 +16,7 @@ for (const name of readdirSync(directory).filter(n=>n.endsWith('.json')&&!n.ends
  const full=new BodyPosePipeline('full'),upper=new BodyPosePipeline('upper');
  const sampleFor=(r:any,i:number,t:number):PoseSample|null=>r.joints?{source:'mediapipe',frame:i,timestamp:t,joints:r.joints,worldJoints:process.env.VIDEO_EVIDENCE==='0'?undefined:r.world??undefined,handIndex:r.handIndex??undefined,metricExpected:process.env.VIDEO_EVIDENCE!=='0'&&(r.metricExpected??true),imageAspect:data.width/Math.max(1,data.height)}:null;
  if(preflight){
-   if(data.frame_timing!=='source-pts'||!data.source_sha256||preflight.width!==data.width||preflight.height!==data.height||preflight.model_sha256!==data.model_sha256)
+   if(!(data.frame_timing==='source-pts'||data.frame_timing==='thinned-source-pts'&&data.sampled_observations?.original_trace_sha256)||!data.source_sha256||preflight.width!==data.width||preflight.height!==data.height||preflight.model_sha256!==data.model_sha256)
      throw new Error('Preflight dimensions/model differ from '+name);
    // Exact virtual timing of test/real-pts-fight.browser.mjs: last held
    // observation 792ms, first 8ms-render watchdog at 976ms, trace zero 1002ms.

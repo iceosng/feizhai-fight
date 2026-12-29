@@ -1,7 +1,7 @@
 import {UpperProfileStraight,upperProfileOpeningProof} from '../src/games/fat-fighter/UpperProfileStraight';
 import assert from 'node:assert/strict';
 import {BodyPosePipeline} from '../src/games/fat-fighter/BodyPosePipeline';
-import {ArmMotionEvidence,bilateralLowSpreadProof,foldedLowOutwardVeto,lowCompactReturnProof,highCadenceCompactReacquire,bilateralLateralPressProof,loweringCurlVeto,trailingStraightVeto,danglingStraightVeto,quickCompactReacquire,loweringGuardHookVeto,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto,edgeRiseProof,edgeStraightProof,lowReturnVeto,compactReturnProof,bodyOpeningProof,foldedReturnProof,bodyProjectionProof,passiveOppositeProof,edgeOtherReturned,raisedElbowExercise,bentLowExercise,sparseCompactReturnProof,sparseHighStraightProof,sparseBodyStraightProof,bilateralLowVerticalProof} from '../src/games/fat-fighter/ArmMotionEvidence';
+import {ArmMotionEvidence,midCadenceCompactRest,bilateralLowSpreadProof,foldedLowOutwardVeto,lowCompactReturnProof,highCadenceCompactReacquire,bilateralLateralPressProof,loweringCurlVeto,trailingStraightVeto,danglingStraightVeto,quickCompactReacquire,loweringGuardHookVeto,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto,edgeRiseProof,edgeStraightProof,lowReturnVeto,compactReturnProof,bodyOpeningProof,foldedReturnProof,bodyProjectionProof,passiveOppositeProof,edgeOtherReturned,raisedElbowExercise,bentLowExercise,sparseCompactReturnProof,sparseHighStraightProof,sparseBodyStraightProof,bilateralLowVerticalProof} from '../src/games/fat-fighter/ArmMotionEvidence';
 import {decodeReplay,encodePoints,frameSample,syntheticReplay} from '../src/games/fat-fighter/PoseReplays';
 import {profileStraightProof,compactProfileStraightProof,profileStandingProof} from '../src/games/fat-fighter/ProfileStraightCue';
 import {bodyFacingAway} from '../src/games/fat-fighter/BodyGestures';
@@ -757,3 +757,22 @@ for(let i=0;i<200;i++){
  assert(!foldedLowOutwardVeto({...a,image:{...a.image,x:.08*sign}},old,recent,sign),'not an outward excursion');
 }
 console.log('PHASE38: 200 mirrored folded-low excursion geometry sets, genuine depth/metric/projected opening controls.');
+
+// Phase39: 12–16 FPS cannot fit four frames in 185ms. Three real
+// observations can anchor a fully folded glove; never invent a frame.
+for(let i=0;i<200;i++){
+ const sign=i%2?1:-1,n=.005*Math.sin(i*2.31),gap=62+i%21;
+ const a={elbow:83+n,reach:.83+n,image:{x:-.18*sign,y:.46},metric:pos(-.12*sign,.37,-.75)};
+ const frames=[{at:1000,arm:a},{at:1000+gap,arm:{...a,metric:pos(-.15*sign,.40,-.70)}},
+  {at:1000+2*gap,arm:{...a,image:{x:-.26*sign,y:.36},metric:pos(-.18*sign,.30,-.77)}}];
+ const now=1000+2*gap;
+ assert(midCadenceCompactRest(frames,now),'three actual tightly folded medium cadence frames');
+ assert(!midCadenceCompactRest(frames.slice(1),now),'two observations insufficient');
+ assert(!midCadenceCompactRest([frames[0],{at:1000+gap},frames[2]],now),'no missing wrist synthesis');
+ assert(!midCadenceCompactRest(frames.map((f,j)=>j===1?{...f,at:1000}:f),now),'duplicate timestamp');
+ assert(!midCadenceCompactRest(frames,now+1),'stale last sample');
+ assert(!midCadenceCompactRest(frames.map((f,j)=>j===1?{...f,arm:{...a,elbow:125,reach:1.25}}:f),now),'not a folded rest');
+ assert(!midCadenceCompactRest(frames.map((f,j)=>j===1?{...f,arm:{...a,image:{x:.6*sign,y:.46}}}:f),now),'actively sweeping arm');
+ assert(!midCadenceCompactRest(frames.map((f,j)=>j===1?{...f,arm:{...a,metric:pos(-.12*sign,.37,-1.15)}}:f),now),'independent forward movement');
+}
+console.log('PHASE39: 200 medium-cadence compact-rest and adversarial groups passed.');

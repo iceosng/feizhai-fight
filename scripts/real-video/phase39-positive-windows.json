@@ -1,0 +1,170 @@
+{
+  "provenance": "Native pixels manually reviewed at 8fps contact sheets prior to first replay; same short-haired instructor in all three inputs, one person, other people in background and fixed crop not independent; selected clear left arm excursions only, not complete precision labels. 1961 silent historic film has archival transfer timing and multiple people; use only generic arm-family QA (not real-speed release validation); fixed crop not independent.",
+  "cases": [
+    {
+      "trace": "cardio_sandifer_155-original-lite.json",
+      "group": "sandifer-cardio-2007-short-haired-instructor",
+      "split": "validation",
+      "profile": "upper",
+      "cohort": "short-haired-instructor-original",
+      "windows": [
+        {
+          "name": "arm_strike_left",
+          "start_ms": 250,
+          "end_ms": 720
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 1250,
+          "end_ms": 1720
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 2250,
+          "end_ms": 2690
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 3250,
+          "end_ms": 3700
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 4120,
+          "end_ms": 4540
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 5030,
+          "end_ms": 5350
+        }
+      ]
+    },
+    {
+      "trace": "cardio_sandifer_155_roi-original-lite.json",
+      "group": "sandifer-cardio-2007-short-haired-instructor",
+      "split": "validation",
+      "profile": "upper",
+      "cohort": "same-camera-fixed-crop",
+      "windows": [
+        {
+          "name": "arm_strike_left",
+          "start_ms": 250,
+          "end_ms": 720
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 1250,
+          "end_ms": 1720
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 2250,
+          "end_ms": 2690
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 3250,
+          "end_ms": 3700
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 4120,
+          "end_ms": 4540
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 5030,
+          "end_ms": 5350
+        }
+      ]
+    },
+    {
+      "trace": "cardio_sandifer_220-original-lite.json",
+      "group": "sandifer-cardio-2007-short-haired-instructor",
+      "split": "validation",
+      "profile": "upper",
+      "cohort": "same-instructor-other-shot",
+      "windows": [
+        {
+          "name": "arm_strike_left",
+          "start_ms": 350,
+          "end_ms": 1050
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 2400,
+          "end_ms": 3150
+        }
+      ]
+    },
+    {
+      "trace": "kokkonen_63-original-lite.json",
+      "group": "pekka-kokkonen-1961-archive",
+      "split": "validation",
+      "cohort": "archive-bag-original",
+      "profile": "upper",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 650,
+          "end_ms": 1100
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1650,
+          "end_ms": 2150
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3750,
+          "end_ms": 4250
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 5350,
+          "end_ms": 5750
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 6000,
+          "end_ms": 6650
+        }
+      ]
+    },
+    {
+      "trace": "kokkonen_63_roi-original-lite.json",
+      "group": "pekka-kokkonen-1961-archive",
+      "split": "validation",
+      "cohort": "archive-bag-fixed-crop",
+      "profile": "upper",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 650,
+          "end_ms": 1100
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1650,
+          "end_ms": 2150
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3750,
+          "end_ms": 4250
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 5350,
+          "end_ms": 5750
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 6000,
+          "end_ms": 6650
+        }
+      ]
+    }
+  ]
+}

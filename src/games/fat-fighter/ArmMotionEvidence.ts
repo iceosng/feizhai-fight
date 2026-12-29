@@ -50,6 +50,18 @@ export function quickCompactReacquire(recent:readonly {at:number;arm?:QuickRestA
   });
 }
 
+/** At 12–16 FPS, three consecutive compact observations span 124–164
+ * ms, but four observations cannot fit in the existing 185ms anchor
+ * window. Require all three observed, folded and tightly clustered.
+ * This is the missing cadence between the existing normal/sparse paths. */
+export function midCadenceCompactRest(recent:readonly {at:number;arm?:QuickRestArm}[],now:number){
+  if(recent.length!==3||recent[2].at!==now||recent[2].at-recent[0].at<124||
+    recent[2].at-recent[0].at>164||recent.slice(1).some((f,i)=>f.at-recent[i].at<62||f.at-recent[i].at>82))return false;
+  const first=recent[0].arm;
+  return !!first&&recent.every(f=>{const a=f.arm;return !!a&&a.elbow<=90&&a.reach<=.95&&
+    dist(a.metric,first.metric)<.22&&Math.hypot(a.image.x-first.image.x,a.image.y-first.image.y)<.22;});
+}
+
 /** A 50–80 FPS capture can observe the same real 80–110 ms folded
  * guard with five or more consecutive frames, rather than exactly three.
  * Every frame must actually support the compact rest and no gap may be
@@ -526,7 +538,8 @@ export class ArmMotionEvidence {
         sparseHistory[1].at-sparseHistory[0].at>=85&&sparseHistory[1].at-sparseHistory[0].at<=150&&
         a.elbow<=112&&sparseHistory.every(h=>h.arms[s]!.elbow<=112&&movement(a,h.arms[s]!)<.22)&&
         movement(sparseHistory[0].arms[s]!,sparseHistory[1].arms[s]!)<.22;
-      const quiet=sparseQuiet||!!q0&&quietHistory.length>=3&&now-quietHistory[0].at>=115
+      const midQuiet=this.closeMode&&midCadenceCompactRest([...this.history.slice(-2).map(f=>({at:f.at,arm:f.arms[s]})),{at:now,arm:a}],now);
+      const quiet=midQuiet||sparseQuiet||!!q0&&quietHistory.length>=3&&now-quietHistory[0].at>=115
         &&(a.elbow<120||a.image.y>.45&&a.metric.y>.35)&&quietHistory.every(h=>movement(h.arms[s]!,q0)<.22)&&movement(a,q0)<.22;
       if(this.closeMode){
         if(!this.anchors[s]&&quiet)this.anchors[s]=a;

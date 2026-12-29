@@ -4,6 +4,7 @@
 // additional camera frames. Not a physical camera or pose-model test.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import puppeteer from 'puppeteer-core';
 import {createServer} from 'vite';
 
@@ -30,13 +31,26 @@ function syntheticSlipTrace(){
   return {format:'feizhai-synthetic-pose-v1',name:'synthetic-held-slip-gap',frame_timing:'synthetic-test',width:960,height:540,frames};
 }
 const trace=synthetic?syntheticSlipTrace():JSON.parse(readFileSync(input,'utf8'));
+const thinned=trace.frame_timing==='thinned-source-pts';
 const profile=process.env.PTS_PROFILE||'upper';
 assert(['upper','full'].includes(profile));
 if(synthetic){
   assert.equal(trace.frame_timing,'synthetic-test');assert.equal(profile,'upper');
   assert(!process.env.PTS_PREFLIGHT_TRACE&&!process.env.PTS_CLASSIFIED,'synthetic fixture cannot use real-source oracle or preflight');
 }else{
-  assert.equal(trace.frame_timing,'source-pts');
+  if(thinned){
+    assert(process.env.PTS_THIN_SOURCE,'controlled delivery ablation needs its exact original observation file');
+    const data=readFileSync(process.env.PTS_THIN_SOURCE),native=JSON.parse(data),m=trace.sampled_observations;
+    assert.equal(native.frame_timing,'source-pts');
+    assert(!native.sampled_observations);
+    assert.equal(createHash('sha256').update(data).digest('hex'),m.original_trace_sha256);
+    assert(Number.isInteger(m.step)&&m.step>=2&&m.offset===0,'browser ablation starts at actual source zero');
+    assert.deepEqual(trace.frames,native.frames.filter((_,i)=>i%m.step===0),'not an exact native frame subset');
+    for(const k of ['source_sha256','model_sha256','width','height'])assert.equal(trace[k],native[k]);
+  }else{
+    assert.equal(trace.frame_timing,'source-pts');
+    assert(!process.env.PTS_THIN_SOURCE,'native trace cannot be labeled thinned');
+  }
   assert(trace.frames.length>=10&&trace.model_sha256);
   assert(trace.source_sha256||process.env.PTS_ALLOW_LEGACY==='1','source SHA missing: explicitly opt into historical observations for development only');
 }
@@ -204,7 +218,7 @@ try{
     window.advance(300,null,0);
   },{rows:timeline,interrupt:process.env.PTS_INTERRUPT||'freeze'});
   const result=await page.evaluate(()=>window.ptsAudit);
-  const report={trace:trace.name,synthetic,profile,sourceHash:trace.source_sha256,preflight:{name:calibration.name,sha256:calibration.source_sha256,frame:calibrationIndex,separate:true},frames:timeline.length,baseline,...result,errors};
+  const report={trace:trace.name,synthetic,thinned,sampling:trace.sampled_observations,profile,sourceHash:trace.source_sha256,preflight:{name:calibration.name,sha256:calibration.source_sha256,frame:calibrationIndex,separate:true},frames:timeline.length,baseline,...result,errors};
   console.log(JSON.stringify(report,null,2));
   assert.deepEqual(errors,[]);
   assert.equal(result.decoded.length,timeline.length,'capture missed a controlled source observation');
@@ -214,6 +228,8 @@ try{
     const oracle=JSON.parse(readFileSync(process.env.PTS_CLASSIFIED,'utf8'));
     assert.equal(oracle.source_sha256,trace.source_sha256,'oracle is not the same source');
     assert.equal(oracle.model_sha256,trace.model_sha256,'oracle is not the same model');
+    assert.equal(oracle.frame_timing,trace.frame_timing,'oracle cadence differs');
+    assert.deepEqual(oracle.sampled_observations,trace.sampled_observations,'oracle subset differs');
     if(oracle.replaySetup){
       assert.equal(oracle.replaySetup.kind,'held-observed-preflight-watchdog');
       assert.equal(oracle.replaySetup.source_sha256,calibration.source_sha256);
@@ -267,5 +283,5 @@ try{
     assert(result.readiness.some(r=>r.state==='waiting'&&r.at-baseline.at>=650&&r.at-baseline.at<=670),'180ms watchdog must revoke readiness');
     console.log('SYNTHETIC HELD SLIP GAP PASS',events);
   }
-  console.log(synthetic?'SYNTHETIC GAME PASS':'PTS GAME PASS',result.decoded.length,synthetic?'controlled synthetic frames;':'source frames;',result.recognized.length,'recognitions;',result.contacts.length,'contacts;',result.damage.length,'damage resolutions');
+  console.log(synthetic?'SYNTHETIC GAME PASS':thinned?'THINNED PTS GAME PASS':'PTS GAME PASS',result.decoded.length,synthetic?'controlled synthetic frames;':thinned?'controlled delivered source subset; not native inference;':'source frames;',result.recognized.length,'recognitions;',result.contacts.length,'contacts;',result.damage.length,'damage resolutions');
 }finally{await browser.close();await app.close()}
