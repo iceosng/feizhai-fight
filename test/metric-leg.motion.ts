@@ -118,7 +118,7 @@ console.log('METRIC KICKS: both sides, sustained knees, slow chambers, moving su
 
 // A high projected leg pose can be reliable enough to suppress balancing
 // arm motions, without being reliable enough to award an attack.
-import {BodyLegs} from '../src/games/fat-fighter/BodyLegs';
+import {BodyLegs,foreshortenedKickProof} from '../src/games/fat-fighter/BodyLegs';
 for(const side of ['left','right'] as const){
  const detector=new BodyLegs();let t=1000,n=0;
  const push=(high=false)=>{
@@ -141,3 +141,22 @@ for(const side of ['left','right'] as const){
  assert(!push().active,'reserve releases quickly at stable stance');
 }
 console.log('LEG RESERVATION: both sides suppress balancing-arm window without fabricating a kick; releases after landing.');
+
+
+// High foreshortened real front kick: a deep chamber, two-stream opening,
+// high foot, and substantial ankle travel must all hold. Geometry alone
+// is not enough in the detector: it also requires consecutive observations
+// and a visible stable support foot.
+for(let i=0;i<200;i++){
+ const n=.008*Math.sin(i*2.13);
+ const a={bend:105+2*n,projected:102+3*n,knee:-.65+n,ankle:-.24+n};
+ assert(foreshortenedKickProof(a,55,28,.80,-.05,.0-.14,.23));
+ assert(!foreshortenedKickProof({...a,bend:89},55,28,.80,-.05,-.14,.23),'still bent world knee');
+ assert(!foreshortenedKickProof({...a,projected:70},55,28,.80,-.05,-.14,.23),'no image opening');
+ assert(!foreshortenedKickProof(a,100,95,.80,-.05,-.14,.23),'no observed chamber');
+ assert(!foreshortenedKickProof(a,55,28,-.13,-.05,-.14,.23),'no actual foot rise');
+ assert(!foreshortenedKickProof(a,55,28,.80,.05,-.14,.23),'foot below hip');
+ assert(!foreshortenedKickProof(a,55,28,.80,-.05,.02,.23),'knee below hip');
+ assert(!foreshortenedKickProof(a,55,28,.80,-.05,-.14,NaN),'invalid scale');
+}
+console.log('FORESHORTENED KICK: 200 dual-geometry perturbations; chamber, high foot and actual extension required.');

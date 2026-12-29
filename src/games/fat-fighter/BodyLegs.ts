@@ -16,8 +16,16 @@ type Phase = { at: number; samples: number; fired: boolean };
 type JumpFrame={at:number;hip:number;feet:[number,number];spread:number;knees:[number,number];legReach:number};
 
 
-type MetricLift = {side:Side; measuredSide:Side; at:number; minAngle:number; flexFootY:number; samples:number; fired:boolean; highSince?:number; support:{x:number;y:number};before:MetricFootFrame[]};
+type MetricLift = {side:Side; measuredSide:Side; at:number; minAngle:number; minProjected:number; dualExtensionSamples:number; flexFootY:number; samples:number; fired:boolean; highSince?:number; support:{x:number;y:number};before:MetricFootFrame[]};
 type MetricFootFrame = {at:number; feet:Record<Side,{x:number;y:number}>};
+/** Confirm a high foreshortened kick against an observed bent chamber. */
+export function foreshortenedKickProof(a:{bend:number;projected:number;knee:number;ankle:number},
+  minAngle:number,minProjected:number,flexFootY:number,ankleScreen:number,kneeScreen:number,torso:number){
+  return [a.bend,a.projected,a.knee,a.ankle,minAngle,minProjected,flexFootY,ankleScreen,kneeScreen,torso].every(Number.isFinite)&&
+    torso>0&&minAngle<=80&&minProjected<=65&&a.bend>=99&&a.bend-minAngle>=38&&
+    a.projected>=95&&a.projected-minProjected>=45&&a.knee<-.2&&a.ankle<0&&
+    flexFootY-a.ankle>.45&&ankleScreen<-.10*torso&&kneeScreen<-.22*torso;
+}
 /** A lifted leg must be supported by the other visible planted foot. The
  * bend -> extension transition is measured in metric pose geometry rather
  * than relying on monocular screen Z, which changes dramatically at the
@@ -61,6 +69,7 @@ class MetricLegCue {
     if(span<.12||span>.8){
       // A single foreshortened shoulder frame must not erase an already
       // observed chamber; no event may originate from that invalid frame.
+      if(this.phase)this.phase.dualExtensionSamples=0;
       return {active:!!this.phase&&!this.phase.fired&&now-this.phase.at<550};
     }
     const hipY=(j.left_hip.raw.y+j.right_hip.raw.y)*.5;
@@ -73,7 +82,13 @@ class MetricLegCue {
       const u={x:h.x-k.x,y:h.y-k.y,z:h.z-k.z},v={x:a.x-k.x,y:a.y-k.y,z:a.z-k.z};
       const den=Math.hypot(u.x,u.y,u.z)*Math.hypot(v.x,v.y,v.z);
       const bend=den<.0001?NaN:Math.acos(Math.max(-1,Math.min(1,(u.x*v.x+u.y*v.y+u.z*v.z)/den)))*180/Math.PI;
-      return {knee:(k.y-h.y)/span,ankle:(a.y-h.y)/span,bend};
+      const aspect=sample.imageAspect&&Number.isFinite(sample.imageAspect)?sample.imageAspect:1;
+      const point=(n:'hip'|'knee'|'ankle')=>({x:j[`${s}_${n}`].raw.x*aspect,y:j[`${s}_${n}`].raw.y});
+      const h2=point('hip'),k2=point('knee'),a2=point('ankle');
+      const u2={x:h2.x-k2.x,y:h2.y-k2.y},v2={x:a2.x-k2.x,y:a2.y-k2.y};
+      const d2=Math.hypot(u2.x,u2.y)*Math.hypot(v2.x,v2.y);
+      const projected=d2<.0001?NaN:Math.acos(Math.max(-1,Math.min(1,(u2.x*v2.x+u2.y*v2.y)/d2)))*180/Math.PI;
+      return {knee:(k.y-h.y)/span,ankle:(a.y-h.y)/span,bend,projected};
     };
     const body={left:data('left'),right:data('right')};
     const stableSupport:Record<Side,boolean>={left:false,right:false};
@@ -96,6 +111,7 @@ class MetricLegCue {
     });
     this.history.push({at:now,feet});
     if(candidates.length!==1){
+      if(this.phase)this.phase.dualExtensionSamples=0;
       // Brief pose noise during extension must not relabel another leg.
       if(this.phase&&!this.phase.fired&&now-this.phase.at<550)return {active:true};
       if(this.phase&&body[this.phase.side].knee>.68)this.phase=undefined;
@@ -109,15 +125,24 @@ class MetricLegCue {
     // support foot stays planted, even if the detector's labels swap.
     if(!previous||(!samePhysicalSupport&&previous.measuredSide!==side)){
       if(a.bend>125)return {active:false};
-      this.phase={side,measuredSide:side,at:now,minAngle:a.bend,flexFootY:a.ankle,samples:1,fired:false,support:{...feet[other]},before:this.history.filter(f=>f.at<now&&now-f.at<=185)};
+      this.phase={side,measuredSide:side,at:now,minAngle:a.bend,minProjected:a.projected,dualExtensionSamples:0,flexFootY:a.ankle,samples:1,fired:false,support:{...feet[other]},before:this.history.filter(f=>f.at<now&&now-f.at<=185)};
       return {active:true};
     }
     const p=this.phase!;p.measuredSide=side;p.samples++;
     if(p.fired)return {active:true};
     if(a.bend<p.minAngle){p.minAngle=a.bend;p.flexFootY=a.ankle;}
+    if(Number.isFinite(a.projected))p.minProjected=Number.isFinite(p.minProjected)?Math.min(p.minProjected,a.projected):a.projected;
     if(now-p.at>950){this.phase=undefined;return {active:false};}
     const extend=a.bend>=115&&a.bend-p.minAngle>=27&&p.flexFootY-a.ankle>.24;
-    if(now>=this.next&&p.samples>=2&&extend&&stableSupport[side]){
+    // Near a front kick, foreshortening may cap BOTH estimated knee
+    // angles well below an anatomically straight leg. Require a genuine
+    // observed compact chamber and a high, rising foot with large opening
+    // in BOTH streams for two consecutive observations. A held or merely
+    // raised bent knee cannot satisfy this alternative.
+    const dual=foreshortenedKickProof(a,p.minAngle,p.minProjected,p.flexFootY,
+      j[`${side}_ankle`].raw.y-hipY,j[`${side}_knee`].raw.y-hipY,torso);
+    p.dualExtensionSamples=dual?p.dualExtensionSamples+1:0;
+    if(now>=this.next&&p.samples>=2&&(extend||p.dualExtensionSamples>=2)&&stableSupport[side]){
       p.fired=true;this.next=now+360;return {active:true,side:this.strikeSide(p,side,feet[other],torso),kind:'kick'};
     }
     // Time the actual high bent knee, not the first small lifting frame.
