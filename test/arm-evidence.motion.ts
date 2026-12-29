@@ -814,3 +814,42 @@ for(let i=0;i<200;i++){
  assert(!sparseSettledReturn(frames.map((f,j)=>j===2?{...f,arm:{...c,image:{x:.5*sign,y:.45}}}:f),now),'moving end glove not settled');
 }
 console.log('PHASE41: 200 sparse settled-return mirrored/jitter/adversarial groups passed.');
+
+// A high cropped leg can suppress balance swings but must not poison
+// a subsequent truly observed guard and deliberate punch.
+import {BodyRecognition} from '../src/games/fat-fighter/BodyRecognition';
+for(const side of sideList){
+ const detector=new BodyRecognition();let t=1000,i=0;
+ const other=side==='left'?'right':'left';
+ const events:string[]=[];
+ function feed(stage:'stand'|'high'|'lost',a:{raw:Patch;world:Patch}={raw:{},world:{}}){
+  t+=33;const s=frame(i++,t,a.raw,a.world);s.imageAspect=16/9;s.metricExpected=true;
+  const j=s.joints;
+  for(const k of sideList){
+   const x=j[`${k}_hip`].raw.x;
+   j[`${k}_hip`].raw.y=stage==='lost'?.76:.60;
+   j[`${k}_shoulder`].raw.y=.35;
+   j[`${k}_knee`].raw=pos(x,stage==='lost'?1.03:.76,0);
+   for(const key of ['ankle','heel','foot'] as const)j[`${k}_${key}`].raw=pos(x,stage==='lost'?1.21:.93,0);
+   if(stage==='lost')for(const key of ['knee','ankle','heel','foot'] as const)j[`${k}_${key}`].confidence=.15;
+  }
+  if(stage==='high'){
+   j[`${side}_knee`].raw.y=.46;j[`${side}_ankle`].raw.y=.38;j[`${side}_ankle`].confidence=.48;
+   j[`${other}_knee`].raw.y=.82;j[`${other}_ankle`].raw.y=1.02;j[`${other}_ankle`].confidence=.49;
+  }
+  const out=detector.update(s,t);events.push(...out.events.filter(x=>x.type==='attack').map(x=>x.name));
+ }
+ for(let k=0;k<25;k++)feed('stand');
+ for(let k=0;k<5;k++)feed('high');
+ for(let k=1;k<=5;k++)feed('high',strike(side,k/5));
+ for(let k=0;k<6;k++)feed('high',strike(side,1));
+ for(let k=0;k<15;k++)feed('lost');
+ for(let k=1;k<=5;k++)feed('lost',strike(other,k/5));
+ for(let k=0;k<7;k++)feed('lost',strike(other,1));
+ assert.deepEqual(events,[],'high cropped balancing arm / severe crop must not attack '+side);
+ for(let k=0;k<30;k++)feed('stand');
+ for(let k=1;k<=5;k++)feed('stand',strike(side,k/5));
+ for(let k=0;k<7;k++)feed('stand',strike(side,1));
+ assert.deepEqual(events,['punch_'+side],'fresh real arm trajectory after measured landing '+side);
+}
+console.log('CROPPED HIGH RECOVERY: both sides no balance attack, new post-landing strike accepted.');

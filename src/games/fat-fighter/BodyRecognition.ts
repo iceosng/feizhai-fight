@@ -52,6 +52,7 @@ export class BodyRecognition {
   private nextArmAt = { left: -Infinity, right: -Infinity };
   private armReturn={left:false,right:false};
   private legArmReturn={left:false,right:false};
+  private croppedHighRecoveryUntil=-Infinity;
   private foundTrack=false;
   private armRules = {
     left: [new PunchRecognizer('left'), new UppercutRecognizer('left')],
@@ -83,18 +84,29 @@ export class BodyRecognition {
     this.frames++;
     this.lastGood = now;
     const legs = this.legs.update(sample, now);
+    // Once an actual high leg has been observed with a cropped support,
+    // don't let the next out-of-frame lower-body swing become a punch.
+    // A fully measured floor/quiet stance ends this extra uncertainty.
+    if(legs.croppedHigh)this.croppedHighRecoveryUntil=now+2500;
+    const j0=sample.joints;
+    if(now<this.croppedHighRecoveryUntil&&!legs.active&&legs.status==='ready'&&SIDES.every(side=>
+      visible(j0[`${side}_knee`],.55)&&visible(j0[`${side}_ankle`],.55)))this.croppedHighRecoveryUntil=-Infinity;
+    const lowerBodyLost=now<this.croppedHighRecoveryUntil&&!!sample.worldJoints&&
+      (j0.left_hip.raw.y+j0.right_hip.raw.y)*.5>.70&&
+      SIDES.every(side=>!visible(j0[`${side}_knee`],.48)&&!visible(j0[`${side}_ankle`],.51));
+    if(lowerBodyLost)this.legArmReturn={left:true,right:true};
     this.evidence.update(sample,now);
     // Discard candidate arm trajectories from an actually measured leg
     // reservation; otherwise a delayed balancing-arm strike can leak
     // through immediately after the leg's recovery.
-    if(sample.worldJoints&&legs.active){
+    if(sample.worldJoints&&(legs.active||lowerBodyLost)){
       const j=sample.joints,hip=(j.left_hip.raw.y+j.right_hip.raw.y)*.5;
       const sy=hip-(j.left_shoulder.raw.y+j.right_shoulder.raw.y)*.5;
-      if(sample.imageAspect&&sideLegReservation(j,hip,Math.max(.065,sy),sample.imageAspect))
+      if(legs.croppedHigh||sample.imageAspect&&sideLegReservation(j,hip,Math.max(.065,sy),sample.imageAspect))
         this.legArmReturn={left:true,right:true};
       if(this.legArmReturn.left||this.legArmReturn.right)this.evidence.discardLegMotion(now);
     }
-    if(!legs.active)for(const side of SIDES){
+    if(!legs.active&&!lowerBodyLost)for(const side of SIDES){
       if(this.legArmReturn[side]&&this.evidence.isPostLegResting(side,now)){
         this.legArmReturn[side]=false;this.evidence.rearmStable(side,now);
       }
@@ -265,6 +277,7 @@ export class BodyRecognition {
     this.frames = 0;
     if(this.foundTrack) this.armReturn={left:true,right:true};
     this.legArmReturn={left:false,right:false};
+    this.croppedHighRecoveryUntil=-Infinity;
     this.pushLatched = false;
     this.evidence.reset();
     this.noseFrames = 0;

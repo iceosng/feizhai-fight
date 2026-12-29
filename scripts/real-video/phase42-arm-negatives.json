@@ -1,0 +1,165 @@
+{
+  "provenance": "Frozen before game replay; actual visible hands balancing or guard only, generic leg actions are allowed; report ready and arm false events separately. Original and ROI not independent samples.",
+  "cases": [
+    {
+      "trace": "daegu_white_kick-original-lite.json",
+      "group": "daegu-2020",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          1600
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "two kicks, balancing hands only"
+    },
+    {
+      "trace": "daegu_white_kick_roi-original-lite.json",
+      "group": "daegu-2020",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          1600
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "two kicks, balancing hands only"
+    },
+    {
+      "trace": "daegu_red_kick-original-lite.json",
+      "group": "daegu-2020",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          1460
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "single high kick, compact guard"
+    },
+    {
+      "trace": "daegu_red_kick_roi-original-lite.json",
+      "group": "daegu-2020",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          1460
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "single high kick, compact guard"
+    },
+    {
+      "trace": "daegu_white_front-original-lite.json",
+      "group": "daegu-2020",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          1180
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "single front kick, hands held guard"
+    },
+    {
+      "trace": "daegu_white_front_roi-original-lite.json",
+      "group": "daegu-2020",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          1180
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "single front kick, hands held guard"
+    },
+    {
+      "trace": "turbo_green_knees-original-lite.json",
+      "group": "turbo-green",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          4480
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "repeated aerobic knee rises with bilateral overhead arms; no deliberate fist strike; knee/leg events not negative"
+    },
+    {
+      "trace": "turbo_green_knees_roi-original-lite.json",
+      "group": "turbo-green",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          4480
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "repeated aerobic knee rises with bilateral overhead arms; no deliberate fist strike; knee/leg events not negative"
+    }
+  ]
+}

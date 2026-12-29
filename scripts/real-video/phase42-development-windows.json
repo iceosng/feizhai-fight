@@ -1,0 +1,24 @@
+{
+  "provenance": "Phase41 frozen windows preserved in original manifest. This source was inspected to diagnose Phase42 failure, explicitly development from Phase42 onward; never an independent release sample.",
+  "cases": [
+    {
+      "trace": "kunsan_redbelt_kicks-original-lite.json",
+      "group": "kunsan-601314-redbelt",
+      "profile": "full",
+      "cohort": "redbelt-front-high",
+      "split": "development",
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 620,
+          "end_ms": 1280
+        },
+        {
+          "name": "kick",
+          "start_ms": 2460,
+          "end_ms": 3130
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "provenance": "8fps visual review before first pose replay: short edited multi-person sports clips, same physical action in original and fixed ROI, subtitles may occlude feet, no formal accuracy or independent count; white shirt same participant across angles; white front begins with chamber, limited warmup. Generic kicks only.",
+  "cases": [
+    {
+      "trace": "daegu_white_kick-original-lite.json",
+      "group": "daegu-white-shirt",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "independent-session-challenge",
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 200,
+          "end_ms": 650
+        },
+        {
+          "name": "kick",
+          "start_ms": 740,
+          "end_ms": 1150
+        }
+      ]
+    },
+    {
+      "trace": "daegu_white_kick_roi-original-lite.json",
+      "group": "daegu-white-shirt",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "independent-session-challenge_roi",
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 200,
+          "end_ms": 650
+        },
+        {
+          "name": "kick",
+          "start_ms": 740,
+          "end_ms": 1150
+        }
+      ]
+    },
+    {
+      "trace": "daegu_red_kick-original-lite.json",
+      "group": "daegu-red-trousers",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "independent-session-challenge",
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 150,
+          "end_ms": 650
+        }
+      ]
+    },
+    {
+      "trace": "daegu_red_kick_roi-original-lite.json",
+      "group": "daegu-red-trousers",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "independent-session-challenge_roi",
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 150,
+          "end_ms": 650
+        }
+      ]
+    },
+    {
+      "trace": "daegu_white_front-original-lite.json",
+      "group": "daegu-white-shirt",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "independent-session-challenge",
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 0,
+          "end_ms": 380
+        }
+      ]
+    },
+    {
+      "trace": "daegu_white_front_roi-original-lite.json",
+      "group": "daegu-white-shirt",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "independent-session-challenge_roi",
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 0,
+          "end_ms": 380
+        }
+      ]
+    }
+  ]
+}

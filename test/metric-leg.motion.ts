@@ -192,3 +192,47 @@ for(let i=0;i<200;i++){
  assert(!sideLegReservation(j,.50,.25,4/3),'missing active foot never assumed');
 }
 console.log('CROPPED SIDE RECOVERY: 200 mirrored observed geometry groups; no new leg damage, walking or missing active foot.');
+
+// Moderately uncertain cropped support, visible active leg: forbid arm
+// candidates only after two consecutive real observations. Never a leg hit.
+import {croppedHighLegReservation} from '../src/games/fat-fighter/BodyLegs';
+for(const side of ['left','right'] as const)for(let seed=0;seed<100;seed++){
+ const other=side==='left'?'right':'left', detector=new BodyLegs();
+ const dt=25+seed%70;let t=1000,n=0;
+ function high(){
+  const s=make(n++,t);const j=s.joints;
+  for(const k of ['left','right'] as const){
+   j[`${k}_hip`].raw.y=.60;j[`${k}_shoulder`].raw.y=.35;
+  }
+  j[`${side}_knee`].raw.y=.46;j[`${side}_ankle`].raw.y=.38;
+  j[`${side}_ankle`].confidence=.44+seed%10*.01;
+  j[`${other}_knee`].raw.y=.82;
+  j[`${other}_ankle`].raw.y=1.02;j[`${other}_ankle`].confidence=.45+seed%10*.01;
+  return s;
+ }
+ const a=high();
+ assert(croppedHighLegReservation(a.joints,.60,.25));
+ let x=detector.update(a,t);
+ assert(!x.croppedHigh&&!x.event,'one observation does not reserve');
+ t+=dt;x=detector.update(high(),t);
+ assert(x.croppedHigh&&x.active&&!x.event,'two actual observations reserve without a kick');
+ const confirmed=t;
+ // Missing foot data cannot refresh the proof, including repeated foot reset.
+ for(let k=1;k<=3;k++){
+  t=confirmed+k*50;const s=high();s.joints[`${side}_ankle`].confidence=.08;
+  x=detector.update(s,t);assert(x.croppedHigh&&x.active&&!x.event,'bounded reserve survives missing-foot reset');
+ }
+ t=confirmed+181;const missing=high();missing.joints[`${side}_ankle`].confidence=.08;
+ x=detector.update(missing,t);assert(!x.croppedHigh&&!x.event,'no inferred extension from missing observations');
+ detector.reset();t+=33;assert(!detector.update(high(),t).croppedHigh,'hard reset clears proof');
+ t+=116;assert(!detector.update(high(),t).croppedHigh,'stale first observation cannot corroborate');
+ const clear=high();clear.joints[`${other}_ankle`].confidence=.95;
+ assert(!croppedHighLegReservation(clear.joints,.60,.25),'ordinary reliable support uses established rule');
+ const absent=high();absent.joints[`${other}_ankle`].confidence=.05;
+ assert(!croppedHighLegReservation(absent.joints,.60,.25),'missing support is not evidence');
+ const invalid=high();invalid.joints[`${other}_ankle`].confidence=NaN;
+ assert(!croppedHighLegReservation(invalid.joints,.60,.25),'nonfinite support is not evidence');
+ const low=high();low.joints[`${side}_knee`].raw.y=.69;
+ assert(!croppedHighLegReservation(low.joints,.60,.25),'ordinary step does not reserve');
+}
+console.log('CROPPED HIGH LEG: 200 varied cadence/mirror cases, two observations, bounded foot loss, no inferred kicks, hard reset, ordinary steps passed.');

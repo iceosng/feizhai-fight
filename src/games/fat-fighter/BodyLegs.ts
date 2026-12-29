@@ -213,6 +213,30 @@ export function sideLegReservation(j:PoseSample['joints'],hipY:number,torso:numb
  });
 }
 
+/** High active leg with a genuinely bottom-cropped supporting shoe.
+ * A moderately reliable visible ankle can veto an arm candidate, never
+ * award a kick. Require two consecutive observations in the caller. */
+export function croppedHighLegReservation(j:PoseSample['joints'],hipY:number,torso:number){
+ if(!Number.isFinite(hipY)||!Number.isFinite(torso)||torso<=0)return false;
+ return BODY_SIDES.some(side=>{
+  const other=side==='left'?'right':'left';
+  const k=j[`${side}_knee`],a=j[`${side}_ankle`],o=j[`${other}_knee`];
+  if(!k||!a||!o||!bodyPointVisible(k,.55)||!bodyPointVisible(a,.42)||
+    !bodyPointVisible(o,.55))return false;
+  // The missing-support ambiguity must actually be present: a clearly
+  // measured support ankle with only its toe out of frame stays on the
+  // established high-leg route. A low-confidence extrapolation alone
+  // is insufficient without both observed knees and the active ankle.
+  const support=j[`${other}_ankle`];
+  if(!support||!Number.isFinite(support.confidence)||support.confidence<.40||support.confidence>.65||
+    !Number.isFinite(support.raw.y)||support.raw.y<.985||!Number.isFinite(support.raw.z)||
+    !(support.raw.x>.015&&support.raw.x<.985))return false;
+  const raised=(k.raw.y-hipY)/torso,lower=(o.raw.y-hipY)/torso;
+  return raised<-.20&&lower>.50&&lower-raised>.85&&
+   (a.raw.y-hipY)/torso<.30&&(o.raw.y-a.raw.y)/torso>.55;
+ });
+}
+
 export class BodyLegs {
   private floor?: Pose;
   private standingSince = -Infinity;
@@ -224,6 +248,8 @@ export class BodyLegs {
   private jumps:JumpFrame[]=[];
   private landingUntil=-Infinity;
   private highLegUntil=-Infinity;
+  private croppedHighUntil=-Infinity;
+  private croppedHighPrevious=-Infinity;
   private metricLeg=new MetricLegCue();
   private support: Record<Side, { from: number; y: number; x: number; z: number } | undefined> = { left: undefined, right: undefined };
 
@@ -235,10 +261,11 @@ export class BodyLegs {
     this.newFloor = undefined;
     this.jumped = false;
     this.jumps=[];this.landingUntil=-Infinity;this.highLegUntil=-Infinity;this.metricLeg.reset();
+    this.croppedHighUntil=this.croppedHighPrevious=-Infinity;
     this.support = { left: undefined, right: undefined };
   }
 
-  update(sample: PoseSample, now: number): { status: 'feet' | 'stand' | 'ready'; event?: GameEvent; active?: boolean } {
+  update(sample: PoseSample, now: number): { status: 'feet' | 'stand' | 'ready'; event?: GameEvent; active?: boolean; croppedHigh?:boolean } {
     const j = sample.joints;
     if(sample.metricExpected&&!sample.worldJoints){this.reset();return {status:'stand'};}
     // Reserve obvious high leg motion even when specific kick geometry is
@@ -261,19 +288,30 @@ export class BodyLegs {
     // does not need an inferred or cropped supporting ankle.
     if(sample.worldJoints&&sample.imageAspect&&sideLegReservation(j,hipNow,syNow,sample.imageAspect))
       this.highLegUntil=Math.max(this.highLegUntil,now+180);
-    const highReserved=now<this.highLegUntil;
+    const croppedProof=!!sample.worldJoints&&croppedHighLegReservation(j,hipNow,syNow);
+    if(croppedProof){
+      const gap=now-this.croppedHighPrevious;
+      if(gap>0&&gap<=115)this.croppedHighUntil=now+180;
+      this.croppedHighPrevious=now;
+    }else this.croppedHighPrevious=-Infinity;
+    const croppedHigh=now<this.croppedHighUntil;
+    const highReserved=now<this.highLegUntil||croppedHigh;
     const metricCue=now>=this.landingUntil?this.metricLeg.update(sample,now):{active:false};
     if(metricCue.side&&metricCue.kind&&now>=this.nextAt){
       this.nextAt=now+360;this.phases={};
-      return {status:'ready',active:true,event:{type:'attack',name:metricCue.kind+'_'+metricCue.side,
+      return {status:'ready',active:true,croppedHigh,event:{type:'attack',name:metricCue.kind+'_'+metricCue.side,
         timestamp:now,humanId:'human-0',confidence:.85,payload:{side:metricCue.side,subtype:metricCue.kind}}};
     }
-    if(metricCue.active)return {status:'ready',active:true};
+    if(metricCue.active)return {status:'ready',active:true,croppedHigh};
     if (!BODY_SIDES.every(side => bodyPointVisible(j[`${side}_knee`], .48)
       && bodyPointVisible(j[`${side}_ankle`], .51)
       && (['heel', 'foot'] as const).some(part => bodyPointVisible(j[`${side}_${part}`], .43)))) {
-      this.reset();
-      return { status: 'feet', active: highReserved };
+      // Foot loss invalidates strike/floor baselines, not the independently
+      // observed short balance reservation. Its expiry cannot be extended
+      // by missing observations. Full recognition interruptions still reset it.
+      const until=this.croppedHighUntil,previous=this.croppedHighPrevious;
+      this.reset();this.croppedHighUntil=until;this.croppedHighPrevious=previous;
+      return { status: 'feet', active: highReserved, croppedHigh };
     }
     const foot = (side: Side): Foot => {
       const a = j[`${side}_ankle`].raw, k = j[`${side}_knee`].raw;
@@ -287,12 +325,12 @@ export class BodyLegs {
     if (!this.floor) {
       if (!level || !tall) {
         this.observed = false;
-        return { status: 'stand', active: highReserved };
+        return { status: 'stand', active: highReserved, croppedHigh };
       }
       if (!this.observed) { this.standingSince = now; this.observed = true; }
-      if (now - this.standingSince < 160) return { status: 'stand', active: highReserved };
+      if (now - this.standingSince < 160) return { status: 'stand', active: highReserved, croppedHigh };
       this.floor = curr;
-      return { status: 'ready' };
+      return { status: 'ready', ...(croppedHigh?{active:true,croppedHigh}:{}) };
     }
     const floor = this.floor;
     const scale = floor.sy;
@@ -416,7 +454,7 @@ export class BodyLegs {
       if (kick || !metric && now - phase.at >= 230) {
         phase.fired = true;
         this.nextAt = now + 330;
-        return { status: 'ready', event: send(`${kick ? 'kick' : 'knee'}_${side}`, side), active };
+        return { status: 'ready', event: send(`${kick ? 'kick' : 'knee'}_${side}`, side), active, croppedHigh };
       }
     }
     // Follow slow camera drift only while both feet are down; never learn an elevated foot as floor.
@@ -428,6 +466,6 @@ export class BodyLegs {
       floor.hipY = mix(floor.hipY, hipY);
       floor.sy = mix(scale, sy);
     }
-    return { status: 'ready', active };
+    return { status: 'ready', active, croppedHigh };
   }
 }
