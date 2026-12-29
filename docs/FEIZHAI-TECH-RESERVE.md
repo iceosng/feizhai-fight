@@ -1,0 +1,320 @@
+# 《肥宅格斗》技术储备库与未来升级路线
+
+> 项目：[iceosng/feizhai-fight](https://github.com/iceosng/feizhai-fight)  
+> 初版：2026-12-29 ｜ 范围：游戏、人体交互引擎 GIE、动作捕捉/识别/重定向、动画资产、测试与发布。  
+> 当前原则：**单机优先、单摄像头优先、轻量实时识别；离线高精度动作生成独立于实时游戏。**  
+> 本文是可持续维护的技术目录，不代表所有候选技术都已经集成。每次升级先验证收益，再改默认路径；不以模拟通过率代替真人准确率。
+
+## 1. 技术选型与状态
+
+| 标记 | 含义 |
+|---|---|
+| 已用 | 当前项目已有实现或已完成相关实验验证 |
+| 实验 | 现有开发分支或实验原型，有结果但未达正式发布标准 |
+| P0 | 当前必须解决，直接影响操控或稳定性 |
+| P1 | 下一阶段优化，优先做小规模对照试验 |
+| P2 | 可选增强或未来高级模式，不阻塞单机版 |
+| 谨慎 | 有硬件、延迟、许可或数据可用性限制 |
+
+### 确定的设计约束
+
+- 半身模式（坐姿）：独立识别脸、肩、肘、手腕/手指；可自动走位。不能因腿脚出画而阻止上半身拳击。
+- 全身模式（站姿）：独立识别全身关节，跟踪髋、膝、踝、脚，处理移动、踢腿、抬膝、跳跃等。
+- 两种识别策略只在输入侧各自维护状态，**共同映射到同一套角色动作、命中、伤害和战斗事件**，避免重复维护两套游戏。
+- 21天关卡、单机存档、自适应BOSS、训练系统先做好。好友对战、双摄像头、更多高精度模型后置。
+- 单目推算出的三维关键点属于估计值，不等同于真实深度传感器；不足时宁可提示重新入镜，不凭空补发攻击。
+
+## 2. 推荐总体架构
+
+```mermaid
+flowchart TD
+  A[普通 RGB 摄像头 / 已授权测试录像] --> B[采集帧、时间戳、置信度、人物连续性]
+  B --> C[MediaPipe Pose / Hands]
+  C --> D[人体关节与骨骼 Runtime]
+  D --> E1[半身动作分析器]
+  D --> E2[全身动作分析器]
+  E1 --> F[统一意图与事件]
+  E2 --> F
+  F --> G[战斗状态机、距离命中、伤害与防御]
+  G --> H[Three.js 角色动画、特效、音效]
+  D --> I[独立视觉层: 滤波、重定向、IK]
+  I --> H
+  B --> J[动作实验台、真人回放、测试日志]
+  K[离线高精度动捕 / Blender / Tripo] --> L[动作与模型资产库 GLB]
+  L --> H
+```
+
+**关键区分**：判招层读取真实时序、可靠的原始或轻量分析数据；视觉层可以使用更强的平滑、骨骼约束和动画融合。不能为了画面顺滑而拖慢快速拳的判定，也不能把修补出来的视觉骨骼当作真人真的做了动作。
+
+## 3. 摄像头与姿态估计技术库
+
+| 技术 / 项目 | 当前角色 / 未来用途 | 决策 |
+|---|---|---|
+| [MediaPipe Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker) / BlazePose | 实际实时姿态基线，人体33个关键点、2D/模型估计世界点，可选 Lite / Full 等模型 | **已用，P0**。保留 Lite 默认，Full 另做同素材对照 |
+| [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) | 每手21点，手指关节、手掌朝向、握拳与姿势细节 | **已用/持续优化**。半身可加强手部，多模型耗时需对照；不要默认同时高频运行全部模型 |
+| [MMPose / RTMPose](https://github.com/open-mmlab/mmpose) | 更换姿态估计候选，复杂遮挡和多人场景对照 | P2，实际验证浏览器/设备部署与许可 |
+| [Sports2D](https://github.com/davidpagnon/Sports2D) | 双人同框、人关节角度、运动轨迹分析/回放诊断 | 已用于多主体场景素材参考，单机模态勿盲目迁移 |
+| [OpenPose](https://github.com/CMU-Perceptual-Computing-Lab/openpose) | 多人姿态参考，适合离线对照而非默认实时替换 | 谨慎，核实商业许可和GPU |
+| [FreeMoCap](https://github.com/freemocap/freemocap) | 多摄像头标定、同步、三角重建和科研动捕流程 | P2，参考数据流程；无需玩家购买多摄像头 |
+| [Monocular Pose Retargeting](https://github.com/ZuhairGhias/monocular-pose-retargeting) | 单摄像头关键点、关节方向和虚拟角色骨骼转换 | P1，参考计算和坐标系 |
+| YOLO 人体检测、SAM 系列分割 | 候选人体定位、遮挡/背景分离、主体选取 | P2，重模型与许可按实际版本评估，不盲目加入 |
+| 单摄像头姿态隐式深度 vs 多摄像头三角测量 | 多镜头能减少部分遮挡、改善空间深度，但必须同步、标定与同主体匹配 | 单摄像头继续；双镜头仅未来可选高级模式 |
+
+### 3.1 低延迟与可靠采集
+
+| 技术 | 项目应用与后续改进 |
+|---|---|
+| `requestVideoFrameCallback`、真实采集时间戳 | 每个实际视频帧最多一次推理；不把重复 RAF 当新动作帧 |
+| 最新帧优先、有限缓冲、超时丢弃 | 慢设备优先处理最新的帧，不积累长队列；未来可探索 Web Worker / OffscreenCanvas 分离推理与渲染，须实测传输成本 |
+| 单调时间与状态中断 | 后台隐藏、设备停止、冻结超过限时、帧倒序、换摄像头、模式变化时清除危险的旧动作/连击状态。恢复后重新建立基线 |
+| 人体主体连续性（PoseContinuity） | 依据肩/脸/髋的几何、尺度、位置、朝向突变，识别不连续样本并暂停。不是身份识别，不能宣称可靠多人重识别 |
+| 手腕/手肘分侧置信度及遮挡恢复 | 每只手独立跟踪，低置信度丢弃旧历史，确认回姿后再解锁。避免旧轨迹补拳 |
+| 半身竖屏无骨架回退 | 仅特定半身竖屏持续检测不到人时，在输入底部添加中性边再推理一次/帧；原画面不变，反映射坐标、画面外置信度归零，转换时硬中断。第17轮真人短片显著提高检出覆盖，但不保证拳型准确 |
+| 实时性能监测 | FPS、采集到判招端到端延迟（p50/p95）、推理耗时、丢帧、浏览器GPU/CPU、摄像头帧率、输入姿态就绪率，分别记账 |
+
+## 4. 动作识别、学习和格斗判定
+
+### 4.1 人体交互引擎 GIE
+
+- 统一人体 Runtime：Joint / Bone / BodyPart / PoseSample，区分原始图像坐标、估算世界坐标、角色骨骼坐标；保留左右手、时间戳与模型置信度。
+- Motion Analyzer：关节角、角速度、位移、速度、方向、相对肩宽、肘伸展、肩腕距离、头肩相对偏移、髋膝踝、支撑脚、实际回姿。
+- Intent Engine：将连续运动拆成准备、发力、有效峰值、回收、重新武装，而非每帧见到拳头就扣血。
+- Veto / Arbiter（排除与优先级）：单双手交替、护脸、双手同步前推、摆拳/直拳/上勾/斜挥的冲突；腿招和摆臂平衡；退回防御、慢动作、掉帧、遮挡时保护。
+- 碰撞与战斗：统一动作ID与输入来源，攻击接触时刻只结算一次；格挡、闪避、距离、伤害、连击、恢复阶段、敌方攻击预警、生命/回合/冷却互相独立。
+
+### 4.2 可复用的拳击项目
+
+| 参考项目 | 借鉴重点 | 处理方式 |
+|---|---|---|
+| [Just Box](https://github.com/nlevarun/just-box) | 随机动作提示，规定时间内响应，训练测验 | 训练/反应挑战参考 |
+| [ShadowBox](https://github.com/ZacharyTChung/shadowbox) | 两只手分别追踪；追踪丢失及时清历史 | 识别状态机参考 |
+| [Keyboard Warrior / shadow-box](https://github.com/teddycitrus/shadow-box) | 攻击实际接触时的格挡与闪避；作者记录的真实关键点夹具 | 已做真人关键点回归，不当作独立多演员原始视频 |
+| [BoxingPunchDetection](https://github.com/moakun/BoxingPunchDetection) | 静止噪声基线、真实出拳示例校准 | 个人化校准参考 |
+| [ACM40960/Boxing](https://github.com/ACM40960/Boxing) | YOLO Pose + LSTM 时序拳法分类，攻击和防守分模型；作者示范GIF | MIT仓库；第17–18轮已提取真实短片，不能将短裁切算多人 |
+| [FightFlow](https://github.com/krishmula/fightflow) | 对比骨架时序与像素模型，按原视频分组防数据泄漏 | 研究设计参考，不直接使用无明确许可的数据 |
+| [Beat Me](https://github.com/yashpatel-py/beat-me) | 游戏行为日志、复盘、机器人压力测试、自适应对手的启发 | 已用于本项目功能方向，优先单机 |
+| Stickman Fighter | 体感格斗思路 | 仅记录候选名称，前次未获取源码，不当作已核实项目 |
+| [Thai Boxing Assistant](https://github.com/mithuGit/Thai-Boxing-Assistant) | DTW动作时间序列匹配；前踢、低踢、侧踢、旋踢视频 | 已做左右前踢和额外腿招压力测试，当前不默认承诺所有拳脚类别 |
+
+### 4.3 未来选择的算法，而非当前全面上线
+
+| 候选 | 功能 | 建议 |
+|---|---|---|
+| EMA / 低通滤波 | 平滑关节姿态和位置，减少噪声 | 已有应用；对快速拳不能滤得太重 |
+| One Euro Filter（自适应低通） | 慢动作提高稳定性，快速运动减小滤波拖延 | **P1**，见第5节；先用于视觉层，与原判招路径并行评测 |
+| DTW（动态时间规整） | 相同动作在不同速度下的时序相似度，适合训练模板和个体差异 | 适合离线训练和动作复盘；在线需要因果短窗口，避免未来帧作弊 |
+| 个人校准 / 原型特征匹配 | 记录玩家自己的标准动作、静止姿态和噪声，并冻结测试 | **已实验**，不足、歧义、分布外样本须拒绝；不能用同一段既训练又验收 |
+| TCN / GRU / LSTM 等时序分类 | 由短时间序列学习动作类型；加入无动作、假动作、护脸、遮挡类别 | P2，只有获得足量有许可、按人员划分的数据才训练和部署 |
+| Transformer / 大规模人体网格估计 | 更强的时序、姿态和身体结构建模 | P2研究储备，不能默认让普通电脑下载大型模型 |
+
+## 5. RGB MoCap 专项技术储备（2026-12-29 核查）
+
+用户提供 [toyxyz_RGBMocap](https://github.com/toyxyz/toyxyz_RGBMocap)，并发现作者的独立实时仓库 [rgbmocap_live](https://github.com/toyxyz/rgbmocap_live)。
+
+- 主仓库是离线视频转动作的 Windows 工具，具有接触校正、骨骼重定向、角色预览和 FBX/BVH/VMD 导出。
+- 实时版给单/多摄像头身体与手指提供固定长度骨骼，可对接 Blender、Unreal Live Link、VMC。**单摄像头不需要开启多视图融合**。
+- 作者代码/文档使用 MIT；第三方模型权重、身体模型、几何、角色和素材另有条款。尤其 FlowHMR 的预训练权重和部分 SMPL/SMPL-H/SMPL-X 资源有用途限制；“生成动作允许商用”不代表运行模型做商业生产已获授权。部署前核实具体版本、权重、训练及推理许可。
+
+### 5.1 最值得借鉴的五项
+
+| 技术 | 具体做法 | 对我们价值 |
+|---|---|---|
+| One Euro 自适应滤波 | 使用真实时间差，按运动幅度调整滤波；姿态旋转和根节点位置分开。掉线、切断、重新采集时重置 | 稳定慢动作，减少拳头滞留；**先实验，不改变默认判招** |
+| 固定骨长 + FK | 第一次可靠站姿校准骨长与中立轴，后续仅修正旋转，不每帧伸缩骨骼 | 防止拳套脱臂、腿长抖动 |
+| Foot Lock + IK | 低位、低速的支撑脚才锁定，逐步进入和退出；不可达目标保留误差，而非伸长腿或强制扭曲 | 减少滑步、穿地；跳跃/踢脚立即解除支撑锁 |
+| 最新帧、有限消息缓冲 | 分离采集、推理和展示；图像与姿态同帧，不额外推理过去的帧 | 保持流畅与低延迟，避免玩家出拳了游戏还在打旧姿势 |
+| 离线视频 → 标准动画 | 对许可明确的真人视频捕捉，修正脚/手接触、检查动画骨架，在 Blender 重定向/导出 | 制作男女主角和各NPC独特动画，可复用且不增加玩家实时硬件负担 |
+
+参考原文：[PEAR实时指南](https://github.com/toyxyz/rgbmocap_live/blob/main/docs/models/PEAR.md) · [实时 worker 源码](https://github.com/toyxyz/rgbmocap_live/blob/main/mocap/pear/worker.py) · [RGB MoCap 用户指南](https://github.com/toyxyz/toyxyz_RGBMocap/blob/main/docs/USER_GUIDE.md)
+
+### 5.2 高精度候选模型
+
+| 模型 / 模块 | 用途 | 注意事项 |
+|---|---|---|
+| PEAR | 实时身体、手指52骨骼，固定长度FK、可选脚底锁定 | 原生GPU、权重和SMPL-X/FLAME许可；作者测量不代表普通PC帧率 |
+| [InstantHMR](https://github.com/toyxyz/rgbmocap_live/blob/main/docs/models/INSTANTHMR.md) | 实时身体与手指旋转估计，ONNX Runtime CUDA | 单人实时候选；商业版权重也须检查具体SAM许可 |
+| ExMR | 离线身体网格及手指动作捕捉 | 离线动作资产候选 |
+| FlowHMR | 离线人体重建，支持不同身体表示 | 预训练权重用途限制尤其重要；逐版本审查 |
+| GVHMR | 离线全局坐标人体运动重建 | 比较根位移、支撑脚与摄像机运动 |
+| MAMMA / PromptHMR | 高精度多视图或多人相对运动 | 高硬件、额外运行时；不作为单机默认 |
+| GEM-X / SOMA Native77 | 骨骼/表面重建与快速处理候选 | 区分作者主观质量评价和独立测试 |
+| ViDiHand2、HaMeR、HandFlow、MANO | 手部细节、手指平滑、第一人称手部、手部模型 | 手指运动更自然；分别核实许可，不把第一人称手部当全身数据 |
+| SMPL-X / SMPL-H / SOMA-X / FLAME | 参数化人体/面部/骨骼表示 | 资产和模型条款单独处理；发布游戏避免未经授权素材 |
+| VGGT / GeoCalib | 摄像机、场景重力方向、相机标定与地面估计 | 可参考单机固定镜头；不等于真实深度测量 |
+| RIFE | 离线视频插帧/动画制作 | 可以制作动画，不可用插帧虚构更多真人测试样本或作为实际动作检测证据 |
+
+**选择结论**：实时仍使用当前 MediaPipe 基线；先在原有 Three.js 骨骼系统中做小型可验证的 One Euro/IK/Foot Lock 实验。RGB MoCap Live/InstantHMR/PEAR 若将来有原生 Windows 高性能模式，再进行同设备、同视频、同标准对照，不能盲目换模型。
+
+## 6. 角色骨骼、动作资产和渲染
+
+| 技术 | 作用 / 用法 |
+|---|---|
+| [Three.js](https://threejs.org/) / WebGL | 现有网页3D表现；角色、21关立体场景、镜头、粒子、灯光、战斗UI |
+| [Godot](https://godotengine.org/) / [Unity](https://unity.com/) / [Unreal Engine](https://www.unrealengine.com/) | 未来原生3D游戏、骨骼动画、图形工具、复杂场景的备选引擎 | 当前维持Three.js，只有明确性能或发行需求才评估迁移 |
+| [Blender](https://www.blender.org/) | 人物雕塑、模型美化、动作编辑、骨骼绑定、权重、自动化处理脚本 |
+| [Tripo 3D](https://www.tripo3d.ai/) | 原创角色参考图片转3D、重拓扑、材质、骨骼绑定（按许可和实际输出质量） |
+| [Mixamo](https://www.mixamo.com/) | 动作库、自动绑定和动作重定向；用于走跑跳/拳击动作制作前，核实许可和模型兼容 |
+| glTF / GLB | 网页主模型格式，光照材质、网格、骨骼和动画一体化；保留原始源文件以便修改 |
+| FBX / BVH / VRM / VMD | FBX/BVH适合离线动作转换，VRM适合标准人体角色工作流，VMD适合MMD，不直接假设Three.js可无损加载所有格式 |
+| 骨骼 Rig 与 Skinning | 力量角色与动作角色均需要一致命名/对应表、骨架中立姿态 A/T Pose、固定骨长、合理关节活动范围 |
+| FK / IK（解析双骨、CCD、FABRIK 等候选） | FK按关节旋转求骨架位置；IK从目标拳套/脚踝求关节弯曲。优先固定长度的解析双骨和有限约束；算法不可达时不拉伸身体 |
+| Quaternion / SLERP | 四元数旋转与短路径插值，避免欧拉角翻转；保证连续动作和左右骨骼一致 |
+| AnimationMixer / ClipAction / Crossfade | 动画混合、从走跑到拳击、待机/受击/倒地/胜利转换；动作必须有真实的接触/恢复段 |
+| Root Motion | 离线走跑动画与实际游戏位移解耦，根平移由游戏状态管理；使用原地循环动作避免重复计算位移 |
+| 动画层和动作状态机 | 待机/走跑/跳跃、拳击、格挡、闪避、技能释放、受击、KO；上半身动作覆盖下肢待机或自动移动 |
+| 形体渐变、骨架比例保持 | 每关首次通关改善人物外观，男女共用骨骼规则，合理渐变材质/体型与对应动画适配，避免突然缩放骨架 |
+| 物理与碰撞 | 地板、关卡入口、建筑层级、墙壁柱体、拳击接触、相机避免穿墙；未来复杂物理可比较 Rapier / Cannon-es（候选，非必需） |
+| 地图层次和流式场景 | 房间、门口、楼梯、楼顶、街道等符合空间逻辑；GLB模块化、LOD、实例化、贴图/材质预算、可移动路线 |
+
+## 7. 游戏交互体验、21天与听视觉反馈
+
+- 关卡：21名人格惰性对手具有独特模型、场景、笑点、预警、技能和成败对白；主角男女可选，通关逐步外观改变，最终成为更健康自信的自己。
+- 训练场：分半身/全身，动作单独提示 + 骨骼预览 + 练习靶 + 失败说明 + 成功反馈。随机动作反应挑战、姿态校准、动作标签和分数不可混淆。
+- 自适应BOSS：基于玩家使用招式频率、出拳/防守习惯和近期成绩选择有变化的技能与节奏。不能读取未来动作或无敌作弊；优先增加策略而不是无限涨血量。
+- 战斗日志/复盘：事件时间戳、攻击类型、命中、格挡、闪避、伤害、模式、追踪状态、设备性能；支持导出、回放和自动机器人。
+- 音效：Web Audio API、短打击音、连击音、格挡音、敌人技能预警、环境音、原创背景音乐和音量设置。语音可评估 Web Speech API / 本地TTS，不同NPC使用独立声线和语调；商用角色音频须有合法来源，不使用未获授权的音乐或声源。
+- 特效：拳套与骨骼接触同步；命中粒子、短时震屏、伤害数字、闪避提示；控制眩晕、降低运动特效开关。
+- 移动设备/PC：自动布局、触摸/键盘作为可用替代输入；PC摄像头为主要识别验收场景，移动端增加兼容性测试。
+
+## 8. 开发、部署和存档技术
+
+| 技术 | 应用 |
+|---|---|
+| TypeScript + Vite | 现有游戏工程基础，类型安全、构建、开发服务器 |
+| Node.js / npm | 本地依赖、自动测试与构建 |
+| Puppeteer Core / Chrome | 仓库已用；浏览器端真实游戏流程测试；注入录制关键点不是物理摄像头。Playwright是可选替代测试框架 |
+| Python / OpenCV / MediaPipe Tasks / FFmpeg | 素材裁切/无声CFR转码、原始视频实际模型推理、标签窗口和批量回放 |
+| Git / GitHub / Git bundle | 提交历史与快进同步、离线可恢复阶段包。用户要求达到目标后统一同步，不在每轮自动推送 |
+| GitHub Pages / HTTPS | 静态游戏可部署候选；浏览器摄像头需要安全上下文，生产测试必须核实权限和资源路径 |
+| LocalStorage / IndexedDB | 单机进度、21日签到、设置、本机校准、日志存档；按数据量和版本迁移策略选用 |
+| JSON关键点回放 / 存档导入导出 | 复盘和问题复现、标注、跨设备交流；校验版本、长度和字段，避免坏文件破坏存档 |
+| 未来好友邀请对战 | 单机逻辑稳定后才考虑房间/状态同步、断线、作弊防护、服务端权威伤害；不能一开始引入复杂联网架构 |
+
+## 9. 测试数据目录与许可纪律
+
+### 9.1 已取得/已用素材与记录
+
+| 来源 | 用途及限制 |
+|---|---|
+| Keyboard Warrior 录制夹具 | 真人实际关键点，12段同一演员。可对比事件时序，非原始视频验收 |
+| Thai Boxing Assistant [test_videos](https://github.com/mithuGit/Thai-Boxing-Assistant/tree/a368592/DTW/test_videos) | 真人即时前踢/腿招，Apache-2.0项目。按具体素材许可和标注范围评估 |
+| [Boxer](https://commons.wikimedia.org/wiki/File:Boxer.webm)、[Boxing training](https://commons.wikimedia.org/wiki/File:Boxing_training.webm) | Evworo，CC BY-SA 3.0。转身、连拳、远景和多人；不同裁切不计不同受试者 |
+| [Ghostlegkick](https://commons.wikimedia.org/wiki/File:Ghostlegkick_kunkhmerkick1.webm) | CC0，比赛遮挡/背身压力；不代替单人腿招验收 |
+| [Boxing Heavy Bag Analysis](https://commons.wikimedia.org/wiki/File:Boxing_Heavy_Bag_Analysis.webm) | CC BY4.0，慢动作、遮挡、剪辑。仅按源时间轴测试，不擅自恢复速度 |
+| [ACM40960/Boxing](https://github.com/ACM40960/Boxing/tree/c9d94ffa0ae24b8065c6c40f5f9f8dc453619676) | MIT作者4段演示拆16短片，正反架拳/防守；同一演员、1秒片段，开发回归 |
+| [COLDEPORTES Escuela Virtual de Deportes](https://commons.wikimedia.org/wiki/Category:Escuela_Virtual_de_Deportes_(boxing)) | CC BY-SA 2.5 Colombia，低分辨率拳击教学、防守与假动作；多人无指定主体不算单人精度 |
+| [MediaPipe-Jumping-Jack-Pi-friendly](https://github.com/TheUnknown550/MediaPipe-Jumping-Jack-Pi-friendly/tree/ebbfee45e7d80099ae09bcc3d0789bea8574e33f/data) | 7段开合跳真人原始视频，重复组数不等同离地事件；负/压力回归 |
+| [Squats Wikipedia](https://commons.wikimedia.org/wiki/File:Squats_Wikipedia.webm)、[Squat and Frontal Raise](https://commons.wikimedia.org/wiki/File:Squat_and_Frontal_Raise.webm)、[Basic single leg squat](https://commons.wikimedia.org/wiki/File:Basic_single_leg_squat.webm) | 非攻击动作、支撑腿、误拳回归；各文件许可独立记录 |
+| [Kick-Detection-and-pose-estimation](https://github.com/pachauriyash/Kick-Detection-and-pose-estimation/tree/21ba5d2875816de7ed45e2b9482cb50f6a0319ce) / [Sports2D Demo](https://github.com/davidpagnon/Sports2D/tree/b98e448fe2628ed34376e0d88d5096a966c37b70/Sports2D/Demo) | 双人干扰，行走、跳跃、踢腿遮挡压力；不当作清晰单人标签 |
+| [Taekwondo Poomsae 8 Forms (Mendeley DOI)](https://doi.org/10.17632/bjy7vr4xkt.1) | CC BY 4.0，16段正侧机位同一位示范者、原始姿态标注；不能累计为独立参与者 |
+| [Hawk Eye – Diagnostic Sports Center Šabac](https://commons.wikimedia.org/wiki/Category:Hawk_Eye_-_Diagnostic_Sports_Center_%C5%A0abac) | CC BY-SA 4.0，21段远景空手道示范，拳法与腿招压力，主体远小且有旁观者 |
+| CDC等公开许可运动示范 | 弯举、蹲起、走动、抖动等负例。逐个记录来源、许可、演员、条件、帧率、标注 |
+
+### 9.2 发现但未使用/待许可
+
+- [Punch_DL](https://github.com/balezz/Punch_DL)、[MLBoxingAnalysis](https://github.com/OPattinson/MLBoxingAnalysis)：实际视频许可未明确，不能只看项目公开就把数据拿来训练。
+- [Olympic Boxing derived dataset](https://huggingface.co/datasets/NealBeans/BoxingDataset)：非商业用途说明，不作为拟商用游戏素材来源。
+- [AI Boxing Trainer](https://github.com/jplanetx/AI-Boxing-Trainer)：代码MIT，视频标签/帧数曾不一致且未确认独立素材许可，不把它当训练集。
+- [26人多机位健身 Mendeley](https://doi.org/10.17632/kgbb3yn47p.3)、[Zenodo 健身动作](https://zenodo.org/records/18399031)：曾访问档案403，未下载/评测；且主要是负例。
+- Roboflow 静态拳法图片：可用于静态姿态相关研究，无法验证完整时序动作与回拳延迟。
+- Vicon/IMU等：可作为另外的动作辅助数据候选，不能替代RGB单摄像头真人视频验证。
+- DVIDS：注册/登录下载限制，不绕过；Pexels、Pixabay：服务条款限制未经授权的ML采集等用途，不擅自下载用于训练/评估。
+- 其他开源仓库、视频、模型：名称和代码公开不等于权重、人体数据、真人视频、音乐、角色模型均可商用。下载或训练前记录明确来源、许可与授权范围。
+
+## 10. 如何衡量升级有效（正式发布门槛）
+
+| 维度 | 验收原则 |
+|---|---|
+| 真实动作准确率 | 半身、全身分别评价每个动作，以事件级 Precision / Recall / F1 为准，独立目标均≥95% |
+| 样本划分 | 按受试者/原视频分组，开发与独立验收不能混用；不同裁切、帧率、录制同一演员不算不同人 |
+| 独立测试量 | 现有正式门槛：至少5位独立真人，每类≥100个真实标签事件且来自至少5人；每模式至少20段审核非攻击片段且有效就绪通过率≥95%；整体micro各指标和macro F1≥95%，以代码发布门槛为准 |
+| 不触发误攻击 | 静止、护脸、收拳、伸懒腰、非攻击运动、镜头移位、人物遮挡/重新出现；有效就绪时必须保持低误判 |
+| 快速连击 | 真实左右连续拳与单手重复出拳的识别、回姿、攻击间隔、每次触发和扣血严格唯一 |
+| 延迟 | 捕捉→关键点→判招→动画接触分开统计p50/p95；着重比较快速动作，不把平均帧率当无延迟 |
+| 骨骼质量 | 骨长偏差、拳套/鞋底连接、关节角、脚底滑动、穿地、回姿平滑、跌倒/跳跃情况 |
+| 压力测试 | 既有21关自动通关、机器人随机动作、帧率抖动、重复帧、空帧、遮挡、浏览器录制和回放；新增功能必须不破坏旧行为 |
+| 设备验收 | 真实Windows摄像头，普通PC及低性能设备，半身/全身，实际连续玩耍；移动端额外兼容 |
+| 许可安全 | 代码、权重、几何模型、数据、动画、音频的许可分别可追溯；没有独立授权不引入商用版本 |
+| 隐私 | 用户授权摄像头；单机本地计算，默认不保存原视频或传输影像，上报/分享单独明确。复盘优先保存必要关键点和事件 |
+
+**注意：** 第16轮同一演员开发回放F1 79.49%；第18轮另一位真人短片六个明确正例的F1由57.14%升至83.33%（包含防守负例错误时半身整体76.92%）。这些是实际开发数据，但不是正式95%发布验收，更不是不同人物和Windows硬件的全量准确率。
+
+
+### 10.1 在仓库中定位代码与跑测试（2026-12-29 的已恢复版本）
+
+| 模块 | 项目中的入口（相对于仓库根目录） |
+|---|---|
+| 相机生命周期 | `src/games/fat-fighter/CameraSession.ts`、`CameraEntryGate.ts`、`CameraFraming.ts`、`PoseFramePump.ts`、`PoseCapture.ts` |
+| 身体与手指 | `BodyPosePipeline.ts`、`BodyRecognition.ts`、`UpperBodyRecognition.ts`、`ArmMotionEvidence.ts`、`BodyLegs.ts`、`HandIdentity.ts`、`HandLandmarks.ts` |
+| 追踪/实时恢复 | `PoseContinuity.ts`、`UpperCaptureRecovery.ts`、`BodyFootwork.ts`、`SeatedFootwork.ts` |
+| 映射与打斗 | `fighters/PlayerFighter.ts`、`Combat.ts`、`Game.ts`、`FightEffects.ts`、`Signatures.ts` |
+| 单机玩法 | `Campaign.ts`、`AdaptiveBoss.ts`、`DailyHabit.ts`、`HeroGrowth.ts`、`MapNeighborhood.ts`、`WalkWorld.ts` |
+| 实验与诊断 | `pose-lab.ts`、`PoseCalibration.ts`、`PoseReplays.ts`、`PersonalMotionModel.ts`、`ProjectedArmTracker.ts`（实验）、`ValidationCollection.ts`、`ReactionDrill.ts`、`BattleJournal.ts` |
+
+未加路径前缀的文件均位于 `src/games/fat-fighter/`。现有项目依赖为 `@mediapipe/tasks-vision ^0.10.14`、`three ^0.160.0`（来自本地 package.json，**不是声称最新版本**）。
+
+```bash
+npm ci
+npm run build
+npm run test:arm-evidence
+node test/run.mjs body-random
+npm run test:motion
+node test/run.mjs pose-lab
+npm run test:solo
+npm run test:campaign
+npm run test:campaign-bot
+npm run test:body-camera
+npm run test:video-replay -- /path/to/authorized-pose-results
+# 已有经审核的原始视频推理及事件标签时：
+python scripts/real-video/score.py manifest.json /path/to/results --release-gate --tolerance-ms 0
+```
+
+浏览器测试需安装可用 Chrome 并按测试脚本设置 CHROME_BIN；视频评估需另装相应 Python 依赖并使用授权素材。真实测试记录和具体阈值详见：
+- [REFERENCE-LEARNING.md](REFERENCE-LEARNING.md) — 已核查参考项目具体提交和源码。
+- [MOTION-ARCHITECTURE-V2.md](MOTION-ARCHITECTURE-V2.md) — 当前采集/识别/映射架构。
+- [REAL-VIDEO-VALIDATION.md](REAL-VIDEO-VALIDATION.md) — 数据集、测试方法。
+- [REAL-VIDEO-PHASE18.md](REAL-VIDEO-PHASE18.md) — 当前已验证的开发进度。
+- [BLENDER-HEROES.md](BLENDER-HEROES.md)、[AUDIO-MIX.md](AUDIO-MIX.md)、[campaign-bot.md](campaign-bot.md) — 角色、声音和机器人专项文档。
+
+## 11. 建议升级优先级
+
+### P0：现在要做
+
+- [ ] 真实快速拳、收拳、假动作、遮挡、转身导致的漏判/串拳；用实际新增素材逐帧定位。
+- [ ] 上半身与全身分别通过独立真人测试；完善动作教学提示和真人样本采集说明。
+- [ ] 测量普通Windows物理摄像头端到端延迟；保存设备与帧率信息。
+- [ ] 持续验证战斗接触、扣血、连拳、格挡、镜头中断、场景移动、21关顺序解锁。
+- [ ] 维持单机优先和累计可恢复提交，不在目标达成前退化到堆功能。
+
+### P1：第一批升级实验（重点参考RGB MoCap Live）
+
+- [ ] One Euro 旋转/根位移分离滤波：先加到视觉层，在同一真假拳录像测试抖动、延迟、误判和漏判；未改善则保留原方案。
+- [ ] 固定骨长、解析双骨IK、支撑脚锁定：量化脚底滑动和手套连接，不阻碍腿招和跳跃。
+- [ ] 采集与推理性能：复查最新帧和中断处理；必要时试验Worker、轻重模型切换，比较实际端到端延迟。
+- [ ] 用 Blender + 合法离线动捕生成男女主角及不同NPC的标准动作，记录动作ID、起始/接触/结束时间、目标骨架、许可、GLB。
+- [ ] 增强动作实验台：真人/角色并排查看、慢放、关键点轨迹、动作判定理由、导出事件日志和标注。
+
+### P2：后续高级版
+
+- [ ] 比较 RTMPose / MediaPipe Full / PEAR / InstantHMR 等候选，先在同设备和相同独立测试集上评估，再决定部署。
+- [ ] 离线 ExMR / FlowHMR / GVHMR / MAMMA 等高质量动捕工具仅在技术和许可符合时用于动画资产，不拖累单机实时版。
+- [ ] 取得足量许可真人数据后，研究时序分类器、个体模型和规则融合。
+- [ ] 双摄像头标定融合仅做可选专业模式；普通玩家一个摄像头仍能玩。
+- [ ] 核心单机稳定后才扩展好友邀请及对战。
+
+## 12. 文档维护约定
+
+每次发现新项目，在此文件新增：
+
+```markdown
+### <技术或项目名称>
+- 链接 / 版本 / 核查日期：
+- 解决的具体问题：
+- 现有项目对应模块：
+- 许可与硬件要求：
+- 预期收益（精度/延迟/画面/资产效率）：
+- 真实对照测试与回归结果：
+- 决策：采用 / 实验 / 暂缓 / 排除
+```
+
+可追溯记录优先查看仓库 `docs/REAL-VIDEO-PHASE*.md`、`scripts/real-video/` 中的 manifest/score/eval 脚本及 `test/` 的浏览器和动作压力测试。技术升级以可复验结果为依据，**不为追求数字修改验收规则，不以“更重的模型”等同于“更好玩的游戏”。**
