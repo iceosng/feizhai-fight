@@ -1,0 +1,45 @@
+{
+  "provenance": "PRE-INFERENCE visual review of seated adult conversation, actual no attacks, arms and torso visible; posture/profile readiness separately audited. Same source conservative group.",
+  "cases": [
+    {
+      "trace": "boyd_interviewer_seated-original-lite.json",
+      "group": "boyd-interview-two-adults",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase52-seated-conversation",
+      "windows": [
+        [
+          0,
+          5939
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "boyd_boxer_seated-original-lite.json",
+      "group": "boyd-interview-two-adults",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase52-seated-conversation",
+      "windows": [
+        [
+          0,
+          5939
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    }
+  ]
+}

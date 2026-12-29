@@ -1,0 +1,295 @@
+{
+  "provenance": "PRE-INFERENCE visual review, partial arm-strike windows only, side/kind intentionally broad; same athlete grouped; full only actual visible full-body pad ROI; no precision. Exact time origin determined from matching source endpoint pixels, corrected before inference.",
+  "cases": [
+    {
+      "trace": "fort_shadow_a-original-lite.json",
+      "group": "fort-jackson-mathews-single-athlete",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase52-upper-sport",
+      "target_box": [
+        0.08,
+        0.01,
+        0.98,
+        0.82
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 573,
+          "end_ms": 973
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1793,
+          "end_ms": 2213
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3713,
+          "end_ms": 4173
+        }
+      ]
+    },
+    {
+      "trace": "fort_shadow_b-original-lite.json",
+      "group": "fort-jackson-mathews-single-athlete",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase52-upper-sport",
+      "target_box": [
+        0.08,
+        0.01,
+        0.98,
+        0.82
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 2905,
+          "end_ms": 3365
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 4155,
+          "end_ms": 4565
+        }
+      ]
+    },
+    {
+      "trace": "fort_shadow_c-original-lite.json",
+      "group": "fort-jackson-mathews-single-athlete",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase52-upper-sport",
+      "target_box": [
+        0.08,
+        0.01,
+        0.98,
+        0.82
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 248,
+          "end_ms": 518
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 518,
+          "end_ms": 758
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1148,
+          "end_ms": 1518
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1988,
+          "end_ms": 2338
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 5778,
+          "end_ms": 6238
+        }
+      ]
+    },
+    {
+      "trace": "fort_shadow_d-original-lite.json",
+      "group": "fort-jackson-mathews-single-athlete",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase52-upper-sport",
+      "target_box": [
+        0.08,
+        0.01,
+        0.98,
+        0.82
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 138,
+          "end_ms": 568
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2608,
+          "end_ms": 2968
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3018,
+          "end_ms": 3298
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3308,
+          "end_ms": 3598
+        }
+      ]
+    },
+    {
+      "trace": "fort_bag_close-original-lite.json",
+      "group": "fort-jackson-mathews-single-athlete",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase52-upper-sport",
+      "target_box": [
+        0.08,
+        0.01,
+        0.98,
+        0.82
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 575,
+          "end_ms": 1105
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2015,
+          "end_ms": 2345
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2425,
+          "end_ms": 2705
+        }
+      ]
+    },
+    {
+      "trace": "fort_bag_side-original-lite.json",
+      "group": "fort-jackson-mathews-single-athlete",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase52-upper-sport",
+      "target_box": [
+        0.08,
+        0.01,
+        0.98,
+        0.82
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 473,
+          "end_ms": 863
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 923,
+          "end_ms": 1313
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1923,
+          "end_ms": 2313
+        }
+      ]
+    },
+    {
+      "trace": "fort_pad_a_roi-original-lite.json",
+      "group": "fort-jackson-mathews-single-athlete",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase52-pad-roi",
+      "target_box": [
+        0.1,
+        0.02,
+        0.99,
+        0.78
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 992,
+          "end_ms": 1592
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3962,
+          "end_ms": 4362
+        }
+      ]
+    },
+    {
+      "trace": "fort_pad_a_roi-original-lite.json",
+      "group": "fort-jackson-mathews-single-athlete",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase52-pad-roi",
+      "target_box": [
+        0.1,
+        0.02,
+        0.99,
+        0.78
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 992,
+          "end_ms": 1592
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3962,
+          "end_ms": 4362
+        }
+      ]
+    },
+    {
+      "trace": "fort_pad_b_roi-original-lite.json",
+      "group": "fort-jackson-mathews-single-athlete",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase52-pad-roi",
+      "target_box": [
+        0.1,
+        0.02,
+        0.99,
+        0.78
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 540,
+          "end_ms": 960
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3030,
+          "end_ms": 3480
+        }
+      ]
+    },
+    {
+      "trace": "fort_pad_b_roi-original-lite.json",
+      "group": "fort-jackson-mathews-single-athlete",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase52-pad-roi",
+      "target_box": [
+        0.1,
+        0.02,
+        0.99,
+        0.78
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 540,
+          "end_ms": 960
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3030,
+          "end_ms": 3480
+        }
+      ]
+    }
+  ]
+}

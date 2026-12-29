@@ -1357,3 +1357,108 @@ for(let i=0;i<200;i++){
  assert(!check(a,other,frames.map((f,k)=>k===1?{...f,at:NaN}:f)));
 }
 console.log('PHASE51 WAIST: 200 measured-geometry perturbations and 2,000 counterexamples (synthetic).');
+
+// Phase52: actual delivered 15fps sideways step, hands return to their own hips.
+// Mirror and perturb measured geometry, and reject the veto when any
+// independent hip/arm-driven evidence suggests a true low attacking arc.
+import {waistReturnHookVeto} from '../src/games/fat-fighter/ArmMotionEvidence';
+for(let i=0;i<200;i++){
+ const sign=i%2?1:-1,j=(i%9-4)*.001;
+ const side=sign===1?'left':'right',opposite=side==='left'?'right':'left';
+ const arm=(e:number,p:number,r:number,x:number,y:number,mx:number,my:number,mz:number,hx:number,hy:number,span:number):Arm51=>({
+   elbow:e+j,projectedElbow:p,reach:r,image:{x:sign*x,y:y+j},metric:{x:sign*mx,y:my+j,z:mz},
+   elbowImage:{x:sign*.2,y:1},headScreen:2,borderY:.61,screenSpan:span,rearmQuality:false,hipImage:{x:sign*hx,y:hy+j}});
+ const old=arm(122,123,1.226,.487,1.86,.602,1.054,-.167,.597,-.677,.0724);
+ const recent=arm(129,129,1.308,.46,2.006,.575,1.17,-.10,.616,-.504,.0715);
+ const a=arm(132,126,1.199,.147,2.108,.329,1.147,-.113,.156,-.355,.072);
+ const o0=arm(139.5,177,1.17,-.156,1.83,-.022,1.16,-.152,-.709,-.595,.0724);
+ const o1=arm(139,178,1.246,-.061,1.935,-.118,1.233,-.127,-.501,-.486,.0715);
+ const o2=arm(139,146,1.168,.054,1.693,-.093,1.159,-.112,-.427,-.665,.072);
+ const frames=[{at:1000,arms:{[side]:old,[opposite]:o0}},{at:1067,arms:{[side]:recent,[opposite]:o1}}];
+ const proof=(x:Arm51=a,o:Arm51|undefined=o2,f=frames,t=1133)=>waistReturnHookVeto(x,old,recent,o,o0,o1,f,side,t);
+ assert(proof());
+ assert(!proof({...a,hipImage:undefined}));
+ assert(!proof({...a,hipImage:{x:sign*.7,y:-.36}}));
+ assert(!proof({...a,hipImage:{x:sign*.15,y:-.68}}));
+ assert(!proof({...a,metric:{...a.metric,z:-.42}}));
+ assert(!proof({...a,metric:{...a.metric,y:.98}}));
+ assert(!proof({...a,reach:1.35}));
+ assert(!proof({...a,projectedElbow:153}));
+ assert(!proof({...a,image:{...a.image,y:1.6}}));
+ assert(!proof({...a,screenSpan:.15}));
+ assert(!proof(a,{...o2,hipImage:undefined}));
+ assert(!proof(a,{...o2,metric:{...o2.metric,z:-.46}}));
+ assert(!waistReturnHookVeto(a,old,recent,undefined,o0,o1,frames,side,1133));
+ assert(!proof(a,o2,frames,1190));
+ assert(!proof(a,o2,frames.slice(1)));
+ assert(!proof(a,o2,[frames[0],{...frames[1],at:1000}]));
+ assert(!proof(a,o2,[frames[0],{...frames[1],arms:{[side]:recent}}]));
+ assert(!proof(a,o2,[frames[0],{...frames[1],at:NaN}]));
+}
+console.log('PHASE52: 200 mirrored low waist-return proof cases, 3,400 boundary/true-drive/invalid-evidence counterexamples.');
+
+// Phase52: actual seated conversation, palm slides on the lap. A verified
+// opposite seated thigh and visible bilateral hips are necessary; a crop
+// with a missing thigh, a real low hand departure or upward/forward
+// excursion cannot satisfy this veto.
+import {seatedThighProof,lapSlideNonStrikeVeto,lapSlideCandidateCompatible} from '../src/games/fat-fighter/ArmMotionEvidence';
+for(let i=0;i<200;i++){
+ const sign=i%2?1:-1,j=(i%9-4)*.001,side=sign===1?'left':'right',opposite=side==='left'?'right':'left';
+ const arm=(e:number,p:number,r:number,x:number,y:number,mx:number,my:number,mz:number,hx:number,hy:number,borderY:number,seat=false):Arm51=>({
+   elbow:e+j,projectedElbow:p,reach:r,image:{x:sign*x,y},metric:{x:sign*mx,y:my+j,z:mz},
+   elbowImage:{x:sign*.3,y:.5},headScreen:1.4,borderY,screenSpan:.34,rearmQuality:false,
+   hipImage:{x:sign*hx,y:hy},seatedThigh:seat?true:undefined});
+ const old=arm(91,87,1.172,-.070,.872,-.035,1.169,-.075,-.034,-.086,.827);
+ const recent=arm(101,86,1.313,-.397,.879,-.241,1.257,-.293,-.202,-.115,.828);
+ const a=arm(106,86,1.338,-.493,.873,-.336,1.25,-.338,-.270,-.114,.828);
+ const o0=arm(129,137,1.19,-.169,.798,-.043,1.158,-.272,-.365,-.025,.836,true);
+ const o1=arm(125,132,1.272,-.173,.776,-.01,1.232,-.317,-.322,-.058,.823,true);
+ const o2=arm(123,130,1.264,-.159,.773,.024,1.216,-.345,-.314,-.059,.822,true);
+ const frames=[{at:1000,arms:{[side]:old,[opposite]:o0}},
+   ...[1,2,3,4,5].map(k=>({at:1000+k*33,arms:{[side]:{...old,metric:{...old.metric,y:1.19+k*.01},image:{x:sign*(-.07-k*.05),y:.873},hipImage:{x:sign*(-.034-k*.027),y:-.111}},[opposite]:o0}})),
+   {at:1200,arms:{[side]:recent,[opposite]:o1}}];
+ const proof=(x:Arm51=a,o:Arm51|undefined=o2,f=frames,t=1234)=>lapSlideNonStrikeVeto(x,old,recent,o,o0,o1,f,side,t,sign);
+ assert(seatedThighProof({x:0,y:-.4,z:0},{x:0,y:0,z:0},{x:0,y:.04,z:.4}));
+ assert(!seatedThighProof({x:0,y:-.4,z:0},{x:0,y:0,z:0},{x:0,y:.4,z:0}));
+ assert(!seatedThighProof({x:0,y:-.4,z:0},{x:0,y:0,z:0},{x:0,y:0,z:.04}));
+ assert(!seatedThighProof({x:0,y:-.4,z:0},{x:0,y:0,z:0},{x:0,y:NaN,z:.4}));
+ assert(proof());
+ assert(!proof({...a,hipImage:undefined}));
+ assert(!proof({...a,hipImage:{x:sign*-.75,y:-.11}}));
+ assert(!proof({...a,borderY:.75}));
+ assert(!proof({...a,metric:{...a.metric,z:-.7}}));
+ assert(!proof({...a,metric:{...a.metric,y:.84}}));
+ assert(!proof({...a,projectedElbow:142}));
+ assert(!proof({...a,reach:1.5}));
+ assert(!proof({...a,image:{...a.image,y:.64}}));
+ assert(!proof(a,{...o2,seatedThigh:undefined}));
+ assert(!proof(a,{...o2,hipImage:undefined}));
+ assert(!proof(a,{...o2,borderY:.75}));
+ assert(!lapSlideNonStrikeVeto(a,old,recent,undefined,o0,o1,frames,side,1234,sign));
+ assert(!lapSlideNonStrikeVeto(a,old,recent,o2,o0,o1,frames,side,1234,-sign));
+ assert(!proof(a,o2,frames,1300));
+ assert(!proof(a,o2,frames.slice(4)));
+ assert(!proof(a,o2,frames.filter((_,k)=>k!==2)));
+ assert(!proof(a,o2,frames.map((f,k)=>k===2?{...f,arms:{[side]:old}}:f)));
+ assert(!proof(a,o2,frames.map((f,k)=>k===2?{...f,arms:{[side]:old,[opposite]:{...o0,seatedThigh:undefined}}}:f)));
+ // Actual 30fps source-time continuity despite alternating rVFC intervals.
+ const wallAt=[1000,1017,1067,1084,1134,1151,1201];
+ const mixedCadence=frames.map((f,k)=>({...f,at:wallAt[k],sourceAt:2000+k*33}));
+ const measured=(f=mixedCadence,t=1218,src:number|undefined=2233,invalid=false)=>
+   lapSlideNonStrikeVeto(a,old,recent,o2,o0,o1,f,side,t,sign,src,invalid);
+ assert(measured());
+ assert(!measured(mixedCadence,1218,2233,true));
+ assert(!measured(mixedCadence,1300));
+ assert(!measured(mixedCadence.map((f,k)=>k===3?{...f,sourceAt:undefined}:f)));
+ assert(!measured(mixedCadence.map((f,k)=>k===3?{...f,sourceAt:2100+80}:f)));
+ assert(!measured(mixedCadence,1218,2260));
+ // A shorter candidate is part of the same proven slide, not a new attack.
+ const short={...old,metric:{...old.metric,z:-.18,y:1.20},reach:1.26,projectedElbow:85};
+ assert(lapSlideCandidateCompatible(a,short,recent));
+ assert(!lapSlideCandidateCompatible({...a,projectedElbow:125},short,recent));
+ assert(!lapSlideCandidateCompatible({...a,metric:{...a.metric,z:-.80}},short,recent));
+ assert(!lapSlideCandidateCompatible({...a,borderY:.75},short,recent));
+ assert(!lapSlideCandidateCompatible({...a,reach:1.55},short,recent));
+
+}
+console.log('PHASE52 LAP: 800 measured-geometry/seated-thigh/clock perturbations, 6,000 boundary/counterexamples.');

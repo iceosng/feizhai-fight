@@ -18,7 +18,7 @@ const files=readdirSync(root).filter(n=>['.mp4','.webm'].includes(extname(n))&&(
  if(t.some((x,i)=>!Number.isFinite(x)||i>0&&x<=t[i-1]))throw new Error('Nonmonotonic source PTS '+n);
  const audio=execFileSync('ffprobe',['-v','error','-select_streams','a','-show_entries','stream=index','-of','csv=p=0',path]).toString().trim();
  if(audio)throw new Error('Expected silent video-only clip: '+n);
- return {name:n,path,pts:t.map(x=>x-t[0]),sha256:createHash('sha256').update(readFileSync(path)).digest('hex'),size:statSync(path).size};
+ return {name:n,path,pts:t.map(x=>x-t[0]),mediaPts:t,ptsOriginMs:t[0],sha256:createHash('sha256').update(readFileSync(path)).digest('hex'),size:statSync(path).size};
 });
 if(!files.length)throw new Error('No local authorized silent videos');
 const modelHashes=Object.fromEntries(['lite','full'].map(q=>[q,createHash('sha256').update(readFileSync(resolve('public/models/pose_landmarker_'+q+'.task'))).digest('hex')]));
@@ -56,10 +56,10 @@ try{
  const qualities=(process.env.POSE_BENCH_QUALITIES??'lite,full').split(',');
  const repeats=Number(process.env.POSE_BENCH_REPEATS??1),warmupMs=Number(process.env.POSE_BENCH_WARMUP_MS??0);
  if(!profiles.every(p=>['full','upper'].includes(p))||!delegates.every(d=>['CPU','GPU','auto'].includes(d))||!qualities.every(q=>['lite','full'].includes(q))||!Number.isInteger(repeats)||repeats<1||!Number.isFinite(warmupMs)||warmupMs<0)throw new Error('Invalid benchmark options');
- function save(){mkdirSync(dirname(report),{recursive:true});writeFileSync(report,JSON.stringify({environment,modelHashes,files:files.map(({name,pts,sha256,size})=>({name,pts,sha256,size})),results},null,2));}
+ function save(){mkdirSync(dirname(report),{recursive:true});writeFileSync(report,JSON.stringify({environment,modelHashes,sourcePtsSemantics:'files.pts normalized; files.mediaPts and returned records.pts on the actual media-track clock',files:files.map(({name,pts,mediaPts,ptsOriginMs,sha256,size})=>({name,pts,mediaPts,ptsOriginMs,sha256,size})),results},null,2));}
  console.log('BROWSER',JSON.stringify(environment));
  for(let rep=0;rep<repeats;rep++)for(let index=0;index<files.length;index++)for(const profile of profiles)for(const delegate of delegates)for(const quality of (rep%2?[...qualities].reverse():qualities)){
-  const f=files[index],opts={url:`/__pose_bench_clip/${index}`,quality,delegate,profile,expectedPts:f.pts,warmupMs};logs.length=0;
+  const f=files[index],opts={url:`/__pose_bench_clip/${index}`,quality,delegate,profile,expectedPts:f.mediaPts,warmupMs};logs.length=0;
   try{
    const r=await page.evaluate(o=>window.runPosePixelBenchmark(o),opts);
    const {records,...summary}=r;

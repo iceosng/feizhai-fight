@@ -78,13 +78,16 @@ async function run(options:RunOptions){
    });
    elapsed=performance.now()-p0;
  }finally{played=false;control();v.pause();}
+ // rVFC mediaTime uses the media-track clock, including any nonzero
+ // edit-list/start PTS. The caller supplies the actual absolute PTS here,
+ // not the normalized replay clock.
  const native=options.expectedPts;
  const matched=new Set<number>();
  for(const r of records){const found=native.find(t=>Math.abs(t-r.pts)<=2);if(found!==undefined)matched.add(found);}
  const q=v.getVideoPlaybackQuality();
  const result={format:'feizhai-browser-actual-pixels-v1',sourceFrameTiming:'presented-pts-subset',requestedQuality:options.quality,
    actualQuality:control.quality,requestedDelegate:options.delegate,actualDelegate:control.delegate,
-   warmupMs,profile:options.profile,width:v.videoWidth,height:v.videoHeight,sourceFrames:native.length,
+   warmupMs,profile:options.profile,width:v.videoWidth,height:v.videoHeight,sourceFrames:native.length,sourcePtsOriginMs:native[0],
    deliveredFrames:records.length,matchedNativeFrames:matched.size,unmatchedDelivered:records.length-matched.size,
    missingNativeFrames:native.length-matched.size,skippedPresented,decodedDropped:q.droppedVideoFrames,totalDecoded:q.totalVideoFrames,
    visiblePose:poseCount,ready,failed,interruptions:breaks,initMs,elapsedMs:elapsed,

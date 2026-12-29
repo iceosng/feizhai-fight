@@ -5,7 +5,7 @@ import { BODY_SIDES, bodyPointVisible } from './BodyLegs';
 import {ProfileStraightCue} from './ProfileStraightCue';
 
 type Side = typeof BODY_SIDES[number];
-type Arm = {metric:Vec3; image:{x:number;y:number}; elbowImage:{x:number;y:number}; headScreen:number; borderY:number; elbow:number; projectedElbow:number; reach:number; screenSpan:number; rearmQuality:boolean; segments?:{upper:number;fore:number;confidence:number}; hipImage?:{x:number;y:number}};
+type Arm = {metric:Vec3; image:{x:number;y:number}; elbowImage:{x:number;y:number}; headScreen:number; borderY:number; elbow:number; projectedElbow:number; reach:number; screenSpan:number; rearmQuality:boolean; segments?:{upper:number;fore:number;confidence:number}; hipImage?:{x:number;y:number}; seatedThigh?:true};
 type Observation = {at:number; sourceAt?:number; arms: Partial<Record<Side,Arm>>};
 type Evidence = { eligible:boolean; forward:boolean; depth:number; score:number; straightConfirmed?:boolean; sparseKindConfirmed?:boolean; kind:'punch'|'hook'|'uppercut'|'slash' };
 const empty=():Evidence=>({eligible:false,forward:false,depth:0,score:0,kind:'punch'});
@@ -400,6 +400,78 @@ export function handsOnWaistVeto(a:Arm,old:Arm,recent:Arm,other:Arm|undefined,ol
     old.metric.z-a.metric.z<.16&&recent.metric.z-a.metric.z<.14&&oldOther.metric.z-other.metric.z<.19&&
     Math.abs(a.image.y-old.image.y)<.24&&a.projectedElbow-old.projectedElbow<14&&
     a.metric.y>=old.metric.y-.04&&shift(a,old)<.30&&shift(a,recent)<.14&&shift(other,oldOther)<.20&&shift(other,recentOther)<.14;
+}
+
+/** A low lateral shift toward the original hip is not an attacking arc.
+ * Both real hips and both arms must remain observed through the short
+ * interval, the candidate wrist must move DOWN toward its own hip, and
+ * neither the shoulder-relative depth nor reach may drive forward.
+ * Preserve a low hook that actually departs the hip or sweeps upward. */
+export function waistReturnHookVeto(a:Arm,old:Arm,recent:Arm,other:Arm|undefined,oldOther:Arm|undefined,recentOther:Arm|undefined,frames:readonly Observation[],side:Side,now:number){
+  const opposite=side==='left'?'right':'left';
+  const elapsed=now-frames[0]?.at,gap=now-frames[frames.length-1]?.at;
+  if(!other||!oldOther||!recentOther||frames.length<2||gap<45||gap>85||elapsed<115||elapsed>235||
+    frames.some((f,i)=>!Number.isFinite(f.at)||!f.arms[side]||!f.arms[opposite]||i>0&&(f.at<=frames[i-1].at||f.at-frames[i-1].at>85)))return false;
+  const low=(x:Arm)=>!!x.hipImage&&[x.hipImage.x,x.hipImage.y,x.metric.y,x.metric.z,x.image.y,x.elbow,x.projectedElbow,x.screenSpan,x.reach].every(Number.isFinite)&&
+    x.image.y>1.45&&x.metric.y>1.00&&x.metric.z>-.32&&x.elbow>=105&&x.elbow<150&&x.hipImage.y<-.15&&x.hipImage.y>-.85&&
+    Math.hypot(x.hipImage.x,x.hipImage.y)<1.08;
+  if(![a,old,recent,other,oldOther,recentOther].every(low)||frames.some(f=>!low(f.arms[side]!)||!low(f.arms[opposite]!)))return false;
+  const near=(x:Arm)=>Math.hypot(x.hipImage!.x,x.hipImage!.y);
+  return a.screenSpan>=.05&&a.screenSpan<.12&&a.screenSpan/old.screenSpan>.82&&a.screenSpan/old.screenSpan<1.22&&
+    near(a)<.53&&near(old)-near(a)>.28&&near(recent)-near(a)>.24&&
+    a.hipImage!.y-old.hipImage!.y>.16&&a.hipImage!.y-recent.hipImage!.y>.08&&
+    a.image.y-old.image.y>.12&&a.metric.y-old.metric.y>-.025&&
+    old.metric.z-a.metric.z<.07&&recent.metric.z-a.metric.z<.08&&a.reach-old.reach<.04&&recent.reach-a.reach>.045&&
+    a.projectedElbow-old.projectedElbow<12&&oldOther.metric.z-other.metric.z<.13;
+}
+
+/** A seated player can slide a resting palm sideways across the lap.
+ * A hip-relative image excursion and uncertain 3-D reach may resemble
+ * a hook even while the wrist remains at the same actual lap height.
+ * Require a genuinely visible near-horizontal opposite thigh, both
+ * observed hips and a continuous low bilateral arm history. A cropped
+ * thigh is unknown, not evidence of sitting. */
+export function seatedThighProof(shoulder:Vec3,hip:Vec3,knee:Vec3){
+  const thigh=sub(knee,hip),len=Math.hypot(thigh.x,thigh.y,thigh.z),bend=angle(shoulder,hip,knee);
+  return Number.isFinite(len)&&len>=.12&&len<=.75&&Number.isFinite(bend)&&bend>=55&&bend<=110&&Math.abs(thigh.y)/len<.25;
+}
+export function lapSlideNonStrikeVeto(a:Arm,old:Arm,recent:Arm,other:Arm|undefined,oldOther:Arm|undefined,recentOther:Arm|undefined,frames:readonly Observation[],side:Side,now:number,screenOutward:number,sourceAt?:number,sourceInvalid=false){
+  const opposite=side==='left'?'right':'left';
+  if(Math.abs(screenOutward)!==1||!other||!oldOther||!recentOther||frames.length<5||sourceInvalid||
+    frames.some(f=>!Number.isFinite(f.at)||!f.arms[side]||!f.arms[opposite]))return false;
+  // A real 30fps media stream can arrive on alternating 16.7/50ms
+  // callbacks. Only if EVERY sample carries consistent actual source
+  // provenance may that source cadence corroborate the resting interval.
+  // Never bridge a hard wall gap, mix clocks, or pad a missing observation.
+  const wallTimes=[...frames.map(f=>f.at),now];
+  const hasSource=sourceAt!==undefined||frames.some(f=>f.sourceAt!==undefined);
+  const times=hasSource?[...frames.map(f=>f.sourceAt),sourceAt]:wallTimes;
+  if(times.some(t=>t===undefined||!Number.isFinite(t))||!Number.isFinite(now))return false;
+  const elapsed=times[times.length-1]!-times[0]!;
+  if(elapsed<155||elapsed>260||times.some((t,i)=>i>0&&(t!-times[i-1]!<18||t!-times[i-1]!>50)))return false;
+  if(hasSource&&(Math.abs(now-frames[0].at-elapsed)>50||wallTimes.some((t,i)=>i>0&&
+    (t-wallTimes[i-1]<10||t-wallTimes[i-1]>75||Math.abs(t-wallTimes[i-1]-(times[i]!-times[i-1]!))>40))))return false;
+  const lap=(x:Arm)=>!!x.hipImage&&[x.hipImage.x,x.hipImage.y,x.metric.y,x.metric.z,x.image.y,x.projectedElbow,x.screenSpan,x.reach,x.borderY].every(Number.isFinite)&&
+    x.image.y>.66&&x.image.y<1.15&&x.metric.y>1.08&&x.borderY>.73&&x.hipImage.y>-.24&&x.hipImage.y<.08&&Math.hypot(x.hipImage.x,x.hipImage.y)<.56;
+  const slide=(x:Arm)=>lap(x)&&x.projectedElbow>=65&&x.projectedElbow<104&&Math.abs(x.borderY-old.borderY)<.019&&
+    Math.abs(x.hipImage!.y-old.hipImage!.y)<.09&&Math.abs(x.screenSpan/old.screenSpan-1)<.14;
+  const rest=(x:Arm)=>lap(x)&&x.seatedThigh===true&&Math.abs(x.borderY-oldOther.borderY)<.035&&
+    Math.hypot(x.hipImage!.x-oldOther.hipImage!.x,x.hipImage!.y-oldOther.hipImage!.y)<.16;
+  if(![a,old,recent].every(slide)||![other,oldOther,recentOther].every(rest)||
+    frames.some(f=>!slide(f.arms[side]!)||!rest(f.arms[opposite]!)))return false;
+  const hipAcross=(old.hipImage!.x-a.hipImage!.x)*screenOutward;
+  return a.screenSpan>=.23&&a.screenSpan<.46&&hipAcross>.16&&Math.abs(a.image.y-old.image.y)<.09&&
+    a.metric.y>=old.metric.y-.035&&old.metric.z-a.metric.z<.31&&recent.metric.z-a.metric.z<.15&&
+    a.reach-old.reach<.22&&a.projectedElbow-old.projectedElbow<12&&oldOther.metric.z-other.metric.z<.14;
+}
+
+/** A short reference can reclassify the same already-proved lap
+ * excursion as a straight. Only reject that reference as well when its
+ * own measured geometry has no separate strong arm departure. */
+export function lapSlideCandidateCompatible(a:Arm,old:Arm,recent:Arm){
+  return Math.abs(a.borderY-old.borderY)<.019&&a.metric.y>=old.metric.y-.05&&
+    a.projectedElbow-old.projectedElbow<15&&a.projectedElbow-recent.projectedElbow<15&&
+    old.metric.z-a.metric.z<.31&&a.reach-old.reach<.22;
 }
 
 /** Lateral up-parry with a still folded elbow and no independent
@@ -925,7 +997,9 @@ export class ArmMotionEvidence {
         borderY:image[wrist].raw.y,elbow:a,projectedElbow,reach:dist(w,sh)/span,screenSpan,rearmQuality,
         segments:{upper:dist(sh,el)/span,fore:dist(el,w)/span,confidence:Math.min(image[wrist].confidence,image[elbow].confidence,metric[wrist].confidence,metric[elbow].confidence)},
         hipImage:reliable(`${s}_hip`)&&bodyPointVisible(image[`${s}_hip`],.65)&&metric[`${s}_hip`].confidence>=.65
-          ?{x:(image[wrist].raw.x-image[`${s}_hip`].raw.x)*(physicalAspect??1)/screenSpan,y:(image[wrist].raw.y-image[`${s}_hip`].raw.y)/screenSpan}:undefined};
+          ?{x:(image[wrist].raw.x-image[`${s}_hip`].raw.x)*(physicalAspect??1)/screenSpan,y:(image[wrist].raw.y-image[`${s}_hip`].raw.y)/screenSpan}:undefined,
+        seatedThigh:reliable(`${s}_hip`)&&reliable(`${s}_knee`)&&bodyPointVisible(image[`${s}_hip`],.65)&&bodyPointVisible(image[`${s}_knee`],.65)&&metric[`${s}_hip`].confidence>=.65&&metric[`${s}_knee`].confidence>=.65&&
+          seatedThighProof(sh,metric[`${s}_hip`].raw,metric[`${s}_knee`].raw)?true:undefined};
     }
     if(!this.closeMode){
       const previous=this.history[this.history.length-1];
@@ -1284,6 +1358,12 @@ export class ArmMotionEvidence {
       const opposite=s==='left'?'right':'left',other=arms[opposite];
       const simultaneousLift=!this.closeMode&&!!other&&bilateralConditioningRise(a,other,
         this.history.filter(f=>now-f.at<=210),s,now);
+      // Prove the physical seated slide over a complete observed interval,
+      // independently of which shorter reference happens to score best.
+      const imageOutwardForLap=Math.sign(image[`${s}_shoulder`].raw.x-image[`${opposite}_shoulder`].raw.x);
+      const lapExcursion=!this.closeMode&&!!a.hipImage&&a.metric.y>1.08&&a.borderY>.73&&other?.seatedThigh===true&&lastObservation?.arms[s]&&candidates.some(f=>
+        lapSlideNonStrikeVeto(a,f.arms[s]!,lastObservation.arms[s]!,other,f.arms[opposite],lastObservation.arms[opposite],
+          this.history.filter(q=>q.at>=f.at),s,now,imageOutwardForLap,this.currentSourceAt,this.currentSourceInvalid));
       for(const h of candidates){
         const old=h.arms[s]!,d=sub(a.metric,old.metric);
         const projected=Math.hypot(a.image.x-old.image.x,a.image.y-old.image.y);
@@ -1349,13 +1429,17 @@ export class ArmMotionEvidence {
           other,oldOther,lastObservation?.arms[s],gap)||waistNonStrike||
           bilateralLowRestSpreadVeto(a,old,recent,other,oldOther,s,Math.sign(ls.x-rs.x)));
         const confirmedCover=!this.closeMode&&kind==='uppercut'&&(compactFaceCoverRiseVeto(a,old,other)||lateralParryRiseVeto(a,old,recent,other,oldOther));
-        const confirmedSweep=!this.closeMode&&kind==='hook'&&(profileGuardScaleVeto(a,old,recent)||
+        const waistReturn=!this.closeMode&&kind==='hook'&&lastObservation?.arms[s]&&
+          waistReturnHookVeto(a,old,lastObservation.arms[s]!,other,oldOther,lastObservation.arms[opposite],
+            this.history.filter(f=>f.at>=h.at),s,now);
+        const lapSlide=lapExcursion&&(kind==='hook'||kind==='punch')&&lapSlideCandidateCompatible(a,old,recent);
+        const confirmedSweep=!this.closeMode&&kind==='hook'&&(profileGuardScaleVeto(a,old,recent)||waistReturn||lapSlide||
           loweringExtendedSweepVeto(a,old,recent,other,oldOther));
         const confirmedLift=simultaneousLift&&(kind==='punch'||kind==='uppercut');
         const confirmedDiagonal=!this.closeMode&&kind==='slash'&&foldedDiagonalReturnVeto(a,old,recent,other);
         const oppositeParry=this.used[opposite];
         const passiveParry=!this.closeMode&&!!oppositeParry?.pairedParry&&now-oppositeParry.at<=120&&pairedParryOtherVeto(a,old,other,kind);
-        if(confirmedStraightNonStrike||confirmedCover||confirmedSweep||confirmedLift||confirmedDiagonal||passiveParry){
+        if(confirmedStraightNonStrike||confirmedCover||confirmedSweep||lapSlide||confirmedLift||confirmedDiagonal||passiveParry){
           if(!rejectedNonStrike||nonStrikeScore>rejectedNonStrike.score)rejectedNonStrike={rest:old,score:nonStrikeScore,pairedParry:confirmedCover?true:undefined};
           continue;
         }
