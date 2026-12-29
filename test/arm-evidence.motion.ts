@@ -907,3 +907,33 @@ for(const sign of [-1,1])for(let i=0;i<100;i++){
  assert.equal(staggeredLateralCircleProof(series.slice(-3),sign),false);
 }
 console.log('Staggered lateral circles: 200 varied cadence/mirror proofs, 2000 independent motion, gap and invalid-observation negatives passed');
+
+// The fast side-kick path is a delayed proof, not a guess at a missing
+// extension. Both knees and feet remain measured through chamber/apex/return.
+import {fastSideKickProof} from '../src/games/fat-fighter/BodyLegs';
+for(const side of sideList)for(let i=0;i<100;i++){
+ const other=side==='left'?'right':'left',sign=i%2?1:-1,dt=30+i%10;
+ const torso=.13+(i%10)*.005;
+ const leg=(bend:number,projected:number,knee:number,ankle:number,screenKnee:number,screenAnkle:number,lateral:number)=>({bend,projected,knee,ankle,screenKnee,screenAnkle,lateral:lateral*sign,trusted:true});
+ const support=leg(158,158,1.1,2.5,1.1,2.0,.1);
+ const active=[leg(106,106,.5,1.65,.36,1.15,.20),leg(142,140,1.1,2.2,.9,1.75,.1),
+  leg(126,118,-.12,.25,-.08,.34,-.94),leg(96,98,.1,.95,.2,.9,-.56),leg(110,114,.38,1.40,.35,1.20,-.32)];
+ const series=active.map((v,k)=>({at:1000+dt*k,torso,profile:.43,feet:{[side]:{x:.50,y:.55},[other]:{x:.61+.001*k,y:.77+.001*k}},
+  legs:{[side]:v,[other]:{...support}},supportVisible:{[side]:true,[other]:true}})) as Parameters<typeof fastSideKickProof>[0];
+ assert.equal(fastSideKickProof(series,side),true);
+ const variant=(f:(v:typeof series[number],k:number)=>void)=>series.map((v,k)=>{const c=structuredClone(v);f(c,k);return c});
+ assert.equal(fastSideKickProof(series.slice(0,-1),side),false); // no second return
+ assert.equal(fastSideKickProof(variant((v,k)=>{if(k===0)v.legs[side].bend=140}),side),false);
+ assert.equal(fastSideKickProof(variant((v,k)=>{if(k===2)v.legs[side].screenAnkle=1.3}),side),false);
+ assert.equal(fastSideKickProof(variant((v,k)=>{if(k===2)v.legs[side].projected=104}),side),false);
+ assert.equal(fastSideKickProof(variant((v,k)=>{if(k===2)v.legs[side].trusted=false}),side),false);
+ assert.equal(fastSideKickProof(variant((v,k)=>{if(k===3)v.supportVisible[other]=false}),side),false);
+ assert.equal(fastSideKickProof(variant((v,k)=>{if(k===2)v.legs[other].screenAnkle=.34}),side),false); // jump
+ assert.equal(fastSideKickProof(variant((v,k)=>{if(k===1)v.feet[other].x+=.08}),side),false);
+ assert.equal(fastSideKickProof(variant((v,k)=>{if(k===4)v.legs[side].lateral=-.90*sign}),side),false); // held extension
+ assert.equal(fastSideKickProof(variant((v,k)=>{if(k>=3)v.at+=180}),side),false);
+ assert.equal(fastSideKickProof(variant((v,k)=>{if(k===1)v.at=NaN}),side),false);
+ assert.equal(fastSideKickProof(variant((v,k)=>{if(k===2)v.legs[side].ankle=NaN}),side),false);
+ assert.equal(fastSideKickProof(variant((v,k)=>{if(k===2)v.profile=.95}),side),false); // frontal ambiguous
+}
+console.log('Fast measured side-kick: 200 mirrored/cadence proofs, 2600 rejected isolated apex, non-kick or missing-observation cases passed');

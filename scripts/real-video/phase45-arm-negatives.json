@@ -1,0 +1,445 @@
+{
+  "provenance": "Selected actual native physical exercise windows, visual review before replay; group samples exploratory; no readiness or actor inflation.",
+  "cases": [
+    {
+      "trace": "chinhae_pad_early-original-lite.json",
+      "group": "chinhae-kicker",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          2800
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "visible balance arms or conditioning only; leg actions permitted; group/crop not independent; target identity of false events may be ambiguous"
+    },
+    {
+      "trace": "chinhae_pad_early-original-lite.json",
+      "group": "chinhae-kicker",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          2800
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "visible balance arms or conditioning only; leg actions permitted; group/crop not independent; target identity of false events may be ambiguous"
+    },
+    {
+      "trace": "chinhae_pad_early_roi-original-lite.json",
+      "group": "chinhae-kicker",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          2800
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "visible balance arms or conditioning only; leg actions permitted; group/crop not independent; target identity of false events may be ambiguous"
+    },
+    {
+      "trace": "chinhae_pad_early_roi-original-lite.json",
+      "group": "chinhae-kicker",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          2800
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "visible balance arms or conditioning only; leg actions permitted; group/crop not independent; target identity of false events may be ambiguous"
+    },
+    {
+      "trace": "chinhae_pad_mid-original-lite.json",
+      "group": "chinhae-kicker",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          2400
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "visible balance arms or conditioning only; leg actions permitted; group/crop not independent; target identity of false events may be ambiguous"
+    },
+    {
+      "trace": "chinhae_pad_mid-original-lite.json",
+      "group": "chinhae-kicker",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          2400
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "visible balance arms or conditioning only; leg actions permitted; group/crop not independent; target identity of false events may be ambiguous"
+    },
+    {
+      "trace": "chinhae_pad_mid_roi-original-lite.json",
+      "group": "chinhae-kicker",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          2400
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "visible balance arms or conditioning only; leg actions permitted; group/crop not independent; target identity of false events may be ambiguous"
+    },
+    {
+      "trace": "chinhae_pad_mid_roi-original-lite.json",
+      "group": "chinhae-kicker",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          2400
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "visible balance arms or conditioning only; leg actions permitted; group/crop not independent; target identity of false events may be ambiguous"
+    },
+    {
+      "trace": "chinhae_knee_hold-original-lite.json",
+      "group": "chinhae-kicker",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          4270
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "visible balance arms or conditioning only; leg actions permitted; group/crop not independent; target identity of false events may be ambiguous"
+    },
+    {
+      "trace": "chinhae_knee_hold-original-lite.json",
+      "group": "chinhae-kicker",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          4270
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "visible balance arms or conditioning only; leg actions permitted; group/crop not independent; target identity of false events may be ambiguous"
+    },
+    {
+      "trace": "cardio_doris_side_kick-original-lite.json",
+      "group": "doris-richardson",
+      "split": "development",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          5850
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "visible balance arms or conditioning only; leg actions permitted; group/crop not independent; target identity of false events may be ambiguous"
+    },
+    {
+      "trace": "cardio_doris_side_kick-original-lite.json",
+      "group": "doris-richardson",
+      "split": "development",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          5850
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "visible balance arms or conditioning only; leg actions permitted; group/crop not independent; target identity of false events may be ambiguous"
+    },
+    {
+      "trace": "cardio_doris_side_kick_roi-original-lite.json",
+      "group": "doris-richardson",
+      "split": "development",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          5850
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "visible balance arms or conditioning only; leg actions permitted; group/crop not independent; target identity of false events may be ambiguous"
+    },
+    {
+      "trace": "cardio_doris_side_kick_roi-original-lite.json",
+      "group": "doris-richardson",
+      "split": "development",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          5850
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "visible balance arms or conditioning only; leg actions permitted; group/crop not independent; target identity of false events may be ambiguous"
+    },
+    {
+      "trace": "cardio_purple_side_kick-original-lite.json",
+      "group": "cardio-purple-male",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          4850
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "visible balance arms or conditioning only; leg actions permitted; group/crop not independent; target identity of false events may be ambiguous"
+    },
+    {
+      "trace": "cardio_purple_side_kick-original-lite.json",
+      "group": "cardio-purple-male",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          4850
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "visible balance arms or conditioning only; leg actions permitted; group/crop not independent; target identity of false events may be ambiguous"
+    },
+    {
+      "trace": "cardio_gray_male_kick-original-lite.json",
+      "group": "cardio-gray-male",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          6100
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "visible balance arms or conditioning only; leg actions permitted; group/crop not independent; target identity of false events may be ambiguous"
+    },
+    {
+      "trace": "cardio_gray_male_kick-original-lite.json",
+      "group": "cardio-gray-male",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          6100
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "visible balance arms or conditioning only; leg actions permitted; group/crop not independent; target identity of false events may be ambiguous"
+    },
+    {
+      "trace": "cardio_purple_arm_warmup-original-lite.json",
+      "group": "cardio-purple-male",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          7100
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "visible balance arms or conditioning only; leg actions permitted; group/crop not independent; target identity of false events may be ambiguous"
+    },
+    {
+      "trace": "cardio_purple_arm_warmup-original-lite.json",
+      "group": "cardio-purple-male",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          7100
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "visible balance arms or conditioning only; leg actions permitted; group/crop not independent; target identity of false events may be ambiguous"
+    },
+    {
+      "trace": "cardio_light_curls-original-lite.json",
+      "group": "cardio-light-participant",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          4700
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "visible balance arms or conditioning only; leg actions permitted; group/crop not independent; target identity of false events may be ambiguous"
+    },
+    {
+      "trace": "cardio_light_curls-original-lite.json",
+      "group": "cardio-light-participant",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          4700
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "visible balance arms or conditioning only; leg actions permitted; group/crop not independent; target identity of false events may be ambiguous"
+    }
+  ]
+}

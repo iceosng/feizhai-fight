@@ -1,0 +1,145 @@
+{
+  "provenance": "Same visually premarked windows and regions, Full re-inference of exact same native source hashes; NOT independent actors and not browser performance. Redmon is development. No false positives or precision inference from these windows.",
+  "cases": [
+    {
+      "trace": "chinhae_pad_early_roi-original-full.json",
+      "group": "chinhae-kicker",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "new_target_roi",
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 2420,
+          "end_ms": 2840
+        }
+      ],
+      "target_box": [
+        0.18,
+        0.1,
+        0.88,
+        0.6
+      ]
+    },
+    {
+      "trace": "chinhae_pad_wide_roi-original-full.json",
+      "group": "chinhae-kicker",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "cropped_cut_stress",
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 0,
+          "end_ms": 230
+        },
+        {
+          "name": "kick",
+          "start_ms": 760,
+          "end_ms": 1250
+        }
+      ],
+      "target_box": [
+        0.12,
+        0.03,
+        0.9,
+        0.66
+      ]
+    },
+    {
+      "trace": "cardio_purple_side_kick-original-full.json",
+      "group": "cardio-purple-male",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "new_target_original",
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 500,
+          "end_ms": 1220
+        },
+        {
+          "name": "kick",
+          "start_ms": 1980,
+          "end_ms": 2670
+        },
+        {
+          "name": "kick",
+          "start_ms": 3300,
+          "end_ms": 4150
+        },
+        {
+          "name": "kick",
+          "start_ms": 4570,
+          "end_ms": 4900
+        }
+      ],
+      "target_box": [
+        0.3,
+        0.01,
+        0.88,
+        0.65
+      ]
+    },
+    {
+      "trace": "cardio_gray_male_kick-original-full.json",
+      "group": "cardio-gray-male",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "new_target_roi",
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 500,
+          "end_ms": 1130
+        },
+        {
+          "name": "kick",
+          "start_ms": 2050,
+          "end_ms": 2900
+        }
+      ],
+      "target_box": [
+        0.28,
+        0.04,
+        0.87,
+        0.63
+      ]
+    },
+    {
+      "trace": "redmon_pad_wide_roi-original-full.json",
+      "group": "redmon-pad-kicker",
+      "split": "development",
+      "profile": "full",
+      "cohort": "target_region_fixed_roi",
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 200,
+          "end_ms": 560
+        },
+        {
+          "name": "kick",
+          "start_ms": 730,
+          "end_ms": 1090
+        },
+        {
+          "name": "kick",
+          "start_ms": 1300,
+          "end_ms": 1680
+        },
+        {
+          "name": "kick",
+          "start_ms": 1840,
+          "end_ms": 2270
+        }
+      ],
+      "target_box": [
+        0.32,
+        0.15,
+        0.76,
+        0.55
+      ]
+    }
+  ]
+}

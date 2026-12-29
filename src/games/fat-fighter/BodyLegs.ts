@@ -26,15 +26,50 @@ export function foreshortenedKickProof(a:{bend:number;projected:number;knee:numb
     a.projected>=95&&a.projected-minProjected>=45&&a.knee<-.2&&a.ankle<0&&
     flexFootY-a.ankle>.45&&ankleScreen<-.10*torso&&kneeScreen<-.22*torso;
 }
+type FastSideLeg={bend:number;projected:number;knee:number;ankle:number;screenKnee:number;screenAnkle:number;lateral:number;trusted:boolean};
+type FastSideFrame={at:number;torso:number;profile:number;feet:Record<Side,{x:number;y:number}>;
+  legs:Record<Side,FastSideLeg>;supportVisible:Record<Side,boolean>};
+/** A single high measured extension may lie between two folded-return
+ * observations. Confirm after the return, not from the isolated apex:
+ * visible side-on stance, planted opposite foot, real earlier chamber,
+ * dual-stream extension and two observed retracting samples. Missing
+ * landmarks or a hard gap cannot contribute to this route. */
+export function fastSideKickProof(frames:readonly FastSideFrame[],side:Side){
+  if(frames.length<5)return false;
+  const peak=frames[frames.length-3],back=frames[frames.length-2],end=frames[frames.length-1];
+  const other=side==='left'?'right':'left',a=peak.legs[side],p=peak.feet[other];
+  if(a.bend<120||a.projected<114||a.knee>.05||a.ankle>.50||a.screenKnee>.05||a.screenAnkle>.50||Math.abs(a.lateral)<.75)return false;
+  if(end.at-peak.at<50||end.at-peak.at>100||frames.some((f,i)=>!Number.isFinite(f.at)||i>0&&(f.at<=frames[i-1].at||f.at-frames[i-1].at>55)))return false;
+  if(!frames.every(f=>Number.isFinite(f.torso)&&f.torso>=.095&&f.profile>=.16&&f.profile<=.60&&
+    f.legs[side].trusted&&f.legs[other].trusted&&f.supportVisible[other]&&
+    [f.feet[other].x,f.feet[other].y,f.legs[side].bend,f.legs[side].projected,f.legs[side].knee,f.legs[side].ankle,f.legs[side].screenKnee,f.legs[side].screenAnkle,f.legs[side].lateral].every(Number.isFinite)&&
+    f.legs[other].bend>=135&&f.legs[other].knee>.70&&f.legs[other].ankle>1.5&&f.legs[other].screenAnkle>1.20&&
+    Math.abs(f.feet[other].x-p.x)<.18*peak.torso&&Math.abs(f.feet[other].y-p.y)<.24*peak.torso))return false;
+  if(Math.max(...frames.map(f=>f.torso))>1.30*Math.min(...frames.map(f=>f.torso)))return false;
+  const sign=Math.sign(a.lateral);
+  const chamber=frames.slice(0,-3).some(f=>{
+    const c=f.legs[side],dt=peak.at-f.at;
+    return dt>=55&&dt<=150&&c.bend<=108&&c.projected<=111&&c.screenKnee<.50&&
+      a.bend-c.bend>=16&&a.projected-c.projected>=8&&c.ankle-a.ankle>=1.05&&c.screenAnkle-a.screenAnkle>=.65&&
+      (a.lateral-c.lateral)*sign>=.82;
+  });
+  if(!chamber)return false;
+  const b=back.legs[side],e=end.legs[side];
+  return [b,e].every(r=>r.screenAnkle-a.screenAnkle>=.25&&r.ankle-a.ankle>=.35&&
+    (a.lateral-r.lateral)*sign>=.20)&&
+    (b.lateral-e.lateral)*sign>=.10&&Math.abs(e.lateral)<Math.abs(a.lateral)*.70;
+}
+
 /** A lifted leg must be supported by the other visible planted foot. The
  * bend -> extension transition is measured in metric pose geometry rather
  * than relying on monocular screen Z, which changes dramatically at the
  * top of a real kick. The raw-floor path remains compatible with old traces. */
 class MetricLegCue {
   private history:MetricFootFrame[]=[];
+  private fastHistory:FastSideFrame[]=[];
   private phase?:MetricLift;
   private next=-Infinity;
-  reset(){this.history=[];this.phase=undefined;this.next=-Infinity;}
+  reset(){this.history=[];this.fastHistory=[];this.phase=undefined;this.next=-Infinity;}
   private strikeSide(p:MetricLift,measured:Side,support:{x:number;y:number},torso:number):Side {
     if(p.side===measured)return p.side;
     // A mislabeled *first* chamber frame can poison the original side lock.
@@ -56,17 +91,18 @@ class MetricLegCue {
     return matches.length>=3&&matches.length>=contrary.length+2&&matches.length>=3*contrary.length&&
       matches[matches.length-1].at-matches[0].at>=50?measured:p.side;
   }
-  update(sample:PoseSample,now:number):{active:boolean;side?:Side;kind?:'kick'|'knee'}{
+  update(sample:PoseSample,now:number):{active:boolean;side?:Side;kind?:'kick'|'knee';fast?:boolean}{
     const w=sample.worldJoints,j=sample.joints;
     if(!w){this.reset();return {active:false};}
     const keys=['left_shoulder','right_shoulder','left_hip','right_hip','left_knee','right_knee','left_ankle','right_ankle'] as const;
     if(!keys.every(n=>w[n]&&w[n].confidence>=.45&&Object.values(w[n].raw).every(Number.isFinite))
       ||!BODY_SIDES.every(s=>bodyPointVisible(j[`${s}_ankle`],.51)&&bodyPointVisible(j[`${s}_knee`],.48))){
-      this.history=[];this.phase=undefined;return {active:false};
+      this.history=[];this.fastHistory=[];this.phase=undefined;return {active:false};
     }
     const dist=(a:{x:number;y:number;z:number},b:{x:number;y:number;z:number})=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
     const span=dist(w.left_shoulder.raw,w.right_shoulder.raw);
     if(span<.12||span>.8){
+      this.fastHistory=[];
       // A single foreshortened shoulder frame must not erase an already
       // observed chamber; no event may originate from that invalid frame.
       if(this.phase){this.phase.dualExtensionSamples=0;this.phase.rechamber=undefined;}
@@ -75,7 +111,7 @@ class MetricLegCue {
     const hipY=(j.left_hip.raw.y+j.right_hip.raw.y)*.5;
     const torso=Math.max(.065,hipY-(j.left_shoulder.raw.y+j.right_shoulder.raw.y)*.5);
     const feet={left:{x:j.left_ankle.raw.x,y:j.left_ankle.raw.y},right:{x:j.right_ankle.raw.x,y:j.right_ankle.raw.y}};
-    if(this.history.length&&now-this.history[this.history.length-1].at>180){this.history=[];this.phase=undefined;}
+    if(this.history.length&&now-this.history[this.history.length-1].at>180){this.history=[];this.fastHistory=[];this.phase=undefined;}
     this.history=this.history.filter(f=>now-f.at<=220);
     const data=(s:Side)=>{
       const h=w[`${s}_hip`].raw,k=w[`${s}_knee`].raw,a=w[`${s}_ankle`].raw;
@@ -91,6 +127,35 @@ class MetricLegCue {
       return {knee:(k.y-h.y)/span,ankle:(a.y-h.y)/span,bend,projected};
     };
     const body={left:data('left'),right:data('right')};
+    const aspect=sample.imageAspect;
+    if(aspect&&Number.isFinite(aspect)){
+      const prior=this.fastHistory[this.fastHistory.length-1];
+      if(prior&&(now<=prior.at||now-prior.at>55))this.fastHistory=[];
+      const profile=Math.hypot((j.left_shoulder.raw.x-j.right_shoulder.raw.x)*aspect,j.left_shoulder.raw.y-j.right_shoulder.raw.y)/torso;
+      const leg=(s:Side):FastSideLeg=>({...body[s],screenKnee:(j[`${s}_knee`].raw.y-hipY)/torso,
+        screenAnkle:(feet[s].y-hipY)/torso,lateral:(feet[s].x-j[`${s}_hip`].raw.x)*aspect/torso,
+        trusted:bodyPointVisible(j[`${s}_knee`],.62)&&bodyPointVisible(j[`${s}_ankle`],.65)&&
+          bodyPointVisible(j[`${s}_hip`],.70)&&bodyPointVisible(j[`${s}_shoulder`],.70)});
+      this.fastHistory=this.fastHistory.filter(f=>now-f.at<=250);
+      this.fastHistory.push({at:now,torso,profile,feet,legs:{left:leg('left'),right:leg('right')},
+        supportVisible:{left:bodyPointVisible(j.left_heel,.60)&&bodyPointVisible(j.left_foot,.60),
+          right:bodyPointVisible(j.right_heel,.60)&&bodyPointVisible(j.right_foot,.60)}});
+      if(now>=this.next){
+        const fastSides=BODY_SIDES.filter(s=>this.fastHistory.some((_,i)=>fastSideKickProof(this.fastHistory.slice(i),s)));
+        if(fastSides.length===1){
+          const side=fastSides[0],other=side==='left'?'right':'left',peak=this.fastHistory[this.fastHistory.length-3];
+          const a=peak.legs[side];
+          // This contact has its own measured recovery; consume only after
+          // the actual apex+return proof, with the ordinary leg cooldown.
+          this.next=now+360;
+          this.phase={side,measuredSide:side,at:peak.at,minAngle:a.bend,minProjected:a.projected,
+            dualExtensionSamples:0,flexFootY:a.ankle,samples:3,fired:true,support:{...feet[other]},before:[],
+            kicked:{at:peak.at,bend:a.bend,projected:a.projected,ankle:a.ankle,screenY:peak.feet[side].y}};
+          this.fastHistory=[];this.history.push({at:now,feet});
+          return {active:true,side,kind:'kick',fast:true};
+        }
+      }
+    }else this.fastHistory=[];
     const stableSupport:Record<Side,boolean>={left:false,right:false};
     const candidates=BODY_SIDES.filter(s=>{
       const o=s==='left'?'right':'left',a=body[s],b=body[o];
@@ -265,7 +330,7 @@ export class BodyLegs {
     this.support = { left: undefined, right: undefined };
   }
 
-  update(sample: PoseSample, now: number): { status: 'feet' | 'stand' | 'ready'; event?: GameEvent; active?: boolean; croppedHigh?:boolean } {
+  update(sample: PoseSample, now: number): { status: 'feet' | 'stand' | 'ready'; event?: GameEvent; active?: boolean; croppedHigh?:boolean; fastSide?:boolean } {
     const j = sample.joints;
     if(sample.metricExpected&&!sample.worldJoints){this.reset();return {status:'stand'};}
     // Reserve obvious high leg motion even when specific kick geometry is
@@ -298,8 +363,9 @@ export class BodyLegs {
     const highReserved=now<this.highLegUntil||croppedHigh;
     const metricCue=now>=this.landingUntil?this.metricLeg.update(sample,now):{active:false};
     if(metricCue.side&&metricCue.kind&&now>=this.nextAt){
+      if(metricCue.fast)this.highLegUntil=Math.max(this.highLegUntil,now+160);
       this.nextAt=now+360;this.phases={};
-      return {status:'ready',active:true,croppedHigh,event:{type:'attack',name:metricCue.kind+'_'+metricCue.side,
+      return {status:'ready',active:true,croppedHigh,fastSide:metricCue.fast,event:{type:'attack',name:metricCue.kind+'_'+metricCue.side,
         timestamp:now,humanId:'human-0',confidence:.85,payload:{side:metricCue.side,subtype:metricCue.kind}}};
     }
     if(metricCue.active)return {status:'ready',active:true,croppedHigh};

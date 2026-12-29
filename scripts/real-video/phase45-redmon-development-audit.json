@@ -1,0 +1,75 @@
+{
+  "provenance": "Post-replay identity audit of previously frozen windows; fixed target region manually reviewed in sports visual, not a new blind test. Original has background kicker; foreground left-kicking athlete on right must be observed. Region not biometric identity or tracking. Phase45 target clip explicitly development; retain original frozen windows and original identity audit.",
+  "cases": [
+    {
+      "trace": "redmon_pad_wide-original-lite.json",
+      "group": "redmon-pad-kicker",
+      "split": "development",
+      "profile": "full",
+      "cohort": "target_region_original",
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 200,
+          "end_ms": 560
+        },
+        {
+          "name": "kick",
+          "start_ms": 730,
+          "end_ms": 1090
+        },
+        {
+          "name": "kick",
+          "start_ms": 1300,
+          "end_ms": 1680
+        },
+        {
+          "name": "kick",
+          "start_ms": 1840,
+          "end_ms": 2270
+        }
+      ],
+      "target_box": [
+        0.6,
+        0.15,
+        0.84,
+        0.55
+      ]
+    },
+    {
+      "trace": "redmon_pad_wide_roi-original-lite.json",
+      "group": "redmon-pad-kicker",
+      "split": "development",
+      "profile": "full",
+      "cohort": "target_region_fixed_roi",
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 200,
+          "end_ms": 560
+        },
+        {
+          "name": "kick",
+          "start_ms": 730,
+          "end_ms": 1090
+        },
+        {
+          "name": "kick",
+          "start_ms": 1300,
+          "end_ms": 1680
+        },
+        {
+          "name": "kick",
+          "start_ms": 1840,
+          "end_ms": 2270
+        }
+      ],
+      "target_box": [
+        0.32,
+        0.15,
+        0.76,
+        0.55
+      ]
+    }
+  ]
+}
