@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict';
+import {BodyPosePipeline} from '../src/games/fat-fighter/BodyPosePipeline';
+import {ArmMotionEvidence} from '../src/games/fat-fighter/ArmMotionEvidence';
+import {decodeReplay,encodePoints,frameSample,syntheticReplay} from '../src/games/fat-fighter/PoseReplays';
+import type {PoseSample} from '../src/core/runtime/HumanRuntime';
+import {JOINT_NAMES,type Vec3,type JointName} from '../src/core/types';
+const pos=(x:number,y:number,z:number):Vec3=>({x,y,z});
+const base=frameSample(syntheticReplay().frames[0],0)!;
+const sideList=['left','right'] as const;
+type Side=typeof sideList[number];
+type Patch=Partial<Record<JointName,Vec3>>;
+const metric:Patch={nose:pos(0,-.72,-.05)};
+for(const s of sideList){
+  const sign=s==='left'?1:-1;
+  metric[`${s}_shoulder`]=pos(sign*.18,-.47,0);
+  metric[`${s}_elbow`]=pos(sign*.22,-.26,-.015);
+  metric[`${s}_wrist`]=pos(sign*.14,-.47,-.18);
+}
+const clone=(p:Vec3)=>({...p});
+const frame=(i:number,t:number,raw:Patch={},world:Patch={}):PoseSample=>{
+ const joints=Object.fromEntries(JOINT_NAMES.map(n=>[n,{raw:clone(raw[n]??base.joints[n].raw),confidence:.98}])) as PoseSample['joints'];
+ const worldJoints=Object.fromEntries(JOINT_NAMES.map(n=>[n,{raw:clone(world[n]??metric[n]??pos(0,0,0)),confidence:.98}])) as PoseSample['joints'];
+ return {source:'metric-fixture',timestamp:t,frame:i,joints,worldJoints};
+};
+const strike=(s:Side,t:number):{raw:Patch;world:Patch}=>{
+ const sign=s==='left'?1:-1;
+ const from=metric[`${s}_wrist`]!,el=metric[`${s}_elbow`]!;
+ const target=pos(sign*.16,-.39,-.56),targetEl=pos(sign*.20,-.36,-.27);
+ const lerp=(p:Vec3,q:Vec3)=>pos(p.x+(q.x-p.x)*t,p.y+(q.y-p.y)*t,p.z+(q.z-p.z)*t);
+ return {raw:{[`${s}_wrist`]:pos(base.joints[`${s}_wrist`].raw.x,.40-.01*t,-.45*t)},
+ world:{[`${s}_wrist`]:lerp(from,target),[`${s}_elbow`]:lerp(el,targetEl)}};
+};
+for(const profile of ['full','upper'] as const){
+ for(let trial=0;trial<100;trial++){
+  const pipe=new BodyPosePipeline(profile);let t=1000,i=0;const hits:string[]=[];
+  for(let k=0;k<38;k++){
+   t+=20+trial%25;
+   // Real failure mode: both screen-space Z estimates bounce together,
+   // despite a still guard and unchanged metric shoulder/elbow/wrist geometry.
+   const z=-.5-.15*Math.sin(k*1.42+trial*.17);
+   const raw={left_wrist:pos(.44,.40,z),right_wrist:pos(.56,.40,z)};
+   hits.push(...pipe.step(frame(i++,t,raw),t).events.filter(e=>e.type==='attack').map(e=>e.name));
+  }
+  assert.deepEqual(hits,[],profile+' depth jitter produced a false attack');
+ }
+ for(const action of ['left','right','push'] as const){
+  const pipe=new BodyPosePipeline(profile);const hits:string[]=[];let t=1000,i=0;
+  function feed(raw:Patch={},world:Patch={}){
+   t+=33;hits.push(...pipe.step(frame(i++,t,raw,world),t).events.filter(e=>e.type==='attack').map(e=>e.name));
+  }
+  for(let k=0;k<25;k++)feed();
+  for(let cycle=0;cycle<2;cycle++){
+   for(let k=1;k<=5;k++){
+    const sides:Side[]=action==='push'?['left','right']:[action];
+    const parts=sides.map(s=>strike(s,k/5));
+    feed(Object.assign({},...parts.map(p=>p.raw)),Object.assign({},...parts.map(p=>p.world)));
+   }
+   for(let k=0;k<6;k++){
+    const sides:Side[]=action==='push'?['left','right']:[action];
+    const parts=sides.map(s=>strike(s,1));
+    feed(Object.assign({},...parts.map(p=>p.raw)),Object.assign({},...parts.map(p=>p.world)));
+   }
+   for(let k=0;k<24;k++)feed();
+  }
+  assert.deepEqual(hits,Array(2).fill(action==='push'?'stab':'punch_'+action),profile+' '+action+' repeat and rearm');
+ }
+}
+// Optional metric landmarks are exported and read; old recordings stay valid.
+const r=syntheticReplay('upper'), q=frame(0,1000);
+r.frames[0]={...r.frames[0],points:encodePoints(q),worldPoints:encodePoints(q,true)};
+const decoded=decodeReplay(JSON.stringify(r));assert.deepEqual(frameSample(decoded.frames[0],0)?.worldJoints,q.worldJoints);
+const bad=structuredClone(r);bad.frames[0].worldPoints=[0,1];assert.throws(()=>decodeReplay(JSON.stringify(bad)));
+const ev=new ArmMotionEvidence();ev.update(q,1000);assert.equal(ev.available,true);
+ev.update({...q,worldJoints:undefined,metricExpected:true},1033);assert.equal(ev.available,true);assert.equal(ev.canPush(),false);assert.equal(ev.canHit('left'),false);
+ev.reset();assert.equal(ev.available,false);
+console.log('WORLD ARM: 200 noisy guard runs; 12 deliberate strikes/re-arms; metric replay and old replay compatibility passed.');

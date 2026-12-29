@@ -9,6 +9,7 @@ import { dist, emaVec, len, scale, sub, vec } from '../../core/math';
 import { BodySweeps, bodyFacingAway } from './BodyGestures';
 import type { BodyFrame } from './BodyRecognition';
 import { BODY_SIDES as SIDES, bodyPointVisible as visible } from './BodyLegs';
+import { ArmMotionEvidence } from './ArmMotionEvidence';
 import { UpperTorso, UPPER_JOINTS, type UpperReference } from './PoseProfile';
 
 type Side = typeof SIDES[number];
@@ -82,6 +83,7 @@ export class UpperBodyRecognition {
   private faceFrames=0;
   private faceSince=0;
   private pushLatched=false;
+  private evidence=new ArmMotionEvidence();
   private pendingGuard?:RecognitionResult;
   private reference?:UpperReference;
 
@@ -97,6 +99,7 @@ export class UpperBodyRecognition {
       return frame();
     }
     const {joints:raw}=sample;
+    this.evidence.update(sample,now);
     const dt=Math.max(1/120,Math.min(1/8,(now-this.lastGood)/1000));
     if(!this.count)this.started=now;
     this.lastGood=now;this.count++;this.reference=ref;
@@ -176,18 +179,31 @@ export class UpperBodyRecognition {
       return true;
     });
     if(!this.pushLatched)for(const cue of sweeps)if('event' in cue&&cue.event)events.push(cue.event);
+    if(this.evidence.available){
+      for(let i=events.length-1;i>=0;i--){
+        const e=events[i],side=e.payload.side;
+        if(e.type==='attack'&&(e.name==='stab'?!this.evidence.canPush():
+          (side==='left'||side==='right')&&!this.evidence.canHit(side)))events.splice(i,1);
+      }
+      if(!adjustingGuard&&!events.some(e=>e.name==='stab')){
+        for(const e of this.evidence.fallback(now,ready)){
+          if(e.name==='stab'||!events.some(x=>x.type==='attack'&&x.payload.side===e.payload.side))events.push(e);
+        }
+      }
+    }
+
     // Two-arm push owns both arms; otherwise each arm can emit at most one action.
     const accepted=events.filter(e=>e.type!=='attack');
     const push=events.find(e=>e.name==='stab');
     if(push&&SIDES.every(side=>now>=this.arms[side].next)){
-      accepted.push(push);this.pushLatched=true;
-      for(const side of SIDES)this.arms[side].next=now+205;
+      accepted.push(push);this.pushLatched=!this.evidence.available;
+      for(const side of SIDES){this.arms[side].next=now+205;this.evidence.consume(side,now);}
     }else for(const side of SIDES){
       if(now<this.arms[side].next)continue;
       const priority=(e:GameEvent)=>/^(uppercut|hook|slash)_/.test(e.name)?1:0;
       const strike=events.filter(e=>e.type==='attack'&&e.payload.side===side)
         .sort((a,b)=>priority(b)-priority(a)||b.confidence-a.confidence)[0];
-      if(strike){accepted.push(strike);this.arms[side].next=now+205;}
+      if(strike){accepted.push(strike);this.arms[side].next=now+205;this.evidence.consume(side,now);}
     }
     if(this.pendingGuard&&bothShield){
       accepted.push({...this.pendingGuard,timestamp:sample.timestamp,humanId:human.id,payload:this.pendingGuard.payload??{}});
@@ -204,7 +220,7 @@ export class UpperBodyRecognition {
   private reset(){
     if(!this.count)return;
     this.count=0;this.faceFrames=0;this.previous=undefined;this.reference=undefined;
-    this.slip.reset();this.pushLatched=false;this.pendingGuard=undefined;this.guard.reset();this.arbiter.reset();this.torso.reset();
+    this.slip.reset();this.pushLatched=false;this.evidence.reset();this.pendingGuard=undefined;this.guard.reset();this.arbiter.reset();this.torso.reset();
     for(const side of SIDES){this.arms[side].returnRequired=true;this.arms[side].count=0;this.sweeps[side].reset();}
   }
 }

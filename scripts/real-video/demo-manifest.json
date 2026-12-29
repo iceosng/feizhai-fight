@@ -1,0 +1,216 @@
+{
+  "cases": [
+    {
+      "trace": "20231128_042445000_iOS-original-lite.json",
+      "group": "compubox-demo-person",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "punch_left",
+          "start_ms": 800,
+          "end_ms": 1450
+        }
+      ]
+    },
+    {
+      "trace": "20231128_042445000_iOS-upper-crop-lite.json",
+      "group": "compubox-demo-person",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "punch_left",
+          "start_ms": 800,
+          "end_ms": 1450
+        }
+      ]
+    },
+    {
+      "trace": "20231128_043330000_iOS-original-lite.json",
+      "group": "compubox-demo-person",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "punch_right",
+          "start_ms": 800,
+          "end_ms": 1450
+        }
+      ]
+    },
+    {
+      "trace": "20231128_043330000_iOS-upper-crop-lite.json",
+      "group": "compubox-demo-person",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "punch_right",
+          "start_ms": 800,
+          "end_ms": 1450
+        }
+      ]
+    },
+    {
+      "trace": "20231128_044321000_iOS-original-lite.json",
+      "group": "compubox-demo-person",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "hook_left",
+          "start_ms": 800,
+          "end_ms": 1450
+        }
+      ]
+    },
+    {
+      "trace": "20231128_044321000_iOS-upper-crop-lite.json",
+      "group": "compubox-demo-person",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "hook_left",
+          "start_ms": 800,
+          "end_ms": 1450
+        }
+      ]
+    },
+    {
+      "trace": "acm-orthodoxblock-1-original-lite.json",
+      "group": "acm-demo-session",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "acm-orthodoxblock-1-original-lite.json",
+      "group": "acm-demo-session",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "acm-orthodoxblock-2-original-lite.json",
+      "group": "acm-demo-session",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "acm-orthodoxblock-2-original-lite.json",
+      "group": "acm-demo-session",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "acm-orthodoxblock-3-original-lite.json",
+      "group": "acm-demo-session",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "acm-orthodoxblock-3-original-lite.json",
+      "group": "acm-demo-session",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "acm-orthodoxblock-4-original-lite.json",
+      "group": "acm-demo-session",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "acm-orthodoxblock-4-original-lite.json",
+      "group": "acm-demo-session",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "acm-southpawblock-1-original-lite.json",
+      "group": "acm-demo-session",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "acm-southpawblock-1-original-lite.json",
+      "group": "acm-demo-session",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "acm-southpawblock-2-original-lite.json",
+      "group": "acm-demo-session",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "acm-southpawblock-2-original-lite.json",
+      "group": "acm-demo-session",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "acm-southpawblock-3-original-lite.json",
+      "group": "acm-demo-session",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "acm-southpawblock-3-original-lite.json",
+      "group": "acm-demo-session",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "acm-southpawblock-4-original-lite.json",
+      "group": "acm-demo-session",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "acm-southpawblock-4-original-lite.json",
+      "group": "acm-demo-session",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    }
+  ]
+}

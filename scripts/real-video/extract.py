@@ -1,0 +1,86 @@
+"""Extract the same MediaPipe Pose Landmarker model (CPU) for local CFR video.
+No network calls, no audio, no images in outputs. Obtain rights to the clips.
+Run from the repository root; output stays outside the runtime and game saves.
+"""
+import argparse
+import fnmatch
+import hashlib
+import json
+import math
+import time
+from pathlib import Path
+
+import cv2
+import mediapipe as mp
+from mediapipe.tasks.python import vision
+from mediapipe.tasks.python.core.base_options import BaseOptions
+
+LM = {'nose':0,'left_eye':2,'right_eye':5,'left_ear':7,'right_ear':8,
+      'left_shoulder':11,'right_shoulder':12,'left_elbow':13,'right_elbow':14,
+      'left_wrist':15,'right_wrist':16,'left_hip':23,'right_hip':24,'left_knee':25,
+      'right_knee':26,'left_ankle':27,'right_ankle':28,'left_heel':29,'right_heel':30,
+      'left_foot':31,'right_foot':32}
+
+def points(landmarks):
+    if not landmarks:
+        return None
+    lm=landmarks[0]
+    return {k:{'raw':{'x':lm[i].x,'y':lm[i].y,'z':lm[i].z},
+               'confidence':max(0,min(1,lm[i].visibility or 0))} for k,i in LM.items()}
+
+def extract(file, model, variant, model_dir):
+    model_path=model_dir/f'pose_landmarker_{model}.task'
+    opts=vision.PoseLandmarkerOptions(
+        base_options=BaseOptions(model_asset_path=str(model_path),delegate=BaseOptions.Delegate.CPU),
+        running_mode=vision.RunningMode.VIDEO,num_poses=1,min_pose_detection_confidence=.5,
+        min_pose_presence_confidence=.5,min_tracking_confidence=.5)
+    cap=cv2.VideoCapture(str(file));fps=cap.get(cv2.CAP_PROP_FPS)
+    if not cap.isOpened() or not math.isfinite(fps) or fps<=0 or fps>240:
+        cap.release()
+        raise RuntimeError(f'Cannot decode video/fps: {file}')
+    rows=[];w=h=0
+    try:
+        with vision.PoseLandmarker.create_from_options(opts) as detector:
+            while True:
+                ok,bgr=cap.read()
+                if not ok:break
+                if variant=='upper-crop':
+                    hh,ww=bgr.shape[:2];bgr=bgr[round(.16*hh):round(.62*hh),:]
+                h,w=bgr.shape[:2];t=round(len(rows)*1000/fps)
+                img=mp.Image(image_format=mp.ImageFormat.SRGB,data=cv2.cvtColor(bgr,cv2.COLOR_BGR2RGB))
+                start=time.monotonic()
+                r=detector.detect_for_video(img,t+1000)
+                rows.append({'t':t,'ms':(time.monotonic()-start)*1000,
+                             'joints':points(r.pose_landmarks),'world':points(r.pose_world_landmarks)})
+    finally:
+        cap.release()
+    if not rows:raise RuntimeError(f'No decoded frames: {file}')
+    return {'format':'feizhai-video-pose-v1','name':file.name,'variant':variant,'fps':fps,'model':model,
+            'model_sha256':hashlib.sha256(model_path.read_bytes()).hexdigest(),
+            'width':w,'height':h,'frames':rows}
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('input',type=Path,help='one local video or folder of videos, CFR')
+    p.add_argument('--output',type=Path,default=Path('video-replay-results'))
+    p.add_argument('--models',nargs='+',choices=['lite','full'],default=['lite'])
+    p.add_argument('--crop',action='append',default=[],help='glob matching videos to also crop to upper body, e.g. "front-*"')
+    p.add_argument('--model-dir',type=Path,default=Path('public/models'))
+    p.add_argument('--skip-existing',action='store_true')
+    p.add_argument('--exclude',action='append',default=[],help='exclude matching file name glob')
+    args=p.parse_args();args.output.mkdir(parents=True,exist_ok=True)
+    files=[args.input] if args.input.is_file() else sorted(args.input.iterdir())
+    files=[f for f in files if f.is_file() and f.suffix.lower() in {'.mp4','.mov','.webm','.avi','.mkv'} and not any(fnmatch.fnmatch(f.name,g) for g in args.exclude)]
+    if not files:raise RuntimeError('No input clips')
+    for f in files:
+        variants=['original']+(['upper-crop'] if any(fnmatch.fnmatch(f.name,g) for g in args.crop) else [])
+        for variant in variants:
+            for model in args.models:
+                dest=args.output/f'{f.stem}-{variant}-{model}.json'
+                if dest.exists() and args.skip_existing:continue
+                d=extract(f,model,variant,args.model_dir)
+                tmp=dest.with_suffix('.tmp')
+                tmp.write_text(json.dumps(d,allow_nan=False),encoding='utf-8')
+                tmp.replace(dest)
+                print(f.name,variant,model,len(d['frames']),sum(r['joints'] is not None for r in d['frames']),flush=True)
+if __name__=='__main__':main()

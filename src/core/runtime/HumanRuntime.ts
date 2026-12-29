@@ -19,6 +19,10 @@ export interface PoseSample {
   timestamp: number;
   frame: number;
   joints: Record<JointName, { raw: Vec3; confidence: number }>;
+  /** Optional model-estimated metric landmarks, independent of image-space depth. */
+  worldJoints?: Record<JointName, { raw: Vec3; confidence: number }>;
+  /** A live adapter that supports metric joints must not silently downgrade on loss. */
+  metricExpected?: boolean;
 }
 
 export interface RuntimeConfig {

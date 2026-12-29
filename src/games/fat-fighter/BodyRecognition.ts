@@ -9,6 +9,7 @@ import { JOINT_NAMES, type GameEvent, type JointName, type Vec3 } from '../../co
 
 import { BodyEvasion, BodySweeps, bodyFacingAway } from './BodyGestures';
 import { BodyLegs, bodyPointVisible as visible } from './BodyLegs';
+import { ArmMotionEvidence } from './ArmMotionEvidence';
 
 const TORSO: JointName[] = ['left_shoulder', 'right_shoulder', 'left_hip', 'right_hip'];
 const SIDES = ['left', 'right'] as const;
@@ -43,6 +44,7 @@ export class BodyRecognition {
   private frames = 0;
   private announced = false;
   private pushLatched = false;
+  private evidence = new ArmMotionEvidence();
   private wristSince = { left: -Infinity, right: -Infinity };
   private wristFrames = { left: 0, right: 0 };
   private nextArmAt = { left: -Infinity, right: -Infinity };
@@ -72,6 +74,7 @@ export class BodyRecognition {
     this.frames++;
     this.lastGood = now;
     const legs = this.legs.update(sample, now);
+    this.evidence.update(sample,now);
     // Invalid coordinates on a single joint must not poison the runtime's
     // smoothing history indefinitely, or disable the other visible limbs.
     let joints = sample.joints;
@@ -166,6 +169,19 @@ export class BodyRecognition {
     if (!bothWrists) this.block.reset();
     if (!noseReady || legs.active) this.dodge.reset();
     if (dodge) events.push(dodge);
+    if(this.evidence.available){
+      for(let i=events.length-1;i>=0;i--){
+        const e=events[i],side=e.payload.side;
+        if(e.type==='attack'&&(e.name==='stab'?!this.evidence.canPush():
+          (side==='left'||side==='right')&&!this.evidence.canHit(side)))events.splice(i,1);
+      }
+      if(!adjustingGuard&&!legs.active&&!events.some(e=>e.name==='stab')){
+        for(const e of this.evidence.fallback(now,{left:armReady('left'),right:armReady('right')})){
+          if(e.name==='stab'||!events.some(x=>x.type==='attack'&&x.payload.side===e.payload.side))events.push(e);
+        }
+      }
+    }
+
 
     // One rising forearm can satisfy both an outward punch and an uppercut.
     // Prefer the specific gesture for that limb; simultaneous different limbs stay valid.
@@ -179,8 +195,8 @@ export class BodyRecognition {
       // A bilateral action consumes both arm slots, including any overlapping jabs
       // that may only surface in the next video frame.
       accepted.add(push);
-      this.pushLatched = true;
-      for (const side of SIDES) this.nextArmAt[side] = now + 205;
+      this.pushLatched = !this.evidence.available;
+      for (const side of SIDES) {this.nextArmAt[side] = now + 205;this.evidence.consume(side,now);}
     } else {
       for (const event of arms) {
         if (event.name === 'stab') continue;
@@ -188,6 +204,7 @@ export class BodyRecognition {
         if (side === 'left' || side === 'right') {
           if (now < this.nextArmAt[side]) continue;
           this.nextArmAt[side] = now + 205;
+          this.evidence.consume(side,now);
         }
         accepted.add(event);
       }
@@ -209,6 +226,7 @@ export class BodyRecognition {
     this.frames = 0;
     if(this.foundTrack) this.armReturn={left:true,right:true};
     this.pushLatched = false;
+    this.evidence.reset();
     this.noseFrames = 0;
     this.legs.reset();
     for (const k of JOINT_NAMES) delete this.lastFinite[k];

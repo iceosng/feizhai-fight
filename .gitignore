@@ -3,3 +3,8 @@ dist/
 *.log
 .DS_Store
 .vite/
+
+# Local real-video test inputs and extracted landmark traces (never commit footage)
+/video-replay-input/
+/video-replay-results/
+/local-video-eval/

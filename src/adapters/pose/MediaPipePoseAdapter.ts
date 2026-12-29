@@ -78,7 +78,17 @@ export class MediaPipePoseAdapter {
       joints[name] = { raw, confidence };
     }
 
-    return { source: this.source, timestamp: timestampMs, frame: this.frame++, joints };
+    const metric = result.worldLandmarks?.[0];
+    let worldJoints: PoseSample['worldJoints'];
+    if (metric?.length >= 33) {
+      worldJoints = {} as NonNullable<PoseSample['worldJoints']>;
+      for (const name of JOINT_NAMES) {
+        const lm = metric[LM[name]];
+        worldJoints[name] = { raw: { x: lm.x, y: lm.y, z: lm.z },
+          confidence: Number.isFinite(lm.visibility) ? Math.max(0, Math.min(1, lm.visibility)) : 0 };
+      }
+    }
+    return { source: this.source, timestamp: timestampMs, frame: this.frame++, joints, worldJoints, metricExpected: true };
   }
 
   dispose(): void {

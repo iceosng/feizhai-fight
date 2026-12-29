@@ -272,7 +272,7 @@ function onFrame(f:CaptureFrame){
   if(recording&&f.width>0&&f.height>0){
     const p=Math.max(0,f.now-recordedAt);
     if(p<=MAX_REPLAY_MS && (!recording.frames.length || p>recording.frames[recording.frames.length-1].t)){
-      recording.frames.push({t:p,ms:Math.min(20000,f.ms),fresh:f.fresh,failed:f.failed,points:encodePoints(f.sample)});
+      recording.frames.push({t:p,ms:Math.min(20000,f.ms),fresh:f.fresh,failed:f.failed,points:encodePoints(f.sample),worldPoints:encodePoints(f.sample,true)});
     }
     if(p>=MAX_REPLAY_MS||recording.frames.length>=MAX_REPLAY_FRAMES)finishRecord();
     else if(f.now-lastRendered>250){

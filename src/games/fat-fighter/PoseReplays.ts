@@ -19,6 +19,8 @@ export interface PoseFrame {
   fresh:boolean;
   failed:boolean;
   points:number[]|null;
+  /** Optional metric landmark stream emitted by newer pose adapters. */
+  worldPoints?:number[]|null;
 }
 export interface PoseReplay {
   format:'feizhai-body-compare';
@@ -32,20 +34,23 @@ export interface PoseReplay {
 }
 
 const bounded=(n:unknown,lo:number,hi:number):n is number=>typeof n==='number'&&Number.isFinite(n)&&n>=lo&&n<=hi;
-export function encodePoints(sample:PoseSample|null):number[]|null{
+export function encodePoints(sample:PoseSample|null,world=false):number[]|null{
   if(!sample)return null;
+  const joints=world?sample.worldJoints:sample.joints;
+  if(!joints)return null;
   return JOINT_NAMES.flatMap(name=>{
-    const j=sample.joints[name],v=j?.raw;
+    const j=joints[name],v=j?.raw;
     if(!v||![v.x,v.y,v.z].every(x=>bounded(x,-25,25))||!bounded(j.confidence,0,1))return [0,0,0,0];
-    return [v.x,v.y,v.z,j.confidence];
+    return [v.x,v.y,v.z,j.confidence].map(value=>Math.round(value*1e6)/1e6);
   });
 }
 export function frameSample(frame:PoseFrame,index:number):PoseSample|null{
   if(!frame.points)return null;
-  const points=frame.points;
-  return {source:'compare-replay',timestamp:1000+frame.t,frame:index,joints:Object.fromEntries(JOINT_NAMES.map((name,i)=>[
+  const decode=(points:number[])=>Object.fromEntries(JOINT_NAMES.map((name,i)=>[
     name,{raw:{x:points[4*i],y:points[4*i+1],z:points[4*i+2]},confidence:points[4*i+3]}
-  ])) as PoseSample['joints']};
+  ])) as PoseSample['joints'];
+  return {source:'compare-replay',timestamp:1000+frame.t,frame:index,joints:decode(frame.points),
+    worldJoints:frame.worldPoints?decode(frame.worldPoints):undefined,metricExpected:frame.worldPoints!==undefined};
 }
 export function decodeReplay(input:string):PoseReplay{
   if(input.length>MAX_REPLAY_BYTES)throw new Error('文件太大。');
@@ -55,14 +60,15 @@ export function decodeReplay(input:string):PoseReplay{
     r.kind!=='camera'&&r.kind!=='synthetic'||!bounded(r.width,1,8192)||!bounded(r.height,1,8192)||
     typeof r.expected!=='string'||!Object.prototype.hasOwnProperty.call(EXPECTED,r.expected)||
     !Array.isArray(r.frames)||r.frames.length<2||r.frames.length>MAX_REPLAY_FRAMES)throw new Error('不是有效的动作对照台录像。');
+  const validPoints=(p:unknown)=>Array.isArray(p)&&p.length===JOINT_NAMES.length*4&&p.every((num,i)=>i%4===3?bounded(num,0,1):bounded(num,-25,25));
   let prev=-1;
   const frames:PoseFrame[]=r.frames.map(f=>{
     if(!f||!bounded(f.t,0,MAX_REPLAY_MS)||f.t<=prev||!bounded(f.ms,0,20000)||
       typeof f.fresh!=='boolean'||typeof f.failed!=='boolean'||
-      (f.points!==null&&(!Array.isArray(f.points)||f.points.length!==JOINT_NAMES.length*4||
-      !f.points.every((p:number,i:number)=>i%4===3?bounded(p,0,1):bounded(p,-25,25)))))throw new Error('帧时间或骨架数据不合法。');
+      (f.points!==null&&!validPoints(f.points))||
+      (f.worldPoints!=null&&(!f.points||!validPoints(f.worldPoints))))throw new Error('帧时间或骨架数据不合法。');
     prev=f.t;
-    return {t:f.t,ms:f.ms,fresh:f.fresh,failed:f.failed,points:f.points};
+    return {t:f.t,ms:f.ms,fresh:f.fresh,failed:f.failed,points:f.points,...(f.worldPoints!==undefined?{worldPoints:f.worldPoints}: {})};
   });
   if(frames[0].t!==0)throw new Error('录像没有从第 0 帧开始。');
   return {format:r.format,version:r.version,kind:r.kind,profile:r.profile??'full',width:r.width,height:r.height,expected:r.expected,frames};
