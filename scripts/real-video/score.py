@@ -48,11 +48,12 @@ def release_gate(report):
         if row is None:issues.append('No disjoint all-event validation cohort')
         else:
             if row['groups']<5:issues.append('Fewer than 5 validation participants')
-            if row['negative_clips']<20 or (row['negative_pass_rate'] or 0)<.95:issues.append('Need >=20 negative clips and >=95% negative pass')
+            if row['negative_clips']<20 or (row.get('negative_ready_pass_rate') or 0)<.95:issues.append('Need >=20 negative clips and >=95% negative pass')
             if row.get('raw_video_clips',0)!=row['clips']:issues.append('Landmark-only traces are not raw-video inference')
             for action in actions:
                 m=row['by_action'].get(action)
                 if not m or m['tp']+m['fn']<100:issues.append(action+': fewer than 100 ground-truth events')
+                elif m.get('groups_with_expected',0)<5:issues.append(action+': fewer than 5 participants with that action')
                 elif any((m[k] or 0)<.95 for k in ('precision','recall','f1')):issues.append(action+': precision/recall/F1 below 95%')
             if any((row['micro'][k] or 0)<.95 for k in ('precision','recall','f1')) or (row['macro_f1'] or 0)<.95:issues.append('Aggregate event metrics below 95%')
         result[profile]={'passed':not issues,'issues':issues}
@@ -74,7 +75,7 @@ def main():
     validation={c['group'] for c in cases if c['split']=='validation'}
     if development&validation:raise ValueError('group leakage between development and validation')
     suffix='.baseline.json' if args.baseline else '.classified.json'
-    totals=collections.defaultdict(lambda:{'counts':collections.defaultdict(lambda:[0,0,0]),'strict':0,'cases':0,'negative':0,'negative_correct':0,'groups':set(),'raw_video_clips':0})
+    totals=collections.defaultdict(lambda:{'counts':collections.defaultdict(lambda:[0,0,0]),'strict':0,'cases':0,'negative':0,'negative_correct':0,'groups':set(),'raw_video_clips':0,'negative_ready_correct':0,'negative_low_quality':0,'action_groups':collections.defaultdict(set)})
     details=[]
     for c in cases:
         if c['profile'] not in ('full','upper') or c['split'] not in ('development','validation'):raise ValueError('invalid case')
@@ -95,18 +96,24 @@ def main():
         key=(c['split'],c['profile'],scope);v=totals[key]
         v['raw_video_clips']+=int(bool(trace.get('model_sha256')) and trace.get('variant') in ('original','upper-crop'))
         v['cases']+=1;v['strict']+=int(fp==0 and fn==0);v['groups'].add(c['group'])
-        if not expected:v['negative']+=1;v['negative_correct']+=int(fp==0)
+        if not expected:
+            v['negative']+=1;v['negative_correct']+=int(fp==0)
+            usable=sum(bool(r[c['profile']].get('visible') and r[c['profile']].get('ready')) for r in trace['records'])
+            if usable/len(trace['records'])<.5:v['negative_low_quality']+=1
+            elif fp==0:v['negative_ready_correct']+=1
+        for label in expected:v['action_groups'][label['name']].add(c['group'])
         for n,values in counts.items():
             for i in range(3):v['counts'][n][i]+=values[i]
         details.append({'trace':c['trace'],'profile':c['profile'],'split':c['split'],'tp':tp,'fp':fp,'fn':fn})
     report=[]
     for (split,profile,scope),v in sorted(totals.items()):
-        per={k:metrics(*x) for k,x in sorted(v['counts'].items())}
+        per={k:{**metrics(*x),'groups_with_expected':len(v['action_groups'][k])} for k,x in sorted(v['counts'].items())}
         micro=metrics(*(sum(x[i] for x in v['counts'].values()) for i in range(3)))
         macro=[x['f1'] for x in per.values() if x['f1'] is not None]
         report.append({'split':split,'profile':profile,'scope':scope,'groups':len(v['groups']),
             'clips':v['cases'],'raw_video_clips':v['raw_video_clips'],'strict_clip_rate':v['strict']/v['cases'],
             'negative_clips':v['negative'],'negative_pass_rate':v['negative_correct']/v['negative'] if v['negative'] else None,
+            'negative_ready_pass_rate':v['negative_ready_correct']/v['negative'] if v['negative'] else None,'negative_low_quality':v['negative_low_quality'],
             'macro_f1':sum(macro)/len(macro) if macro else None,'micro':micro,'by_action':per})
     gate=release_gate(report)
     if args.tolerance_ms!=0:
