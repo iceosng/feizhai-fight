@@ -1,6 +1,7 @@
 // Real game entry, camera orchestration, renderer and health UI. Only the
 // landmark source and webcam are replaced. No real-camera accuracy claim.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import puppeteer from 'puppeteer-core';
 import { createServer } from 'vite';
 
@@ -9,6 +10,13 @@ const app = await createServer({
   plugins: [{
     name:'body-landmark-replay', enforce:'pre',
     transform(_source, id) {
+      if(process.env.BODY_REAL_KICK && id.endsWith('/fat-fighter/Game.ts'))return _source+`
+        const onAttack=Game.prototype.onPlayerAttack;
+        Game.prototype.onPlayerAttack=function(e){
+          if(this.inputReady&&this.state==='fighting')(window.realActions??=[]).push(e.name);
+          return onAttack.call(this,e);
+        };
+      `;
       if((process.env.BODY_INTERRUPTION||process.env.BODY_SUBJECT) && id.endsWith('/fat-fighter/Game.ts'))return _source+`
         const originalUpdate=Game.prototype.update;
         Game.prototype.update=function(...args){
@@ -44,6 +52,19 @@ Object.defineProperty(PlayerFighter.prototype,'mirrorTest',{value:function(){
         };`;
       }
       if (!id.endsWith('/MediaPipePoseAdapter.ts')) return;
+      if(process.env.BODY_REAL_KICK){
+        const trace=JSON.parse(readFileSync(process.env.BODY_REAL_KICK,'utf8'));
+        // Authorized local actual MediaPipe trace, never bundled in production.
+        const frames=trace.frames.slice(0,100);
+        return `const frames=${JSON.stringify(frames)};
+          export class MediaPipePoseAdapter {
+            i=0; async init(){} dispose(){}
+            detect(video,timestamp){
+              const r=frames[Math.min(this.i++,frames.length-1)];window.realTraceFrame=this.i;
+              return r.joints?{source:'mediapipe',timestamp,frame:this.i,joints:r.joints,worldJoints:r.world,handIndex:r.handIndex,metricExpected:true,imageAspect:${trace.width/trace.height}}:null;
+            }
+          }`;
+      }
       return `
         import { JOINT_NAMES } from '/src/core/types';
         export class MediaPipePoseAdapter {
@@ -206,7 +227,19 @@ try {
     await confirmBodyCamera();
     await page.waitForFunction(() => document.querySelector('#game')?.dataset.phase === 'fight', {timeout:10000,polling:50});
   };
-  if (process.env.BODY_UPPER) {
+  if(process.env.BODY_REAL_KICK){
+    await page.goto(url);
+    await page.click('button[data-mode="body"]');
+    await confirmBodyCamera();
+    await page.waitForFunction(()=>document.querySelector('#game').dataset.phase==='fight',{timeout:10000,polling:50});
+    const before=await text('#npc-hp-value');
+    await tick(1400,33);
+    const attack=await page.evaluate(()=>window.realActions??[]);
+    const after=await text('#npc-hp-value');
+    console.log('REAL KICK BROWSER',attack,'HP',before,'→',after);
+    assert.deepEqual(attack,['kick_right']);
+    assert.equal(Number.parseInt(before)-Number.parseInt(after),16,'actual trace reaches the game and damages the opponent exactly once');
+  } else if (process.env.BODY_UPPER) {
     const dt=33;
     await page.goto(url+'?upper');
     await page.click('#open-training');

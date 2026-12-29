@@ -56,12 +56,15 @@ console.log('METRIC LEGS: small bilateral jumps, landing veto, upper mode no jum
 // on a single screen-Z value. Losing the support foot cannot fire a kick.
 for(const profile of ['full','upper'] as const){
  for(const side of ['left','right'] as const){
-  for(const scenario of ['normal','hidden','swap','knee','slow-chamber','moving-support'] as const){
+  for(const scenario of ['normal','hidden','swap','swap-first-chamber','swap-entire-chamber','knee','slow-chamber','moving-support'] as const){
+   for(let trial=0;trial<(profile==='full'&&(scenario==='swap-first-chamber'||scenario==='swap-entire-chamber')?50:1);trial++){
    const hiddenSupport=scenario==='hidden';
-   const pipe=new BodyPosePipeline(profile);let i=0,t=1000;const events:string[]=[];
+   const pipe=new BodyPosePipeline(profile);let i=0,t=1000,chamberFrames=0;const events:string[]=[];
    const opposite=side==='left'?'right':'left';
+   let seed=trial+1;
+   const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
    function feed(chamber=false,extension=false,low=false){
-    t+=33;const sample=make(i++,t);
+    t+=trial?25+Math.round(rnd()*16):33;const sample=make(i++,t);
     if(chamber||extension){
      const signed=side==='left'?-1:1;
      const hip=metric[`${side}_hip`]!;
@@ -84,13 +87,19 @@ for(const profile of ['full','upper'] as const){
       // plant over subsequent frames before allowing shin extension to fire.
       for(const part of ['ankle','heel','foot'] as const)sample.joints[`${opposite}_${part}`].raw.x+=.10;
      }
-     if(scenario==='swap'&&extension){
+     if(chamber)chamberFrames++;
+     if(scenario==='swap'&&extension||
+       scenario==='swap-first-chamber'&&chamber&&chamberFrames===1||
+       scenario==='swap-entire-chamber'&&chamber){
       for(const part of ['hip','knee','ankle','heel','foot'] as const){
        const a=`left_${part}` as JointName,b=`right_${part}` as JointName;
        [sample.joints[a],sample.joints[b]]=[sample.joints[b],sample.joints[a]];
        [sample.worldJoints![a],sample.worldJoints![b]]=[sample.worldJoints![b],sample.worldJoints![a]];
       }
      }
+    }
+    if(trial)for(const j of Object.values(sample.joints)){
+      j.raw.x+=(rnd()-.5)*.003;j.raw.y+=(rnd()-.5)*.003;
     }
     events.push(...pipe.step(sample,t).events.filter(x=>x.type==='attack').map(x=>x.name));
    }
@@ -100,8 +109,35 @@ for(const profile of ['full','upper'] as const){
    if(scenario!=='knee')for(let j=0;j<5;j++)feed(false,true);
    for(let j=0;j<24;j++)feed();
    const expected=profile==='full'&&!hiddenSupport?[ (scenario==='knee'?'knee_':'kick_')+side]:[];
-   assert.deepEqual(events,expected,profile+' '+side+' scenario='+scenario);
+   assert.deepEqual(events,expected,profile+' '+side+' scenario='+scenario+' trial='+trial);
+   }
   }
  }
 }
-console.log('METRIC KICKS: both sides, sustained knees, slow chambers, moving support, label swaps and occlusion passed.');
+console.log('METRIC KICKS: both sides, sustained knees, slow chambers, moving support, 200 seeded initial chamber swaps plus extension swaps, occlusion passed.');
+
+// A high projected leg pose can be reliable enough to suppress balancing
+// arm motions, without being reliable enough to award an attack.
+import {BodyLegs} from '../src/games/fat-fighter/BodyLegs';
+for(const side of ['left','right'] as const){
+ const detector=new BodyLegs();let t=1000,n=0;
+ const push=(high=false)=>{
+  const s=make(n++,t+=33);
+  if(high){
+   const x=s.joints[`${side}_ankle`].raw.x;
+   // Raw image looks like a high leg, but the metric knee geometry is
+   // intentionally unchanged: no classified kick may be fabricated.
+   s.joints[`${side}_knee`].raw=v(x,.46,0);
+   s.joints[`${side}_ankle`].raw=v(x,.49,0);
+   s.joints[`${side}_heel`].raw=v(x,.50,0);
+   s.joints[`${side}_foot`].raw=v(x,.50,0);
+  }
+  return detector.update(s,t);
+ };
+ for(let i=0;i<20;i++)push();
+ for(let i=0;i<6;i++){const out=push(true);assert(out.active&&!out.event,'high unsupported pose reserves only');}
+ for(let i=0;i<4;i++){const out=push();assert(out.active&&!out.event,'short recovery keeps balancing-arm suppression');}
+ for(let i=0;i<6;i++)assert(!push().event);
+ assert(!push().active,'reserve releases quickly at stable stance');
+}
+console.log('LEG RESERVATION: both sides suppress balancing-arm window without fabricating a kick; releases after landing.');

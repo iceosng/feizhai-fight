@@ -16,7 +16,7 @@ type Phase = { at: number; samples: number; fired: boolean };
 type JumpFrame={at:number;hip:number;feet:[number,number];spread:number;knees:[number,number];legReach:number};
 
 
-type MetricLift = {side:Side; measuredSide:Side; at:number; minAngle:number; flexFootY:number; samples:number; fired:boolean; highSince?:number; support:{x:number;y:number}};
+type MetricLift = {side:Side; measuredSide:Side; at:number; minAngle:number; flexFootY:number; samples:number; fired:boolean; highSince?:number; support:{x:number;y:number};before:MetricFootFrame[]};
 type MetricFootFrame = {at:number; feet:Record<Side,{x:number;y:number}>};
 /** A lifted leg must be supported by the other visible planted foot. The
  * bend -> extension transition is measured in metric pose geometry rather
@@ -27,6 +27,27 @@ class MetricLegCue {
   private phase?:MetricLift;
   private next=-Infinity;
   reset(){this.history=[];this.phase=undefined;this.next=-Infinity;}
+  private strikeSide(p:MetricLift,measured:Side,support:{x:number;y:number},torso:number):Side {
+    if(p.side===measured)return p.side;
+    // A mislabeled *first* chamber frame can poison the original side lock.
+    // Correct only when the stable supporting foot at contact has strong,
+    // separated anatomical votes in frames BEFORE the chamber. A genuine
+    // label swap during extension must keep the original side instead.
+    const desired=measured==='left'?'right':'left';
+    const other=desired==='left'?'right':'left';
+    const matches=p.before.filter(f=>{
+      const good=Math.hypot(f.feet[desired].x-support.x,f.feet[desired].y-support.y);
+      const bad=Math.hypot(f.feet[other].x-support.x,f.feet[other].y-support.y);
+      return good<Math.max(.025,.27*torso)&&bad-good>Math.max(.010,.085*torso);
+    });
+    const contrary=p.before.filter(f=>{
+      const good=Math.hypot(f.feet[other].x-support.x,f.feet[other].y-support.y);
+      const bad=Math.hypot(f.feet[desired].x-support.x,f.feet[desired].y-support.y);
+      return good<Math.max(.025,.27*torso)&&bad-good>Math.max(.010,.085*torso);
+    });
+    return matches.length>=3&&matches.length>=contrary.length+2&&matches.length>=3*contrary.length&&
+      matches[matches.length-1].at-matches[0].at>=50?measured:p.side;
+  }
   update(sample:PoseSample,now:number):{active:boolean;side?:Side;kind?:'kick'|'knee'}{
     const w=sample.worldJoints,j=sample.joints;
     if(!w){this.reset();return {active:false};}
@@ -88,7 +109,7 @@ class MetricLegCue {
     // support foot stays planted, even if the detector's labels swap.
     if(!previous||(!samePhysicalSupport&&previous.measuredSide!==side)){
       if(a.bend>125)return {active:false};
-      this.phase={side,measuredSide:side,at:now,minAngle:a.bend,flexFootY:a.ankle,samples:1,fired:false,support:{...feet[other]}};
+      this.phase={side,measuredSide:side,at:now,minAngle:a.bend,flexFootY:a.ankle,samples:1,fired:false,support:{...feet[other]},before:this.history.filter(f=>f.at<now&&now-f.at<=185)};
       return {active:true};
     }
     const p=this.phase!;p.measuredSide=side;p.samples++;
@@ -97,7 +118,7 @@ class MetricLegCue {
     if(now-p.at>950){this.phase=undefined;return {active:false};}
     const extend=a.bend>=115&&a.bend-p.minAngle>=27&&p.flexFootY-a.ankle>.24;
     if(now>=this.next&&p.samples>=2&&extend&&stableSupport[side]){
-      p.fired=true;this.next=now+360;return {active:true,side:p.side,kind:'kick'};
+      p.fired=true;this.next=now+360;return {active:true,side:this.strikeSide(p,side,feet[other],torso),kind:'kick'};
     }
     // Time the actual high bent knee, not the first small lifting frame.
     // Otherwise a preliminary step consumes the kick as a knee strike before
@@ -105,7 +126,7 @@ class MetricLegCue {
     if(a.bend<100&&a.knee<.20)p.highSince??=now;
     else p.highSince=undefined;
     if(now>=this.next&&p.samples>=4&&stableSupport[side]&&p.highSince!==undefined&&now-p.highSince>=200&&now-p.at>=320){
-      p.fired=true;this.next=now+360;return {active:true,side:p.side,kind:'knee'};
+      p.fired=true;this.next=now+360;return {active:true,side:this.strikeSide(p,side,feet[other],torso),kind:'knee'};
     }
     return {active:true};
   }
@@ -121,6 +142,7 @@ export class BodyLegs {
   private jumped = false;
   private jumps:JumpFrame[]=[];
   private landingUntil=-Infinity;
+  private highLegUntil=-Infinity;
   private metricLeg=new MetricLegCue();
   private support: Record<Side, { from: number; y: number; x: number; z: number } | undefined> = { left: undefined, right: undefined };
 
@@ -131,13 +153,30 @@ export class BodyLegs {
     this.observed = false;
     this.newFloor = undefined;
     this.jumped = false;
-    this.jumps=[];this.landingUntil=-Infinity;this.metricLeg.reset();
+    this.jumps=[];this.landingUntil=-Infinity;this.highLegUntil=-Infinity;this.metricLeg.reset();
     this.support = { left: undefined, right: undefined };
   }
 
   update(sample: PoseSample, now: number): { status: 'feet' | 'stand' | 'ready'; event?: GameEvent; active?: boolean } {
     const j = sample.joints;
     if(sample.metricExpected&&!sample.worldJoints){this.reset();return {status:'stand'};}
+    // Reserve obvious high leg motion even when specific kick geometry is
+    // unreliable (for example a side-view kick returning to the floor).
+    // Balancing arms should not become punches. This does not create a hit,
+    // and only full-body metric mode with both knees/ankles visible uses it.
+    const syNow=Math.max(.065,(j.left_hip.raw.y+j.right_hip.raw.y-j.left_shoulder.raw.y-j.right_shoulder.raw.y)*.5);
+    const hipNow=(j.left_hip.raw.y+j.right_hip.raw.y)*.5;
+    if(sample.worldJoints&&BODY_SIDES.every(s=>bodyPointVisible(j[`${s}_knee`],.55)&&bodyPointVisible(j[`${s}_ankle`],.55))){
+      const high=BODY_SIDES.some(s=>{
+        const other=s==='left'?'right':'left';
+        const a=j[`${s}_ankle`].raw.y,k=j[`${s}_knee`].raw.y;
+        const b=j[`${other}_ankle`].raw.y,q=j[`${other}_knee`].raw.y;
+        return a-hipNow<.42*syNow&&k-hipNow<.23*syNow&&
+          b-hipNow>.95*syNow&&q-hipNow>.40*syNow&&b-a>.78*syNow;
+      });
+      if(high)this.highLegUntil=now+150;
+    }
+    const highReserved=now<this.highLegUntil;
     const metricCue=now>=this.landingUntil?this.metricLeg.update(sample,now):{active:false};
     if(metricCue.side&&metricCue.kind&&now>=this.nextAt){
       this.nextAt=now+360;this.phases={};
@@ -149,7 +188,7 @@ export class BodyLegs {
       && bodyPointVisible(j[`${side}_ankle`], .51)
       && (['heel', 'foot'] as const).some(part => bodyPointVisible(j[`${side}_${part}`], .43)))) {
       this.reset();
-      return { status: 'feet' };
+      return { status: 'feet', active: highReserved };
     }
     const foot = (side: Side): Foot => {
       const a = j[`${side}_ankle`].raw, k = j[`${side}_knee`].raw;
@@ -163,10 +202,10 @@ export class BodyLegs {
     if (!this.floor) {
       if (!level || !tall) {
         this.observed = false;
-        return { status: 'stand' };
+        return { status: 'stand', active: highReserved };
       }
       if (!this.observed) { this.standingSince = now; this.observed = true; }
-      if (now - this.standingSince < 160) return { status: 'stand' };
+      if (now - this.standingSince < 160) return { status: 'stand', active: highReserved };
       this.floor = curr;
       return { status: 'ready' };
     }
@@ -265,7 +304,7 @@ export class BodyLegs {
       }
     }else this.newFloor=undefined;
 
-    let active = false;
+    let active = highReserved;
     for (const [i, side] of BODY_SIDES.entries()) {
       const other = BODY_SIDES[1 - i];
       const legsApart = (curr[other].y - curr[side].y - (floor[other].y - floor[side].y)) / scale;
