@@ -9,6 +9,7 @@ import { dist, emaVec, len, scale, sub, vec } from '../../core/math';
 import { BodySweeps, bodyFacingAway } from './BodyGestures';
 import type { BodyFrame } from './BodyRecognition';
 import { BODY_SIDES as SIDES, bodyPointVisible as visible } from './BodyLegs';
+import type { MotionTeacher } from './PersonalMotionModel';
 import { ArmMotionEvidence } from './ArmMotionEvidence';
 import { UpperTorso, UPPER_JOINTS, type UpperReference } from './PoseProfile';
 
@@ -83,11 +84,12 @@ export class UpperBodyRecognition {
   private faceFrames=0;
   private faceSince=0;
   private pushLatched=false;
-  private evidence=new ArmMotionEvidence(true);
+  private evidence:ArmMotionEvidence;
   private pendingGuard?:RecognitionResult;
   private reference?:UpperReference;
 
-  constructor(){
+  constructor(teacher?:MotionTeacher){
+    this.evidence=new ArmMotionEvidence(true,teacher);
     for(const rule of [...this.cues.left,...this.cues.right,this.push])this.arbiter.add(rule);
   }
 

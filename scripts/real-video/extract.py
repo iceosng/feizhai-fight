@@ -21,12 +21,12 @@ LM = {'nose':0,'left_eye':2,'right_eye':5,'left_ear':7,'right_ear':8,
       'right_knee':26,'left_ankle':27,'right_ankle':28,'left_heel':29,'right_heel':30,
       'left_foot':31,'right_foot':32}
 
-def points(landmarks):
+def points(landmarks,indices=LM):
     if not landmarks:
         return None
     lm=landmarks[0]
     return {k:{'raw':{'x':lm[i].x,'y':lm[i].y,'z':lm[i].z},
-               'confidence':max(0,min(1,lm[i].visibility or 0))} for k,i in LM.items()}
+               'confidence':max(0,min(1,lm[i].visibility or 0))} for k,i in indices.items()}
 
 def extract(file, model, variant, model_dir):
     model_path=model_dir/f'pose_landmarker_{model}.task'
@@ -51,7 +51,7 @@ def extract(file, model, variant, model_dir):
                 start=time.monotonic()
                 r=detector.detect_for_video(img,t+1000)
                 rows.append({'t':t,'ms':(time.monotonic()-start)*1000,
-                             'joints':points(r.pose_landmarks),'world':points(r.pose_world_landmarks)})
+                             'joints':points(r.pose_landmarks),'world':points(r.pose_world_landmarks),'handIndex':points(r.pose_landmarks,{'left':19,'right':20})})
     finally:
         cap.release()
     if not rows:raise RuntimeError(f'No decoded frames: {file}')

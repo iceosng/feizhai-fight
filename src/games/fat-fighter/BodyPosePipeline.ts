@@ -2,14 +2,15 @@ import type { PoseSample } from '../../core/runtime/HumanRuntime';
 import { BodyRecognition, type BodyFrame } from './BodyRecognition';
 import { type PoseProfile } from './PoseProfile';
 import { UpperBodyRecognition } from './UpperBodyRecognition';
+import type { MotionTeacher } from './PersonalMotionModel';
 import { BodyFootwork } from './BodyFootwork';
 
 /** Capture timing is shared; each mode owns an independent recognizer. */
 export class BodyPosePipeline {
   private readonly full?:BodyRecognition;
   private readonly upper?:UpperBodyRecognition;
-  constructor(profile:PoseProfile='full'){
-    if(profile==='upper')this.upper=new UpperBodyRecognition();
+  constructor(profile:PoseProfile='full',teacher?:MotionTeacher){
+    if(profile==='upper')this.upper=new UpperBodyRecognition(teacher);
     else this.full=new BodyRecognition();
   }
   private readonly footwork=new BodyFootwork();

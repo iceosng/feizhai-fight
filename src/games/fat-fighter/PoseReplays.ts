@@ -12,6 +12,7 @@ export const EXPECTED={
   knee_left:'左抬膝',knee_right:'右抬膝',jump:'跳跃闪避',punch_left:'左直拳',punch_right:'右直拳',block:'双手格挡',kick_left:'左前踢',kick_right:'右前踢',
 } as const;
 export type Expected=keyof typeof EXPECTED;
+export type ActionAnnotation={action:Exclude<Expected,'none'>;at:number};
 export const isLegAction=(id:string)=>/^(kick_|knee_|jump$)/.test(id);
 export interface PoseFrame {
   t:number;
@@ -21,6 +22,8 @@ export interface PoseFrame {
   points:number[]|null;
   /** Optional metric landmark stream emitted by newer pose adapters. */
   worldPoints?:number[]|null;
+  /** Optional two image-space index landmarks (left/right, xyzw). */
+  handIndexPoints?:number[]|null;
 }
 export interface PoseReplay {
   format:'feizhai-body-compare';
@@ -31,6 +34,9 @@ export interface PoseReplay {
   expected:Expected;
   profile?:PoseProfile; // Older version-1 replays default to full.
   frames:PoseFrame[];
+  /** Manually reviewed action peak times, never generated from predictions. */
+  annotations?:ActionAnnotation[];
+  reviewedNoAttack?:boolean;
 }
 
 const bounded=(n:unknown,lo:number,hi:number):n is number=>typeof n==='number'&&Number.isFinite(n)&&n>=lo&&n<=hi;
@@ -44,13 +50,24 @@ export function encodePoints(sample:PoseSample|null,world=false):number[]|null{
     return [v.x,v.y,v.z,j.confidence].map(value=>Math.round(value*1e6)/1e6);
   });
 }
+export function encodeHandIndex(sample:PoseSample|null):number[]|null{
+  if(!sample?.handIndex)return null;
+  return (['left','right'] as const).flatMap(side=>{
+    const p=sample.handIndex?.[side];
+    if(!p||![p.raw.x,p.raw.y,p.raw.z].every(x=>bounded(x,-25,25))||!bounded(p.confidence,0,1))return [0,0,0,0];
+    return [p.raw.x,p.raw.y,p.raw.z,p.confidence].map(x=>Math.round(x*1e6)/1e6);
+  });
+}
 export function frameSample(frame:PoseFrame,index:number,imageAspect?:number):PoseSample|null{
   if(!frame.points)return null;
   const decode=(points:number[])=>Object.fromEntries(JOINT_NAMES.map((name,i)=>[
     name,{raw:{x:points[4*i],y:points[4*i+1],z:points[4*i+2]},confidence:points[4*i+3]}
   ])) as PoseSample['joints'];
+  const handPoints=frame.handIndexPoints;
+  const point=(i:number)=>({raw:{x:handPoints![i],y:handPoints![i+1],z:handPoints![i+2]},confidence:handPoints![i+3]});
+  const handIndex=handPoints?{left:point(0),right:point(4)}:undefined;
   return {source:'compare-replay',timestamp:1000+frame.t,frame:index,joints:decode(frame.points),
-    worldJoints:frame.worldPoints?decode(frame.worldPoints):undefined,metricExpected:frame.worldPoints!==undefined,imageAspect};
+    worldJoints:frame.worldPoints?decode(frame.worldPoints):undefined,handIndex,metricExpected:frame.worldPoints!==undefined,imageAspect};
 }
 export function decodeReplay(input:string):PoseReplay{
   if(input.length>MAX_REPLAY_BYTES)throw new Error('文件太大。');
@@ -60,18 +77,24 @@ export function decodeReplay(input:string):PoseReplay{
     r.kind!=='camera'&&r.kind!=='synthetic'||!bounded(r.width,1,8192)||!bounded(r.height,1,8192)||
     typeof r.expected!=='string'||!Object.prototype.hasOwnProperty.call(EXPECTED,r.expected)||
     !Array.isArray(r.frames)||r.frames.length<2||r.frames.length>MAX_REPLAY_FRAMES)throw new Error('不是有效的动作对照台录像。');
-  const validPoints=(p:unknown)=>Array.isArray(p)&&p.length===JOINT_NAMES.length*4&&p.every((num,i)=>i%4===3?bounded(num,0,1):bounded(num,-25,25));
+  const validPoints=(p:unknown,count=JOINT_NAMES.length*4)=>Array.isArray(p)&&p.length===count&&p.every((num,i)=>i%4===3?bounded(num,0,1):bounded(num,-25,25));
   let prev=-1;
   const frames:PoseFrame[]=r.frames.map(f=>{
     if(!f||!bounded(f.t,0,MAX_REPLAY_MS)||f.t<=prev||!bounded(f.ms,0,20000)||
       typeof f.fresh!=='boolean'||typeof f.failed!=='boolean'||
       (f.points!==null&&!validPoints(f.points))||
-      (f.worldPoints!=null&&(!f.points||!validPoints(f.worldPoints))))throw new Error('帧时间或骨架数据不合法。');
+      (f.worldPoints!=null&&(!f.points||!validPoints(f.worldPoints)))||
+      (f.handIndexPoints!=null&&(!f.points||!validPoints(f.handIndexPoints,8))))throw new Error('帧时间或骨架数据不合法。');
     prev=f.t;
-    return {t:f.t,ms:f.ms,fresh:f.fresh,failed:f.failed,points:f.points,...(f.worldPoints!==undefined?{worldPoints:f.worldPoints}: {})};
+    return {t:f.t,ms:f.ms,fresh:f.fresh,failed:f.failed,points:f.points,...(f.worldPoints!==undefined?{worldPoints:f.worldPoints}: {}),...(f.handIndexPoints!==undefined?{handIndexPoints:f.handIndexPoints}:{})};
   });
   if(frames[0].t!==0)throw new Error('录像没有从第 0 帧开始。');
-  return {format:r.format,version:r.version,kind:r.kind,profile:r.profile??'full',width:r.width,height:r.height,expected:r.expected,frames};
+  if(r.reviewedNoAttack!==undefined&&typeof r.reviewedNoAttack!=='boolean')throw new Error('无攻击标记不合法。');
+  if(r.annotations!==undefined&&(!Array.isArray(r.annotations)||r.annotations.length>200||r.annotations.some(a=>
+    !a||typeof a.action!=='string'||String(a.action)==='none'||!Object.prototype.hasOwnProperty.call(EXPECTED,a.action)||!bounded(a.at,0,prev))))throw new Error('动作标注不合法。');
+  if(r.reviewedNoAttack&&r.annotations?.some(a=>/^(punch_|hook_|uppercut_|slash_|kick_|knee_|stab$)/.test(a.action)))throw new Error('无攻击标记与攻击标注冲突。');
+  return {format:r.format,version:r.version,kind:r.kind,profile:r.profile??'full',width:r.width,height:r.height,expected:r.expected,frames,
+    ...(r.annotations!==undefined?{annotations:r.annotations}:{}),...(r.reviewedNoAttack!==undefined?{reviewedNoAttack:r.reviewedNoAttack}:{})};
 }
 
 const v=(x:number,y:number,z=0):Vec3=>({x,y,z});

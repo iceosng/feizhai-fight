@@ -51,6 +51,18 @@
   <input id="seek" aria-label="回放进度" type="range" min="0" max="0" value="0">
   <output id="time">0.00 / 0.00 秒</output>
 </section>
+<section class="calibration" id="review-actions" hidden aria-labelledby="review-title">
+  <div class="eyebrow">手工真值 · 不读取识别结果</div>
+  <h2 id="review-title">标注实际动作</h2>
+  <p>回放自己的关键点，暂停在真实动作最明显的一帧，选择动作，逐次标记。不要按系统刚识别出的结果标记。确认整段无攻击才勾选无攻击。标注随 JSON 本地导出，不上传。</p>
+  <div class="cal-actions">
+    <label>真实动作 <select id="mark-action"></select></label>
+    <button id="mark-action-peak" type="button">标记当前帧</button>
+    <button id="mark-undo" type="button">撤销上一条</button>
+    <label><input id="mark-negative" type="checkbox"> 已核对：整段无攻击</label>
+  </div>
+  <p id="mark-list" aria-live="polite">没有手工标注。</p>
+</section>
 <section class="calibration" aria-labelledby="cal-title">
   <div class="eyebrow">本地诊断 · 可选</div>
   <h2 id="cal-title">静止 / 出拳信号对照</h2>

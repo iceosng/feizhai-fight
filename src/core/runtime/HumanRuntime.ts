@@ -21,6 +21,8 @@ export interface PoseSample {
   joints: Record<JointName, { raw: Vec3; confidence: number }>;
   /** Optional model-estimated metric landmarks, independent of image-space depth. */
   worldJoints?: Record<JointName, { raw: Vec3; confidence: number }>;
+  /** Optional Pose wrist-to-index landmarks for projected hand scale. Not full hand tracking. */
+  handIndex?: Record<'left'|'right', {raw:Vec3;confidence:number}>;
   /** A live adapter that supports metric joints must not silently downgrade on loss. */
   metricExpected?: boolean;
   /** Actual camera width / height for geometrically consistent screen cues. */

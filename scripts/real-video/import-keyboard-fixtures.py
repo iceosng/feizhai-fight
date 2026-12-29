@@ -22,16 +22,16 @@ def main():
     a=p.parse_args()
     if a.width<1 or a.height<1:raise ValueError('Invalid aspect')
     a.output.mkdir(parents=True,exist_ok=True)
-    def joints(lms,aspect):
+    def joints(lms,aspect,indices=JOINTS):
         return {k:dict(raw=dict(x=lms[i]['x']/aspect,y=lms[i]['y'],z=lms[i]['z']),
-                       confidence=lms[i].get('v',1)) for k,i in JOINTS.items()}
+                       confidence=lms[i].get('v',1)) for k,i in indices.items()}
     for source in sorted(a.source.glob('orthodox-*.json')):
         clip=json.loads(source.read_text())
         origin=clip['frames'][0]['t']
         times=[f['t']-origin for f in clip['frames']]
         fps=round(1000/statistics.median(q-p for p,q in zip(times,times[1:]) if q>p))
         frames=[dict(t=round(f['t']-origin),joints=joints(f['img'],a.width/a.height),
-                     world=joints(f['world'],1)) for f in clip['frames']]
+                     world=joints(f['world'],1),handIndex=joints(f['img'],a.width/a.height,{'left':19,'right':20})) for f in clip['frames']]
         result=dict(format='feizhai-video-pose-v1',name=source.name,variant='recorded-fixture',
                     fps=fps,width=a.width,height=a.height,frames=frames)
         (a.output/(source.stem+'-fixture.json')).write_text(json.dumps(result))

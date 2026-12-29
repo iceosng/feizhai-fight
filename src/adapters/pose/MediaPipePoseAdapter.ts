@@ -88,7 +88,9 @@ export class MediaPipePoseAdapter {
           confidence: Number.isFinite(lm.visibility) ? Math.max(0, Math.min(1, lm.visibility)) : 0 };
       }
     }
-    return { source: this.source, timestamp: timestampMs, frame: this.frame++, joints, worldJoints, metricExpected: true, imageAspect: video.videoWidth / Math.max(1,video.videoHeight) };
+    const indexPoint=(i:number)=>{const lm=pose[i];return {raw:{x:lm.x,y:lm.y,z:lm.z??0},confidence:Number.isFinite(lm.visibility)?Math.max(0,Math.min(1,lm.visibility)):0};};
+    const handIndex={left:indexPoint(19),right:indexPoint(20)};
+    return { source: this.source, timestamp: timestampMs, frame: this.frame++, joints, worldJoints, handIndex, metricExpected: true, imageAspect: video.videoWidth / Math.max(1,video.videoHeight) };
   }
 
   dispose(): void {

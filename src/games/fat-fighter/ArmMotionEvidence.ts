@@ -1,4 +1,5 @@
 import type { PoseSample } from '../../core/runtime/HumanRuntime';
+import type { MotionTeacher } from './PersonalMotionModel';
 import type { GameEvent, Vec3 } from '../../core/types';
 import { BODY_SIDES, bodyPointVisible } from './BodyLegs';
 
@@ -34,7 +35,7 @@ export class ArmMotionEvidence {
   private modeSamples:number[]=[];
   private modeDecided=false;
   get usesCloseRest(){return this.closeMode;}
-  constructor(private readonly closeCandidate=false){}
+  constructor(private readonly closeCandidate=false,private readonly teacher?:MotionTeacher){}
   reset(){this.history=[];this.used={};this.arms={left:empty(),right:empty()};this.references={};this.anchors={};this.pending={};this.closeMode=false;this.modeSamples=[];this.modeDecided=false;this.available=false;this.start=-Infinity;this.lastHit=undefined;this.shieldUntil=-Infinity;this.exerciseUntil=-Infinity;}
   update(sample:PoseSample,now:number){
     this.arms={left:empty(),right:empty()};this.references={};
@@ -170,7 +171,17 @@ export class ArmMotionEvidence {
           const projectedDrive=rest.image.y<.35&&Math.abs(dy)>.25&&Math.sign(elbowDrive)===Math.sign(dy)&&Math.abs(elbowDrive)>.28&&pk.headScreen>.18;
           const straightProof=projectedDrive||pending.best.forward||pk.elbow>=118&&pk.elbow-rest.elbow>=16&&pk.reach-rest.reach>.065
             ||rest.metric.z-pk.metric.z>.35&&pk.elbow>=115&&pk.reach-rest.reach>.10;
-          if(kind==='punch'&&!straightProof){delete this.pending[s];continue;}
+          const ruleAllowed=kind!=='punch'||straightProof;
+          // Optional calibration only sees already tracked, confirmed excursions.
+          // The default recognizer and bilateral/presence guards remain unchanged.
+          const learned=this.teacher?.({side:s,at:now,peakAt:pending.at,rule:kind,ruleAllowed,features:[
+            inward,dy,rest.metric.z-pk.metric.z,(rest.metric.x-pk.metric.x)*(s==='left'?1:-1),
+            rest.metric.y-pk.metric.y,(pk.elbow-rest.elbow)/90,pk.reach-rest.reach,
+            lowRise,low.metric.y,rest.metric.y,pk.metric.y,pk.elbow/90,
+            pending.peak,(pending.at-pending.start)/400,elbowDrive,Math.min(2,pk.headScreen)
+          ]});
+          if(learned==='none'||learned===undefined&&!ruleAllowed){delete this.pending[s];continue;}
+          if(learned!==undefined)kind=learned;
           const otherHit=this.lastHit&&this.lastHit.side!==s&&now-this.lastHit.at<140;
           if(!otherHit||pending.best.score>this.lastHit!.score*1.15){
             this.arms[s]={...pending.best,kind};this.references[s]=rest;

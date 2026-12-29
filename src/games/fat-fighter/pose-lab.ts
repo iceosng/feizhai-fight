@@ -7,8 +7,8 @@ import { BodyPosePipeline } from './BodyPosePipeline';
 import { drawPoseSkeleton } from './PoseSkeleton';
 import { openPoseCapture, type CaptureFrame } from './PoseCapture';
 import {
-  decodeReplay, encodePoints, EXPECTED, frameSample, isLegAction, MAX_REPLAY_BYTES, MAX_REPLAY_FRAMES, MAX_REPLAY_MS,
-  syntheticReplay, type Expected, type PoseReplay
+  decodeReplay, encodePoints, encodeHandIndex, EXPECTED, frameSample, isLegAction, MAX_REPLAY_BYTES, MAX_REPLAY_FRAMES, MAX_REPLAY_MS,
+  syntheticReplay, type ActionAnnotation, type Expected, type PoseReplay
 } from './PoseReplays';
 import { PlayerFighter } from './fighters/PlayerFighter';
 import { PoseCalibration, CALIBRATION_MS, CALIBRATION_STEPS, type CalibrationPhase } from './PoseCalibration';
@@ -40,6 +40,8 @@ let lastAnnotation='',lastDiag=0,lastRendered=0;
 const mappedPreview=el<HTMLInputElement>('mapped-preview');
 let mappedAction='';
 const currentEventNames = new Set<string>();
+const markAction=el<HTMLSelectElement>('mark-action'),markButton=el<HTMLButtonElement>('mark-action-peak'),markUndo=el<HTMLButtonElement>('mark-undo'),markNegative=el<HTMLInputElement>('mark-negative');
+const attackLabel=(action:string)=>/^(punch_|hook_|uppercut_|slash_|kick_|knee_|stab$)/.test(action);
 const getEnd=()=>clip?.frames[clip.frames.length-1]?.t??0;
 const timeStamp=(index:number)=>clip?.frames[index]?.t??0;
 
@@ -149,6 +151,7 @@ function setProfile(value:PoseProfile){
     .filter(([name])=>value==='full'||!isLegAction(name))
     .map(([name,label])=>new Option(label,name)));
   expected.value=[...expected.options].some(o=>o.value===picked)?picked:'none';
+  markAction.replaceChildren(...Object.entries(EXPECTED).filter(([name])=>name!=='none'&&(value==='full'||!isLegAction(name))).map(([name,label])=>new Option(label,name)));
   el('profile-guide').textContent=value==='upper'?'半身独立判招：看脸、双肩、手肘和手腕。不读取髋腿。':'全身独立判招：髋部用于稳定身体坐标；腿招需双脚入镜。';
 }
 function ui(){
@@ -164,6 +167,14 @@ function ui(){
   el<HTMLButtonElement>('previous').disabled=frameIndex<=0;
   el<HTMLButtonElement>('next').disabled=!clip||frameIndex>=clip.frames.length-1;
   calUI();
+  const reviewing=active==='replay'&&clip?.kind==='camera'&&profile===(clip.profile??'full');
+  el('review-actions').hidden=!reviewing;
+  markButton.disabled=!reviewing||playing||(clip?.annotations?.length??0)>=200;
+  markUndo.disabled=!reviewing||!clip?.annotations?.length||playing;
+  markNegative.disabled=!reviewing||playing||!!clip?.annotations?.some(a=>attackLabel(a.action));
+  markNegative.checked=!!clip?.reviewedNoAttack;
+  if(reviewing&&clip?.annotations?.some(a=>a.at===timeStamp(frameIndex)&&a.action===markAction.value))markButton.disabled=true;
+  el('mark-list').textContent=clip?.annotations?.map(a=>`${cut(a.at)}s ${EXPECTED[a.action]}`).join(' · ')||'没有手工标注。';
 }
 function finishRecord(quiet=false){
   if(!recording)return;
@@ -272,7 +283,7 @@ function onFrame(f:CaptureFrame){
   if(recording&&f.width>0&&f.height>0){
     const p=Math.max(0,f.now-recordedAt);
     if(p<=MAX_REPLAY_MS && (!recording.frames.length || p>recording.frames[recording.frames.length-1].t)){
-      recording.frames.push({t:p,ms:Math.min(20000,f.ms),fresh:f.fresh,failed:f.failed,points:encodePoints(f.sample),worldPoints:encodePoints(f.sample,true)});
+      recording.frames.push({t:p,ms:Math.min(20000,f.ms),fresh:f.fresh,failed:f.failed,points:encodePoints(f.sample),worldPoints:encodePoints(f.sample,true),handIndexPoints:encodeHandIndex(f.sample)});
     }
     if(p>=MAX_REPLAY_MS||recording.frames.length>=MAX_REPLAY_FRAMES)finishRecord();
     else if(f.now-lastRendered>250){
@@ -419,6 +430,18 @@ play.addEventListener('click',()=>{
 seek.addEventListener('input',()=>jumpTo(timeStamp(Number(seek.value))));
 el('previous').addEventListener('click',()=>jumpTo(timeStamp(Math.max(0,frameIndex-1))));
 el('next').addEventListener('click',()=>jumpTo(timeStamp(frameIndex+1)));
+markAction.addEventListener('change',ui);
+markButton.addEventListener('click',()=>{
+  if(!clip||clip.kind!=='camera'||active!=='replay'||playing||frameIndex<0)return;
+  const action=markAction.value as ActionAnnotation['action'],at=timeStamp(frameIndex);
+  if(!Object.prototype.hasOwnProperty.call(EXPECTED,action)||String(action)==='none')return;
+  const marks=clip.annotations??(clip.annotations=[]);
+  if(marks.length>=200||marks.some(m=>m.at===at&&m.action===action))return;
+  marks.push({action,at});if(attackLabel(action))clip.reviewedNoAttack=false;
+  ui();
+});
+markUndo.addEventListener('click',()=>{if(clip&&active==='replay'&&!playing){clip.annotations?.pop();ui();}});
+markNegative.addEventListener('change',()=>{if(clip&&active==='replay'&&!playing&&!clip.annotations?.some(a=>attackLabel(a.action))){clip.reviewedNoAttack=markNegative.checked;ui();}});
 el<HTMLSelectElement>('speed').addEventListener('change',e=>{speed=Number((e.target as HTMLSelectElement).value);});
 window.addEventListener('pagehide',closeCamera);
 document.addEventListener('visibilitychange',()=>{
