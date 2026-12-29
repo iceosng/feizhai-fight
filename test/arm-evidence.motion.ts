@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {BodyPosePipeline} from '../src/games/fat-fighter/BodyPosePipeline';
-import {ArmMotionEvidence,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto} from '../src/games/fat-fighter/ArmMotionEvidence';
+import {ArmMotionEvidence,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto,edgeRiseProof,edgeStraightProof} from '../src/games/fat-fighter/ArmMotionEvidence';
 import {decodeReplay,encodePoints,frameSample,syntheticReplay} from '../src/games/fat-fighter/PoseReplays';
 import type {PoseSample} from '../src/core/runtime/HumanRuntime';
 import {JOINT_NAMES,type Vec3,type JointName} from '../src/core/types';
@@ -253,3 +253,26 @@ for(let i=0;i<100;i++){
  assert(!foldedStrikeVeto('hook',78+j,4+j,.15,true));
 }
 console.log('FOLDED ARM VETO: 100 seeded two-space geometry groups preserve extended and non-cover actions.');
+
+// Edge trajectories must be proved before disappearance, not extrapolated.
+// Exercise-like bilateral lifting, stationary covers, and invisible/outside
+// wrists must never pass this early confirmation branch.
+for(let i=0;i<200;i++){
+ const n=.025*Math.sin(i*2.39),side=i%2?1:-1;
+ const low={borderY:.77,headScreen:1.6,image:{x:-.30*side,y:.76+n},metric:{x:-.24*side,y:.70+n,z:-.85},elbowImage:{x:-.2*side,y:.82},elbow:116,reach:1.12};
+ const high={borderY:.08+n,headScreen:1.02,image:{x:.04*side,y:-1.3+n},metric:{x:-.05*side,y:-1.14+n,z:-.48},elbowImage:{x:-.58*side,y:-.33},elbow:102,reach:1.25};
+ assert.equal(edgeRiseProof(high,low,.1,.12),true);
+ assert.equal(edgeRiseProof(high,low,-1.1,.4),false); // both arms lifted
+ assert.equal(edgeRiseProof({...high,headScreen:Infinity},low,.1,.12),false); // missing face
+ assert.equal(edgeRiseProof({...high,borderY:.01},low,.1,.12),false);
+ assert.equal(edgeRiseProof({...high,image:{x:1.7*side,y:-1.3}},low,.1,.12),false); // wide sweep
+ assert.equal(edgeRiseProof({...high,metric:{...high.metric,y:-.10}},low,.1,.12),false);
+ const guard={...low,image:{x:-.1*side,y:-.18},metric:{...low.metric,y:.03},elbow:78,reach:.84};
+ const straight={...high,elbow:136+n*50,reach:1.33};
+ assert.equal(edgeStraightProof(straight,guard,50+n*100),true);
+ assert.equal(edgeStraightProof({...straight,elbow:101},guard,50),false);
+ assert.equal(edgeStraightProof({...straight,borderY:-.01},guard,50),false);
+ assert.equal(edgeStraightProof(straight,low,50),false);
+ assert.equal(edgeStraightProof(straight,guard,12),false);
+}
+console.log('EDGE STRIKE: 200 mirrored perturbation groups, visible trajectory before cropping; no held guard, sweep, bilateral lift or unseen wrist confirmation.');

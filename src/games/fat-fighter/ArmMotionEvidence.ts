@@ -4,7 +4,7 @@ import type { GameEvent, Vec3 } from '../../core/types';
 import { BODY_SIDES, bodyPointVisible } from './BodyLegs';
 
 type Side = typeof BODY_SIDES[number];
-type Arm = {metric:Vec3; image:{x:number;y:number}; elbowImage:{x:number;y:number}; headScreen:number; elbow:number; projectedElbow:number; reach:number; screenSpan:number; rearmQuality:boolean};
+type Arm = {metric:Vec3; image:{x:number;y:number}; elbowImage:{x:number;y:number}; headScreen:number; borderY:number; elbow:number; projectedElbow:number; reach:number; screenSpan:number; rearmQuality:boolean};
 type Observation = {at:number; arms: Partial<Record<Side,Arm>>};
 type Evidence = { eligible:boolean; forward:boolean; depth:number; score:number; straightConfirmed?:boolean; kind:'punch'|'hook'|'uppercut'|'slash' };
 const empty=():Evidence=>({eligible:false,forward:false,depth:0,score:0,kind:'punch'});
@@ -55,6 +55,23 @@ export function foreshortenedStraightEvidence(peak:Pick<Arm,'elbow'|'reach'|'hea
 export function foldedStrikeVeto(kind:Evidence['kind'],elbow:number,projectedElbow:number,headScreen:number,close:boolean){
   return projectedElbow<12&&(kind==='punch'&&elbow<95||
     close&&kind==='uppercut'&&elbow<90&&headScreen<.35);
+}
+
+type EdgeArm=Pick<Arm,'borderY'|'headScreen'|'image'|'metric'|'elbowImage'|'elbow'|'reach'>;
+/** A high shot that will leave a close frame must be proven while still
+ * visible. A low rising arc and a high opening straight are separate paths;
+ * don't classify the unseen return or replace an existing hook trajectory. */
+export function edgeRiseProof(a:EdgeArm,r:EdgeArm,otherY:number,oldOtherY:number){
+  return a.borderY>.015&&a.borderY<.14&&Number.isFinite(a.headScreen)&&a.headScreen>.65&&
+    a.image.y<-.85&&a.metric.y<-.65&&r.image.y>.40&&r.metric.y>.35&&
+    r.image.y-a.image.y>1.25&&r.metric.y-a.metric.y>1.0&&
+    r.image.y-a.image.y>Math.abs(a.image.x-r.image.x)*1.25&&
+    r.elbowImage.y-a.elbowImage.y>.40&&Math.abs(otherY-oldOtherY)<.60;
+}
+export function edgeStraightProof(a:EdgeArm,r:EdgeArm,elapsed:number){
+  return a.borderY>.015&&a.borderY<.11&&r.image.y<.30&&r.metric.y<.30&&a.image.y<-.9&&
+    a.elbow>=125&&a.elbow-r.elbow>=35&&a.reach-r.reach>=.25&&
+    r.image.y-a.image.y>.85&&r.metric.y-a.metric.y>.65&&elapsed>=25&&elapsed<=160;
 }
 
 /** Monocular depth can move both wrists while the actual picture stays still.
@@ -137,7 +154,7 @@ export class ArmMotionEvidence {
         y:(image[wrist].raw.y-image[shoulder].raw.y)/screenSpan},
         elbowImage:{x:(image[elbow].raw.x-image[shoulder].raw.x)*aspect/screenSpan,y:(image[elbow].raw.y-image[shoulder].raw.y)/screenSpan},
         headScreen:bodyPointVisible(image.nose,.45)?Math.hypot((image[wrist].raw.x-image.nose.raw.x)*aspect,image[wrist].raw.y-image.nose.raw.y)/screenSpan:Infinity,
-        elbow:a,projectedElbow,reach:dist(w,sh)/span,screenSpan,rearmQuality};
+        borderY:image[wrist].raw.y,elbow:a,projectedElbow,reach:dist(w,sh)/span,screenSpan,rearmQuality};
     }
     if(this.history.length&&now-this.history[this.history.length-1].at>=180)this.reset();
     this.available=true;
@@ -200,6 +217,33 @@ export class ArmMotionEvidence {
         delete this.pending[s];continue;
       }
       const pending=this.pending[s];
+      // Near the top of a close frame the wrist may disappear before its
+      // peak. Accept a fully observed rising arc, never guess the missing peak.
+      // An uppercut naturally flexes through the lift, so extension alone
+      // cannot define this particular action. A raised guard is not enough.
+      if(this.closeMode&&!this.teacher&&!pending&&a.borderY<.14){
+        const other=s==='left'?'right':'left';
+        const past=this.history.filter(h=>now-h.at>=100&&h.arms[s]&&h.arms[other]);
+        const currentOther=arms[other];
+        const rise=past.find(h=>{
+          const r=h.arms[s]!,o=h.arms[other]!;
+          return currentOther&&edgeRiseProof(a,r,currentOther.image.y,o.image.y);
+        });
+        if(rise){
+          const r=rise.arms[s]!;
+          const mid=this.history.find(h=>h.at>rise.at+20&&now-h.at>=25&&h.arms[s]&&
+            h.arms[s]!.image.y<r.image.y-.20&&h.arms[s]!.image.y>a.image.y+.20);
+          if(mid){this.arms[s]={eligible:true,forward:false,depth:0,score:movement(a,r),kind:'uppercut'};
+            this.references[s]=r;delete this.pending[s];continue;}
+        }
+      }
+      // An already-confirmed, extending high straight near the top edge
+      // should not wait for a retraction that might be outside the image.
+      if(this.closeMode&&!this.teacher&&pending&&pending.best.kind==='punch'&&
+        edgeStraightProof(a,pending.rest,now-pending.start)){
+        this.arms[s]={...pending.best,kind:'punch',straightConfirmed:true};this.references[s]=pending.rest;
+        delete this.pending[s];continue;
+      }
       const excursion=movement(a,pending?.rest??anchor);
       // Confirm a small turn/settle near peak before accepting an attack.
       // No new strike may originate during its return toward the same anchor.
