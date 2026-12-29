@@ -1,0 +1,77 @@
+{
+  "provenance": "Manually reviewed clear non-attacking windows before classifier replay; not all possible clips or intervals; not-ready does not establish correct recognition.",
+  "cases": [
+    {
+      "trace": "ramsay-black-front-original-lite.json",
+      "group": "ramsay-usmc-2024",
+      "split": "development",
+      "windows": [
+        [
+          1880,
+          2710
+        ]
+      ],
+      "note": "Standing guard/footwork after clear punches and prior to next, background occlusion not labeled."
+    },
+    {
+      "trace": "ramsay-gloves-adjust-original-lite.json",
+      "group": "ramsay-usmc-2024",
+      "split": "development",
+      "windows": [
+        [
+          0,
+          4650
+        ]
+      ],
+      "note": "Hands adjusting glove; not a boxer attack; probably no camera-ready pose."
+    },
+    {
+      "trace": "harris-white-close-original-lite.json",
+      "group": "harris-army-2026",
+      "split": "validation",
+      "windows": [
+        [
+          700,
+          1570
+        ],
+        [
+          2420,
+          3520
+        ]
+      ],
+      "note": "Visible compact held guard and footwork."
+    },
+    {
+      "trace": "harris-bag-wide-original-lite.json",
+      "group": "harris-army-2026",
+      "split": "validation",
+      "windows": [
+        [
+          1830,
+          2350
+        ],
+        [
+          2850,
+          3650
+        ]
+      ],
+      "note": "Guard and footwork, partner holding bag (multi-person)."
+    },
+    {
+      "trace": "harris-bag-roi-original-lite.json",
+      "group": "harris-army-2026",
+      "split": "validation",
+      "windows": [
+        [
+          1830,
+          2350
+        ],
+        [
+          2850,
+          3650
+        ]
+      ],
+      "note": "Same guard and footwork fixed ROI, same source."
+    }
+  ]
+}

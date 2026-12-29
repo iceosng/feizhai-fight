@@ -1,7 +1,7 @@
 import {UpperProfileStraight,upperProfileOpeningProof} from '../src/games/fat-fighter/UpperProfileStraight';
 import assert from 'node:assert/strict';
 import {BodyPosePipeline} from '../src/games/fat-fighter/BodyPosePipeline';
-import {ArmMotionEvidence,danglingStraightVeto,quickCompactReacquire,loweringGuardHookVeto,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto,edgeRiseProof,edgeStraightProof,lowReturnVeto,compactReturnProof,bodyOpeningProof,foldedReturnProof,bodyProjectionProof,passiveOppositeProof,edgeOtherReturned,raisedElbowExercise,bentLowExercise,sparseCompactReturnProof,sparseHighStraightProof,sparseBodyStraightProof,bilateralLowVerticalProof} from '../src/games/fat-fighter/ArmMotionEvidence';
+import {ArmMotionEvidence,highCadenceCompactReacquire,bilateralLateralPressProof,loweringCurlVeto,trailingStraightVeto,danglingStraightVeto,quickCompactReacquire,loweringGuardHookVeto,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto,edgeRiseProof,edgeStraightProof,lowReturnVeto,compactReturnProof,bodyOpeningProof,foldedReturnProof,bodyProjectionProof,passiveOppositeProof,edgeOtherReturned,raisedElbowExercise,bentLowExercise,sparseCompactReturnProof,sparseHighStraightProof,sparseBodyStraightProof,bilateralLowVerticalProof} from '../src/games/fat-fighter/ArmMotionEvidence';
 import {decodeReplay,encodePoints,frameSample,syntheticReplay} from '../src/games/fat-fighter/PoseReplays';
 import {profileStraightProof,compactProfileStraightProof,profileStandingProof} from '../src/games/fat-fighter/ProfileStraightCue';
 import {bodyFacingAway} from '../src/games/fat-fighter/BodyGestures';
@@ -630,3 +630,47 @@ for(let i=0;i<20;i++){
  assert(!cue.update(syntheticProfileSample(3,1126,true),1126,.23,true).attack,'hard interruption clears prior observations');
 }
 console.log('UPPER PROFILE STATE: explicit occlusion, warmup, missing wrist, and hard interruption tests passed.');
+
+// Phase35: perturb both sides, cadence, and boundary conditions; synthetic
+// geometry only, independent of the paired real-video negative regression.
+for(let trial=0;trial<200;trial++){
+ const sign=trial%2===0?1:-1, n=(trial%11-5)*.003,dt=55+trial%19;
+ const flared=(s:number)=>({image:{x:.58*s*sign,y:-.10+n},elbowImage:{x:.42*s*sign,y:.24+n},
+  metric:pos(.56*s,-.10,-.65),elbow:95+n*100,screenSpan:.24});
+ const l=flared(1),r=flared(-1);
+ const frames=[0,dt,dt*2].map(at=>({at,left:l,right:r}));
+ assert(bilateralLateralPressProof(frames,sign));
+ assert(!bilateralLateralPressProof(frames.slice(1),sign),'no repeated/guessed evidence');
+ assert(!bilateralLateralPressProof([frames[0],{...frames[1],at:0},frames[2]],sign),'duplicate timestamp');
+ assert(!bilateralLateralPressProof(frames.map(f=>({...f,right:{...r,image:{...r.image,x:.12*sign}}})),sign),'one glove toward guard');
+ assert(!bilateralLateralPressProof(frames.map(f=>({...f,left:{...l,elbow:140}})),sign),'genuinely opening elbow');
+ const arm={image:{x:.35*sign,y:.25+n},metric:pos(.33,.50,-.84),elbow:107,screenSpan:.29};
+ const rest={image:{x:.03*sign,y:.10},metric:pos(.10,.23,-.81),elbow:82,screenSpan:.30};
+ const other={image:{x:-.09*sign,y:.80},metric:pos(-.13,1.5,.00),elbow:155,screenSpan:.30};
+ assert(loweringCurlVeto(arm,rest,other,other,sign));
+ assert(!loweringCurlVeto({...arm,metric:pos(.33,.50,-1.2)},rest,other,other,sign),'observed forward drive');
+ assert(!loweringCurlVeto(arm,rest,undefined,other,sign),'no inferred opposite hand');
+ assert(!loweringCurlVeto(arm,rest,{...other,metric:pos(-.13,1.0,-.60)},other,sign),'opposite hand moving');
+ assert(!loweringCurlVeto({...arm,elbow:145},rest,other,other,sign),'open independent arm');
+ const trailing={image:{x:.78*sign,y:1.37+n},metric:pos(.11,1.4,.40),elbow:162,screenSpan:.20};
+ const oldTrailing={...trailing,metric:pos(.15,1.21,.77),elbow:133,screenSpan:.16};
+ assert(trailingStraightVeto(trailing,oldTrailing,trailing));
+ assert(!trailingStraightVeto({...trailing,metric:pos(.11,1.4,-.4)},oldTrailing,trailing),'low genuine forward arm');
+ assert(!trailingStraightVeto({...trailing,screenSpan:.10},oldTrailing,trailing),'unreliable projected shoulder scale');
+ assert(!trailingStraightVeto(trailing,{...oldTrailing,elbow:75},trailing),'real opening from a folded rest');
+}
+console.log('PHASE35: 200 mirrored press/curl/trailing-arm geometry sets passed (not real video).');
+
+for(let i=0;i<200;i++){
+ const dt=14+i%7, n=(i%11-5)*.002, count=Math.ceil(80/dt)+1,now=1000;
+ const a={image:{x:.15+n,y:.30},metric:pos(.10+n,.24,-.62),reach:.74,elbow:76};
+ const frames=Array.from({length:count},(_,j)=>({at:now-(count-1-j)*dt,arm:a}));
+ assert(highCadenceCompactReacquire(frames,now),'every genuinely observed high-rate frame supports compact rest');
+ assert(!highCadenceCompactReacquire(frames.slice(1),now),'insufficient measured dwell');
+ const hidden=frames.map((f,j)=>j===2?{at:f.at}:f);
+ assert(!highCadenceCompactReacquire(hidden,now),'missing wrist in otherwise good sequence');
+ assert(!highCadenceCompactReacquire(frames.map((f,j)=>j===2?{...f,at:frames[j-1].at}:f),now),'duplicate');
+ assert(!highCadenceCompactReacquire(frames.map((f,j)=>j===2?{...f,arm:{...a,elbow:130,reach:1.2}}:f),now),'not a rest');
+ assert(!highCadenceCompactReacquire(frames.map((f,j)=>j===2?{...f,arm:{...a,metric:pos(.70,.24,-.62)}}:f),now),'not quiet');
+}
+console.log('PHASE35: 200 high-rate compact-return sequences, no skipped/duplicate/hidden frames or moving arm.');

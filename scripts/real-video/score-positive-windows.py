@@ -12,6 +12,9 @@ def compatible(expected,actual):
     name=actual['name']
     if expected=='arm_strike':
         return name.startswith(('punch_','hook_','uppercut_','slash_')) or name=='stab'
+    if expected in ('arm_strike_left','arm_strike_right'):
+        side=expected.rsplit('_',1)[1]
+        return name.startswith(('punch_','hook_','uppercut_','slash_')) and name.endswith('_'+side)
     if expected=='kick':
         return name.startswith('kick_')
     return expected==name

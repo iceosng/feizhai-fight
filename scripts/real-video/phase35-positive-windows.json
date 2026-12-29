@@ -1,0 +1,130 @@
+{
+  "provenance": "Manual actual video frames reviewed before classifier replay; only clearly visible strikes. Same 2024 Ramsay two views are one person; Harris second new participant, fixed ROI is same shot and not additional person. Left side family requires correct left; uncertain side generic only. First 60fps shot begins with short warmup; not an exhaustive positive count nor release accuracy. 2x same bag windows are not independent.",
+  "cases": [
+    {
+      "trace": "ramsay-red-front-original-lite.json",
+      "group": "ramsay-usmc-2024",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "red-front-60fps",
+      "windows": [
+        {
+          "name": "arm_strike_left",
+          "start_ms": 170,
+          "end_ms": 430
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 780,
+          "end_ms": 1030
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 1390,
+          "end_ms": 1650
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 2030,
+          "end_ms": 2310
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 2640,
+          "end_ms": 2930
+        }
+      ]
+    },
+    {
+      "trace": "ramsay-black-front-original-lite.json",
+      "group": "ramsay-usmc-2024",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "black-oblique-60fps",
+      "windows": [
+        {
+          "name": "arm_strike_left",
+          "start_ms": 960,
+          "end_ms": 1200
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 1370,
+          "end_ms": 1600
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 3190,
+          "end_ms": 3460
+        }
+      ]
+    },
+    {
+      "trace": "harris-white-close-original-lite.json",
+      "group": "harris-army-2026",
+      "split": "validation",
+      "profile": "upper",
+      "cohort": "white-close-30fps",
+      "windows": [
+        {
+          "name": "arm_strike_left",
+          "start_ms": 1640,
+          "end_ms": 1920
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 6130,
+          "end_ms": 6475
+        }
+      ]
+    },
+    {
+      "trace": "harris-bag-wide-original-lite.json",
+      "group": "harris-army-2026",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "bag-wide-30fps",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 510,
+          "end_ms": 790
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1180,
+          "end_ms": 1450
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2480,
+          "end_ms": 2800
+        }
+      ]
+    },
+    {
+      "trace": "harris-bag-roi-original-lite.json",
+      "group": "harris-army-2026",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "bag-fixed-roi-30fps",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 510,
+          "end_ms": 790
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1180,
+          "end_ms": 1450
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2480,
+          "end_ms": 2800
+        }
+      ]
+    }
+  ]
+}

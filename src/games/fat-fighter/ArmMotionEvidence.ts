@@ -50,6 +50,19 @@ export function quickCompactReacquire(recent:readonly {at:number;arm?:QuickRestA
   });
 }
 
+/** A 50–80 FPS capture can observe the same real 80–110 ms folded
+ * guard with five or more consecutive frames, rather than exactly three.
+ * Every frame must actually support the compact rest and no gap may be
+ * bridged. The existing normal/sparse paths are unchanged. */
+export function highCadenceCompactReacquire(recent:readonly {at:number;arm?:QuickRestArm}[],now:number){
+  if(recent.length<5||recent.length>10||recent[recent.length-1].at!==now||
+    now-recent[0].at<80||now-recent[0].at>110||
+    !recent.slice(1).every((f,i)=>f.at-recent[i].at>=10&&f.at-recent[i].at<=24))return false;
+  const a=recent[0].arm;
+  return !!a&&recent.every(f=>!!f.arm&&f.arm.elbow<=90&&f.arm.reach<=.90&&
+    dist(f.arm.metric,a.metric)<.20&&Math.hypot(f.arm.image.x-a.image.x,f.arm.image.y-a.image.y)<.16);
+}
+
 /** A full arm hanging down at/behind the body's shoulder plane cannot
  * establish a forward straight merely because its elbow has unfolded.
  * Require the real image and metric streams to show downward excursion
@@ -60,6 +73,29 @@ export function danglingStraightVeto(a:Pick<Arm,'image'|'metric'|'elbow'|'screen
   return a.screenSpan>=.085&&old.screenSpan>=.085&&a.elbow>=130&&a.image.y>.40&&a.metric.y>.72&&a.metric.z>-.12&&
     (a.image.y-old.image.y>.15&&a.metric.y-old.metric.y>.20||
      a.image.y>.65&&old.metric.z-a.metric.z<.12);
+}
+/** A laterally drifting, still-folded forearm dropping from a curl
+ * alongside an actually stationary dangling opposite arm is a return,
+ * not an independent forward straight. Require both observed streams. */
+export function loweringCurlVeto(a:Pick<Arm,'image'|'metric'|'elbow'|'screenSpan'>,
+  old:Pick<Arm,'image'|'metric'|'screenSpan'>,other:Pick<Arm,'image'|'metric'|'elbow'|'screenSpan'>|undefined,
+  oldOther:Pick<Arm,'image'|'metric'|'elbow'|'screenSpan'>|undefined,sign:number){
+  return !!other&&!!oldOther&&a.screenSpan>=.14&&old.screenSpan>=.14&&
+    a.elbow<120&&old.image.y<.18&&old.metric.y<.37&&a.image.y>.20&&a.metric.y>.40&&
+    a.image.y-old.image.y>.10&&a.metric.y-old.metric.y>.18&&
+    (a.image.x-old.image.x)*sign>.13&&old.metric.z-a.metric.z<.12&&
+    other.image.y>.55&&other.metric.y>.85&&other.metric.z>-.12&&other.elbow>135&&
+    oldOther.image.y>.55&&oldOther.metric.y>.85&&oldOther.elbow>135&&
+    Math.hypot(other.image.x-oldOther.image.x,other.image.y-oldOther.image.y)<.15&&dist(other.metric,oldOther.metric)<.20;
+}
+/** An already straight trailing arm behind the shoulder plane and low in
+ * both streams cannot generate a new straight by further unfolding or
+ * by a small change in estimated depth. Never apply to a narrow shoulder
+ * projection or an actual observed forward reach. */
+export function trailingStraightVeto(a:Pick<Arm,'image'|'metric'|'elbow'|'screenSpan'>,
+  old:Pick<Arm,'image'|'metric'|'elbow'|'screenSpan'>,recent:Pick<Arm,'image'|'metric'|'elbow'|'screenSpan'>){
+  const trailing=(p:typeof a)=>p.screenSpan>=.14&&p.image.y>.85&&p.metric.y>.85&&p.metric.z>.20&&p.elbow>=130;
+  return trailing(a)&&trailing(old)&&trailing(recent)&&a.elbow-old.elbow<35;
 }
 /** A protecting glove can approach/cover a face as the shoulders turn.
  * The veto is deliberately only for bent, weakly driven non-close candidates. */
@@ -224,6 +260,21 @@ export function raisedElbowExercise(l:ExerciseArm,r:ExerciseArm,sign:number){
     l.image.y<-.18&&r.image.y<-.18&&l.metric.y<-.18&&r.metric.y<-.18&&
     Math.min(l.image.y,r.image.y)<-.45;
   return shoulderPress||overheadElbows;
+}
+/** Both wrists and elbows remain flared beside the shoulders during a
+ * bilateral lifting/pressing excursion. A folded fist with weak forward
+ * opening is not an independent straight in this measured configuration.
+ * Require three genuinely consecutive bilateral frames, and leave a
+ * clearly opening/forward punch (or an inward guard) to the normal rules. */
+type LateralArm=Pick<Arm,'image'|'metric'|'elbowImage'|'elbow'|'screenSpan'>;
+type LateralSample={at:number;left:LateralArm;right:LateralArm};
+export function bilateralLateralPressProof(frames:readonly LateralSample[],sign:number){
+  if(frames.length!==3||Math.abs(sign)!==1||frames[2].at-frames[0].at<80||
+    frames[2].at-frames[0].at>160||frames.slice(1).some((f,i)=>f.at-frames[i].at<25||f.at-frames[i].at>85))return false;
+  const flared=(a:LateralArm,s:number)=>a.screenSpan>=.16&&a.image.x*s*sign>.40&&
+    a.metric.x*s>.40&&a.image.y>-.38&&a.image.y<.15&&a.metric.y>-.42&&a.metric.y<.18&&
+    a.elbowImage.x*s*sign>.26&&a.elbowImage.y>.10&&a.elbowImage.y<.35&&a.elbow<116;
+  return frames.every(f=>flared(f.left,1)&&flared(f.right,-1));
 }
 /** Requires trusted bilateral hip, shoulder and wrist observations.
  * A real punch from a crouched stance still rises above the pelvis. */
@@ -601,7 +652,12 @@ export class ArmMotionEvidence {
       const afterOther=this.lastHit&&this.lastHit.side!==s&&now-this.lastHit.at<260?this.lastHit.at-33:-Infinity;
       const candidates=this.history.filter(h=>now-h.at>=100&&h.at>=this.start+120&&h.at>=afterOther&&h.arms[s]);
       let best:Evidence=empty(),bestRest:Arm|undefined;
-      let rejectedDangling:{rest:Arm;score:number}|undefined;
+      let rejectedNonStrike:{rest:Arm;score:number}|undefined;
+      const lateralFrames=this.history.slice(-2);
+      const lateralPress=!this.closeMode&&!!arms.left&&!!arms.right&&
+        lateralFrames.length===2&&lateralFrames.every(f=>f.arms.left&&f.arms.right)&&
+        bilateralLateralPressProof([...lateralFrames.map(f=>({at:f.at,left:f.arms.left!,right:f.arms.right!})),
+          {at:now,left:arms.left,right:arms.right}],Math.sign(ls.x-rs.x));
       // At 8–10 FPS a valid adjacent observation can be 100–125 ms
       // old. Never fabricate intermediate frames or bridge the 180 ms
       // interruption boundary. Preserve the normal high-FPS window.
@@ -695,19 +751,21 @@ export class ArmMotionEvidence {
         if(kind==='punch'&&a.image.y>.57&&a.image.y>old.image.y+.07&&
           !(forward>.35&&a.elbow>=130&&extension>=18))continue;
         const score=travel+projected+Math.max(0,extension)/80;
-        if(!this.closeMode&&kind==='punch'&&danglingStraightVeto(a,old)){
-          if(!rejectedDangling||score>rejectedDangling.score)rejectedDangling={rest:old,score};
+        if(!this.closeMode&&kind==='punch'&&(danglingStraightVeto(a,old)||trailingStraightVeto(a,old,recent)||
+          loweringCurlVeto(a,old,arms[s==='left'?'right':'left'],h.arms[s==='left'?'right':'left'],imageOutward)||
+          lateralPress&&a.elbow<112&&forward<.30&&extension<35)){
+          if(!rejectedNonStrike||score>rejectedNonStrike.score)rejectedNonStrike={rest:old,score};
           continue;
         }
         if(score>best.score){best={eligible:true,forward:forward>=.22&&extension>=11&&reach>=.10
           &&(!this.closeMode||anchor.metric.z-a.metric.z>.18&&a.elbow-anchor.elbow>=10&&a.reach-anchor.reach>.06),depth:forward,score,kind,straightConfirmed:foreshortenedStraight};bestRest=old;}
       }
-      // A rejected dangling excursion still occupied this physical arm.
+      // A rejected non-strike excursion still occupied this physical arm.
       // Clear its trajectory until an observed return, not a game hit or
-      // a global cooldown. Otherwise a later sample of the same lowering
+      // a global cooldown. Otherwise a later sample of the same non-strike
       // cycle can simply re-trigger the false attack.
-      if(!bestRest&&rejectedDangling){
-        this.used[s]={at:now,rest:rejectedDangling.rest,strike:a};
+      if(!bestRest&&rejectedNonStrike){
+        this.used[s]={at:now,rest:rejectedNonStrike.rest,strike:a};
         continue;
       }
       if(bestRest&&!(this.lastHit&&this.lastHit.side!==s&&now-this.lastHit.at<260&&best.score<this.lastHit.score*.95)){
@@ -773,7 +831,13 @@ export class ArmMotionEvidence {
     // for only 80 ms. Three actual, consecutive, strongly folded and
     // quiet observations demonstrate reacquisition; never use an unseen
     // wrist or the extended portion of a fast combination.
-    if(this.closeMode&&quickCompactReacquire(this.history.slice(-3).map(f=>({at:f.at,arm:f.arms[side]})),now))return true;
+    if(this.closeMode){
+      if(quickCompactReacquire(this.history.slice(-3).map(f=>({at:f.at,arm:f.arms[side]})),now))return true;
+      const compact=this.history.filter(f=>now-f.at<=110).map(f=>({at:f.at,arm:f.arms[side]}));
+      // A contiguous suffix allows the observed first compact frame to
+      // follow a moving return; no interior observations are skipped.
+      for(let i=0;i<=compact.length-5;i++)if(highCadenceCompactReacquire(compact.slice(i),now))return true;
+    }
     let history=this.history.filter(f=>now-f.at<=155);
     // At actual 8–11 FPS, a returning hand can be held still for the
     // full 200–260ms but never produce three observations in 155ms.

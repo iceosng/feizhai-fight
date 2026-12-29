@@ -17,15 +17,27 @@ assert(trace.frames.length>=10&&trace.model_sha256);
 assert(trace.source_sha256||process.env.PTS_ALLOW_LEGACY==='1','source SHA missing: explicitly opt into historical observations for development only');
 assert.equal(trace.frames[0].t,0);
 assert(trace.frames.every((f,i)=>Number.isFinite(f.t)&&(!i||f.t>trace.frames[i-1].t)));
+// Not every stress trace starts from a camera-check-ready stance. Permit
+// a separately identified observed preflight pose at the exact same capture
+// dimensions/model, held synthetically only before the hard watchdog reset.
+// The counted timeline still begins at the target trace's actual frame zero.
+const calibration=process.env.PTS_PREFLIGHT_TRACE?
+  JSON.parse(readFileSync(process.env.PTS_PREFLIGHT_TRACE,'utf8')):trace;
+const calibrationIndex=Number(process.env.PTS_PREFLIGHT_FRAME||0);
+assert(Number.isInteger(calibrationIndex)&&calibrationIndex>=0&&calibrationIndex<calibration.frames.length);
+assert(calibration.frames[calibrationIndex].joints,'preflight pose must actually be observed');
+assert.equal(calibration.width,trace.width);assert.equal(calibration.height,trace.height);
+assert.equal(calibration.model_sha256,trace.model_sha256);
+if(calibration!==trace)assert(calibration.source_sha256&&calibration.frame_timing==='source-pts','preflight source provenance required');
 const port=Number(process.env.PTS_PORT||5274);
 const app=await createServer({server:{host:'127.0.0.1',port,strictPort:true,hmr:false},plugins:[{
   name:'real-pts-camera-fixture',enforce:'pre',transform(src,id){
     if(id.endsWith('/MediaPipePoseAdapter.ts'))return `
-      const frames=${JSON.stringify(trace.frames)};
+      const frames=${JSON.stringify(trace.frames)}, preflight=${JSON.stringify(calibration.frames[calibrationIndex])};
       export class MediaPipePoseAdapter {
         async init(){} dispose(){}
         detect(_video,timestamp){
-          const i=window.sourceIndex??0,r=frames[i];
+          const i=window.sourceIndex??0,r=window.ptsPlaying?frames[i]:preflight;
           if(window.ptsPlaying)window.ptsAudit.decoded.push({i,at:timestamp,t:r?.t});
           return r?.joints?{source:'mediapipe',frame:i,timestamp,joints:r.joints,worldJoints:r.world,
             handIndex:r.handIndex,metricExpected:true,imageAspect:${trace.width/trace.height}}:null;
@@ -123,6 +135,7 @@ try{
   // Hold a single actual initial pose for synthetic preflight only. Then
   // force the watchdog to clear all state before replaying real observations.
   await page.evaluate(()=>{for(let i=0;i<24;i++)window.advance(33,0,i*33)});
+  console.log('PREFLIGHT SOURCE',{name:calibration.name,sha256:calibration.source_sha256,frame:calibrationIndex});
   console.log('PRECHECK',await page.evaluate(()=>({pending:window.ptsPending(),state:document.querySelector('#camera-check')?.dataset.state,track:document.querySelector('#game')?.dataset.tracking})),errors);
   await page.waitForFunction(()=>document.querySelector('#camera-check')?.dataset.state==='ready',{timeout:7000,polling:50});
   await page.click('#camera-check-go');
@@ -144,7 +157,7 @@ try{
     window.advance(300,null,0);
   },{rows:timeline,interrupt:process.env.PTS_INTERRUPT||'freeze'});
   const result=await page.evaluate(()=>window.ptsAudit);
-  const report={trace:trace.name,profile,sourceHash:trace.source_sha256,frames:timeline.length,baseline,...result,errors};
+  const report={trace:trace.name,profile,sourceHash:trace.source_sha256,preflight:{name:calibration.name,sha256:calibration.source_sha256,frame:calibrationIndex,separate:true},frames:timeline.length,baseline,...result,errors};
   console.log(JSON.stringify(report,null,2));
   assert.deepEqual(errors,[]);
   assert.equal(result.decoded.length,timeline.length,'capture missed a controlled source observation');
