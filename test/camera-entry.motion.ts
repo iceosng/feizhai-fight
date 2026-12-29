@@ -59,6 +59,25 @@ for(let i=0;i<1000;i++){
   assert.equal(g.ready,raw&&(framing||released));
  }
 }
+
+// Genuine capture interruption or subject relocation revokes previous release.
+// A visible face without usable arm/framing evidence must not restart the
+// timer. Ordinary arm occlusion while an established subject is tracked
+// remains supported, as before.
+for(let i=0;i<1000;i++){
+  const g=new CameraEntryGate(true);
+  g.setFraming(true);g.setTracking(true);assert(g.enter());
+  assert(g.setFraming(false));assert(g.setTracking(false)===false);
+  assert(g.setTracking(true),'ordinary tracking loss retains established framing');
+  assert(!g.invalidate());assert(g.waitingForFirstFraming);
+  assert(!g.setTracking(true));assert(!g.setFraming(false));
+  assert(g.setFraming(true),'fresh viable framing releases already entered arena');
+  assert(g.setFraming(false),'subsequent normal one-arm loss does not block');
+  assert(!g.invalidate());assert(!g.setFraming(true),'old tracking cannot release');
+  assert(g.setTracking(true));
+}
+console.log('CAMERA RE-ENTRY: 1000 hard subject/watchdog resets revoke previous framing release without affecting ordinary in-frame evasion.');
+
 console.log('CAMERA ENTRY: face-only pending, protected 300-frame Game pause, no attack, one-arm recovery, normal later tracking and 20,000 randomized transitions.');
 
 import {PlayerFighter} from '../src/games/fat-fighter/fighters/PlayerFighter';

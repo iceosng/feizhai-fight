@@ -1,0 +1,180 @@
+{
+  "provenance": "Manual native-frame timecoded contact sheets before first classification of these five traces. Side-specific for arm strikes, generic kick; same athlete/crop not independent, multiple subjects and 15 FPS, partial recall not release accuracy. No classifier tuning on these frozen windows.",
+  "cases": [
+    {
+      "trace": "cardio_lisa_160-original-lite.json",
+      "group": "lisa-instructor-2007",
+      "split": "validation",
+      "profile": "upper",
+      "cohort": "lisa-close-alternating",
+      "windows": [
+        {
+          "name": "arm_strike_left",
+          "start_ms": 60,
+          "end_ms": 440
+        },
+        {
+          "name": "arm_strike_right",
+          "start_ms": 940,
+          "end_ms": 1380
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 1870,
+          "end_ms": 2360
+        },
+        {
+          "name": "arm_strike_right",
+          "start_ms": 2800,
+          "end_ms": 3260
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 3700,
+          "end_ms": 4120
+        },
+        {
+          "name": "arm_strike_right",
+          "start_ms": 4650,
+          "end_ms": 5100
+        }
+      ]
+    },
+    {
+      "trace": "cardio_doris_next-original-lite.json",
+      "group": "doris-workout-male-2008",
+      "split": "validation",
+      "profile": "upper",
+      "cohort": "doris-side-man-wide",
+      "windows": [
+        {
+          "name": "arm_strike_right",
+          "start_ms": 250,
+          "end_ms": 720
+        },
+        {
+          "name": "arm_strike_right",
+          "start_ms": 1180,
+          "end_ms": 1660
+        },
+        {
+          "name": "arm_strike_right",
+          "start_ms": 2110,
+          "end_ms": 2590
+        },
+        {
+          "name": "arm_strike_right",
+          "start_ms": 3000,
+          "end_ms": 3480
+        },
+        {
+          "name": "arm_strike_right",
+          "start_ms": 3940,
+          "end_ms": 4430
+        }
+      ]
+    },
+    {
+      "trace": "cardio_doris_next_roi-original-lite.json",
+      "group": "doris-workout-male-2008",
+      "split": "validation",
+      "profile": "upper",
+      "cohort": "doris-side-man-roi",
+      "windows": [
+        {
+          "name": "arm_strike_right",
+          "start_ms": 250,
+          "end_ms": 720
+        },
+        {
+          "name": "arm_strike_right",
+          "start_ms": 1180,
+          "end_ms": 1660
+        },
+        {
+          "name": "arm_strike_right",
+          "start_ms": 2110,
+          "end_ms": 2590
+        },
+        {
+          "name": "arm_strike_right",
+          "start_ms": 3000,
+          "end_ms": 3480
+        },
+        {
+          "name": "arm_strike_right",
+          "start_ms": 3940,
+          "end_ms": 4430
+        }
+      ]
+    },
+    {
+      "trace": "cardio_lisa_250-original-lite.json",
+      "group": "lisa-instructor-2007",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "lisa-distant-kicks",
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 4050,
+          "end_ms": 4690
+        },
+        {
+          "name": "kick",
+          "start_ms": 5870,
+          "end_ms": 6580
+        },
+        {
+          "name": "kick",
+          "start_ms": 7720,
+          "end_ms": 8430
+        },
+        {
+          "name": "kick",
+          "start_ms": 9590,
+          "end_ms": 10290
+        },
+        {
+          "name": "kick",
+          "start_ms": 11350,
+          "end_ms": 11960
+        }
+      ]
+    },
+    {
+      "trace": "cardio_lisa_250_roi-original-lite.json",
+      "group": "lisa-instructor-2007",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "lisa-crop-kicks",
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 2250,
+          "end_ms": 2890
+        },
+        {
+          "name": "kick",
+          "start_ms": 4070,
+          "end_ms": 4780
+        },
+        {
+          "name": "kick",
+          "start_ms": 5920,
+          "end_ms": 6630
+        },
+        {
+          "name": "kick",
+          "start_ms": 7790,
+          "end_ms": 8490
+        },
+        {
+          "name": "kick",
+          "start_ms": 9550,
+          "end_ms": 10160
+        }
+      ]
+    }
+  ]
+}

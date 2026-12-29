@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import puppeteer from 'puppeteer-core';
 import { createServer } from 'vite';
 const stub={name:'drill-camera-boundary',enforce:'pre',transform(_code,id){
-  if(id.endsWith('/BodyCamera.ts'))return `export async function startBodyCamera(v,c,g,t,guard,event){window.drillBody={t,guard,event};return()=>{delete window.drillBody}};`;
+  if(id.endsWith('/BodyCamera.ts'))return `export async function startBodyCamera(v,c,g,t,guard,event,legs,profile,framing){window.drillBody={t,guard,event,framing};return()=>{delete window.drillBody}};`;
   if(id.endsWith('/HandCamera.ts'))return `export async function startHandCamera(v,c,i,t){window.drillHand={i,t};return()=>{delete window.drillHand}};`;
 }};
 const server=await createServer({plugins:[stub],server:{host:'127.0.0.1',port:5231,strictPort:true}});await server.listen();
@@ -50,7 +50,7 @@ try{
   await page.click(`[data-training-mode="${mode}"]`);await tick(150);
   assert.equal(await page.$eval('#drill-toggle',e=>e.disabled),true);
   await page.click('#training-camera');await page.waitForFunction(m=>m==='hand'?!!window.drillHand:!!window.drillBody,{polling:30},mode);
-  await page.evaluate(m=>{(m==='hand'?window.drillHand:window.drillBody).t(true);},mode);await tick(150);
+  await page.evaluate(m=>{const z=m==='hand'?window.drillHand:window.drillBody;z.t(true);z.framing?.({ready:true,reason:'ready',text:'fixture ready'});},mode);await tick(150);
   await page.click('#drill-toggle');await tick(24);assert.equal(await phase(),'cue');
   const target=await action(); const remaining=await page.$eval('#drill-timer',e=>e.value);
   await page.evaluate(m=>(m==='hand'?window.drillHand:window.drillBody).t(false),mode);await tick(160);

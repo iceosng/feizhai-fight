@@ -7,8 +7,8 @@ const fixture={name:'camera-session-async-fixture',enforce:'pre',transform(_code
   return new Promise(resolve=>{window.oldHand={input,tracking,prepare,err,hands,active,finish:()=>resolve(()=>{tracking(false);input.guard(false);prepare(0);hands({});window.oldDisposed=true;})};});
  }`;
  if(id.endsWith('/BodyCamera.ts'))return `
- export async function startBodyCamera(v,c,g,t,guard,event,legs,profile,framing,active){
-  window.bodySession={g,t,guard,event,legs,framing,active};
+ export async function startBodyCamera(v,c,g,t,guard,event,legs,profile,framing,active,reset){
+  window.bodySession={g,t,guard,event,legs,framing,active,reset};
   return ()=>{t(false);g.clearBodyCamera();guard(false)};
  }`;
 }};
@@ -50,6 +50,15 @@ try{
  await p.evaluate(()=>document.querySelector('#audio-settings').close());await tick(5);assert.equal(await hp(),original);
  // Follow-up attack must still work after successful preflight (modal closure is not lease expiry).
  await attack();await tick(20);assert.notEqual(await hp(),original,'new camera input after modal go must work');
+ // A new visible subject after a hard capture break cannot reuse the old
+ // fight release. Even a valid recognition event must wait for framing.
+ const beforeReset=await hp();
+ await p.evaluate(()=>{window.bodySession.reset();window.bodySession.t(true);window.bodySession.framing({ready:false,reason:'distance',text:'距离太远'});});
+ await attack();await tick(20);assert.equal(await hp(),beforeReset);
+ assert.equal(await p.$eval('#game',e=>e.dataset.tracking),'waiting');
+ await p.evaluate(()=>window.bodySession.framing({ready:true,reason:'ready',text:'fixture ready'}));
+ await tick(20);await attack();await tick(20);
+ assert.notEqual(await hp(),beforeReset,'fresh framing after hard reset should restore combat');
  await p.click('#fight-back');await p.waitForFunction(()=>document.querySelector('#game').dataset.phase==='menu',{polling:30});
  await p.evaluate(()=>{window.bodySession.t(false);window.bodySession.g.setCameraWalk(1);window.bodySession.g.onPlayerJump(performance.now());});
  assert.notEqual(await p.$eval('#game',e=>e.dataset.bodyWalk),'1');

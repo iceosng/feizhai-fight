@@ -1,7 +1,7 @@
 import {UpperProfileStraight,upperProfileOpeningProof} from '../src/games/fat-fighter/UpperProfileStraight';
 import assert from 'node:assert/strict';
 import {BodyPosePipeline} from '../src/games/fat-fighter/BodyPosePipeline';
-import {ArmMotionEvidence,bilateralLowSpreadProof,lowCompactReturnProof,highCadenceCompactReacquire,bilateralLateralPressProof,loweringCurlVeto,trailingStraightVeto,danglingStraightVeto,quickCompactReacquire,loweringGuardHookVeto,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto,edgeRiseProof,edgeStraightProof,lowReturnVeto,compactReturnProof,bodyOpeningProof,foldedReturnProof,bodyProjectionProof,passiveOppositeProof,edgeOtherReturned,raisedElbowExercise,bentLowExercise,sparseCompactReturnProof,sparseHighStraightProof,sparseBodyStraightProof,bilateralLowVerticalProof} from '../src/games/fat-fighter/ArmMotionEvidence';
+import {ArmMotionEvidence,bilateralLowSpreadProof,foldedLowOutwardVeto,lowCompactReturnProof,highCadenceCompactReacquire,bilateralLateralPressProof,loweringCurlVeto,trailingStraightVeto,danglingStraightVeto,quickCompactReacquire,loweringGuardHookVeto,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto,edgeRiseProof,edgeStraightProof,lowReturnVeto,compactReturnProof,bodyOpeningProof,foldedReturnProof,bodyProjectionProof,passiveOppositeProof,edgeOtherReturned,raisedElbowExercise,bentLowExercise,sparseCompactReturnProof,sparseHighStraightProof,sparseBodyStraightProof,bilateralLowVerticalProof} from '../src/games/fat-fighter/ArmMotionEvidence';
 import {decodeReplay,encodePoints,frameSample,syntheticReplay} from '../src/games/fat-fighter/PoseReplays';
 import {profileStraightProof,compactProfileStraightProof,profileStandingProof} from '../src/games/fat-fighter/ProfileStraightCue';
 import {bodyFacingAway} from '../src/games/fat-fighter/BodyGestures';
@@ -738,3 +738,22 @@ for(let i=0;i<200;i++){
  assert.equal(slip.update(shifted(-.42),ref,now+210,true)?.payload.direction,sign>0?'right':'left','later real opposite dodge preserved');
 }
 console.log('PHASE37: 200 mirrored gap/return/reset/actual opposite-dodge sequences passed.');
+
+
+// Phase38: low outward balancing under a folded projected arm. Synthetic
+// geometry controls only: independent forward drive and a genuinely open
+// elbow remain valid despite the foreshortened image.
+for(let i=0;i<200;i++){
+ const sign=i%2?1:-1,n=.003*Math.sin(i);
+ const old={image:{x:-.04*sign,y:.83+n},metric:pos(.11,.37,-.85)};
+ const recent={image:{x:.10*sign,y:.54+n},metric:pos(.20,.30,-.76),elbow:86,projectedElbow:12};
+ const a={image:{x:.32*sign,y:.82+n},metric:pos(.50,.36,-.77),elbow:113,projectedElbow:17};
+ assert(foldedLowOutwardVeto(a,old,recent,sign));
+ assert(!foldedLowOutwardVeto({...a,metric:{...a.metric,z:-1.14}},old,recent,sign),'actual forward extension preserved');
+ assert(!foldedLowOutwardVeto({...a,elbow:145},old,recent,sign),'metric opening preserved');
+ assert(!foldedLowOutwardVeto({...a,projectedElbow:110},old,recent,sign),'actual projected opening preserved');
+ assert(!foldedLowOutwardVeto({...a,image:{x:.12*sign,y:.30}},old,recent,sign),'normal-height body punch preserved');
+ assert(!foldedLowOutwardVeto(a,old,{...recent,projectedElbow:70},sign),'independent prior unfolding preserved');
+ assert(!foldedLowOutwardVeto({...a,image:{...a.image,x:.08*sign}},old,recent,sign),'not an outward excursion');
+}
+console.log('PHASE38: 200 mirrored folded-low excursion geometry sets, genuine depth/metric/projected opening controls.');

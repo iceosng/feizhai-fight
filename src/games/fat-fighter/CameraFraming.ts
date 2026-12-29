@@ -31,6 +31,21 @@ export function cameraFraming(profile:PoseProfile, sample:PoseSample|null, frame
     const l=j.left_shoulder.raw,r=j.right_shoulder.raw;
     const shoulderSpan=Math.hypot((l.x-r.x)*aspect,l.y-r.y);
     const shoulderY=(l.y+r.y)*.5;
+    const centerX=(l.x+r.x)*.5;
+    // A tiny face plus a tiny shoulder/head projection near the outside
+    // quarter can be a background person or a reflection. This is framing
+    // evidence, not identity recognition. Do not gate normal centered
+    // full-body framing, a clearly sized side view, or a close edge lean.
+    const facial=[j.left_ear,j.right_ear,j.left_eye,j.right_eye,j.nose];
+    if((centerX<.28||centerX>.72)&&shoulderSpan<.14&&facial.every(p=>p&&bodyPointVisible(p,.50))){
+      const [le,re,ley,rey,nose]=facial.map(p=>p.raw);
+      const faceWidth=Math.hypot((le.x-re.x)*aspect,le.y-re.y);
+      const faceHeight=Math.abs(nose.y-(ley.y+rey.y)*.5);
+      const headToShoulder=Math.hypot((nose.x-centerX)*aspect,nose.y-shoulderY);
+      if(faceWidth<.06&&faceHeight<.025&&headToShoulder<.10){
+        return result('distance','画面边上的人体太小，可能是旁人或镜中倒影。请让玩家回到中央，避开镜面，让脸和双肩拍清。');
+      }
+    }
     const world=sample.worldJoints;
     if(world&&bodyPointVisible(j.nose,.42)){
       const wl=world.left_shoulder,wr=world.right_shoulder;

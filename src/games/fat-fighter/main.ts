@@ -866,7 +866,10 @@ async function startCamera(cameraMode: Exclude<Mode,'touch'>, stillActive = () =
     onPlayerDodge:(...args:Parameters<Game['onPlayerDodge']>)=>{if(isCurrent())game.onPlayerDodge(...args);},
     onPlayerJump:(...args:Parameters<Game['onPlayerJump']>)=>{if(isCurrent())game.onPlayerJump(...args);}
   };
-  const entryGate=new CameraEntryGate(cameraCheck.open&&isPoseMode(cameraMode));
+  const entryGate=new CameraEntryGate(isPoseMode(cameraMode));
+  // Training and reconnect enter directly without an initial dialog; they
+  // still need real framing once and again after a hard subject boundary.
+  if(!cameraCheck.open)entryGate.enter();
   let entryFraming:CameraFraming|undefined;
   function updateTracking(tracked: boolean): void {
     if(!isCurrent())return;
@@ -874,7 +877,7 @@ async function startCamera(cameraMode: Exclude<Mode,'touch'>, stillActive = () =
     game.setInputReady(tracked);
     root.dataset.tracking = tracked ? 'ready' : 'waiting';
     trackingWait.hidden = tracked;
-    trackingWait.textContent = tracked?'': entryGate.waitingForFirstFraming&&entryFraming
+    trackingWait.textContent = tracked?'': entryFraming&&!entryFraming.ready
       ? '战斗暂停 · '+entryFraming.text
       : cameraMode === 'hand' ? '战斗暂停 · 张开一只手，识别后继续' : cameraMode==='upper'?'战斗暂停 · 让脸、双肩、手肘和手腕入镜':'战斗暂停 · 请正面朝向摄像头，让肩膀和髋部入镜';
     cameraStatus.textContent = tracked
@@ -1012,12 +1015,19 @@ async function startCamera(cameraMode: Exclude<Mode,'touch'>, stillActive = () =
           if(practice&&!showingDemo)trainingBodyStatus.textContent=framing.text;
         }else if(framing.reason!=='ready'){
           cameraStatus.textContent=framing.text;
+          if(!inputReady&&!framing.ready)trackingWait.textContent='战斗暂停 · '+framing.text;
           if(practice&&!showingDemo)trainingBodyStatus.textContent=framing.text;
         }else if(framing.ready&&inputReady){
           cameraStatus.textContent='已识别到身体';
           if(practice&&!showingDemo)trainingBodyStatus.textContent=cameraHands.textContent??'';
         }
-      },isCurrent);
+      },isCurrent,()=>{
+        if(!isCurrent())return;
+        entryFraming=undefined;
+        if(cameraCheck.open&&cameraCheck.dataset.mode===cameraMode)checkFraming=undefined;
+        entryGate.invalidate();
+        updateTracking(false);
+      },()=>inputReady);
   if (!isCurrent() || !stillActive()) {
     dispose();
     if(isCurrent())stopCamera();

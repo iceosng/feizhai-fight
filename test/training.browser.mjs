@@ -12,8 +12,8 @@ const stubCameras = {
         return () => { delete window.trainingHand; };
       }`;
     if (id.endsWith('/BodyCamera.ts')) return `
-      export async function startBodyCamera(v,c,g,t,guard,event) {
-        window.trainingBody = { tracking:t, guard, event };
+      export async function startBodyCamera(v,c,g,t,guard,event,legs,profile,framing,active,reset) {
+        window.trainingBody = { tracking:t, guard, event, framing, reset };
         return () => { delete window.trainingBody; };
       }`;
   }
@@ -86,6 +86,15 @@ try {
   console.log('Production layout and save verified');
   // Drive the two camera callback boundaries independently from hardware/model availability.
   await page.setViewport({width:1100,height:780});
+  // The production preview above exercises actual WebGL rendering. Below,
+  // only camera callback/state/animation-contact logic is under test. Avoid
+  // slow software GPU draw calls, as in the other virtual camera tests,
+  // without skipping simulation frames or reducing demonstration duration.
+  await page.evaluateOnNewDocument(()=>{
+    for(const ctor of [WebGLRenderingContext,WebGL2RenderingContext])
+      for(const k of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced'])
+        if(ctor.prototype[k])ctor.prototype[k]=()=>{};
+  });
   await page.goto('http://127.0.0.1:5196' + url);
   await open();
   await mode('hand');
@@ -114,8 +123,14 @@ try {
   await page.waitForFunction(() => !!window.trainingBody && !document.querySelector('#cam-mini').hidden);
   assert.equal(await page.evaluate(() => {
     window.trainingBody.tracking(true);
+    window.trainingBody.framing({ready:false,reason:'wrists',text:'腕没入镜'});
     return window.trainingBody.event({type:'attack',name:'punch_left',payload:{}});
   }), true);
+  assert.equal(await page.$eval('#practice-target-hp',el=>el.textContent),'训练靶 60 / 60');
+  await page.evaluate(()=>{
+    window.trainingBody.framing({ready:true,reason:'ready',text:'入镜'});
+    window.trainingBody.event({type:'attack',name:'punch_left',payload:{}});
+  });
   await did('✓ 「左直拳」命中训练靶，扣 8 点');
   assert.equal(await page.$eval('#practice-target-hp',el=>el.textContent),'训练靶 52 / 60');
   assert.equal(await page.$eval('#arena-canvas',el=>el.parentElement.id),'body-training-stage');

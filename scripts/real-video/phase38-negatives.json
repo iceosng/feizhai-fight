@@ -1,0 +1,53 @@
+{
+  "provenance": "Actual frame review of non-strike segments. Multiple subjects and edited footage, exploratory negatives; not-ready is never accuracy pass.",
+  "cases": [
+    {
+      "trace": "boxing_lunge_group-original-lite.json",
+      "group": "lunge-group-2020",
+      "split": "exploratory",
+      "windows": [
+        [
+          0,
+          3770
+        ]
+      ],
+      "note": "Lunges only"
+    },
+    {
+      "trace": "boxing_lunge_extended-original-lite.json",
+      "group": "lunge-group-2020",
+      "split": "exploratory",
+      "windows": [
+        [
+          1300,
+          5960
+        ]
+      ],
+      "note": "Lunges after first pad scene"
+    },
+    {
+      "trace": "boxing_band_man-original-lite.json",
+      "group": "lunge-group-2020-and-resistance",
+      "split": "exploratory",
+      "windows": [
+        [
+          0,
+          5960
+        ]
+      ],
+      "note": "Lunge then strap exercise, no punches; scene cut"
+    },
+    {
+      "trace": "cardio_lisa_warmup-original-lite.json",
+      "group": "lisa-instructor-2007",
+      "split": "exploratory",
+      "windows": [
+        [
+          0,
+          4934
+        ]
+      ],
+      "note": "Lateral warmup, no deliberate strike"
+    }
+  ]
+}

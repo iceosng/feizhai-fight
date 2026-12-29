@@ -113,6 +113,20 @@ export function trailingStraightVeto(a:Pick<Arm,'image'|'metric'|'elbow'|'screen
   const trailing=(p:typeof a)=>p.screenSpan>=.14&&p.image.y>.85&&p.metric.y>.85&&p.metric.z>.20&&p.elbow>=130;
   return trailing(a)&&trailing(old)&&trailing(recent)&&a.elbow-old.elbow<35;
 }
+/** A low forearm moving outward during a rising/lunging exercise can
+ * look like a straight in the metric estimate even as the image forearm
+ * overlaps the upper arm. Require repeated low projected folding and
+ * non-forward depth in BOTH the old reference and recent real sample.
+ * A genuine foreshortened straight with independent forward extension
+ * or a substantially open metric elbow is deliberately not vetoed. */
+export function foldedLowOutwardVeto(a:Pick<Arm,'image'|'metric'|'elbow'|'projectedElbow'>,
+  old:Pick<Arm,'image'|'metric'>,recent:Pick<Arm,'image'|'metric'|'elbow'|'projectedElbow'>,outward:number){
+  return a.projectedElbow<25&&recent.projectedElbow<25&&a.elbow<125&&recent.elbow<105&&
+    a.image.y>.55&&recent.image.y>.40&&a.metric.y>.25&&recent.metric.y>.20&&
+    old.metric.z-a.metric.z<.08&&recent.metric.z-a.metric.z<.08&&
+    (a.image.x-old.image.x)*outward>.12&&
+    (a.image.x-recent.image.x)*outward>.06;
+}
 /** A protecting glove can approach/cover a face as the shoulders turn.
  * The veto is deliberately only for bent, weakly driven non-close candidates. */
 export function nonCloseCoverVeto(kind:Evidence['kind'],elbow:number,head:number,oldHead:number,projected:number,forward:number){
@@ -791,7 +805,7 @@ export class ArmMotionEvidence {
         if(kind==='punch'&&a.image.y>.57&&a.image.y>old.image.y+.07&&
           !(forward>.35&&a.elbow>=130&&extension>=18))continue;
         const score=travel+projected+Math.max(0,extension)/80;
-        if(!this.closeMode&&kind==='punch'&&(danglingStraightVeto(a,old)||trailingStraightVeto(a,old,recent)||
+        if(!this.closeMode&&kind==='punch'&&(danglingStraightVeto(a,old)||trailingStraightVeto(a,old,recent)||foldedLowOutwardVeto(a,old,recent,imageOutward)||
           loweringCurlVeto(a,old,arms[s==='left'?'right':'left'],h.arms[s==='left'?'right':'left'],imageOutward)||
           lateralPress&&a.elbow<112&&forward<.30&&extension<35||lowSpread)){
           if(!rejectedNonStrike||score>rejectedNonStrike.score)rejectedNonStrike={rest:old,score};

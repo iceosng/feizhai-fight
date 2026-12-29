@@ -79,9 +79,20 @@ const app=await createServer({server:{host:'127.0.0.1',port,strictPort:true,hmr:
         if(window.ptsPlaying)window.ptsAudit.dodges.push({direction:e.payload.direction,at:e.timestamp,ready:this.inputReady});
         return dodge.call(this,e);
       };
+      const guard=Game.prototype.setPlayerGuard;
+      Game.prototype.setPlayerGuard=function(active,...args){
+        if(window.ptsPlaying&&active)window.ptsAudit.guards.push({at:performance.now(),ready:this.inputReady});
+        return guard.call(this,active,...args);
+      };
+      const observe=Game.prototype.observeBody;
+      Game.prototype.observeBody=function(sample,...args){
+        if(window.ptsPlaying&&sample)window.ptsAudit.avatar.push({at:performance.now(),ready:this.inputReady});
+        return observe.call(this,sample,...args);
+      };
       const advance=Game.prototype.update;
       Game.prototype.update=function(dt){
         const result=advance.call(this,dt);
+        window.latestFightClock=this.fightClock;
         if(window.ptsPlaying)window.ptsAudit.state={clock:this.fightClock,ready:this.inputReady,
           npcHp:this.combat.npcHp,playerHp:this.combat.playerHp,phase:this.state};
         return result;
@@ -126,7 +137,7 @@ try{
     window.sourceIndex=0;window.ptsPlaying=false;window.ptsPending=()=>vfc.size;
     let hidden=false;Object.defineProperty(document,'hidden',{configurable:true,get:()=>hidden});
     window.hideNow=()=>{hidden=true;document.dispatchEvent(new Event('visibilitychange'))};
-    window.ptsAudit={decoded:[],recognized:[],admission:[],contacts:[],damage:[],dodges:[],readiness:[],state:null};
+    window.ptsAudit={decoded:[],recognized:[],admission:[],contacts:[],damage:[],dodges:[],readiness:[],framing:[],guards:[],avatar:[],state:null};
     Object.defineProperty(performance,'now',{value:()=>now});
     window.requestAnimationFrame=fn=>{raf.set(++id,fn);return id};
     window.cancelAnimationFrame=key=>raf.delete(key);
@@ -138,6 +149,8 @@ try{
       if(window.ptsPlaying){const state=document.querySelector('#game')?.dataset.tracking;
         const previous=window.ptsAudit.readiness.at(-1);
         if(previous?.state!==state)window.ptsAudit.readiness.push({at:now,state});
+        const hint=document.querySelector('#tracking-wait')?.textContent||'';
+        if(window.ptsAudit.framing.at(-1)?.hint!==hint)window.ptsAudit.framing.push({at:now,hint});
       }};
     const emit=(i,t,repeat=false)=>{
       window.sourceIndex=i;
@@ -176,7 +189,7 @@ try{
   await page.waitForFunction(()=>document.querySelector('#game')?.dataset.phase==='fight',{timeout:15000,polling:50});
   await page.evaluate(()=>window.advance(210,null,0));
   assert.equal(await page.$eval('#game',e=>e.dataset.tracking),'waiting');
-  const baseline=await page.evaluate(()=>{window.ptsPlaying=true;return {at:performance.now(),hp:document.querySelector('#npc-hp-value').textContent}});
+  const baseline=await page.evaluate(()=>{window.ptsPlaying=true;return {at:performance.now(),hp:document.querySelector('#npc-hp-value').textContent,clock:window.latestFightClock}});
   const horizon=process.env.PTS_STOP_AT?Number(process.env.PTS_STOP_AT):Infinity;
   const timeline=trace.frames.map((f,i)=>({i,t:f.t,delta:i?f.t-trace.frames[i-1].t:0})).filter(r=>r.t<=horizon);
   await page.evaluate(({rows,interrupt})=>{
@@ -201,11 +214,28 @@ try{
     const oracle=JSON.parse(readFileSync(process.env.PTS_CLASSIFIED,'utf8'));
     assert.equal(oracle.source_sha256,trace.source_sha256,'oracle is not the same source');
     assert.equal(oracle.model_sha256,trace.model_sha256,'oracle is not the same model');
+    if(oracle.replaySetup){
+      assert.equal(oracle.replaySetup.kind,'held-observed-preflight-watchdog');
+      assert.equal(oracle.replaySetup.source_sha256,calibration.source_sha256);
+      assert.equal(oracle.replaySetup.model_sha256,calibration.model_sha256);
+      assert.equal(oracle.replaySetup.frame,calibrationIndex);
+      assert.equal(oracle.replaySetup.traceStart,baseline.at);
+    }
     const expected=oracle.records.filter(r=>r.t<=horizon).flatMap(r=>r[profile].events.filter(e=>e.type==='attack').map(e=>[r.t,e.name]));
     assert.deepEqual(result.recognized.map(e=>[e.at-baseline.at,e.name]),expected,'game capture classification differs from offline PTS replay');
   }
   if(synthetic||process.env.PTS_NO_ATTACK==='1'){assert.equal(result.recognized.length,0,'negative source produced attack');assert.equal(result.contacts.length,0);assert.equal(result.damage.length,0)}
   else assert(result.recognized.length,'no real-source attacks reach the game');
+  if(process.env.PTS_EXPECT_STAY_WAITING==='1'){
+    assert(result.readiness.every(r=>r.state==='waiting'),'a non-viable subject resumed combat');
+    assert(result.recognized.every(e=>!e.ready),'game accepted recognition while non-viable subject was tracked');
+    assert.equal(result.admission.filter(x=>x.accepted).length,0);
+    assert.equal(result.guards.length,0,'unaccepted subject drove guard');
+    assert.equal(result.avatar.length,0,'unaccepted subject drove the player rig');
+    assert.equal(result.state.clock,baseline.clock,'combat time advanced while waiting');
+    assert.equal(result.contacts.length,0);assert.equal(result.damage.length,0);
+    assert(result.framing.some(x=>x.hint.includes('镜中倒影')),'missing actionable live framing hint');
+  }
   assert(result.contacts.length<=result.admission.filter(x=>x.accepted).length,'phantom contact');
   assert.equal(new Set(result.contacts.map(x=>x.name+':'+x.at)).size,result.contacts.length,'duplicate contact');
   const admitted=new Set(result.admission.filter(x=>x.accepted).map(x=>x.name+':'+x.at));

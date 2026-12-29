@@ -64,3 +64,31 @@ sideView.worldJoints={
 } as PoseSample['joints'];
 check(cameraFraming('upper',sideView,ready,16/9).reason==='side-view','near profile advises turning instead of approaching');
 console.log('CAMERA SIDE VIEW: clear near side profile gives orientation hint.');
+
+// An off-center, tiny torso AND tiny independently observed face should not
+// permit entry after a subject cut, even with optimistic detector scores.
+// Keep centered full-body and clearly sized edge players available.
+for(const profile of ['full','upper'] as const){
+ for(let i=0;i<100;i++){
+  const x=i%2?.245:.755,aspect=16/9;
+  const sample=frame(5,undefined,0,1,.60,profile==='full');
+  const put=(key:JointName,dx:number,y:number)=>sample.joints[key]={raw:{x:x+dx,y,z:0},confidence:.99};
+  sample.metricExpected=true;
+  put('left_shoulder',.032,.43);put('right_shoulder',-.032,.43);
+  put('nose',0,.365);put('left_ear',.011,.36);put('right_ear',-.011,.36);
+  put('left_eye',.006,.352);put('right_eye',-.006,.352);
+  put('left_elbow',.045,.49);put('right_elbow',-.045,.49);
+  put('left_wrist',.025,.46);put('right_wrist',-.025,.46);
+  if(profile==='full'){put('left_hip',.020,.62);put('right_hip',-.020,.62);}
+  check(cameraFraming(profile,sample,ready,aspect).reason==='distance','tiny peripheral face/body fails framing');
+  for(const j of Object.values(sample.joints))j.raw.x+=.5-x;
+  const centered=cameraFraming(profile,sample,ready,aspect);
+  // Full-body center is viable, and upper can retain its existing
+  // shoulder/head distance requirement. No mirror-specific rejection.
+  check(!centered.text.includes('镜中倒影'),'centered sample not treated as tiny peripheral');
+  for(const j of Object.values(sample.joints))j.raw.x+=x-.5;
+  put('left_ear',.023,.35);put('right_ear',-.023,.35);
+  check(!cameraFraming(profile,sample,ready,aspect).text.includes('镜中倒影'),'single narrow shoulder projection not sufficient');
+ }
+}
+console.log('RE-ENTRY FRAMING: 200 tiny peripheral face+torso cases, centered and close edge controls.');

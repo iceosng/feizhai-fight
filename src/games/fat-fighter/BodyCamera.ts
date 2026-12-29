@@ -12,7 +12,7 @@ import { CaptureCadence } from './CaptureCadence';
 export async function startBodyCamera(
   video: HTMLVideoElement, canvas: HTMLCanvasElement, game: Pick<Game,'setCameraWalk'|'observeBody'|'clearBodyCamera'|'onPlayerAttack'|'onPlayerDodge'|'onPlayerJump'>,
   onTracking: (ready: boolean) => void, onGuard: (held: boolean) => void, onPractice?: (event: GameEvent) => boolean,
-  onLegs?: (status: BodyFrame['legs']) => void, profile:PoseProfile='full', onFraming?: (status:CameraFraming) => void, isActive:()=>boolean=()=>true
+  onLegs?: (status: BodyFrame['legs']) => void, profile:PoseProfile='full', onFraming?: (status:CameraFraming) => void, isActive:()=>boolean=()=>true, onHardReset?:()=>void, canUseInput:()=>boolean=()=>true
 ): Promise<CaptureControl> {
   const pipeline=new BodyPosePipeline(profile);
   const ctx=canvas.getContext('2d')!;
@@ -26,10 +26,15 @@ export async function startBodyCamera(
   const stop=await openPoseCapture(video,({now,sample,width,height,interrupted,interruptionReason,fresh})=>{
     if(!isActive())return;
     const output=interrupted?pipeline.interrupt(now,interruptionReason==='stale'):pipeline.step(sample,now);
-    if(output.ready!==tracked){tracked=output.ready;onTracking(tracked);}
+    if(interrupted||output.discontinuity){
+      // A subject cut or watchdog must not carry the initial framing release
+      // over to a different/reflected person. Clear before any new callbacks.
+      onHardReset?.();
+      framingKey='';pendingKey='';pendingAt=-Infinity;
+    }
     if(onFraming){
       const frame=withCaptureCadence(cameraFraming(profile,sample,output,width/Math.max(1,height)),cadence.update(now,fresh,!!interrupted));
-      const key=frame.reason+':'+frame.ready;
+      const key=frame.reason+':'+frame.ready+':'+frame.text;
       // Preserve the brief shoulder-turn distance/side advisory debounce.
       // Wrist/face loss and one-arm recovery report immediately so setup
       // cannot continue on stale arm framing.
@@ -37,10 +42,18 @@ export async function startBodyCamera(
       if(key!==pendingKey){pendingKey=key;pendingAt=now;}
       if(key!==framingKey&&(!advisory||now-pendingAt>=350)){framingKey=key;onFraming(frame);}
     }
-    setGuard(output.guard);
-    game.setCameraWalk(output.walk);
+    // Publish current framing before the readiness transition; otherwise
+    // stale framing from the previous subject could briefly release combat.
+    if(output.ready!==tracked){tracked=output.ready;onTracking(tracked);}
+    // While entry/re-entry is pending, keep the preview for correction but
+    // never let an unaccepted subject hold guard or drive the player's rig.
+    // Recompute after callbacks so a held guard can activate on the first
+    // genuinely admitted sample, rather than needing an extra hand twitch.
+    const admitted=canUseInput();
+    setGuard(admitted&&output.guard);
+    game.setCameraWalk(admitted?output.walk:0);
     if(legStatus!==output.legs){legStatus=output.legs;onLegs?.(legStatus);}
-    game.observeBody(output.pose,width/Math.max(1,height),output.legs==='ready');
+    game.observeBody(admitted?output.pose:null,width/Math.max(1,height),admitted&&output.legs==='ready');
     drawPoseSkeleton(canvas,ctx,sample,width,height,output.legs,output.visible);
     for(const event of output.events){
       if(onPractice?.(event))continue;
