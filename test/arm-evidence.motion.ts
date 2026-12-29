@@ -142,3 +142,45 @@ for(const profile of ['full','upper'] as const){
  }
 }
 console.log('CURL RETURN: 16 deliberate non-attack lowering repetitions, no false strikes in either mode.');
+
+// Non-close but adequately framed camera: bent, quiet guard can be in
+// front of shoulder depth. Reacquisition cannot require a fictitious
+// raw-Z neutral position. A held straight arm must still not score.
+for(const profile of ['full','upper'] as const){
+ for(const side of sideList){
+  const pipe=new BodyPosePipeline(profile);let at=1000,index=0;const hits:string[]=[];
+  const guard:Patch={nose:pos(.5,.24,0),left_wrist:pos(.44,.40,-.55),right_wrist:pos(.56,.40,-.55)};
+  function send(raw:Patch=guard,world:Patch={}){
+   const s=frame(index++,at+=33,raw,world);s.metricExpected=true;s.imageAspect=4/3;
+   hits.push(...pipe.step(s,at).events.filter(e=>e.type==='attack').map(e=>e.name));
+  }
+  for(let i=0;i<22;i++)send();
+  pipe.interrupt(at+=250);
+  const extend=strike(side,1);
+  for(let i=0;i<12;i++)send({...guard,...extend.raw},extend.world);
+  assert.deepEqual(hits,[],'held extension after cut is not a punch');
+  for(let i=0;i<20;i++)send();
+  for(let i=1;i<=5;i++){const p=strike(side,i/5);send({...guard,...p.raw},p.world);}
+  for(let i=0;i<8;i++)send({...guard,...extend.raw},extend.world);
+  for(let i=0;i<15;i++)send();
+  assert.deepEqual(hits,['punch_'+side],profile+' '+side+' metric guard restores correctly');
+ }
+}
+console.log('METRIC REST: both camera profiles restore deep bent guards without a held extension phantom hit.');
+
+// Both metric streams can claim extension during a body turn while the
+// actual projected glove heights disagree. This is not a bilateral push.
+for(const profile of ['full','upper'] as const){
+ const pipe=new BodyPosePipeline(profile);let at=1000,index=0;const hits:string[]=[];
+ const send=(raw:Patch={},world:Patch={})=>{
+  const s=frame(index++,at+=33,raw,world);s.metricExpected=true;s.imageAspect=4/3;
+  hits.push(...pipe.step(s,at).events.filter(e=>e.type==='attack').map(e=>e.name));
+ };
+ for(let i=0;i<25;i++)send();
+ for(let i=1;i<=5;i++){
+  const l=strike('left',i/5),r=strike('right',i/5);
+  send({...l.raw,...r.raw,right_wrist:pos(.56,.40+.20*i/5,-.45*i/5)},{...l.world,...r.world});
+ }
+ assert(!hits.includes('stab'),'staggered glove heights cannot trigger two-hand push');
+}
+console.log('BILATERAL PUSH: asymmetric projected glove heights reject false double-hand push in both modes.');

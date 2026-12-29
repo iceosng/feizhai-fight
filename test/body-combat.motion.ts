@@ -74,3 +74,54 @@ combat.onPlayerAttack(hit('kick_left'), 100);
 assert.equal(dealt.at(-1)?.dmg, 0, 'the stage shield still denies a kick');
 assert.equal(combat.npcHp, CAMPAIGN[4].hp);
 console.log('Body combat passed: 4 frame cadences, one contact/attack, fixed normal damage, 1.5x counter, guard, shield, and actual finishing HP.');
+
+// Two independently recognized camera punches at a 200ms interval used to
+// drop the second due to the .274s first jab animation. A safe chain can
+// start only after first contact; it must never turn an early/stale pose
+// read or a kick into a later extra hit.
+const comboFighter=new PlayerFighter();
+const bodyAt=(name:string,timestamp:number)=>({...hit(name),timestamp});
+assert(comboFighter.onAttack(bodyAt('punch_left',1000)));
+assert(!comboFighter.onAttack(bodyAt('punch_right',1001)));
+let comboContacts:string[]=[];
+for(let i=0;i<6;i++){const c=comboFighter.update(.033,true);if(c)comboContacts.push(c.event.name);}
+assert.deepEqual(comboContacts,['punch_left']);
+assert(!comboFighter.onAttack(bodyAt('punch_left',1200)),'same arm recovery is not chainable');
+assert(!comboFighter.onAttack(bodyAt('kick_right',1200)),'leg action cannot interrupt punch recovery');
+assert(!comboFighter.onAttack(bodyAt('punch_right',1050)),'stale camera events must not chain');
+assert(comboFighter.onAttack(bodyAt('punch_right',1200)),'fresh opposite arm chains after first contact');
+for(let i=0;i<20;i++){const c=comboFighter.update(.033,true);if(c)comboContacts.push(c.event.name);}
+assert.deepEqual(comboContacts,['punch_left','punch_right']);
+assert(comboFighter.onAttack(bodyAt('punch_left',2000)));
+for(let i=0;i<6;i++)comboFighter.update(.033,true);
+assert(comboFighter.onAttack(bodyAt('punch_right',2200)));
+comboFighter.cancelInputActions();
+for(let i=0;i<20;i++)assert.equal(comboFighter.update(.033,true),null,'camera cut clears chained attack');
+console.log('BODY COMBO: opposite-hand post-contact chain, exactly two contacts, stale/same/leg/early rejection, hard pause clears second strike.');
+for(let trial=1;trial<=100;trial++){
+ comboFighter.reset();
+ let seed=trial;
+ const delta=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return .012+(seed/4294967296)*.034;};
+ const side=trial%2?'left':'right',other=side==='left'?'right':'left';
+ const first=trial%3===0?'punch':trial%3===1?'hook':'uppercut';
+ const second=trial%2?'uppercut':'punch';
+ assert(comboFighter.onAttack(bodyAt(first+'_'+side,1000)));
+ const contacts:string[]=[];let elapsed=0,target=first==='punch'?.20:.235;
+ const rig=(comboFighter as any).rig;
+ while(elapsed<target-1e-6){
+  const dt=Math.min(delta(),target-elapsed);elapsed+=dt;
+  const c=comboFighter.update(dt,true);if(c)contacts.push(c.event.name);
+ }
+ assert.equal(contacts.length,1);
+ const old=rig.gloves[side==='left'?0:1].position.clone();
+ assert(comboFighter.onAttack(bodyAt(second+'_'+other,1000+target*1000)));
+ assert.equal(comboFighter.update(.01,true),null);
+ assert(rig.gloves[side==='left'?0:1].position.distanceTo(old)<.20,'recovering glove blends without snapping');
+ for(let i=0;i<32;i++){
+  const c=comboFighter.update(delta(),true);
+  if(c)contacts.push(c.event.name);
+  assert(rig.gloves.every((g:any)=>g.position.toArray().every(Number.isFinite)));
+ }
+ assert.deepEqual(contacts,[first+'_'+side,second+'_'+other]);
+}
+console.log('BODY COMBO: 100 varied-FPS left/right jab/hook/uppercut chains with finite, blended glove positions and exactly two contacts.');

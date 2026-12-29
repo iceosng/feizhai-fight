@@ -19,6 +19,14 @@ interface Strike {
   duration: number;
 }
 
+interface ComboRecovery {
+  side:number;
+  time:number;
+  glove:THREE.Vector3;
+  gloveRotation:THREE.Quaternion;
+  root:THREE.Vector3;
+  rootRotation:THREE.Quaternion;
+}
 interface SeatFinish {
   time: number;
   origin: THREE.Vector3;
@@ -45,6 +53,7 @@ export class PlayerFighter {
   private time = 0;
   private strike: Strike | null = null;
   private queued: GameEvent | null = null;
+  private comboRecovery:ComboRecovery|null=null;
   private lastSide = 1;
   private dodgeTime = Infinity;
   private dodgeDirection: 'left' | 'right' | 'down' | 'up' = 'left';
@@ -320,6 +329,20 @@ export class PlayerFighter {
         poseSupportLeg(this.rig,index,1+duck*.24+braced*.14);
       }
     }
+    if(this.comboRecovery){
+      const recover=this.comboRecovery;
+      recover.time+=Math.max(0,dt);
+      // Blend only the recovering glove/root. The new striking glove
+      // keeps its authored contact path and connected arm socket.
+      const weight=1-ease(0,.075,recover.time);
+      if(weight>0&&!reachedContact){
+        const glove=this.rig.gloves[recover.side];
+        glove.position.lerp(recover.glove,weight);
+        glove.quaternion.slerp(recover.gloveRotation,weight);
+        this.model.position.lerp(recover.root,weight);
+        this.model.quaternion.slerp(recover.rootRotation,weight);
+      }else this.comboRecovery=null;
+    }
     if(ownsPose)this.live.yieldToAction();
     this.liveWeight = usesLive
       ? this.live.apply(this.rig,dt,this.groundX,this.facing,hurt,v.slouch,[v.silhouette,v.posture,v.depth],this.stepBlend) : 0;
@@ -345,12 +368,6 @@ export class PlayerFighter {
   }
 
   onAttack(event: GameEvent): boolean {
-    if (this.strike) {
-      // Do not turn a second pose reading into a late hit after the move finished.
-      if (event.payload.input === 'body') return false;
-      this.queued = event;
-      return true;
-    }
     const special = specialMove(event.name);
     const kind = special ?? (
       event.name.startsWith('uppercut') ? 'uppercut'
@@ -361,6 +378,20 @@ export class PlayerFighter {
         : event.name.startsWith('kick') ? 'kick' : event.name.startsWith('knee') ? 'knee' : 'jab'
     );
     const side = event.name.endsWith('_left') ? 0 : event.name.endsWith('_right') ? 1 : 1 - this.lastSide;
+    const prior=this.strike;
+    if(prior){
+      if(event.payload.input!=='body'){this.queued=event;return true;}
+      // A fresh opposite-hand normal punch may interrupt the recovery only
+      // AFTER the previous contact has been delivered. No body action is
+      // ever queued, repeated, delayed, or allowed to cancel a pending hit.
+      const normal=(e:GameEvent)=>/^(punch|hook|uppercut)_(left|right)$/.test(e.name);
+      if(this.queued||prior.event.payload.input!=='body'||!normal(event)||!normal(prior.event)||
+        side===prior.side||prior.time<prior.contact+.060||
+        !Number.isFinite(event.timestamp)||event.timestamp-prior.event.timestamp<110)return false;
+      const glove=this.rig.gloves[prior.side];
+      this.comboRecovery={side:prior.side,time:0,glove:glove.position.clone(),
+        gloveRotation:glove.quaternion.clone(),root:this.model.position.clone(),rootRotation:this.model.quaternion.clone()};
+    }
     this.lastSide = side;
     const contact = kind === 'jab' ? 0.104 : kind === 'circle' ? 0.38 : kind === 'clap' || kind === 'spread' ? 0.23 : kind === 'kick' ? .23 : kind === 'knee' ? .19 : 0.15;
     this.strike = { event, kind, side, time: 0, contact, duration: contact + (special || kind === 'kick' || kind === 'knee' ? 0.27 : 0.17) };
@@ -452,6 +483,7 @@ export class PlayerFighter {
 
   private clearAttacks(): void {
     this.strike = this.queued = null;
+    this.comboRecovery=null;
   }
 
   reset(): void {

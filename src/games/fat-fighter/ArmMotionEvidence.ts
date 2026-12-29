@@ -4,7 +4,7 @@ import type { GameEvent, Vec3 } from '../../core/types';
 import { BODY_SIDES, bodyPointVisible } from './BodyLegs';
 
 type Side = typeof BODY_SIDES[number];
-type Arm = {metric:Vec3; image:{x:number;y:number}; elbowImage:{x:number;y:number}; headScreen:number; elbow:number; reach:number};
+type Arm = {metric:Vec3; image:{x:number;y:number}; elbowImage:{x:number;y:number}; headScreen:number; elbow:number; reach:number; screenSpan:number; rearmQuality:boolean};
 type Observation = {at:number; arms: Partial<Record<Side,Arm>>};
 type Evidence = { eligible:boolean; forward:boolean; depth:number; score:number; kind:'punch'|'hook'|'uppercut'|'slash' };
 const empty=():Evidence=>({eligible:false,forward:false,depth:0,score:0,kind:'punch'});
@@ -32,13 +32,14 @@ export class ArmMotionEvidence {
   private pending:Partial<Record<Side,{start:number;at:number;peak:number;best:Evidence;arm:Arm;rest:Arm;low:Arm;lowAt:number}>>={};
   available=false;
   private closeMode=false;
+  private pushAligned=false;
   private modeSamples:number[]=[];
   private modeDecided=false;
   get usesCloseRest(){return this.closeMode;}
   constructor(private readonly closeCandidate=false,private readonly teacher?:MotionTeacher){}
-  reset(){this.history=[];this.used={};this.arms={left:empty(),right:empty()};this.references={};this.anchors={};this.pending={};this.closeMode=false;this.modeSamples=[];this.modeDecided=false;this.available=false;this.start=-Infinity;this.lastHit=undefined;this.shieldUntil=-Infinity;this.exerciseUntil=-Infinity;}
+  reset(){this.history=[];this.used={};this.arms={left:empty(),right:empty()};this.references={};this.anchors={};this.pending={};this.closeMode=false;this.modeSamples=[];this.modeDecided=false;this.available=false;this.start=-Infinity;this.lastHit=undefined;this.shieldUntil=-Infinity;this.exerciseUntil=-Infinity;this.pushAligned=false;}
   update(sample:PoseSample,now:number){
-    this.arms={left:empty(),right:empty()};this.references={};
+    this.arms={left:empty(),right:empty()};this.references={};this.pushAligned=false;
     this.available=!!sample.worldJoints||!!sample.metricExpected||this.available;
     const metric=sample.worldJoints, image=sample.joints;
     if(!metric){this.history=[];this.anchors={};this.pending={};this.start=-Infinity;return;}
@@ -66,6 +67,14 @@ export class ArmMotionEvidence {
     }
     const aspect=this.closeMode?(physicalAspect??1):1;
     const screenSpan=Math.hypot((image.left_shoulder.raw.x-image.right_shoulder.raw.x)*aspect,image.left_shoulder.raw.y-image.right_shoulder.raw.y);
+    const ls=image.left_shoulder.raw,rs=image.right_shoulder.raw,nose=image.nose.raw;
+    const px=(ls.x-rs.x)*(physicalAspect??1),py=ls.y-rs.y,visibleWidth=Math.hypot(px,py);
+    // Only substitute an anatomical bent rest for ambiguous raw depth when
+    // the head and both shoulders are actually large and frontal enough.
+    const centerX=(ls.x+rs.x)*.5;
+    const rearmQuality=!!physicalAspect&&centerX>=.25&&centerX<=.68&&visibleWidth>=(this.closeCandidate ? .16 : .20)&&Math.abs(px)>=.85*visibleWidth&&
+      bodyPointVisible(image.nose,.55)&&(ls.y+rs.y)*.5-nose.y>.055&&
+      Math.abs(nose.x-(ls.x+rs.x)*.5)*physicalAspect<.28*visibleWidth;
     if(span<.12||span>.8||screenSpan<.045){this.history=[];this.anchors={};this.pending={};this.start=-Infinity;return;}
     const arms={} as Record<Side,Arm>;
     const axis=sub(metric.left_shoulder.raw,metric.right_shoulder.raw);
@@ -84,7 +93,7 @@ export class ArmMotionEvidence {
         y:(image[wrist].raw.y-image[shoulder].raw.y)/screenSpan},
         elbowImage:{x:(image[elbow].raw.x-image[shoulder].raw.x)*aspect/screenSpan,y:(image[elbow].raw.y-image[shoulder].raw.y)/screenSpan},
         headScreen:bodyPointVisible(image.nose,.45)?Math.hypot((image[wrist].raw.x-image.nose.raw.x)*aspect,image[wrist].raw.y-image.nose.raw.y)/screenSpan:Infinity,
-        elbow:a,reach:dist(w,sh)/span};
+        elbow:a,reach:dist(w,sh)/span,screenSpan,rearmQuality};
     }
     if(this.history.length&&now-this.history[this.history.length-1].at>=180)this.reset();
     this.available=true;
@@ -94,6 +103,10 @@ export class ArmMotionEvidence {
     // is not a punch, even if one wrist has a large Z estimation change.
     if(arms.left&&arms.right){
       const l=arms.left,r=arms.right;
+      // Simultaneous projected height matters as well as model depth. A
+      // staggered guard and a single sweeping arm can produce nearly equal
+      // metric extension on both sides while only one fist is actually out.
+      this.pushAligned=Math.abs(l.image.y-r.image.y)<=.55;
       const sign=Math.sign(image.left_shoulder.raw.x-image.right_shoulder.raw.x);
       const wide=l.image.x*sign>.72&&r.image.x*sign<-.72&&Math.abs(l.image.y-r.image.y)<.65;
       const overhead=l.image.y<-1.05&&r.image.y<-1.05&&Math.abs(l.image.y-r.image.y)<.65;
@@ -200,6 +213,10 @@ export class ArmMotionEvidence {
         const projected=Math.hypot(a.image.x-old.image.x,a.image.y-old.image.y);
         const extension=a.elbow-old.elbow, reach=a.reach-old.reach,velocity=Math.hypot(d.x,d.y,d.z)/((now-h.at)/1000);
         const travel=Math.hypot(d.x,d.y,d.z), forward=-d.z;
+        // A shoulder turn can halve the projected denominator and create a
+        // huge apparent sweep while the glove is physically retracting. Do
+        // not classify that as a strike without actual forward drive.
+        if(!this.closeMode&&a.screenSpan<old.screenSpan*.72&&reach<-.10&&forward<.22)continue;
         const recentProjected=Math.hypot(a.image.x-recent.image.x,a.image.y-recent.image.y);
         const planar=projected>=.14&&travel>=.22&&recentProjected>=.04;
         const depth=forward>=.22&&extension>=11&&reach>=.10&&(projected>=.13||a.elbow>=125&&extension>=20);
@@ -223,13 +240,25 @@ export class ArmMotionEvidence {
         const diagonal=old.metric.y<-.23&&old.metric.x*outward>.22&&d.y>.25&&d.x*outward<-.18&&
           d.y<Math.abs(d.x)*2.6&&Math.abs(d.x)<d.y*2.2&&a.metric.y-recent.metric.y>.08&&projected>.25;
         if(!extending&&!horizontal&&!rising&&!diagonal)continue;
-        const kind=diagonal?'slash':rising?'uppercut':horizontal&&a.elbow<145?'hook':'punch';
+        // A diagonal phase of an upward arc can look horizontal for a
+        // frame. A strong visible upward peak just observed from the same
+        // low reference is better evidence than that noisy intermediate
+        // frame. Only use it when the current candidate is also a rising hook.
+        const priorRise=!this.closeMode&&horizontal&&old.metric.y>.30&&d.y<-.18&&dyImage<-.30&&
+          this.history.some(f=>{
+            const q=f.arms[s];if(!q||f.at<=h.at||now-f.at>115)return false;
+            const up=old.image.y-q.image.y,metricUp=old.metric.y-q.metric.y;
+            return q.metric.y<.20&&metricUp>.45&&up>.70&&up>Math.abs(q.image.x-old.image.x)*1.25;
+          });
+        const kind=diagonal?'slash':rising||priorRise?'uppercut':horizontal&&a.elbow<145?'hook':'punch';
         // Lowering both hands into a resting stance is not a straight
         // punch. Keep real forward extension and upward/diagonal moves.
         // Lowering a bent forearm below its shoulder (e.g. returning from
         // a biceps curl) is not a frontal jab unless there is forward drive.
         // Both the projected and metric streams must agree on downward motion.
-        if(!this.closeMode&&kind==='punch'&&a.image.y>.10&&dyImage>.10&&d.y>.17&&forward<.18&&Math.abs(dxImage)<.18)continue;
+        if(!this.closeMode&&kind==='punch'&&a.image.y>.10&&dyImage>.10&&d.y>.17&&Math.abs(dxImage)<.18&&
+          (forward<.18||a.elbow<115&&dyImage>.14&&!(forward>.35&&extension>=18&&reach>.18)))continue;
+        if(!this.closeMode&&kind==='punch'&&a.elbow<105&&d.y>.10&&dyImage>.12&&Math.abs(dxImage)<.27&&forward<.35)continue;
         if(kind==='punch'&&a.image.y>.57&&a.image.y>old.image.y+.07&&
           !(forward>.35&&a.elbow>=130&&extension>=18))continue;
         const score=travel+projected+Math.max(0,extension)/80;
@@ -259,16 +288,27 @@ export class ArmMotionEvidence {
    * A reacquired hand may re-arm only after a visible, bent, quiet hold;
    * absolute image depth cannot define rest for every player. */
   isResting(side:Side,now:number):boolean{
-    if(!this.available||!this.closeMode)return false;
+    if(!this.available)return false;
     const history=this.history.filter(f=>now-f.at<=155);
     if(history.length<3||now-history[0].at<100)return false;
     const first=history[0].arms[side],last=history[history.length-1]?.arms[side];
     if(!first||!last||last.elbow>115&&!(last.image.y>.45&&last.metric.y>.35))return false;
     return history.every(f=>{
       const a=f.arms[side];
-      return !!a&&(a.elbow<=120||a.image.y>.45&&a.metric.y>.35)&&dist(a.metric,first.metric)<.20
-        &&Math.hypot(a.image.x-first.image.x,a.image.y-first.image.y)<.20;
+      return !!a&&(this.closeMode||a.rearmQuality)&&(a.elbow<=120||a.image.y>.45&&a.metric.y>.35)&&dist(a.metric,first.metric)<(this.closeMode ? .20 : .25)
+        &&Math.hypot(a.image.x-first.image.x,a.image.y-first.image.y)<(this.closeMode ? .20 : .25);
     });
+  }
+  rearmStable(side:Side,now:number):void {
+    // Reacquired bent-and-quiet arm is a NEW resting pose, even if raw Z
+    // stays far in front of the shoulder. Keep only the verified rest window.
+    for(const f of this.history)if(now-f.at>155)delete f.arms[side];
+    delete this.used[side];delete this.pending[side];delete this.references[side];
+    this.arms[side]=empty();
+    if(this.closeMode){
+      const last=this.history[this.history.length-1]?.arms[side];
+      if(last)this.anchors[side]=last;
+    }
   }
   canHit(side:Side){
     const a=this.arms[side],other=this.arms[side==='left'?'right':'left'];
@@ -278,7 +318,7 @@ export class ArmMotionEvidence {
     const {left:l,right:r}=this.arms;
     // Require bilateral, similar forward extension; a turning hook or passive
     // opposite glove should not convert a single strike into a two-hand push.
-    return l.forward&&r.forward&&l.kind==='punch'&&r.kind==='punch'
+    return this.pushAligned&&l.forward&&r.forward&&l.kind==='punch'&&r.kind==='punch'
       &&Math.min(l.depth,r.depth)>=Math.max(l.depth,r.depth)*.66
       &&Math.min(l.score,r.score)>=Math.max(l.score,r.score)*.70;
   }

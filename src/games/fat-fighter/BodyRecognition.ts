@@ -106,7 +106,8 @@ export class BodyRecognition {
         if(this.armReturn[side] && this.wristFrames[side]>=2) {
           const wrist=sample.joints[`${side}_wrist`].raw, shoulder=sample.joints[`${side}_shoulder`].raw;
           const chest=Math.max(.075, sample.joints[`${side}_hip`].raw.y-shoulder.y);
-          if(wrist.z-shoulder.z>-.11*chest && wrist.y>shoulder.y-.10*chest)this.armReturn[side]=false;
+          if(this.evidence.isResting(side,now)){this.armReturn[side]=false;this.evidence.rearmStable(side,now);}
+          else if(wrist.z-shoulder.z>-.11*chest && wrist.y>shoulder.y-.10*chest)this.armReturn[side]=false;
         }
       } else {
         if(this.wristFrames[side]>=3)this.armReturn[side]=true;

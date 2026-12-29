@@ -10,11 +10,19 @@ const app = await createServer({
   plugins: [{
     name:'body-landmark-replay', enforce:'pre',
     transform(_source, id) {
-      if(process.env.BODY_REAL_KICK && id.endsWith('/fat-fighter/Game.ts'))return _source+`
+      if((process.env.BODY_REAL_KICK||process.env.BODY_REAL_COMBO) && id.endsWith('/fat-fighter/Game.ts'))return _source+`
         const onAttack=Game.prototype.onPlayerAttack;
         Game.prototype.onPlayerAttack=function(e){
           if(this.inputReady&&this.state==='fighting')(window.realActions??=[]).push(e.name);
           return onAttack.call(this,e);
+        };
+      `;
+      if(process.env.BODY_REAL_COMBO && id.endsWith('/fighters/PlayerFighter.ts'))return _source+`
+        const oldUpdate=PlayerFighter.prototype.update;
+        PlayerFighter.prototype.update=function(...args){
+          const contact=oldUpdate.apply(this,args);
+          if(contact)(window.realContacts??=[]).push(contact.event.name);
+          return contact;
         };
       `;
       if((process.env.BODY_INTERRUPTION||process.env.BODY_SUBJECT) && id.endsWith('/fat-fighter/Game.ts'))return _source+`
@@ -52,10 +60,10 @@ Object.defineProperty(PlayerFighter.prototype,'mirrorTest',{value:function(){
         };`;
       }
       if (!id.endsWith('/MediaPipePoseAdapter.ts')) return;
-      if(process.env.BODY_REAL_KICK){
-        const trace=JSON.parse(readFileSync(process.env.BODY_REAL_KICK,'utf8'));
+      if(process.env.BODY_REAL_KICK||process.env.BODY_REAL_COMBO){
+        const trace=JSON.parse(readFileSync(process.env.BODY_REAL_KICK||process.env.BODY_REAL_COMBO,'utf8'));
         // Authorized local actual MediaPipe trace, never bundled in production.
-        const frames=trace.frames.slice(0,100);
+        const frames=trace.frames.slice(0,120);
         return `const frames=${JSON.stringify(frames)};
           export class MediaPipePoseAdapter {
             i=0; async init(){} dispose(){}
@@ -227,7 +235,25 @@ try {
     await confirmBodyCamera();
     await page.waitForFunction(() => document.querySelector('#game')?.dataset.phase === 'fight', {timeout:10000,polling:50});
   };
-  if(process.env.BODY_REAL_KICK){
+  if(process.env.BODY_REAL_COMBO){
+    await page.goto(url+'?upper');
+    await page.click('button[data-mode="upper"]');
+    await confirmBodyCamera();
+    await page.waitForFunction(()=>document.querySelector('#game').dataset.phase==='fight',{timeout:10000,polling:50});
+    // The source has an earlier isolated punch, then the independently
+    // reviewed left/right sequence at approximately 2.4s / 2.65s.
+    for(let i=0;i<100&&await page.evaluate(()=>window.realTraceFrame)<66;i++)await tick(33,33);
+    assert(await page.evaluate(()=>window.realTraceFrame)>=66);
+    await page.evaluate(()=>{window.realActions=[];window.realContacts=[];});
+    const before=await text('#npc-hp-value');
+    await tick(720,33);
+    const result=await page.evaluate(()=>({attacks:window.realActions,contacts:window.realContacts}));
+    const after=await text('#npc-hp-value');
+    console.log('REAL COMBO BROWSER',result,'HP',before,'→',after);
+    assert.deepEqual(result.attacks,['punch_left','punch_right']);
+    assert.deepEqual(result.contacts,['punch_left','punch_right']);
+    assert.equal(Number.parseInt(before)-Number.parseInt(after),16,'two real source actions damage exactly once each');
+  } else if(process.env.BODY_REAL_KICK){
     await page.goto(url);
     await page.click('button[data-mode="body"]');
     await confirmBodyCamera();
