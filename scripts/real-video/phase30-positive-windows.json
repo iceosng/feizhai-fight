@@ -1,0 +1,122 @@
+{
+  "provenance": "Ma\u00efva Hamadouche CC BY 3.0 documentary. Manually identified clear extended arm-strike windows from 5 FPS contact sheets before replay. Generic family only; no exact punch side or subtype, no precision or F1. Clips one performer, not independent participants; side-view stress includes changed camera angle. Source comments text-only, all testing clips are silent.",
+  "cases": [
+    {
+      "trace": "maiva-close-original-lite.json",
+      "group": "maiva-hamadouche-doc",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "maiva-close",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 250,
+          "end_ms": 550
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 550,
+          "end_ms": 800
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 850,
+          "end_ms": 1150
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1300,
+          "end_ms": 1550
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1750,
+          "end_ms": 2050
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3350,
+          "end_ms": 3650
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3650,
+          "end_ms": 3950
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 4950,
+          "end_ms": 5350
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 5900,
+          "end_ms": 6250
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 6950,
+          "end_ms": 7250
+        }
+      ]
+    },
+    {
+      "trace": "maiva-full-side-original-lite.json",
+      "group": "maiva-hamadouche-doc",
+      "split": "development",
+      "profile": "full",
+      "cohort": "maiva-full-side",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 3950,
+          "end_ms": 4600
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 4800,
+          "end_ms": 5500
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 6550,
+          "end_ms": 7150
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 7250,
+          "end_ms": 7800
+        }
+      ]
+    },
+    {
+      "trace": "maiva-full-side-original-lite.json",
+      "group": "maiva-hamadouche-doc",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "maiva-full-side",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 3950,
+          "end_ms": 4600
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 4800,
+          "end_ms": 5500
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 6550,
+          "end_ms": 7150
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 7250,
+          "end_ms": 7800
+        }
+      ]
+    }
+  ]
+}

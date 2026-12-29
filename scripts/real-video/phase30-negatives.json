@@ -1,0 +1,65 @@
+{
+  "provenance": "Manually reviewed negative windows only. Maiva footage one adult; Alex floor pause another adult. Development cases, not release gate.",
+  "cases": [
+    {
+      "trace": "maiva-ropes-front-original-lite.json",
+      "group": "maiva-hamadouche-doc",
+      "split": "development",
+      "windows": [
+        [
+          0,
+          9600
+        ]
+      ],
+      "note": "Holding and oscillating exercise ropes throughout; last shot rests. Not punching."
+    },
+    {
+      "trace": "maiva-ropes-wide-original-lite.json",
+      "group": "maiva-hamadouche-doc",
+      "split": "development",
+      "windows": [
+        [
+          600,
+          3700
+        ]
+      ],
+      "note": "Rope exercise after initial hard cut at ~0.5s; exclude preceding boxing shot."
+    },
+    {
+      "trace": "maiva-full-side-original-lite.json",
+      "group": "maiva-hamadouche-doc",
+      "split": "development",
+      "windows": [
+        [
+          0,
+          2350
+        ]
+      ],
+      "note": "Light bouncing and stretching with hands down before cut into boxing stance."
+    },
+    {
+      "trace": "maiva-standing-original-lite.json",
+      "group": "maiva-hamadouche-doc",
+      "split": "development",
+      "windows": [
+        [
+          0,
+          5700
+        ]
+      ],
+      "note": "Standing after exercise, not punching."
+    },
+    {
+      "trace": "alex-floor-original-lite.json",
+      "group": "alex-chui",
+      "split": "development",
+      "windows": [
+        [
+          4450,
+          6250
+        ]
+      ],
+      "note": "Lying stationary on floor after martial arts roll; no standing punches or kicks. Other floor choreography only stress."
+    }
+  ]
+}

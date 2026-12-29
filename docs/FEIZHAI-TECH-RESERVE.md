@@ -357,3 +357,8 @@ python scripts/real-video/score.py manifest.json /path/to/results --release-gate
 ### 第29轮补充：单脚不落地重复踢及局部锁定
 
 - 上次真实踢峰之后，只有另一脚稳固、同一实际腿在图像和世界双角度都有显著折回并且脚下落，至少两次真实观测，才能重新准备下一踢。保留360ms冷却；回收本身不算膝击，保持伸腿不重复攻击。100随机双踢、100保持伸腿、100持续收腿合成回归，真实视频事件保护另见 REAL-VIDEO-PHASE29.md。未宣称真实连踢已达95%。
+
+### 第30轮补充：女性实拍拳击与低位双侧体能误判
+
+- 增加 [Maïva Hamadouche 训练片](https://commons.wikimedia.org/wiki/File:(_Objectif_Tokyo_2020_)_Portrait_Ma%C3%AFva_Hamadouche.webm)（CC BY3.0），并结合Alex Chui Quan、TPowell tricking、Savate训练1；真实原视频13段2810帧。侧向近侧手 moderate 双开肘证据仅在实际可见低双膝时允许，避免高踢回收平衡手；实拍侧向正例1/4→2/4。
+- 战绳的两侧持续低肘低腕垂直轨迹用有界760ms实际观察窗口区分；仍允许真实近期前向双空间开拳峰，即使最终确认时手已收回。实拍战绳误攻5→0，原生39标签与旧低帧率三相位结果完全不降。实际数据和失败回退见 REAL-VIDEO-PHASE30.md。

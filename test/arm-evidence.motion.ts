@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {BodyPosePipeline} from '../src/games/fat-fighter/BodyPosePipeline';
-import {ArmMotionEvidence,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto,edgeRiseProof,edgeStraightProof,lowReturnVeto,compactReturnProof,bodyOpeningProof,foldedReturnProof,bodyProjectionProof,passiveOppositeProof,edgeOtherReturned,raisedElbowExercise,bentLowExercise,sparseCompactReturnProof,sparseHighStraightProof,sparseBodyStraightProof} from '../src/games/fat-fighter/ArmMotionEvidence';
+import {ArmMotionEvidence,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto,edgeRiseProof,edgeStraightProof,lowReturnVeto,compactReturnProof,bodyOpeningProof,foldedReturnProof,bodyProjectionProof,passiveOppositeProof,edgeOtherReturned,raisedElbowExercise,bentLowExercise,sparseCompactReturnProof,sparseHighStraightProof,sparseBodyStraightProof,bilateralLowVerticalProof} from '../src/games/fat-fighter/ArmMotionEvidence';
 import {decodeReplay,encodePoints,frameSample,syntheticReplay} from '../src/games/fat-fighter/PoseReplays';
-import {profileStraightProof} from '../src/games/fat-fighter/ProfileStraightCue';
+import {profileStraightProof,compactProfileStraightProof,profileStandingProof} from '../src/games/fat-fighter/ProfileStraightCue';
 import {bodyFacingAway} from '../src/games/fat-fighter/BodyGestures';
 import type {PoseSample} from '../src/core/runtime/HumanRuntime';
 import {JOINT_NAMES,type Vec3,type JointName} from '../src/core/types';
@@ -454,3 +454,62 @@ for(let i=0;i<200;i++){
  assert(!sparseBodyStraightProof(open,guard,guard,other,other,33));
 }
 console.log('SPARSE BODY STRAIGHT: 200 mirrored proof groups; dual geometry, folded opposite hand, actual consecutive opening and boundary/gap veto.');
+
+// Narrow side-view strike observed before an intermittent missed frame.
+// The actual near-arm path can reach only 122°/128° rather than 135°/140°.
+// Require two sequential opening observations in both streams, real
+// forward reach and horizontal movement, not an extrapolated hidden hand.
+for(let i=0;i<200;i++){
+ const sign=i%2?1:-1,n=.003*Math.sin(i*2.37);
+ const rest={elbow:93+n*50,projected:79+n*50,reach:.90,forward:.81,x:.54*sign,y:.11};
+ const prev={elbow:118,projected:123,reach:1.13,forward:1.11,x:.77*sign,y:-.05};
+ const curr={elbow:122,projected:128,reach:1.19+n,forward:1.17,x:.80*sign,y:-.06};
+ assert(compactProfileStraightProof(curr,prev,rest),'observed opening before missed frame');
+ assert(!compactProfileStraightProof(curr,{...prev,elbow:102},rest),'one-frame angle fluctuation');
+ assert(!compactProfileStraightProof(curr,{...prev,projected:95},rest),'missing projected opening');
+ assert(!compactProfileStraightProof({...curr,forward:.95},prev,rest),'depth-only or lateral swing');
+ assert(!compactProfileStraightProof({...curr,y:-.35},prev,rest),'rising gesture is not a straight');
+ assert(!compactProfileStraightProof({...curr,reach:1.04},prev,rest),'retracting fist cannot confirm a new attack');
+ assert(!compactProfileStraightProof(curr,prev,{...rest,elbow:117},),'never arm an already opened elbow');
+}
+console.log('COMPACT PROFILE STRAIGHT: 200 mirrored groups confirm real dual-opening and forward reach before a missing frame, reject single-frame and return noise.');
+// Do not borrow standing-only profile proof during high-kick return.
+// Either knee out of shot or a highly raised knee forces the conservative path.
+for(let i=0;i<200;i++){
+ const n=.005*Math.sin(i*2.31);
+ const l={raw:pos(.45,.66+n,0),confidence:.86},r={raw:pos(.55,.69-n,0),confidence:.72};
+ assert(profileStandingProof(l,r,.50,.25));
+ assert(!profileStandingProof(l,{...r,raw:pos(.55,.44,0)},.50,.25));
+ assert(!profileStandingProof(l,{...r,confidence:.40},.50,.25));
+ assert(!profileStandingProof(l,undefined,.50,.25));
+ assert(!profileStandingProof(l,r,.50,NaN));
+}
+console.log('COMPACT PROFILE STANCE: 200 jittered standing/raised/missing knee checks prevent balancing-arm false hit.');
+
+// Bilaterally low conditioning oscillations are not attacks. Real
+// independently extended body straights retain priority. These are
+// mathematical perturbations, not additional filmed people.
+for(let trial=0;trial<200;trial++){
+ const sign=trial%2?1:-1,n=.01*Math.sin(trial*2.37);
+ const arm=(y:number,x:number)=>({image:{x,y},metric:pos(x,y*.88+.13,-.55),elbowImage:{x,y:.65},elbow:100,projectedElbow:70,reach:1.03+y*.18});
+ const frames=Array.from({length:18},(_,i)=>{
+  const ly=.79+.48*Math.sin(i*.34+trial*.09)+n;
+  const ry=.79+.48*Math.sin(i*.34+trial*.09+(trial%2?Math.PI:0))-n;
+  return {at:1000+i*40,left:arm(ly,.15*sign),right:arm(ry,-.15*sign)};
+ });
+ assert(bilateralLowVerticalProof(frames),'sustained low parallel/alternating exercise');
+ assert(!bilateralLowVerticalProof(frames.slice(-5)),'no short-history inference');
+ const missing=frames.map((f,i)=>i===8?{...f,at:f.at+200}:f);
+ assert(!bilateralLowVerticalProof(missing),'do not bridge a skipped or unordered timestamp');
+ const standing=frames.map(f=>({...f,right:arm(.65,-.15*sign)}));
+ assert(!bilateralLowVerticalProof(standing),'only one hand moving is not bilateral exercise');
+ const high=frames.map((f,i)=>i===frames.length-1?{...f,left:arm(-.4,.15*sign)}:f);
+ assert(!bilateralLowVerticalProof(high),'rising guard/uppercut breaks the low window');
+ const genuine=frames.map((f,i)=>i===frames.length-1?
+  {...f,left:{...f.left,elbow:145,projectedElbow:140,metric:{...f.left.metric,z:-1.24},reach:1.65}}:f);
+ assert(!bilateralLowVerticalProof(genuine),'observed forward opening overrides low-exercise shape');
+ const returnAfterPeak=frames.map((f,i)=>i===frames.length-2?
+  {...f,right:{...f.right,elbow:145,projectedElbow:140,metric:{...f.right.metric,z:-1.24},reach:1.65}}:f);
+ assert(!bilateralLowVerticalProof(returnAfterPeak),'recent verified extension preserved on follow-through/return');
+}
+console.log('BILATERAL LOW VERTICAL: 200 mirrored low exercise sequences; actual forward-opening attack retained; no missing-frame or unilateral veto.');

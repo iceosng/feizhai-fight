@@ -19,6 +19,26 @@ export function profileStraightProof(a:ProfileArm,r:ProfileArm){
   a.elbow-r.elbow>=29&&a.projected-r.projected>=35&&a.reach-r.reach>=.22&&
   a.forward-r.forward>=.32&&Math.abs(a.x-r.x)>=.25&&Math.abs(a.x-r.x)>Math.abs(a.y-r.y)*.75;
 }
+/** A moderately open near-side elbow can be the last observed part of a
+ * genuine straight before a missed frame. Require two consecutive actual
+ * projected/metric openings and a large anatomically forward reach gain.
+ * Do not infer the far hand from the near glove or a missing observation. */
+export function compactProfileStraightProof(a:ProfileArm,p:ProfileArm,r:ProfileArm){
+ return r.elbow<=100&&r.projected<=90&&a.elbow>=120&&a.projected>=125&&
+  a.elbow-r.elbow>=25&&a.projected-r.projected>=40&&a.reach-r.reach>=.24&&
+  a.forward-r.forward>=.32&&Math.abs(a.x-r.x)>=.24&&Math.abs(a.x-r.x)>Math.abs(a.y-r.y)*1.1&&
+  p.elbow>=115&&p.projected>=118&&p.elbow-r.elbow>=20&&p.reach-r.reach>=.15&&
+  p.forward-r.forward>=.20&&a.reach>=p.reach-.02&&a.projected>=p.projected-3;
+}
+/** The moderate proof is intentionally standing-only. A balancing hand
+ * during an observed high leg or cropped support foot cannot take it. */
+export function profileStandingProof(left:PoseSample['joints']['left_knee']|undefined,
+ right:PoseSample['joints']['right_knee']|undefined,hipY:number,torso:number){
+ return !!left&&!!right&&Number.isFinite(hipY)&&Number.isFinite(torso)&&torso>0&&
+  bodyPointVisible(left,.48)&&bodyPointVisible(right,.48)&&
+  left.raw.y-hipY>.22*torso&&right.raw.y-hipY>.22*torso&&
+  Math.abs(left.raw.y-right.raw.y)<.45*torso;
+}
 /** Independent evidence stream, activated ONLY when original shoulder
  * denominator is too narrow. No inferred confidence, no frame bridging. */
 export class ProfileStraightCue{
@@ -58,10 +78,17 @@ export class ProfileStraightCue{
   }
   let side:Side|undefined;
   const prior=this.history[this.history.length-1];
+  // The moderate-angle proof is meant for a standing profile. During a
+  // raised-leg return (the other foot may be cropped) a balancing arm
+  // resembles this weaker geometry; preserve the original conservative
+  // behavior unless both visible knees are down in a measured stance.
+  const kneesDown=profileStandingProof(j.left_knee,j.right_knee,midHip,scale);
   if(narrow&&prior&&now-prior.at<=85){
    const qualified=BODY_SIDES.filter(s=>{
-    const a=arms[s],p=prior.arms[s];if(!a||!p||this.latched[s]||p.elbow<125||p.projected<125)return false;
-    return this.history.some(f=>{const r=f.arms[s];return r&&now-f.at>=100&&now-f.at<=260&&profileStraightProof(a,r);});
+    const a=arms[s],p=prior.arms[s];if(!a||!p||this.latched[s])return false;
+    return this.history.some(f=>{const r=f.arms[s];return r&&now-f.at>=100&&now-f.at<=260&&
+      (p.elbow>=125&&p.projected>=125&&profileStraightProof(a,r)||
+      kneesDown&&now-prior.at<=65&&compactProfileStraightProof(a,p,r));});
    });
    if(qualified.length===1){
     side=qualified[0];this.latched[side]={peak:arms[side]!,returned:0};
