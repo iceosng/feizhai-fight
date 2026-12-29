@@ -736,6 +736,102 @@ export function lowGuardReentryVeto(frames:readonly Observation[],side:Side){
       x.reach-folded[i-1].reach<=.12)&&
     end.reach-folded[0].reach<=.15&&first.metric.y-end.metric.y>=.64;
 }
+/** In the completed close hook candidate, a turning folded guard can
+ * inflate normalized sideways distance without actual lateral extension.
+ * Compare the last three observed raw wrist locations and head distance,
+ * including the shrinking shoulder projection and the independent glove. */
+export function collapsedGuardHookVeto(peak:Arm,rest:Arm,frames:readonly Observation[],side:Side){
+  const other=side==='left'?'right':'left',rawX=(a:Arm)=>a.image.x*a.screenSpan,
+    rawY=(a:Arm)=>a.image.y*a.screenSpan,rawHead=(a:Arm)=>a.headScreen*a.screenSpan;
+  // A warm preflight can select an earlier compact anchor. Only relax
+  // the small reach/depth deltas for an independently extreme projection
+  // collapse, with the same raw wrist plateau and bilateral folded proof.
+  const warmAnchor=rest.screenSpan>=.30&&peak.screenSpan/rest.screenSpan<=.24&&
+    peak.elbow<=92&&peak.projectedElbow<=75&&peak.reach-rest.reach<=.06&&
+    Math.abs(peak.metric.z-rest.metric.z)<=.20;
+  if(frames.length!==4||!continuousArmSamples(frames,18,55)||rest.screenSpan<.20||
+    peak.screenSpan<.055||peak.screenSpan>.105||peak.screenSpan/rest.screenSpan>.42||
+    rest.elbow>100||peak.elbow>100||peak.projectedElbow>85||
+    (!warmAnchor&&(peak.reach-rest.reach>.04||Math.abs(peak.metric.z-rest.metric.z)>.13))||Math.abs(rawX(peak)-rawX(rest))>.38*rest.screenSpan||
+    rawY(rest)-rawY(peak)<.23*rest.screenSpan||rawHead(rest)-rawHead(peak)<.045)return false;
+  const samples=frames.map(f=>f.arms[side]);if(samples.some(x=>!x))return false;
+  const last=samples.slice(-3) as Arm[];
+  return frames.every(f=>{const a=f.arms[side],o=f.arms[other];return !!a&&!!o&&
+    a.elbow<=102&&a.reach<=rest.reach+.08&&o.elbow<=105&&o.reach<=1.05;})&&
+    last.every(a=>Math.abs(rawX(a)-rawX(peak))<=.14*rest.screenSpan&&
+      rawHead(a)<=rawHead(rest)-.015&&a.screenSpan<=rest.screenSpan*.48);
+}
+
+/** A turn can momentarily attach a low wrist to the wrong projected
+ * arm. A downstream folding pose cannot confirm that anatomically
+ * shortened, retreating excursion as a new straight. Require both
+ * segment collapse and independent world retreat before rejecting. */
+export function closeRetreatingSegmentVeto(peak:Arm,rest:Arm,current:Arm,other:Arm|undefined){
+  const p=peak.segments,r=rest.segments;
+  return !!p&&!!r&&!!other&&r.confidence>=.85&&p.confidence<.74&&
+    p.fore<.65*r.fore&&p.upper+p.fore<(r.upper+r.fore)*.96&&
+    peak.metric.z-rest.metric.z>.45&&peak.metric.y-rest.metric.y>.50&&
+    peak.image.y-rest.image.y>.55&&peak.elbow>=130&&current.elbow<=110&&
+    peak.elbow-current.elbow>=20&&current.reach<=peak.reach+.04&&other.elbow<=105;
+}
+
+/** A lowered bent glove can rise back toward the face as the shoulder
+ * projection turns almost edge-on. The entire actually observed low
+ * pair and folded return are necessary, plus large raw head approach
+ * while reach contracts; an opening or forward arm is not rejected. */
+export function turningLowGuardReturnVeto(frames:readonly Observation[],side:Side){
+  const other=side==='left'?'right':'left',rawHead=(a:Arm)=>a.headScreen*a.screenSpan;
+  if(frames.length<7||frames.length>8||!continuousArmSamples(frames,18,55))return false;
+  const a=frames.map(f=>f.arms[side]);if(a.some(x=>!x))return false;
+  const own=a as Arm[],[first,second]=own,end=own[own.length-1];
+  const span=frames[frames.length-1].at-frames[0].at;
+  const low=(x:Arm)=>x.elbow>=80&&x.elbow<=115&&x.projectedElbow>=70&&x.projectedElbow<=110&&
+    x.reach>=1.18&&x.image.y>=1.70&&x.metric.y>=1.05&&x.screenSpan>=.13;
+  if(span<165||span>260||!low(first)||!low(second)||end.elbow>92||end.projectedElbow>80||
+    end.reach>1.0||first.reach-end.reach<.28||end.metric.y<.04||end.metric.y>.30||
+    end.screenSpan<.055||end.screenSpan/first.screenSpan>.60||end.image.y*end.screenSpan>.062||
+    rawHead(end)>.17||rawHead(first)-rawHead(end)<.23)return false;
+  const tail=own.slice(-3);
+  return tail.every(x=>x.elbow<=92&&x.projectedElbow<=80&&x.reach<=1.05)&&
+    tail.every((x,i)=>!i||rawHead(x)<=rawHead(tail[i-1])+.025)&&
+    frames.every(f=>{const b=f.arms[other];return !!b&&b.elbow<=95&&b.projectedElbow<=55&&b.reach<=1.05;});
+}
+
+/** A partially hidden far glove in edge-on walking/heel-tap footage
+ * can reappear with a noisy opening elbow. Establish the actual three
+ * low-confidence recovery intervals, lack of independent forward drive,
+ * and simultaneous opposite depth movement before rejecting it as a jab.
+ * This applies only to the first observed excursion after arm absence. */
+export function occludedSideStepStraightVeto(frames:readonly Observation[],side:Side){
+  if(frames.length!==5||frames[0].arms[side])return false;
+  // 15fps source may be presented alternately at 50/83ms by a 60Hz
+  // display. Only a real source clock may justify that wall jitter.
+  const has=frames[0].sourceAt!==undefined;
+  if(!frames.every((f,i)=>{
+    if(f.sourceInvalid||!Number.isFinite(f.at)||(f.sourceAt!==undefined)!==has)return false;
+    if(!i)return !has||Number.isFinite(f.sourceAt);
+    const wall=f.at-frames[i-1].at,src=has?f.sourceAt!-frames[i-1].sourceAt!:wall;
+    return Number.isFinite(src)&&src>=55&&src<=80&&wall>=45&&wall<=90&&Math.abs(src-wall)<=25;
+  }))return false;
+  const other=side==='left'?'right':'left',observed=frames.slice(1),own=observed.map(f=>f.arms[side]),op=observed.map(f=>f.arms[other]);
+  if(own.some(a=>!a)||op.some(a=>!a))return false;
+  const [a,b,c,d]=own as Arm[],[o,,,oEnd]=op as Arm[];
+  const raw=(x:Arm)=>({x:x.image.x*x.screenSpan,y:x.image.y*x.screenSpan});
+  const r=raw(a),q=raw(d);
+  return (a.segments?.confidence??1)<.53&&(d.segments?.confidence??1)<.61&&
+    a.screenSpan>=.055&&d.screenSpan<=.10&&a.screenSpan<=.095&&
+    a.image.y>=.95&&d.image.y>=.75&&d.metric.y>=.35&&
+    a.elbow>=90&&a.elbow<=105&&d.elbow>=110&&d.elbow<=123&&
+    d.reach-a.reach<=.15&&d.reach>=a.reach&&a.metric.z-d.metric.z<.10&&
+    // One small preceding depth fluctuation is allowed only when the
+    // actual adjacent retreat is much stronger; never accept a forward
+    // driving glove as a non-strike based on geometry alone.
+    (c.metric.z-b.metric.z>=-.02||c.metric.z-b.metric.z>=-.055&&d.metric.z-c.metric.z>=.075)&&
+    d.metric.z-c.metric.z>=.035&&
+    Math.hypot(q.x-r.x,q.y-r.y)<=.043&&o.metric.z-oEnd.metric.z>=.30&&
+    o.reach>=1.08&&oEnd.reach>=1.08&&o.image.y>=1.55&&oEnd.image.y>=1.15;
+}
+
 type ReturnArm=Pick<Arm,'image'|'reach'|'elbow'>;
 /** True return from an observed strike peak to a compact guard. Caller
  * also verifies elapsed time,trusted observations and quiet movement. */
@@ -760,28 +856,39 @@ export function sparseCompactReturnProof(hit:ReturnArm|undefined,a:ReturnArm,pre
 /** A measured same-hand double pulse can finish before the ordinary
  * post-emission timer. This is not a shorter cooldown: the previous
  * accepted peak, three consecutive folded observations and two newly
- * opening observations must all be present in BOTH real clock streams.
+ * opening observations must all be present in BOTH clocks. A narrowly
+ * verified initial missed delivery may retain two genuinely observed
+ * folded samples instead; never skip any actual observation.
  * Only close upper-body mode uses this proof. */
 export function fastCloseRepeatProof(hit:Arm,usedAt:number,usedSourceAt:number|undefined,
   frames:readonly Observation[],side:Side){
-  if((frames.length!==5&&frames.length!==6)||!Number.isFinite(usedAt)||hit.elbow<115||hit.projectedElbow<100||hit.reach<1.15||
+  const sparseInitial=frames.length===4;
+  if((!sparseInitial&&frames.length!==5&&frames.length!==6)||!Number.isFinite(usedAt)||hit.elbow<115||hit.projectedElbow<100||hit.reach<1.15||
     (hit.segments?.confidence??0)<.85)return false;
   const other=side==='left'?'right':'left', end=frames[frames.length-1].at;
   if(end-usedAt<145||end-usedAt>230)return false;
+  // A single genuinely missed *delivery immediately after* the accepted
+  // strike can still leave two independent, tightly folded observations.
+  // No synthetic intermediate pose. Require validated source clock, a
+  // measured 2-frame initial interval, and normal subsequent cadence.
+  if(sparseInitial&&(usedSourceAt===undefined||hit.elbow<125||hit.projectedElbow<115||hit.reach<1.32))return false;
   let wall=usedAt,source=usedSourceAt;
-  for(const f of frames){
+  for(const [i,f] of frames.entries()){
     const gap=f.at-wall,srcGap=source===undefined||f.sourceAt===undefined?undefined:f.sourceAt-source;
+    const initialSkip=sparseInitial&&i===0;
     if(f.sourceInvalid||!Number.isFinite(f.at)||gap<10||gap>75||((source===undefined)!==(f.sourceAt===undefined))||
-      (srcGap===undefined?gap<20||gap>55:!Number.isFinite(srcGap)||srcGap<20||srcGap>55||Math.abs(srcGap-gap)>35))return false;
+      (initialSkip?srcGap===undefined||srcGap<62||srcGap>72||gap<55||Math.abs(srcGap-gap)>20:
+        srcGap===undefined?gap<20||gap>55:!Number.isFinite(srcGap)||srcGap<(sparseInitial?25:20)||srcGap>(sparseInitial?45:55)||Math.abs(srcGap-gap)>35))return false;
     if(!f.arms[side]||!f.arms[other]||(f.arms[side]!.segments?.confidence??0)<.85||
       (f.arms[other]!.segments?.confidence??0)<.85)return false;
     wall=f.at;source=f.sourceAt;
   }
   if(usedSourceAt!==undefined&&(source===undefined||source-usedSourceAt<145||source-usedSourceAt>230||
     Math.abs(source-usedSourceAt-(end-usedAt))>45))return false;
-  const five=frames.slice(-5);
-  const [r0,r1,r2,opening,peak]=five.map(f=>f.arms[side]!);
-  const [o0,,o2,o3,o4]=five.map(f=>f.arms[other]!);
+  const observed=frames.slice(-5);
+  const own=observed.map(f=>f.arms[side]!),op=observed.map(f=>f.arms[other]!);
+  const folded=own.slice(0,-2),[r1,r2]=folded.slice(-2),r0=folded[0];
+  const [opening,peak]=own.slice(-2),[o2,o3,o4]=op.slice(-3),o0=op[0];
   // An earlier accepted peak can precede the compact guard by one
   // additional genuinely observed contracting frame. Never skip a
   // missing frame or accept another fully extended peak as recovery.
@@ -795,19 +902,28 @@ export function fastCloseRepeatProof(hit:Arm,usedAt:number,usedSourceAt:number|u
   // cannot manufacture the projected excursion through normalization.
   const rawX=(a:Arm)=>a.image.x*a.screenSpan,rawY=(a:Arm)=>a.image.y*a.screenSpan;
   const rawRadius=(a:Arm)=>Math.hypot(rawX(a),rawY(a));
-  if([r0,r1,r2,opening,peak].some(x=>!Number.isFinite(x.screenSpan)||x.screenSpan<.12||
+  if(own.some(x=>!Number.isFinite(x.screenSpan)||x.screenSpan<.12||
     !Number.isFinite(x.elbow)||!Number.isFinite(x.projectedElbow)||!Number.isFinite(x.reach)||
     !Number.isFinite(x.metric.z)||!Number.isFinite(rawX(x))||!Number.isFinite(rawY(x))))return false;
-  if(![r0,r1,r2].every(a=>a.elbow<=88&&a.projectedElbow<=62&&a.reach<=1.00&&
+  if(!folded.every(a=>a.elbow<=88&&a.projectedElbow<=62&&a.reach<=1.00&&
     hit.elbow-a.elbow>=30&&hit.reach-a.reach>=.22&&a.metric.z-hit.metric.z>=.27&&
     rawRadius(hit)-rawRadius(a)>=.20*r0.screenSpan))return false;
+  if(sparseInitial&&!folded.every(a=>a.elbow<=74&&a.projectedElbow<=52&&a.reach<=.86&&
+    hit.elbow-a.elbow>=48&&hit.reach-a.reach>=.50&&a.metric.z-hit.metric.z>=.48&&
+    rawRadius(hit)-rawRadius(a)>=.40*r0.screenSpan))return false;
   if(Math.abs(r1.reach-r2.reach)>.10||dist(r1.metric,r2.metric)>.31||Math.abs(r1.metric.z-r2.metric.z)>.15||
     Math.hypot(rawX(r1)-rawX(r2),rawY(r1)-rawY(r2))>.18*r2.screenSpan)return false;
   const direction=Math.sign(rawX(peak)-rawX(r2));
   if(!direction||opening.elbow-r2.elbow<18||opening.projectedElbow-r2.projectedElbow<22||
     (opening.reach-r2.reach<.13&&!(opening.reach-r2.reach>=.10&&opening.elbow-r2.elbow>=25&&opening.projectedElbow-r2.projectedElbow>=25))||r2.metric.z-opening.metric.z<.15||
     (rawX(opening)-rawX(r2))*direction<.25*r2.screenSpan)return false;
-  return peak.elbow>=138&&peak.projectedElbow>=130&&peak.elbow-opening.elbow>=30&&
+  // A marginal world-angle peak is only equivalent with independently
+  // stronger observed extension, raw travel and depth corroboration.
+  const strongProjectivePeak=peak.elbow>=134&&peak.projectedElbow>=132&&
+    peak.reach-r2.reach>=.55&&peak.reach-opening.reach>=.40&&
+    r2.metric.z-peak.metric.z>=.60&&
+    (rawX(peak)-rawX(r2))*direction>=1.15*r2.screenSpan;
+  return (peak.elbow>=138||strongProjectivePeak)&&peak.projectedElbow>=130&&peak.elbow-opening.elbow>=30&&
     peak.projectedElbow-opening.projectedElbow>=35&&peak.reach-r2.reach>=.48&&peak.reach-opening.reach>=.28&&
     r2.metric.z-peak.metric.z>=.52&&opening.metric.z-peak.metric.z>=.28&&
     (rawX(peak)-rawX(opening))*direction>=.40*r2.screenSpan&&
@@ -815,7 +931,7 @@ export function fastCloseRepeatProof(hit:Arm,usedAt:number,usedSourceAt:number|u
     Math.abs(rawY(peak)-rawY(r2))<=.45*r2.screenSpan&&
     o0.elbow<=110&&o2.elbow<=105&&o3.reach<=o2.reach+.07&&
     o4.reach<=o2.reach+.07&&o2.metric.z-o4.metric.z<.20&&
-    ![r0,r1,r2].some(a=>a.seatedThigh);
+    !folded.some(a=>a.seatedThigh);
 }
 
 /** A compact body-height straight can fold back while its wrist travels
@@ -1119,6 +1235,7 @@ export class ArmMotionEvidence {
     if(this.history.length&&now-this.history[this.history.length-1].at>=180)this.reset();
     this.available=true;
     if(!Number.isFinite(this.start))this.start=now;
+    const sideStepWindow=this.history.slice(-4); // one actual arm-absent sample may be just outside the normal candidate window
     this.history=this.history.filter(h=>now-h.at<=260);
     // A separate bounded window covers slower bilateral conditioning
     // cycles. Only genuine consecutive bilateral observations are retained.
@@ -1236,7 +1353,9 @@ export class ArmMotionEvidence {
           now>=this.shieldUntil&&now>=this.lowExerciseUntil&&!lowVertical&&!this.isBilateralExercise(now)&&
           now>=(this.partialLiftUntil[s]??-Infinity)){
           const observed=[...this.history.slice(-5),{at:now,sourceAt:this.currentSourceAt,arms}];
-          const frames=[observed.slice(-5),observed].find(f=>fastCloseRepeatProof(used.strike!,used.at,used.fastCloseSourceAt,f,s));
+          const frames=[observed.slice(-5),observed,observed.slice(-4)].find(f=>
+            (f.length!==4||this.history.every(h=>h.at<=used.at||h.at>=f[0].at))&&
+            fastCloseRepeatProof(used.strike!,used.at,used.fastCloseSourceAt,f,s));
           if(frames){
             const rest=frames[frames.length-3].arms[s]!;
             this.arms[s]={eligible:true,forward:false,depth:0,score:movement(a,rest),kind:'punch',
@@ -1426,13 +1545,15 @@ export class ArmMotionEvidence {
           const passiveOpposite=kind==='punch'&&otherPending&&otherArm&&
             passiveOppositeProof(pk,rest,otherArm,otherPending.rest);
           const loweredGuard=kind==='hook'&&loweringGuardHookVeto(pk,rest);
+          const collapsedGuard=kind==='hook'&&!this.currentSourceInvalid&&collapsedGuardHookVeto(pk,rest,
+            [...this.history.slice(-3),{at:now,sourceAt:this.currentSourceAt,arms}],s);
           const ropeReturn=kind==='hook'&&!this.currentSourceInvalid&&lowRopeHookVeto(pk,rest,
             [...this.history.slice(-3),{at:now,sourceAt:this.currentSourceAt,arms}],s);
-          const compactClose=kind==='punch'&&(closeFoldedGuardVeto(pk,rest,otherArm)||
+          const compactClose=kind==='punch'&&(closeRetreatingSegmentVeto(pk,rest,a,otherArm)||closeFoldedGuardVeto(pk,rest,otherArm)||
             closeBilateralLoweringVeto(pk,rest,otherPending?.arm,otherPending?.rest)||closeSingleLoweringVeto(pk,rest,otherArm)||closeCompressedGuardPlateau(pk,rest,otherArm,
               this.history.filter(f=>f.at>=pending.start).map(f=>({at:f.at,arm:f.arms[s]})).concat({at:now,arm:a}),now,pending.start));
           const turnedRise=kind==='uppercut'&&(closeTurningRiseVeto(pk,rest,otherArm)||closeOutwardParryVeto(pk,rest,otherArm,s,Math.sign(ls.x-rs.x)));
-          const ruleAllowed=!ropeReturn&&!compactClose&&!turnedRise&&!loweredGuard&&!passiveOpposite&&!weakReturnRise&&!foldedStrikeVeto(kind,pk.elbow,pk.projectedElbow,pk.headScreen,true)&&(kind!=='punch'||straightProof&&!nearFaceCover);
+          const ruleAllowed=!collapsedGuard&&!ropeReturn&&!compactClose&&!turnedRise&&!loweredGuard&&!passiveOpposite&&!weakReturnRise&&!foldedStrikeVeto(kind,pk.elbow,pk.projectedElbow,pk.headScreen,true)&&(kind!=='punch'||straightProof&&!nearFaceCover);
           // Optional calibration only sees already tracked, confirmed excursions.
           // The default recognizer and bilateral/presence guards remain unchanged.
           const learned=this.teacher?.({side:s,at:now,peakAt:pending.at,rule:kind,ruleAllowed,features:[
@@ -1447,7 +1568,7 @@ export class ArmMotionEvidence {
             // the same glove to start a fresh candidate. No hit or game
             // cooldown is produced and the other arm remains independent.
             if(weakReturnRise)this.used[s]={at:now,rest,strike:pending.openDrive!.arm};
-            else if(passiveOpposite||compactClose||turnedRise||ropeReturn)this.used[s]={at:now,rest,strike:pk};
+            else if(passiveOpposite||compactClose||turnedRise||ropeReturn||collapsedGuard)this.used[s]={at:now,rest,strike:pk};
             delete this.pending[s];continue;
           }
           if(learned!==undefined)kind=learned;
@@ -1492,6 +1613,10 @@ export class ArmMotionEvidence {
           this.history.filter(q=>q.at>=f.at),s,now,imageOutwardForLap,this.currentSourceAt,this.currentSourceInvalid));
       const lowGuardReturn=!this.closeMode&&!this.currentSourceInvalid&&a.elbow<=88&&a.projectedElbow<=65&&a.image.y>=.45&&
         [6,7,8,9].some(n=>lowGuardReentryVeto([...this.history.slice(-(n-1)),{at:now,sourceAt:this.currentSourceAt,arms}],s));
+      const turnedLowGuard=!this.closeMode&&!this.currentSourceInvalid&&a.elbow<=92&&a.projectedElbow<=80&&
+        [7,8].some(n=>turningLowGuardReturnVeto([...this.history.slice(-(n-1)),{at:now,sourceAt:this.currentSourceAt,arms}],s));
+      const occludedSideStep=!this.closeMode&&!this.currentSourceInvalid&&occludedSideStepStraightVeto(
+        [...sideStepWindow,{at:now,sourceAt:this.currentSourceAt,arms}],s);
       for(const h of candidates){
         const old=h.arms[s]!,d=sub(a.metric,old.metric);
         const projected=Math.hypot(a.image.x-old.image.x,a.image.y-old.image.y);
@@ -1553,10 +1678,10 @@ export class ArmMotionEvidence {
         const waistNonStrike=!this.closeMode&&kind==='punch'&&lastObservation?.arms[s]&&
           handsOnWaistVeto(a,old,lastObservation.arms[s]!,other,oldOther,lastObservation.arms[opposite],
             this.history.filter(f=>f.at>=h.at),s,now);
-        const confirmedStraightNonStrike=!this.closeMode&&kind==='punch'&&(compactParryStraightVeto(a,old,recent,
+        const confirmedStraightNonStrike=!this.closeMode&&kind==='punch'&&(occludedSideStep||compactParryStraightVeto(a,old,recent,
           other,oldOther,lastObservation?.arms[s],gap)||waistNonStrike||
           bilateralLowRestSpreadVeto(a,old,recent,other,oldOther,s,Math.sign(ls.x-rs.x)));
-        if(kind==='uppercut'&&lowGuardReturn){
+        if(kind==='uppercut'&&(lowGuardReturn||turnedLowGuard)){
           if(!rejectedNonStrike||nonStrikeScore>rejectedNonStrike.score)rejectedNonStrike={rest:old,score:nonStrikeScore};
           continue;
         }

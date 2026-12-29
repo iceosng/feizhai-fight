@@ -1,3 +1,4 @@
+import {collapsedGuardHookVeto,turningLowGuardReturnVeto,closeRetreatingSegmentVeto,occludedSideStepStraightVeto} from "../src/games/fat-fighter/ArmMotionEvidence";
 import {lowRopeHookVeto,lowGuardReentryVeto} from "../src/games/fat-fighter/ArmMotionEvidence";
 import {repeatRecoveryContinuous,repeatRecoveryObservation} from "../src/games/fat-fighter/UpperBodyRecognition";
 import {fastCloseRepeatProof} from "../src/games/fat-fighter/ArmMotionEvidence";
@@ -1586,4 +1587,137 @@ console.log('PHASE52 LAP: 800 measured-geometry/seated-thigh/clock perturbations
   }
  }
  console.log('Rope and low guard: 2000 positive proof perturbations and 12000 non-veto counterexamples.');
+}
+
+// Phase54: numeric synthetic exercise of actual-observation proofs only.
+// A four-observation fast return must have one measured missing delivery
+// immediately after the previous accepted event, never a fabricated frame.
+{
+ const arm=(elbow:number,projectedElbow:number,reach:number,rx:number,ry:number,
+   x:number,y:number,z:number,span:number,head=.15,confidence=.97,fore=.69)=>({
+  elbow,projectedElbow,reach,image:{x:rx/span,y:ry/span},metric:{x,y,z},elbowImage:{x:0,y:.8},
+  headScreen:head/span,borderY:.5,screenSpan:span,rearmQuality:false,segments:{upper:.72,fore,confidence}
+ });
+ const hit=arm(130,122,1.39,-.46,.025,-.59,.15,-1.24,.242);
+ const r1=arm(63,40,.75,-.273,.067,-.31,.25,-.64,.251),
+  r2=arm(67,45,.79,-.275,.096,-.44,.29,-.586,.237),
+  opening=arm(86,74,.95,-.378,.111,-.43,.28,-.81,.203),
+  peak=arm(137,139,1.41,-.577,.12,-.40,.28,-1.32,.17);
+ const oth=arm(85,45,.90,-.10,.04,.40,.27,-.74,.24),
+  othOpening={...oth,reach:.72},othPeak={...oth,elbow:119,reach:.89,metric:{...oth.metric,z:-.838}};
+ let seed=54454;const n=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/0x100000000-.5);
+ for(let i=0;i<1000;i++){
+  const s=i%2?'right':'left',o=s==='left'?'right':'left',used=1000,source=3000;
+  const perturb=(a:ReturnType<typeof arm>)=>({...a,elbow:a.elbow+n()*.8,reach:a.reach+n()*.006});
+  const frames=[r1,r2,opening,peak].map((a,k)=>({at:used+67+k*33+Math.round(n()*2),sourceAt:source+67+k*33,
+    arms:{[s]:perturb(a),[o]:perturb([oth,oth,othOpening,othPeak][k])}}));
+  assert(fastCloseRepeatProof(hit,used,source,frames,s),'two actually observed deep compact returns with one exact initial cadence hole');
+  for(let kind=0;kind<10;kind++){
+   const f=structuredClone(frames);
+   if(kind===0)f[0].sourceAt=source+33;
+   if(kind===1)delete f[0].arms[s];
+   if(kind===2)f[1].sourceAt=f[0].sourceAt;
+   if(kind===3)f[0].arms[s]!.reach=1.1;
+   if(kind===4)f[1].arms[s]!.elbow=85;
+   if(kind===5)f[3].arms[s]!.projectedElbow=105;
+   if(kind===6)f[3].arms[s]!.metric.z=-.8;
+   if(kind===7)f[2].arms[s]!.projectedElbow=45;
+   if(kind===8)f[3].arms[o]!.reach=1.2;
+   if(kind===9)f[0].at=used+100;
+   assert(!fastCloseRepeatProof(hit,used,source,f,s),'unsafe sparse fast pulse '+kind);
+  }
+ }
+ console.log('Fast repeat exact initial missed delivery: 1000 proof perturbations, 10000 counterexamples.');
+}
+
+// Phase54: independent raw projected movement and actual segment proof.
+// Numeric synthetic perturbations, not additional people or frames.
+{
+ const m=(elbow:number,projectedElbow:number,reach:number,rx:number,ry:number,
+   wy:number,z:number,screenSpan:number,head:number,confidence=.97,upper=.72,fore=.69)=>({
+  elbow,projectedElbow,reach,image:{x:rx/screenSpan,y:ry/screenSpan},metric:{x:.12,y:wy,z},elbowImage:{x:0,y:.9},
+  headScreen:head/screenSpan,borderY:.5,screenSpan,rearmQuality:false,segments:{upper,fore,confidence}
+ });
+ const rest=m(88,50,1.016,.200,.075,.38,-.929,.278,.185),
+  peak=m(90,73,.983,.292,-.03,-.125,-.975,.075,.103);
+ const close=[m(86,71,.97,.291,.013,.009,-.95,.136,.137),peak,
+  m(87,70,.92,.29,.008,-.01,-.896,.09,.127),m(83,74,.81,.267,.042,.12,-.78,.089,.151)];
+ const other=m(77,36,.75,.1,.05,.3,-.60,.2,.13);
+ const low=[m(93,79,1.34,.03,.347,1.28,-.37,.166,.418),m(96,90,1.24,.028,.403,1.216,-.21,.165,.491),
+ m(88,87,1.13,.033,.399,1.12,-.195,.165,.50),m(87,69,1.04,.037,.334,1.00,-.27,.158,.47),
+ m(80,59,1.00,.079,.243,.76,-.60,.161,.367),m(77,52,.923,.117,.12,.402,-.775,.147,.235),
+ m(83,57,.949,.126,.106,.388,-.823,.117,.214),m(88,73,.939,.15,.038,.113,-.926,.081,.152)];
+ const before=m(64,15,.634,.079,.091,.306,-.549,.288,.195,.94,.625,.569),
+  hallucinated=m(140,117,1.063,-.130,.257,.959,.190,.207,.437,.632,.808,.311),
+  back=m(105,72,1.011,.04,.21,.885,-.481,.213,.3);
+ let seed=543215;const n=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/0x100000000-.5);
+ for(let i=0;i<1000;i++){
+  const s=i%2?'left':'right',o=s==='left'?'right':'left',used=1000;
+  const p=(a:ReturnType<typeof m>)=>({...a,elbow:a.elbow+n()*.8,reach:a.reach+n()*.006});
+  const fr=(xs:ReturnType<typeof m>[])=>xs.map((a,k)=>({at:used+k*33,sourceAt:i%2?3000+k*33:undefined,arms:{[s]:p(a),[o]:p(other)}}));
+  const c=fr(close),f=fr(low);
+  assert(collapsedGuardHookVeto(peak,rest,c,s));
+  // Earlier real-game preflight anchor: the guard remains folded with
+  // measured raw wrist plateau while the shoulder projection collapses.
+  const warmRest=m(75,40,.928,.177,.137,.348,-.791,.353,.284);
+  assert(collapsedGuardHookVeto(peak,warmRest,c,s));
+  assert(!collapsedGuardHookVeto({...peak,screenSpan:.091},warmRest,c,s),'warm branch without extreme projection collapse');
+  assert(!collapsedGuardHookVeto({...peak,reach:1.02},warmRest,c,s),'warm branch with actual extension');
+  assert(turningLowGuardReturnVeto(f,s));
+  assert(closeRetreatingSegmentVeto(hallucinated,before,back,other));
+  for(let k=0;k<6;k++){
+   const a=structuredClone(c),b=structuredClone(f),pk=structuredClone(peak),h=structuredClone(hallucinated);
+   if(k===0){delete a[2].arms[o];delete b[3].arms[o];h.segments.confidence=.92;}
+   if(k===1){a[2].at=a[1].at;b[2].at=b[1].at;h.segments.fore=.55;}
+   if(k===2){pk.reach=1.40;b[7].arms[s]!.reach=1.45;h.metric.z=-.80;}
+   if(k===3){pk.screenSpan=.24;b[7].arms[s]!.screenSpan=.16;h.metric.y=.45;}
+   if(k===4){pk.image.x=6;b[7].arms[s]!.headScreen=4;h.image.y=.4;}
+   if(k===5){pk.metric.z=-1.40;b[0].arms[s]!.elbow=65;h.elbow=112;}
+   assert(!collapsedGuardHookVeto(pk,rest,a,s),'uncorroborated close guard '+k);
+   assert(!turningLowGuardReturnVeto(b,s),'uncorroborated full guard '+k);
+   assert(!closeRetreatingSegmentVeto(h,before,back,other),'genuine or unproven segment '+k);
+  }
+ }
+ console.log('Rotated guard/retracted mistrack: 4000 proof perturbations, 20000 non-veto counterexamples.');
+}
+
+
+// Sparse side-on heel taps with a previously absent far wrist must not
+// produce a jab from a weak monocular elbow/depth estimate. These are
+// numeric perturbations of one measured pattern, not new people.
+{
+ const arm=(elbow:number,reach:number,rx:number,ry:number,wy:number,z:number,span:number,confidence:number)=>({
+  elbow,projectedElbow:elbow+7,reach,image:{x:rx/span,y:ry/span},metric:{x:0,y:wy,z},elbowImage:{x:0,y:1},
+  headScreen:2.5,borderY:.3,screenSpan:span,rearmQuality:false,segments:{upper:.69,fore:.69,confidence}
+ });
+ const a=arm(98,1.051,.106,.0877,.617,-.808,.0766,.468),
+  b=arm(102,1.136,.104,.077,.565,-.945,.080,.52),
+  c=arm(110,1.12,.115,.070,.50,-.918,.085,.55),
+  d=arm(118,1.153,.132,.080,.553,-.851,.0874,.568);
+ const q=arm(114,1.165,.02,.15,.99,-.477,.0766,.94),
+  qEnd=arm(110,1.179,.046,.124,.785,-.845,.0874,.94);
+ let seed=545432;const n=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/0x100000000-.5);
+ for(let i=0;i<1000;i++){
+  const side=i%2?'left':'right',o=side==='left'?'right':'left';
+  const perturb=(x:ReturnType<typeof arm>)=>({...x,elbow:x.elbow+n()*.8,reach:x.reach+n()*.008});
+  const fs=[undefined,a,b,c,d].map((x,k)=>({at:1000+(i%2?[0,50,133,183,267][k]:k*67),sourceAt:i%2?3000+k*67:undefined,arms:{[side]:x&&perturb(x),[o]:perturb(k===4?qEnd:q)}}));
+  assert(occludedSideStepStraightVeto(fs,side),'observed weak recovery without a real driving excursion');
+  const jitter=structuredClone(fs);jitter[3].arms[side]!.metric.z=-.979;
+  assert(occludedSideStepStraightVeto(jitter,side),'small preceding depth fluctuation followed by stronger actual retreat');
+  jitter[4].arms[side]!.metric.z=-.948;
+  assert(!occludedSideStepStraightVeto(jitter,side),'no independent strong retreat');
+  for(let k=0;k<8;k++){
+   const f=structuredClone(fs);
+   if(k===0)f[0].arms[side]=a;
+   if(k===1)f[2].at=f[1].at;
+   if(k===2)f[4].arms[side]!.segments.confidence=.83;
+   if(k===3)f[4].arms[side]!.metric.z=-1.16;
+   if(k===4)f[4].arms[side]!.image.x=3;
+   if(k===5)f[4].arms[side]!.reach=1.35;
+   if(k===6)f[4].arms[o]!.metric.z=-.58;
+   if(k===7)delete f[2].arms[side];
+   assert(!occludedSideStepStraightVeto(f,side),'unsafe weak-side veto '+k);
+  }
+ }
+ console.log('Occluded side-step guard: 2000 proof perturbations; 9000 non-veto counterexamples.');
 }

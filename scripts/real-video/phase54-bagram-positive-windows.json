@@ -1,0 +1,65 @@
+{
+  "provenance": "PRE-INFERENCE for these two newly selected Bagram clips; time-stamped montage confirms sport pad blows and low kick but other participant and cropped support foot make this stress only. Last kick outside completed source omitted. No formal accuracy.",
+  "cases": [
+    {
+      "trace": "bagram_pad-original-lite.json",
+      "group": "bagram-kickboxing-class-group",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase54-bagram-sport-partial",
+      "target_box": [
+        0.45,
+        0.0,
+        0.99,
+        0.99
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 540,
+          "end_ms": 825
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 935,
+          "end_ms": 1170
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1470,
+          "end_ms": 1750
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1880,
+          "end_ms": 2150
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2410,
+          "end_ms": 2580
+        }
+      ]
+    },
+    {
+      "trace": "bagram_pad_knee-original-lite.json",
+      "group": "bagram-kickboxing-class-group",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase54-bagram-sport-partial",
+      "target_box": [
+        0.0,
+        0.0,
+        0.55,
+        0.99
+      ],
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 350,
+          "end_ms": 775
+        }
+      ]
+    }
+  ]
+}

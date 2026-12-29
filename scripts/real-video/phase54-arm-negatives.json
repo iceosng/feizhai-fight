@@ -1,0 +1,125 @@
+{
+  "provenance": "PRE-INFERENCE: visually reviewed seated interview, folded guard, walking/heel taps and aerobic knee lifts (arm-only negatives, not kick truth). Cut and ambiguous transitions excluded. No formal precision.",
+  "cases": [
+    {
+      "trace": "gleason_cap_talk-original-lite.json",
+      "group": "gleason-veteran-boxing-group",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase54-reviewed-non-strike",
+      "windows": [
+        [
+          0,
+          1500
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "gleason_black_talk-original-lite.json",
+      "group": "gleason-veteran-boxing-group",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase54-reviewed-non-strike",
+      "windows": [
+        [
+          1150,
+          2050
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "gleason_black_pad-original-lite.json",
+      "group": "gleason-veteran-boxing-group",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase54-reviewed-non-strike",
+      "windows": [
+        [
+          950,
+          2200
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "gleason_black_front-original-lite.json",
+      "group": "gleason-veteran-boxing-group",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase54-reviewed-non-strike",
+      "windows": [
+        [
+          0,
+          550
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "aerobic_side_step-original-lite.json",
+      "group": "fit-for-duty-instructor-group",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase54-reviewed-non-strike",
+      "windows": [
+        [
+          0,
+          4800
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "aerobic_center_knee-original-lite.json",
+      "group": "fit-for-duty-instructor-group",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase54-reviewed-non-strike",
+      "windows": [
+        [
+          0,
+          4280
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    }
+  ]
+}

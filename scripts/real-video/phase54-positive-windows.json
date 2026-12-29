@@ -1,0 +1,85 @@
+{
+  "provenance": "PRE-INFERENCE: visually reviewed actual decoded frame montages labeled exact normalized PTS. Partial clear windows only, broad arm family, conservative target box; occlusion and clipped footage limit conclusions. No formal accuracy.",
+  "cases": [
+    {
+      "trace": "gleason_cap_pad-original-lite.json",
+      "group": "gleason-veteran-boxing-group",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase54-upper-sport",
+      "target_box": [
+        0.43,
+        0.0,
+        0.99,
+        0.98
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 300,
+          "end_ms": 575
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1190,
+          "end_ms": 1500
+        }
+      ]
+    },
+    {
+      "trace": "gleason_cap_pad_side-original-lite.json",
+      "group": "gleason-veteran-boxing-group",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase54-upper-sport",
+      "target_box": [
+        0.0,
+        0.0,
+        0.55,
+        0.98
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 640,
+          "end_ms": 865
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 870,
+          "end_ms": 1210
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1250,
+          "end_ms": 1530
+        }
+      ]
+    },
+    {
+      "trace": "gleason_black_pad-original-lite.json",
+      "group": "gleason-veteran-boxing-group",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase54-upper-sport",
+      "target_box": [
+        0.0,
+        0.0,
+        0.86,
+        0.98
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 340,
+          "end_ms": 580
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 620,
+          "end_ms": 820
+        }
+      ]
+    }
+  ]
+}
