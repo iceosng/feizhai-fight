@@ -136,6 +136,29 @@ export function edgeOtherReturned(current:Pick<Arm,'image'|'metric'>|undefined,
     current.metric.y>.10&&previous.metric.y>.10&&Math.abs(current.image.y-previous.image.y)<.35;
 }
 
+type ExerciseArm=Pick<Arm,'image'|'metric'|'elbowImage'>;
+/** Bilateral raised-elbow exercises, not an ordinary raised-glove guard. */
+export function raisedElbowExercise(l:ExerciseArm,r:ExerciseArm,sign:number){
+  const shoulderPress=l.image.y<-.25&&r.image.y<-.25&&l.metric.y<-.25&&r.metric.y<-.25&&
+    l.elbowImage.y<.20&&r.elbowImage.y<.20&&
+    l.elbowImage.x*sign>.30&&r.elbowImage.x*sign<-.30;
+  const overheadElbows=l.elbowImage.y<.10&&r.elbowImage.y<.10&&
+    l.image.y<-.18&&r.image.y<-.18&&l.metric.y<-.18&&r.metric.y<-.18&&
+    Math.min(l.image.y,r.image.y)<-.45;
+  return shoulderPress||overheadElbows;
+}
+/** Requires trusted bilateral hip, shoulder and wrist observations.
+ * A real punch from a crouched stance still rises above the pelvis. */
+export function bentLowExercise(hips:readonly [Vec3,Vec3],shoulders:readonly [Vec3,Vec3],
+  wrists:readonly [Vec3,Vec3],span:number){
+  if(!Number.isFinite(span)||span<=0||![...hips,...shoulders,...wrists].every(p=>Object.values(p).every(Number.isFinite)))return false;
+  const [hip,otherHip]=hips,[sh,otherSh]=shoulders;
+  const hipY=(hip.y+otherHip.y)/2,ty=hipY-(sh.y+otherSh.y)/2;
+  const tilt=Math.hypot((hip.x+otherHip.x-sh.x-otherSh.x)/2,
+    (hip.z+otherHip.z-sh.z-otherSh.z)/2)/Math.max(.001,ty);
+  return tilt>.70&&wrists.every(p=>p.y>=hipY-.22*span);
+}
+
 /** Monocular depth can move both wrists while the actual picture stays still.
  * Use model-estimated metric arm geometry and shoulder-relative projected motion
  * as a second opinion. Metric landmarks are estimates, not a depth sensor.
@@ -147,6 +170,7 @@ export class ArmMotionEvidence {
   private lastHit?:{side:Side;at:number;score:number};
   private shieldUntil=-Infinity;
   private exerciseUntil=-Infinity;
+  private lowExerciseUntil=-Infinity;
   private arms:Record<Side,Evidence>={left:empty(),right:empty()};
   private references:Partial<Record<Side,Arm>>={};
   private strikePeaks:Partial<Record<Side,Arm>>={};
@@ -159,7 +183,7 @@ export class ArmMotionEvidence {
   private modeDecided=false;
   get usesCloseRest(){return this.closeMode;}
   constructor(private readonly closeCandidate=false,private readonly teacher?:MotionTeacher){}
-  reset(){this.history=[];this.used={};this.arms={left:empty(),right:empty()};this.references={};this.strikePeaks={};this.anchors={};this.pending={};this.closeMode=false;this.modeSamples=[];this.modeDecided=false;this.available=false;this.start=-Infinity;this.lastHit=undefined;this.shieldUntil=-Infinity;this.exerciseUntil=-Infinity;this.pushAligned=false;}
+  reset(){this.history=[];this.used={};this.arms={left:empty(),right:empty()};this.references={};this.strikePeaks={};this.anchors={};this.pending={};this.closeMode=false;this.modeSamples=[];this.modeDecided=false;this.available=false;this.start=-Infinity;this.lastHit=undefined;this.shieldUntil=-Infinity;this.exerciseUntil=-Infinity;this.lowExerciseUntil=-Infinity;this.pushAligned=false;}
   update(sample:PoseSample,now:number){
     this.arms={left:empty(),right:empty()};this.references={};this.strikePeaks={};this.pushAligned=false;
     this.available=!!sample.worldJoints||!!sample.metricExpected||this.available;
@@ -234,7 +258,20 @@ export class ArmMotionEvidence {
       const sign=Math.sign(image.left_shoulder.raw.x-image.right_shoulder.raw.x);
       const wide=l.image.x*sign>.72&&r.image.x*sign<-.72&&Math.abs(l.image.y-r.image.y)<.65;
       const overhead=l.image.y<-1.05&&r.image.y<-1.05&&Math.abs(l.image.y-r.image.y)<.65;
-      if(wide||overhead)this.exerciseUntil=now+330;
+      // A shoulder press starts below the existing overhead threshold:
+      // both elbows are flared and rising at shoulder level while both
+      // wrists are already up. Use BOTH arm geometries, not a one-arm
+      // velocity veto (a genuine high punch may use one raised elbow).
+      if(wide||overhead||raisedElbowExercise(l,r,sign))this.exerciseUntil=now+330;
+      // A bent-over row / lifting from the floor is neither a jab nor
+      // an uppercut when BOTH gloves remain near or below the pelvis.
+      // Only use observed hips (never inferred, out-of-frame seated hips).
+      // This veto is for arm strikes only; slipping and ducking remain free.
+      if(BODY_SIDES.every(side=>reliable(`${side}_hip`)&&bodyPointVisible(image[`${side}_hip`],.55))){
+        if(bentLowExercise([metric.left_hip.raw,metric.right_hip.raw],
+          [metric.left_shoulder.raw,metric.right_shoulder.raw],[metric.left_wrist.raw,metric.right_wrist.raw],span))
+          this.lowExerciseUntil=now+130;
+      }
     }
     // Bilateral high cover: two hands simultaneously move up toward the face,
     // not straight out from it. Keep the veto through the end of the motion.
@@ -298,7 +335,7 @@ export class ArmMotionEvidence {
         else continue;
       }
       // A 100–240 ms history spans several real video frames, rather than one noisy derivative.
-      if(!anchor||now-this.start<250||now<this.shieldUntil||this.isBilateralExercise(now)){
+      if(!anchor||now-this.start<250||now<this.shieldUntil||now<this.lowExerciseUntil||this.isBilateralExercise(now)){
         delete this.pending[s];continue;
       }
       const pending=this.pending[s];

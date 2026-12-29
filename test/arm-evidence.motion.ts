@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {BodyPosePipeline} from '../src/games/fat-fighter/BodyPosePipeline';
-import {ArmMotionEvidence,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto,edgeRiseProof,edgeStraightProof,lowReturnVeto,compactReturnProof,bodyOpeningProof,foldedReturnProof,bodyProjectionProof,passiveOppositeProof,edgeOtherReturned} from '../src/games/fat-fighter/ArmMotionEvidence';
+import {ArmMotionEvidence,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto,edgeRiseProof,edgeStraightProof,lowReturnVeto,compactReturnProof,bodyOpeningProof,foldedReturnProof,bodyProjectionProof,passiveOppositeProof,edgeOtherReturned,raisedElbowExercise,bentLowExercise} from '../src/games/fat-fighter/ArmMotionEvidence';
 import {decodeReplay,encodePoints,frameSample,syntheticReplay} from '../src/games/fat-fighter/PoseReplays';
 import type {PoseSample} from '../src/core/runtime/HumanRuntime';
 import {JOINT_NAMES,type Vec3,type JointName} from '../src/core/types';
@@ -364,3 +364,25 @@ for(let i=0;i<200;i++){
  assert(!edgeOtherReturned({...down,image:{...down.image,y:-.20}},down,40));
 }
 console.log('PHASE PROOF: 200 mirrored body punches, contraction, independent active vs passive opposite, and recovered low opposite-hand observations.');
+
+
+// Bilateral high elbows and a visibly bent low torso are gym movements,
+// but a high guard, independent high strike, crouched body punch and
+// ordinary upright arms must not be vetoed just for raising/lowering.
+for(let i=0;i<200;i++){
+ const sign=i%2?1:-1,n=.015*Math.sin(i*2.37);
+ const l={image:{x:.6*sign,y:-.6+n},metric:pos(.5,-.45,0),elbowImage:{x:.5*sign,y:.14+n}};
+ const r={image:{x:-.7*sign,y:-.6+n},metric:pos(-.5,-.45,0),elbowImage:{x:-.5*sign,y:.10+n}};
+ assert(raisedElbowExercise(l,r,sign));
+ assert(raisedElbowExercise({...l,elbowImage:{x:.15*sign,y:-.08+n}},{...r,elbowImage:{x:-.10*sign,y:-.08+n}},sign));
+ assert(!raisedElbowExercise({...l,elbowImage:{x:.15*sign,y:.5}},{...r,elbowImage:{x:-.10*sign,y:.5}},sign),'high guard with dropped elbows');
+ assert(!raisedElbowExercise(l,{...r,image:{...r.image,y:.5}},sign),'independent high strike');
+ const hips=[pos(.2*sign,0,0),pos(-.2*sign,0,0)] as const;
+ const shoulders=[pos(.2*sign,-.25,.4),pos(-.2*sign,-.25,.4)] as const;
+ const wrists=[pos(.2*sign,.06+n,0),pos(-.2*sign,.06-n,0)] as const;
+ assert(bentLowExercise(hips,shoulders,wrists,.4));
+ assert(!bentLowExercise(hips,shoulders,[pos(.2*sign,-.35,0),wrists[1]],.4),'one wrist strikes above the pelvis');
+ assert(!bentLowExercise(hips,[pos(.2*sign,-.45,.02),pos(-.2*sign,-.45,.02)],wrists,.4),'upright stance');
+ assert(!bentLowExercise(hips,shoulders,wrists,NaN),'invalid scale');
+}
+console.log('EXERCISE VETO: 200 mirrored raised-elbow and bent-low cases; normal guard, high/low strikes and upright stance retained.');
