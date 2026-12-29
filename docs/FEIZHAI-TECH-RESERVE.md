@@ -367,3 +367,9 @@ python scripts/real-video/score.py manifest.json /path/to/results --release-gate
 
 - 用FFprobe逐帧展示时间戳重新跑真实VFR素材，而不是用平均FPS假定恒定采样。六段Colombia教学实测66–84ms采样差，旧平均速率最多偏75ms。新的视频时间轴与四项自动化测试见 REAL-VIDEO-PHASE31.md。
 - [Magda Wiet-Hénin纪录片](https://commons.wikimedia.org/wiki/File:Sport_en_France_-_Maxine_rencontre_Magda_Wiet-H%C3%A9nin_-_Objectif_Paris_2024.webm) 连续弹力带实拍侧踢。底边出画的支撑鞋不能补出假击中，但可见的中低位侧伸/回收可用于抑制平衡手误击。真实原片/ROI四个误拳和一个误下闪消除；正例仍2/4，旧22条7244帧和作者12条4127帧无事件变化。撤回单帧侧向开肘/开膝误判候选。
+
+### 第32轮补充：同源多模型、快拳收拳证据与正式验收来源绑定
+
+- [Phase32 实验报告](REAL-VIDEO-PHASE32.md)：同片重新推理 Lite/Full，Full 骨骼覆盖更高但也有真实负例误拳，不盲目切换。新增 `compare-pose-models.py` 严格同源、同帧、同画幅的A/B基准；离线CPU耗时不等于实际摄像头延迟。
+- 半身快拳的回位是独立于攻击检测的状态。三次实际80–110ms可见弯肘紧凑观测亦能证实快速回位；低位护架旋转不是勾拳。可选 `replay.mjs --diagnostics` 提供每手追踪、回位、冷却、实际峰值和候选，不改变游戏运行。
+- 正式评价不接受仅骨骼文件、历史CFR近似、重复编码输入/同组泄漏。用源+模型SHA256及实际PTS验证输入完整性；另记录真人及原始母片身份，防止不同转码重复计分。

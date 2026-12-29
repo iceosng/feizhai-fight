@@ -4,7 +4,8 @@ Manifest: {"cases":[{"trace":"file-original-lite.json", "group":"person/session"
 "events":[{"name":"punch_left","start_ms":700,"end_ms":1000}]}]}.
 Only validation cases with disjoint groups count toward the release target.
 """
-import argparse,json,collections
+import argparse,json,collections,re
+from video_timing import cadence_summary
 from pathlib import Path
 
 def name_of(event):
@@ -39,6 +40,41 @@ def metrics(tp,fp,fn):
 UPPER_ACTIONS=('punch_left','punch_right','hook_left','hook_right','uppercut_left','uppercut_right','slash_left','slash_right','stab','block','dodge_left','dodge_right','dodge_down')
 FULL_ACTIONS=UPPER_ACTIONS+('kick_left','kick_right','knee_left','knee_right','jump')
 
+def raw_video_evidence(trace):
+    """Reject sampled, legacy, stale, or unbound replay metadata for release.
+    A hash binds the exact input clip; it is not proof of participant identity.
+    """
+    records=trace.get('records',[])
+    hashes=all(isinstance(trace.get(k),str) and re.fullmatch(r'[0-9a-f]{64}',trace[k])
+               for k in ('source_sha256','model_sha256'))
+    if not hashes or trace.get('variant') not in ('original','upper-crop') or trace.get('sampled_observations'):
+        return False
+    if trace.get('frame_timing')!='source-pts' or len(records)<2:
+        return False
+    ts=[r.get('t') for r in records]
+    if not all(type(t) is int and t>=0 for t in ts) or ts[0]!=0 or any(b<=a for a,b in zip(ts,ts[1:])):
+        return False
+    return all(trace.get(k)==v for k,v in cadence_summary(ts,'source-pts').items())
+
+
+def validate_independence(cases, traces):
+    """Disallow duplicate validation counting across models, crops, or aliases.
+    Development comparisons of the same clip are deliberately supported.
+    """
+    seen=set();source_groups={};dev_hashes={t.get('source_sha256') for c,t in zip(cases,traces) if c['split']=='development'}
+    for c,t in zip(cases,traces):
+        if c['split']!='validation':continue
+        source=t.get('source_sha256') or c['trace']
+        key=(c['profile'],source)
+        if source in source_groups and source_groups[source]!=c['group']:
+            raise ValueError('Same validation source assigned to different people: '+c['trace'])
+        source_groups[source]=c['group']
+        if key in seen:raise ValueError('Duplicate validation source in '+c['profile']+': '+c['trace'])
+        if t.get('source_sha256') and t['source_sha256'] in dev_hashes:
+            raise ValueError('Exact source clip leakage between development and validation: '+c['trace'])
+        seen.add(key)
+
+
 def release_gate(report):
     # Event-level gate, not device/latency or continuous footwork certification.
     result={}
@@ -50,6 +86,7 @@ def release_gate(report):
             if row['groups']<5:issues.append('Fewer than 5 validation participants')
             if row['negative_clips']<20 or (row.get('negative_ready_pass_rate') or 0)<.95:issues.append('Need >=20 negative clips and >=95% negative pass')
             if row.get('raw_video_clips',0)!=row['clips']:issues.append('Landmark-only traces are not raw-video inference')
+            if row.get('verified_pts_clips',0)!=row['clips']:issues.append('Every release clip requires source hash, model hash and verified source-PTS timing')
             for action in actions:
                 m=row['by_action'].get(action)
                 if not m or m['tp']+m['fn']<100:issues.append(action+': fewer than 100 ground-truth events')
@@ -75,13 +112,15 @@ def main():
     validation={c['group'] for c in cases if c['split']=='validation'}
     if development&validation:raise ValueError('group leakage between development and validation')
     suffix='.baseline.json' if args.baseline else '.classified.json'
-    totals=collections.defaultdict(lambda:{'counts':collections.defaultdict(lambda:[0,0,0]),'strict':0,'cases':0,'negative':0,'negative_correct':0,'groups':set(),'raw_video_clips':0,'negative_ready_correct':0,'negative_low_quality':0,'action_groups':collections.defaultdict(set)})
+    totals=collections.defaultdict(lambda:{'counts':collections.defaultdict(lambda:[0,0,0]),'strict':0,'cases':0,'negative':0,'negative_correct':0,'groups':set(),'raw_video_clips':0,'verified_pts_clips':0,'negative_ready_correct':0,'negative_low_quality':0,'action_groups':collections.defaultdict(set)})
     details=[]
+    traces=[]
     for c in cases:
         if c['profile'] not in ('full','upper') or c['split'] not in ('development','validation'):raise ValueError('invalid case')
         if Path(c['trace']).name!=c['trace']:raise ValueError('trace must be a filename')
         trace=json.loads((args.results/(c['trace']+suffix)).read_text(encoding='utf-8'))
         if not trace['records']:raise ValueError('empty trace')
+        traces.append(trace)
         expected=c['events']
         for e in expected:
             if not 0<=e['start_ms']<=e['end_ms']<=trace['records'][-1]['t']+100:raise ValueError('bad expected event interval')
@@ -95,6 +134,7 @@ def main():
         counts,tp,fp,fn=score(expected,actual,args.tolerance_ms)
         key=(c['split'],c['profile'],scope);v=totals[key]
         v['raw_video_clips']+=int(bool(trace.get('model_sha256')) and trace.get('variant') in ('original','upper-crop'))
+        v['verified_pts_clips']+=int(raw_video_evidence(trace))
         v['cases']+=1;v['strict']+=int(fp==0 and fn==0);v['groups'].add(c['group'])
         if not expected:
             v['negative']+=1;v['negative_correct']+=int(fp==0)
@@ -105,13 +145,14 @@ def main():
         for n,values in counts.items():
             for i in range(3):v['counts'][n][i]+=values[i]
         details.append({'trace':c['trace'],'profile':c['profile'],'split':c['split'],'tp':tp,'fp':fp,'fn':fn})
+    validate_independence(cases,traces)
     report=[]
     for (split,profile,scope),v in sorted(totals.items()):
         per={k:{**metrics(*x),'groups_with_expected':len(v['action_groups'][k])} for k,x in sorted(v['counts'].items())}
         micro=metrics(*(sum(x[i] for x in v['counts'].values()) for i in range(3)))
         macro=[x['f1'] for x in per.values() if x['f1'] is not None]
         report.append({'split':split,'profile':profile,'scope':scope,'groups':len(v['groups']),
-            'clips':v['cases'],'raw_video_clips':v['raw_video_clips'],'strict_clip_rate':v['strict']/v['cases'],
+            'clips':v['cases'],'raw_video_clips':v['raw_video_clips'],'verified_pts_clips':v['verified_pts_clips'],'strict_clip_rate':v['strict']/v['cases'],
             'negative_clips':v['negative'],'negative_pass_rate':v['negative_correct']/v['negative'] if v['negative'] else None,
             'negative_ready_pass_rate':v['negative_ready_correct']/v['negative'] if v['negative'] else None,'negative_low_quality':v['negative_low_quality'],
             'macro_f1':sum(macro)/len(macro) if macro else None,'micro':micro,'by_action':per})

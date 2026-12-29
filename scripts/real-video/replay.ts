@@ -12,7 +12,9 @@ for (const name of readdirSync(directory).filter(n=>n.endsWith('.json')&&!n.ends
    const t=r.t+1000;
    const sample:PoseSample|null=r.joints?{source:'mediapipe',frame:i,timestamp:t,joints:r.joints,worldJoints:process.env.VIDEO_EVIDENCE==='0'?undefined:r.world??undefined,handIndex:r.handIndex??undefined,metricExpected:process.env.VIDEO_EVIDENCE!=='0'&&(r.metricExpected??true),imageAspect:data.width/Math.max(1,data.height)}:null;
    const brief=(profile:'full'|'upper',x:ReturnType<BodyPosePipeline['step']>)=>({visible:x.visible,ready:x.ready,discontinuity:x.discontinuity,framing:cameraFraming(profile,sample,x,data.width/Math.max(1,data.height)).reason,guard:x.guard,legs:x.legs,walk:x.walk,events:x.events.map(e=>({name:e.name,type:e.type,direction:e.payload.direction,side:e.payload.side}))});
-   return {t:r.t,full:brief('full',r.interrupted?full.interrupt(t):full.step(sample,t)),upper:brief('upper',r.interrupted?upper.interrupt(t):upper.step(sample,t))};
+   const f=brief('full',r.interrupted?full.interrupt(t):full.step(sample,t));
+   const u=brief('upper',r.interrupted?upper.interrupt(t):upper.step(sample,t));
+   return {t:r.t,full:f,upper:u,...(process.env.VIDEO_DIAGNOSTICS==='1'?{upperDiagnostic:upper.upperDiagnosticSnapshot(t)}:{})};
  });
  writeFileSync(directory+'/'+name+(process.env.VIDEO_EVIDENCE==='0'?'.baseline.json':'.classified.json'),JSON.stringify({...data,frames:undefined,records:result}));
  console.log(name,data.frames.length,'pose',data.frames.filter((r:any)=>r.joints).length,...(['full','upper'] as const).map(m=>m+' visible '+result.filter((x:any)=>x[m].visible).length+' ready '+result.filter((x:any)=>x[m].ready&&x[m].visible).length+' events '+JSON.stringify(result.flatMap((x:any)=>x[m].events.map((e:any)=>[x.t,e.name,e.direction])))));

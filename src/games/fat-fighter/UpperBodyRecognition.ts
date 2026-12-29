@@ -226,6 +226,17 @@ export class UpperBodyRecognition {
     return {visible:true,ready:true,guard:bothShield&&this.guard.isHolding(),legs:'disabled',events:accepted};
   }
 
+  /** Optional diagnostic snapshots are consumed outside the real-time game loop. */
+  diagnosticSnapshot(now:number){
+    return {warmed:this.count>=4&&now-this.started>=WARM,
+      faceReady:this.faceFrames>=4&&now-this.faceSince>=WARM,
+      arms:Object.fromEntries(SIDES.map(side=>{
+        const a=this.arms[side];
+        return [side,{tracking:a.count>=3&&now-a.since>=WARM,returnRequired:a.returnRequired,
+          cooldown:now<a.next,observations:a.count}];
+      })),evidence:this.evidence.diagnosticSnapshot(now)};
+  }
+
   avatar(sample:PoseSample):PoseSample|null {
     return this.reference?this.torso.avatar(sample,this.reference):null;
   }

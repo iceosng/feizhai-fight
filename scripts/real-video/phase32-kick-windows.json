@@ -1,0 +1,63 @@
+{
+  "provenance": "Manual 2fps contact-sheet review before candidate replay, alongside existing Taekwondo kick manifest for 4th/7th frontal forms. Clear leg extensions only: some positions show side/rear or cropped body. Same actor, prior dataset, generic kick family; not formal validation or independent people.",
+  "cases": [
+    {
+      "trace": "poomsae-4th_Frontal-original-lite.json",
+      "group": "zheng-poomsae-single-actor",
+      "split": "development",
+      "profile": "full",
+      "cohort": "poomsae-4th-front",
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 7750,
+          "end_ms": 8750
+        },
+        {
+          "name": "kick",
+          "start_ms": 9700,
+          "end_ms": 10750
+        },
+        {
+          "name": "kick",
+          "start_ms": 11750,
+          "end_ms": 12750
+        },
+        {
+          "name": "kick",
+          "start_ms": 18700,
+          "end_ms": 19500
+        },
+        {
+          "name": "kick",
+          "start_ms": 21750,
+          "end_ms": 22750
+        }
+      ]
+    },
+    {
+      "trace": "poomsae-7th_Frontal-original-lite.json",
+      "group": "zheng-poomsae-single-actor",
+      "split": "development",
+      "profile": "full",
+      "cohort": "poomsae-7th-front",
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 2350,
+          "end_ms": 3200
+        },
+        {
+          "name": "kick",
+          "start_ms": 5350,
+          "end_ms": 6200
+        },
+        {
+          "name": "kick",
+          "start_ms": 29650,
+          "end_ms": 30500
+        }
+      ]
+    }
+  ]
+}

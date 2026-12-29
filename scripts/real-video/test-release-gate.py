@@ -1,8 +1,10 @@
 """Contract tests for the numeric release gate; no synthetic accuracy claims."""
-from score import release_gate, UPPER_ACTIONS, FULL_ACTIONS
+from score import release_gate, raw_video_evidence, validate_independence, UPPER_ACTIONS, FULL_ACTIONS
+from video_timing import cadence_summary
+from copy import deepcopy
 def row(profile,actions):
     return {'split':'validation','profile':profile,'scope':'all','groups':5,'negative_clips':20,
-            'negative_pass_rate':.95,'negative_ready_pass_rate':.95,'clips':60,'raw_video_clips':60,
+            'negative_pass_rate':.95,'negative_ready_pass_rate':.95,'clips':60,'raw_video_clips':60,'verified_pts_clips':60,
             'micro':{'precision':.95,'recall':.95,'f1':.95},'macro_f1':.95,
             'by_action':{a:{'tp':95,'fn':5,'groups_with_expected':5,'precision':.95,'recall':.95,'f1':.95} for a in actions}}
 assert not release_gate([])['event_gate_passed']
@@ -19,3 +21,33 @@ assert not release_gate(rows)['event_gate_passed']
 del rows[1]['by_action']['hook_left']
 assert not release_gate(rows)['event_gate_passed']
 print('Release gate contract: absence, missing classes, low recall and landmark-only inputs cannot pass.')
+
+# A verified encoded/input identity and an actual, intact source timeline
+# are mandatory in addition to correct numeric event scores.
+rows=[row('full',FULL_ACTIONS),row('upper',UPPER_ACTIONS)]
+rows[0]['verified_pts_clips']=59
+assert not release_gate(rows)['event_gate_passed']
+trace={'source_sha256':'a'*64,'model_sha256':'b'*64,'variant':'original',
+        **cadence_summary([0,33,66,150],'source-pts'),
+        'records':[{'t':t} for t in [0,33,66,150]]}
+assert raw_video_evidence(trace)
+for change in ({'source_sha256':None},{'model_sha256':'fake'},
+               {'frame_timing':'explicit-cfr'},{'frame_count':5},
+               {'sampled_observations':{'rate':10}},{'max_interval_ms':33}):
+    assert not raw_video_evidence({**trace,**change}),change
+bad=deepcopy(trace);bad['records'].pop(1)
+assert not raw_video_evidence(bad)
+bad=deepcopy(trace);bad['records'][1]['t']=0
+assert not raw_video_evidence(bad)
+c={'split':'validation','profile':'upper','group':'P1','trace':'clip.json'}
+alias={**c,'group':'P2','trace':'alias.json'}
+def must_reject(cases,traces):
+    try:validate_independence(cases,traces)
+    except ValueError:return
+    raise AssertionError('accepted duplicate or leaked validation source')
+must_reject([c,alias],[trace,{**trace,'model_sha256':'c'*64,'variant':'upper-crop'}])
+must_reject([{**c,'split':'development'},{**alias,'profile':'full'}],[trace,trace])
+must_reject([c,{**alias,'profile':'full'}],[trace,trace])
+validate_independence([c,{**alias,'profile':'full','group':'P1'}],[trace,trace])
+validate_independence([{**c,'split':'development'},{**alias,'split':'development'}],[trace,trace])
+print('Release provenance: actual timeline, exact clip identity, no duplicate validation or cross-split source leakage.')

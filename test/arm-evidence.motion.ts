@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {BodyPosePipeline} from '../src/games/fat-fighter/BodyPosePipeline';
-import {ArmMotionEvidence,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto,edgeRiseProof,edgeStraightProof,lowReturnVeto,compactReturnProof,bodyOpeningProof,foldedReturnProof,bodyProjectionProof,passiveOppositeProof,edgeOtherReturned,raisedElbowExercise,bentLowExercise,sparseCompactReturnProof,sparseHighStraightProof,sparseBodyStraightProof,bilateralLowVerticalProof} from '../src/games/fat-fighter/ArmMotionEvidence';
+import {ArmMotionEvidence,quickCompactReacquire,loweringGuardHookVeto,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto,edgeRiseProof,edgeStraightProof,lowReturnVeto,compactReturnProof,bodyOpeningProof,foldedReturnProof,bodyProjectionProof,passiveOppositeProof,edgeOtherReturned,raisedElbowExercise,bentLowExercise,sparseCompactReturnProof,sparseHighStraightProof,sparseBodyStraightProof,bilateralLowVerticalProof} from '../src/games/fat-fighter/ArmMotionEvidence';
 import {decodeReplay,encodePoints,frameSample,syntheticReplay} from '../src/games/fat-fighter/PoseReplays';
 import {profileStraightProof,compactProfileStraightProof,profileStandingProof} from '../src/games/fat-fighter/ProfileStraightCue';
 import {bodyFacingAway} from '../src/games/fat-fighter/BodyGestures';
@@ -529,3 +529,26 @@ for(const dt of [33,100,140])for(let trial=0;trial<20;trial++){
  assert(!evidence.canHit('left')&&!evidence.canHit('right'),'quiet return never creates damage');
 }
 console.log('POST-SIDE-RECOVERY: 60 normal/sparse observed quiet-glove rearm groups; cleared attack candidate never survives.');
+
+// Real 25 FPS reacquisition geometry (three actual compact samples), with
+// mirrored jitter and adversarial gap/extension/rotation checks.
+for(let i=0;i<200;i++){
+ const s=i%2?-1:1,n=.009*Math.sin(i*2.31);
+ const rest={elbow:80+n,reach:.79+n,image:{x:.42*s,y:.46+n},metric:pos(.21*s,.31,-.70),elbowImage:{x:.37*s,y:.68}};
+ const observed=[{at:1000,arm:rest},{at:1040,arm:{...rest,image:{x:.44*s,y:.50},metric:pos(.21*s,.37,-.68)}},
+  {at:1080,arm:{...rest,reach:.76,elbow:80,image:{x:.50*s,y:.46},metric:pos(.32*s,.36,-.59)}}];
+ assert(quickCompactReacquire(observed,1080),'three genuine folded samples');
+ assert(!quickCompactReacquire(observed.slice(1),1080),'two samples cannot re-arm');
+ assert(!quickCompactReacquire([observed[0],{at:1040},observed[2]],1080),'missing wrist');
+ assert(!quickCompactReacquire([observed[0],{...observed[1],at:1000},observed[2]],1080),'no duplicate timestamp');
+ assert(!quickCompactReacquire(observed,1090),'stale wrist');
+ assert(!quickCompactReacquire(observed.map((f,j)=>j===2?{...f,arm:{...f.arm,elbow:120,reach:1.2}}:f),1080),'extension cannot become rest');
+ assert(!quickCompactReacquire(observed.map((f,j)=>j===2?{...f,arm:{...f.arm,image:{x:.8*s,y:.46}}}:f),1080),'moving wrist is not rest');
+ const lower={...rest,elbow:73,reach:.84,image:{x:-1.2*s,y:.84},metric:pos(-.42*s,.43,-.59),elbowImage:{x:-.02*s,y:1.74}};
+ const highGuard={...rest,elbow:80,reach:.72,image:{x:.33*s,y:-.15},metric:pos(-.06*s,.14,-.70),elbowImage:{x:.55*s,y:.50}};
+ assert(loweringGuardHookVeto(lower,highGuard),'bent lowering guard mistaken for horizontal sweep');
+ assert(!loweringGuardHookVeto({...lower,metric:{...lower.metric,z:-1.1}},highGuard),'independent forward drive');
+ assert(!loweringGuardHookVeto({...lower,image:{...lower.image,y:-.12}},highGuard),'level hook');
+ assert(!loweringGuardHookVeto({...lower,elbow:118,reach:1.3},highGuard),'genuine extension');
+}
+console.log('QUICK COMPACT REACQUIRE: 200 mirrored groups, no missing/rest frame fabrication; guard lowering is not a hook.');

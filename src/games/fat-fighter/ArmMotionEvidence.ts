@@ -27,6 +27,29 @@ export function closeStrikeGeometry(peak:Pick<Arm,'elbow'|'reach'|'image'|'metri
   return {bodyStraight,nearFaceCover};
 }
 
+/** Turning or lowering a compact guard changes the projected horizontal
+ * position dramatically. A folded hand and dropping elbow in both views,
+ * without independent forward extension, cannot confirm a hook. */
+export function loweringGuardHookVeto(pk:Pick<Arm,'image'|'metric'|'elbowImage'|'elbow'|'reach'>,
+  rest:Pick<Arm,'image'|'metric'|'elbowImage'|'elbow'|'reach'>){
+  return pk.elbow<=90&&rest.elbow<=95&&pk.reach-rest.reach<.17&&
+    rest.metric.z-pk.metric.z<.10&&pk.image.y-rest.image.y>.55&&
+    pk.metric.y-rest.metric.y>.18&&pk.elbowImage.y-rest.elbowImage.y>.45;
+}
+
+type QuickRestArm=Pick<Arm,'image'|'metric'|'elbow'|'reach'>;
+/** At least three real compact observations spanning 80–110ms. */
+export function quickCompactReacquire(recent:readonly {at:number;arm?:QuickRestArm}[],now:number){
+  if(recent.length!==3||recent[2].at!==now||now-recent[0].at<80||now-recent[0].at>110||
+    !recent.slice(1).every((f,i)=>f.at-recent[i].at>=25&&f.at-recent[i].at<=60))return false;
+  const a=recent[0].arm;
+  return !!a&&recent.every(f=>{
+    const x=f.arm;
+    return !!x&&x.elbow<=90&&x.reach<=.90&&dist(x.metric,a.metric)<.20&&
+      Math.hypot(x.image.x-a.image.x,x.image.y-a.image.y)<.16;
+  });
+}
+
 /** A protecting glove can approach/cover a face as the shoulders turn.
  * The veto is deliberately only for bent, weakly driven non-close candidates. */
 export function nonCloseCoverVeto(kind:Evidence['kind'],elbow:number,head:number,oldHead:number,projected:number,forward:number){
@@ -534,7 +557,8 @@ export class ArmMotionEvidence {
           const otherSide=s==='left'?'right':'left',otherPending=this.pending[otherSide],otherArm=arms[otherSide];
           const passiveOpposite=kind==='punch'&&otherPending&&otherArm&&
             passiveOppositeProof(pk,rest,otherArm,otherPending.rest);
-          const ruleAllowed=!passiveOpposite&&!weakReturnRise&&!foldedStrikeVeto(kind,pk.elbow,pk.projectedElbow,pk.headScreen,true)&&(kind!=='punch'||straightProof&&!nearFaceCover);
+          const loweredGuard=kind==='hook'&&loweringGuardHookVeto(pk,rest);
+          const ruleAllowed=!loweredGuard&&!passiveOpposite&&!weakReturnRise&&!foldedStrikeVeto(kind,pk.elbow,pk.projectedElbow,pk.headScreen,true)&&(kind!=='punch'||straightProof&&!nearFaceCover);
           // Optional calibration only sees already tracked, confirmed excursions.
           // The default recognizer and bilateral/presence guards remain unchanged.
           const learned=this.teacher?.({side:s,at:now,peakAt:pending.at,rule:kind,ruleAllowed,features:[
@@ -721,6 +745,11 @@ export class ArmMotionEvidence {
    * absolute image depth cannot define rest for every player. */
   isResting(side:Side,now:number):boolean{
     if(!this.available)return false;
+    // Close boxing: a quick compact guard between strikes can be visible
+    // for only 80 ms. Three actual, consecutive, strongly folded and
+    // quiet observations demonstrate reacquisition; never use an unseen
+    // wrist or the extended portion of a fast combination.
+    if(this.closeMode&&quickCompactReacquire(this.history.slice(-3).map(f=>({at:f.at,arm:f.arms[side]})),now))return true;
     let history=this.history.filter(f=>now-f.at<=155);
     // At actual 8–11 FPS, a returning hand can be held still for the
     // full 200–260ms but never produce three observations in 155ms.
@@ -750,6 +779,20 @@ export class ArmMotionEvidence {
       const last=this.history[this.history.length-1]?.arms[side];
       if(last)this.anchors[side]=last;
     }
+  }
+  /** Read-only offline replay diagnostics, with no changes to recognizer state. */
+  diagnosticSnapshot(now:number){
+    const current=this.history[this.history.length-1];
+    return {available:this.available,close:this.closeMode,modeDecided:this.modeDecided,
+      shielded:now<this.shieldUntil,exercise:now<this.exerciseUntil||now<this.lowExerciseUntil,
+      arms:Object.fromEntries(BODY_SIDES.map(side=>{
+        const observation=current?.at===now?current.arms[side]:undefined;
+        const candidate=this.pending[side],used=this.used[side];
+        return [side,{observed:!!observation,eligible:this.arms[side].eligible,canHit:this.canHit(side),
+          kind:this.arms[side].kind,pending:!!candidate,peakKind:candidate?.best.kind??null,pendingRest:candidate?structuredClone(candidate.rest):null,pendingPeak:candidate?structuredClone(candidate.arm):null,
+          waitingForReturn:!!used,elbow:observation?.elbow??null,projectedElbow:observation?.projectedElbow??null,
+          reach:observation?.reach??null,image:observation?{...observation.image}:null,metric:observation?{...observation.metric}:null}];
+      }))};
   }
   canHit(side:Side){
     const a=this.arms[side],other=this.arms[side==='left'?'right':'left'];

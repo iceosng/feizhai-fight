@@ -21,6 +21,8 @@ export class BodyPosePipeline {
   private lastObservation=-Infinity;
   private last: (BodyFrame & {walk:-1|0|1;pose:PoseSample|null}) | undefined;
 
+  upperDiagnosticSnapshot(now:number){return this.upper?.diagnosticSnapshot(now)??null;}
+
   interrupt(now:number):ReturnType<BodyPosePipeline['step']> {
     this.continuity.reset();
     return this.resetMotion(now);

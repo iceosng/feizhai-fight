@@ -29,8 +29,17 @@ def points(landmarks,indices=LM):
     return {k:{'raw':{'x':lm[i].x,'y':lm[i].y,'z':lm[i].z},
                'confidence':max(0,min(1,lm[i].visibility or 0))} for k,i in indices.items()}
 
+def file_sha256(path):
+    digest=hashlib.sha256()
+    with path.open('rb') as f:
+        for chunk in iter(lambda:f.read(1024*1024),b''):
+            digest.update(chunk)
+    return digest.hexdigest()
+
 def extract(file, model, variant, model_dir, timing='pts'):
     model_path=model_dir/f'pose_landmarker_{model}.task'
+    source_hash=file_sha256(file)
+    model_hash=file_sha256(model_path)
     opts=vision.PoseLandmarkerOptions(
         base_options=BaseOptions(model_asset_path=str(model_path),delegate=BaseOptions.Delegate.CPU),
         running_mode=vision.RunningMode.VIDEO,num_poses=1,min_pose_detection_confidence=.5,
@@ -64,8 +73,11 @@ def extract(file, model, variant, model_dir, timing='pts'):
     if not rows:raise RuntimeError(f'No decoded frames: {file}')
     if pts is not None and len(rows)!=len(pts):
         raise RuntimeError(f'OpenCV/FFprobe frame-count mismatch ({len(rows)} != {len(pts)}): {file}')
+    if file_sha256(file)!=source_hash or file_sha256(model_path)!=model_hash:
+        raise RuntimeError(f'Source or model changed during inference: {file}')
     return {'format':'feizhai-video-pose-v1','name':file.name,'variant':variant,'fps':fps,'model':model,
-            'model_sha256':hashlib.sha256(model_path.read_bytes()).hexdigest(),
+            'model_sha256':model_hash,
+            'source_sha256':source_hash,
             'width':w,'height':h,**cadence_summary([r['t'] for r in rows],'source-pts' if pts is not None else 'explicit-cfr'),'frames':rows}
 
 def main():
@@ -92,7 +104,10 @@ def main():
                     # Do not silently reuse it when the timing method changes.
                     expected_timing='source-pts' if args.timing=='pts' else 'explicit-cfr'
                     try:
-                        if json.loads(dest.read_text(encoding='utf-8')).get('frame_timing')==expected_timing:
+                        cached=json.loads(dest.read_text(encoding='utf-8'))
+                        if (cached.get('frame_timing')==expected_timing
+                                and cached.get('source_sha256')==file_sha256(f)
+                                and cached.get('model_sha256')==file_sha256(args.model_dir/f'pose_landmarker_{model}.task')):
                             continue
                     except (OSError,ValueError):
                         pass
