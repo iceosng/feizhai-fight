@@ -80,7 +80,7 @@ export function edgeStraightProof(a:EdgeArm,r:EdgeArm,elapsed:number){
  * Legacy pose samples without metric data continue to use the original rules. */
 export class ArmMotionEvidence {
   private history:Observation[]=[];
-  private used: Partial<Record<Side,{at:number;rest:Arm;quietSince?:number}>>={};
+  private used: Partial<Record<Side,{at:number;rest:Arm;strike?:Arm;quietSince?:number}>>={};
   private start=-Infinity;
   private lastHit?:{side:Side;at:number;score:number};
   private shieldUntil=-Infinity;
@@ -191,7 +191,13 @@ export class ArmMotionEvidence {
       // changes only after a sustained quiet hold, never during a swing.
       const quietHistory=this.history.filter(h=>now-h.at<=185&&h.arms[s]);
       const q0=quietHistory[0]?.arms[s];
-      const quiet=!!q0&&quietHistory.length>=3&&now-quietHistory[0].at>=115
+      const sparseHistory=this.history.slice(-2);
+      const sparseQuiet=sparseHistory.length===2&&sparseHistory.every(h=>!!h.arms[s])&&
+        now-sparseHistory[1].at>=85&&now-sparseHistory[1].at<=150&&
+        sparseHistory[1].at-sparseHistory[0].at>=85&&sparseHistory[1].at-sparseHistory[0].at<=150&&
+        a.elbow<=112&&sparseHistory.every(h=>h.arms[s]!.elbow<=112&&movement(a,h.arms[s]!)<.22)&&
+        movement(sparseHistory[0].arms[s]!,sparseHistory[1].arms[s]!)<.22;
+      const quiet=sparseQuiet||!!q0&&quietHistory.length>=3&&now-quietHistory[0].at>=115
         &&(a.elbow<120||a.image.y>.45&&a.metric.y>.35)&&quietHistory.every(h=>movement(h.arms[s]!,q0)<.22)&&movement(a,q0)<.22;
       if(this.closeMode){
         if(!this.anchors[s]&&quiet)this.anchors[s]=a;
@@ -206,9 +212,17 @@ export class ArmMotionEvidence {
         const back=this.closeMode?movement(a,used.rest)<.30&&a.elbow<120:
           dist(a.metric,used.rest.metric)<.28&&Math.hypot(a.image.x-used.rest.image.x,a.image.y-used.rest.image.y)<.25;
         const newStance=now-used.at>=500&&a.elbow<110&&a.reach<used.rest.reach+.10;
+        // At sparse cadence a fast return may not hold a perfectly
+        // stationary stance for three frames. Two observed folded returns
+        // from a genuinely open strike are enough in the non-close path.
+        const hit=used.strike,previousAt=this.history[this.history.length-1]?.at??-Infinity;
+        const returned=(p:Arm)=>!!hit&&hit.elbow>=135&&p.elbow<=112&&hit.elbow-p.elbow>=30&&
+          hit.reach-p.reach>=.10&&Math.hypot(hit.image.x,hit.image.y)-Math.hypot(p.image.x,p.image.y)>=.32;
+        const sparseReturn=!this.closeMode&&previous&&now-previousAt>=85&&now-previousAt<=150&&previousAt>used.at&&
+          returned(previous)&&returned(a);
         const rearmed=this.closeMode
           ?back&&(quiet||quietFrame)||newStance&&used.quietSince!==undefined&&now-used.quietSince>=100
-          :(back||newStance)&&used.quietSince!==undefined&&now-used.quietSince>=100;
+          :sparseReturn||(back||newStance)&&(sparseQuiet||used.quietSince!==undefined&&now-used.quietSince>=100);
         if(now-used.at>=240&&rearmed)delete this.used[s];
         else continue;
       }
@@ -306,7 +320,13 @@ export class ArmMotionEvidence {
       const afterOther=this.lastHit&&this.lastHit.side!==s&&now-this.lastHit.at<260?this.lastHit.at-33:-Infinity;
       const candidates=this.history.filter(h=>now-h.at>=100&&h.at>=this.start+120&&h.at>=afterOther&&h.arms[s]);
       let best:Evidence=empty(),bestRest:Arm|undefined;
-      const recent=this.history.find(h=>now-h.at>=45&&now-h.at<=105&&h.arms[s])?.arms[s];
+      // At 8–10 FPS a valid adjacent observation can be 100–125 ms
+      // old. Never fabricate intermediate frames or bridge the 180 ms
+      // interruption boundary. Preserve the normal high-FPS window.
+      const lastObservation=this.history[this.history.length-1];
+      const gap=lastObservation?now-lastObservation.at:Infinity;
+      const recent=this.history.find(h=>now-h.at>=45&&now-h.at<=105&&h.arms[s])?.arms[s]
+        ??(gap>105&&gap<=150?lastObservation.arms[s]:undefined);
       if(!recent||this.closeMode&&(movement(a,anchor)<.32||movement(a,anchor)<movement(recent,anchor)-.035))continue;
       const coverHistory=!this.closeMode&&this.lastHit&&this.lastHit.side!==s&&now-this.lastHit.at<300
         ?this.history.filter(f=>now-f.at<=130&&f.at>=this.lastHit!.at&&f.arms[s]).map(f=>({at:f.at,headScreen:f.arms[s]!.headScreen,elbow:f.arms[s]!.elbow})):[];
@@ -367,6 +387,12 @@ export class ArmMotionEvidence {
         if(!this.closeMode&&kind==='punch'&&a.image.y>.10&&dyImage>.10&&d.y>.17&&Math.abs(dxImage)<.18&&
           (forward<.18||a.elbow<115&&dyImage>.14&&!(forward>.35&&extension>=18&&reach>.18)))continue;
         if(!this.closeMode&&nonCloseCoverVeto(kind,a.elbow,a.headScreen,old.headScreen,projected,forward))continue;
+        // Sparse frames leave less evidence for interpreting depth changes.
+        // Require observable opening of the projected arm, or an unusually
+        // clear metric extension with forward drive, not a bent glove's
+        // motion caused by the other shoulder turning.
+        if(gap>=85&&kind==='punch'&&!(a.projectedElbow>=105&&a.projectedElbow-old.projectedElbow>=20&&a.elbow>=105||
+          depth&&a.elbow>=135&&extension>=25&&reach>=.18))continue;
         // If both views agree that the forearm is still folded, a noisy
         // depth change of a glove returning to guard is not a straight.
         // Never reject a foreshortened fist with an actually open metric elbow.
@@ -443,7 +469,7 @@ export class ArmMotionEvidence {
   }
   consume(side:Side,now:number){
     delete this.pending[side];
-    const rest=this.references[side];if(rest){this.used[side]={at:now,rest};this.lastHit={side,at:now,score:this.arms[side].score};}
+    const rest=this.references[side];if(rest){this.used[side]={at:now,rest,strike:this.history[this.history.length-1]?.arms[side]};this.lastHit={side,at:now,score:this.arms[side].score};}
     this.arms[side]=empty();
   }
   fallback(now:number,allow:Record<Side,boolean>):GameEvent[]{

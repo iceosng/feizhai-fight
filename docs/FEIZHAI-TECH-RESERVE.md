@@ -318,3 +318,8 @@ python scripts/real-video/score.py manifest.json /path/to/results --release-gate
 ```
 
 可追溯记录优先查看仓库 `docs/REAL-VIDEO-PHASE*.md`、`scripts/real-video/` 中的 manifest/score/eval 脚本及 `test/` 的浏览器和动作压力测试。技术升级以可复验结果为依据，**不为追求数字修改验收规则，不以“更重的模型”等同于“更好玩的游戏”。**
+
+### 第21轮补充：独立深度估计与低帧率帧间证据
+
+- [depth-pose-boxing](https://github.com/donnabell-s/depth-pose-boxing)：公开README描述 YOLOv8-Pose + Depth Anything V2、相机内参反投影、归一化骨架与运动学双流、离线 Savitzky-Golay 和 IMU同步。**研究参考**，未见仓库明确代码许可或公开原始视频，不移植代码/数据，不把相对深度或模型估算说成真实拳力。该工作流推荐GPU，实时普通手机/PC需先测耗时；对本项目优先保留轻量 MediaPipe，参考单独深度流诊断而不是直接替换。
+- 低帧率真实来源见 docs/REAL-VIDEO-PHASE21.md。原生8.33/10FPS保留真实时间戳，明确记录低采样率与裁切。同源增强不是额外参与者。成功修复部分近邻和收拳漏检，但完全侧身仍不可用，不能外推95%。

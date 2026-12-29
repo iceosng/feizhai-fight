@@ -276,3 +276,28 @@ for(let i=0;i<200;i++){
  assert.equal(edgeStraightProof(straight,guard,12),false);
 }
 console.log('EDGE STRIKE: 200 mirrored perturbation groups, visible trajectory before cropping; no held guard, sweep, bilateral lift or unseen wrist confirmation.');
+
+// The low-FPS path uses actual adjacent observations and still requires
+// several visible bent rest samples before another attack. No interpolation.
+for(const profile of ['full','upper'] as const){
+ for(const dt of [100,120,140]){
+  for(const side of sideList){
+   const pipe=new BodyPosePipeline(profile),hits:string[]=[];let t=1000,i=0;
+   const feed=(raw:Patch={},world:Patch={})=>{
+    t+=dt;
+    hits.push(...pipe.step(frame(i++,t,raw,world),t).events.filter(e=>e.type==='attack').map(e=>e.name));
+   };
+   for(let j=0;j<8;j++)feed();
+   for(let cycle=0;cycle<2;cycle++){
+    // With only 8–10 actual samples per second, a straight may occupy
+    // one extension observation followed by a measured return.
+    const a=strike(side,1);
+    feed(a.raw,a.world);
+    for(let j=0;j<4;j++)feed(a.raw,a.world);
+    for(let j=0;j<6;j++)feed();
+   }
+   assert.deepEqual(hits,['punch_'+side,'punch_'+side],profile+' '+dt+'ms sparse real observations must fire once per extension');
+  }
+ }
+}
+console.log('SPARSE ARM: 12 two-strike runs at 100/120/140ms, no held extension repeats.');

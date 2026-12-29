@@ -1,0 +1,21 @@
+{
+  "description": "New authorized low-native-FPS clips, partially annotated positive events. Six clearly visible left jabs in bag footage. Other punch types and exact event boundaries ambiguous at sparse cadence and excluded from positive-only score. No derived precision/F1. Same person in the two man-boxing crop variants. Side-facing webcam footage is stress only.",
+  "sources": [
+    {"file":"Man boxing training..gif","author":"RusherXX","url":"https://commons.wikimedia.org/wiki/File:Man_boxing_training..gif","license":"CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/","native_fps":"25/3","frames":45},
+    {"file":"CampeaoDeBox teste.gif","author":"PDI Student","url":"https://commons.wikimedia.org/wiki/File:CampeaoDeBox_teste.gif","license":"CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/","native_fps":"10","frames":88}
+  ],
+  "events": [
+    {"name":"punch_left","start_ms":240,"end_ms":480},
+    {"name":"punch_left","start_ms":960,"end_ms":1200},
+    {"name":"punch_left","start_ms":1920,"end_ms":2160},
+    {"name":"punch_left","start_ms":2400,"end_ms":2640},
+    {"name":"punch_left","start_ms":2880,"end_ms":3120},
+    {"name":"punch_left","start_ms":3720,"end_ms":3960}
+  ],
+  "cases": [
+    {"trace":"man-boxing-original-lite.json","profile":"full"},
+    {"trace":"man-boxing-original-lite.json","profile":"upper"},
+    {"trace":"man-boxing-upper-original-lite.json","profile":"upper"}
+  ],
+  "stress_only":["campeao-original-lite.json","man-boxing-upper-original-lite.json:full"]
+}
