@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {BodyPosePipeline} from '../src/games/fat-fighter/BodyPosePipeline';
-import {ArmMotionEvidence,closeStrikeGeometry,nonCloseCoverVeto} from '../src/games/fat-fighter/ArmMotionEvidence';
+import {ArmMotionEvidence,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence} from '../src/games/fat-fighter/ArmMotionEvidence';
 import {decodeReplay,encodePoints,frameSample,syntheticReplay} from '../src/games/fat-fighter/PoseReplays';
 import type {PoseSample} from '../src/core/runtime/HumanRuntime';
 import {JOINT_NAMES,type Vec3,type JointName} from '../src/core/types';
@@ -216,3 +216,24 @@ for(let seed=0;seed<100;seed++){
  assert(!nonCloseCoverVeto('uppercut',80,.08,.81,.5,.1));
 }
 console.log('COVER VETO: 100 perturbations of face-crossing protection vs committed attacks passed.');
+
+// Protecting opposite glove remains in the face zone, independently of
+// an earlier strike. A genuine following punch departs cover or extends.
+for(let seed=0;seed<100;seed++){
+ const dt=25+seed%18,t=2000,j=Math.sin(seed)*.016;
+ const h=[{at:t-dt*4,elbow:85+j*50,headScreen:.52+j},{at:t-dt*3,elbow:91,headScreen:.46},
+  {at:t-dt*2,elbow:92,headScreen:.49},{at:t-dt,elbow:98,headScreen:.51}];
+ const current={at:t,elbow:100+j*50,headScreen:.51+j};
+ assert(heldCoverAfterOtherHit(t,current,h));
+ assert(!heldCoverAfterOtherHit(t,{...current,headScreen:.94},h));
+ assert(!heldCoverAfterOtherHit(t,{...current,elbow:138},h));
+ assert(!heldCoverAfterOtherHit(t,current,[]));
+ assert(!heldCoverAfterOtherHit(t,current,[{...h[0],at:t-35},{...h[1],at:t-15}]));
+ const rest={elbow:85,reach:.76,headScreen:.49},pk={elbow:140,reach:1.32,headScreen:.21+j};
+ assert(foreshortenedStraightEvidence(pk,rest,.36+j,true,true));
+ assert(!foreshortenedStraightEvidence({...pk,headScreen:.75},rest,.42,true,true));
+ assert(!foreshortenedStraightEvidence(pk,{...rest,headScreen:1.33},.42,true,true));
+ assert(!foreshortenedStraightEvidence({...pk,elbow:105},rest,.36,true,true));
+ assert(!foreshortenedStraightEvidence(pk,rest,.11,true,false));
+}
+console.log('ANCHOR/STRAIGHT: 100 guard-following and foreshortened-cross perturbations preserve genuine opposite punches and wide hooks.');

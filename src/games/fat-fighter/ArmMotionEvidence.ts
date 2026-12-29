@@ -6,7 +6,7 @@ import { BODY_SIDES, bodyPointVisible } from './BodyLegs';
 type Side = typeof BODY_SIDES[number];
 type Arm = {metric:Vec3; image:{x:number;y:number}; elbowImage:{x:number;y:number}; headScreen:number; elbow:number; reach:number; screenSpan:number; rearmQuality:boolean};
 type Observation = {at:number; arms: Partial<Record<Side,Arm>>};
-type Evidence = { eligible:boolean; forward:boolean; depth:number; score:number; kind:'punch'|'hook'|'uppercut'|'slash' };
+type Evidence = { eligible:boolean; forward:boolean; depth:number; score:number; straightConfirmed?:boolean; kind:'punch'|'hook'|'uppercut'|'slash' };
 const empty=():Evidence=>({eligible:false,forward:false,depth:0,score:0,kind:'punch'});
 const dist=(a:Vec3,b:Vec3)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
 const sub=(a:Vec3,b:Vec3,unit=1):Vec3=>({x:(a.x-b.x)/unit,y:(a.y-b.y)/unit,z:(a.z-b.z)/unit});
@@ -32,6 +32,21 @@ export function nonCloseCoverVeto(kind:Evidence['kind'],elbow:number,head:number
   return kind==='hook'&&elbow<105&&head<.18&&forward<.22||
     kind==='punch'&&(elbow<80&&projected<.23&&head<.72||
       elbow<85&&head<.65&&oldHead-head>.18&&forward<.22);
+}
+
+type CoverSample={at:number;headScreen:number;elbow:number};
+/** Do not interpret a held protective glove as the other hand's next punch.
+ * Require multiple observed frames after the first punch, not a blind delay. */
+export function heldCoverAfterOtherHit(now:number,current:CoverSample,history:readonly CoverSample[]){
+  return current.elbow<110&&current.headScreen<.65&&history.length>=2&&now-history[0].at>=80&&
+    history.every(f=>f.headScreen<.70&&f.elbow<115);
+}
+/** Strong independent extension through the face projection is a straight,
+ * even when a 2D arm sweep overlaps. A wide hook origin stays a hook. */
+export function foreshortenedStraightEvidence(peak:Pick<Arm,'elbow'|'reach'|'headScreen'>,
+  rest:Pick<Arm,'elbow'|'reach'|'headScreen'>,forward:number,horizontal:boolean,depth:boolean){
+  return horizontal&&depth&&peak.elbow>=135&&peak.elbow-rest.elbow>=35&&peak.reach-rest.reach>=.25&&
+    forward>=.30&&rest.headScreen<.70&&peak.headScreen<.40;
 }
 
 /** Monocular depth can move both wrists while the actual picture stays still.
@@ -235,6 +250,9 @@ export class ArmMotionEvidence {
       let best:Evidence=empty(),bestRest:Arm|undefined;
       const recent=this.history.find(h=>now-h.at>=45&&now-h.at<=105&&h.arms[s])?.arms[s];
       if(!recent||this.closeMode&&(movement(a,anchor)<.32||movement(a,anchor)<movement(recent,anchor)-.035))continue;
+      const coverHistory=!this.closeMode&&this.lastHit&&this.lastHit.side!==s&&now-this.lastHit.at<300
+        ?this.history.filter(f=>now-f.at<=130&&f.at>=this.lastHit!.at&&f.arms[s]).map(f=>({at:f.at,headScreen:f.arms[s]!.headScreen,elbow:f.arms[s]!.elbow})):[];
+      const heldCover=heldCoverAfterOtherHit(now,{at:now,headScreen:a.headScreen,elbow:a.elbow},coverHistory);
       for(const h of candidates){
         const old=h.arms[s]!,d=sub(a.metric,old.metric);
         const projected=Math.hypot(a.image.x-old.image.x,a.image.y-old.image.y);
@@ -277,7 +295,12 @@ export class ArmMotionEvidence {
             const up=old.image.y-q.image.y,metricUp=old.metric.y-q.metric.y;
             return q.metric.y<.20&&metricUp>.45&&up>.70&&up>Math.abs(q.image.x-old.image.x)*1.25;
           });
-        const kind=diagonal?'slash':rising||priorRise?'uppercut':horizontal&&a.elbow<145?'hook':'punch';
+        // A frontal cross can appear to sweep inward while its fist
+        // foreshortens over the face. A near-guard origin, fully opening
+        // elbow and strong forward/reach evidence distinguish it from a
+        // wide wind-up. Do not reclassify merely from elbow angle alone.
+        const foreshortenedStraight=!this.closeMode&&foreshortenedStraightEvidence(a,old,forward,horizontal,depth);
+        const kind=diagonal?'slash':rising||priorRise?'uppercut':horizontal&&a.elbow<145&&!foreshortenedStraight?'hook':'punch';
         // Lowering both hands into a resting stance is not a straight
         // punch. Keep real forward extension and upward/diagonal moves.
         // Lowering a bent forearm below its shoulder (e.g. returning from
@@ -286,12 +309,17 @@ export class ArmMotionEvidence {
         if(!this.closeMode&&kind==='punch'&&a.image.y>.10&&dyImage>.10&&d.y>.17&&Math.abs(dxImage)<.18&&
           (forward<.18||a.elbow<115&&dyImage>.14&&!(forward>.35&&extension>=18&&reach>.18)))continue;
         if(!this.closeMode&&nonCloseCoverVeto(kind,a.elbow,a.headScreen,old.headScreen,projected,forward))continue;
+        // The other arm may rotate the shoulder reference and cause a
+        // dramatic monocular-depth change in a stationary protective glove.
+        // A second strike requires an independent departure from cover or
+        // an open elbow; do not merely impose a slower two-hand cooldown.
+        if(!this.closeMode&&kind==='punch'&&heldCover)continue;
         if(!this.closeMode&&kind==='punch'&&a.elbow<105&&d.y>.10&&dyImage>.12&&Math.abs(dxImage)<.27&&forward<.35)continue;
         if(kind==='punch'&&a.image.y>.57&&a.image.y>old.image.y+.07&&
           !(forward>.35&&a.elbow>=130&&extension>=18))continue;
         const score=travel+projected+Math.max(0,extension)/80;
         if(score>best.score){best={eligible:true,forward:forward>=.22&&extension>=11&&reach>=.10
-          &&(!this.closeMode||anchor.metric.z-a.metric.z>.18&&a.elbow-anchor.elbow>=10&&a.reach-anchor.reach>.06),depth:forward,score,kind};bestRest=old;}
+          &&(!this.closeMode||anchor.metric.z-a.metric.z>.18&&a.elbow-anchor.elbow>=10&&a.reach-anchor.reach>.06),depth:forward,score,kind,straightConfirmed:foreshortenedStraight};bestRest=old;}
       }
       if(bestRest&&!(this.lastHit&&this.lastHit.side!==s&&now-this.lastHit.at<260&&best.score<this.lastHit.score*.95)){
         if(!this.closeMode){this.arms[s]=best;this.references[s]=bestRest;continue;}
@@ -342,11 +370,12 @@ export class ArmMotionEvidence {
     const a=this.arms[side],other=this.arms[side==='left'?'right':'left'];
     return a.eligible&&(!other.eligible||this.canPush()||a.score>other.score*1.16);
   }
+  confirmsStraight(side:Side){return this.arms[side].straightConfirmed===true&&this.canHit(side);}
   canPush(){
     const {left:l,right:r}=this.arms;
     // Require bilateral, similar forward extension; a turning hook or passive
     // opposite glove should not convert a single strike into a two-hand push.
-    return this.pushAligned&&l.forward&&r.forward&&l.kind==='punch'&&r.kind==='punch'
+    return this.pushAligned&&l.forward&&r.forward&&l.kind==='punch'&&r.kind==='punch'&&!l.straightConfirmed&&!r.straightConfirmed
       &&Math.min(l.depth,r.depth)>=Math.max(l.depth,r.depth)*.66
       &&Math.min(l.score,r.score)>=Math.max(l.score,r.score)*.70;
   }

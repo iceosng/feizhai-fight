@@ -189,8 +189,13 @@ export class UpperBodyRecognition {
     if(this.evidence.available){
       for(let i=events.length-1;i>=0;i--){
         const e=events[i],side=e.payload.side;
-        if(e.type==='attack'&&(e.name==='stab'?!this.evidence.canPush():
-          (side==='left'||side==='right')&&!this.evidence.canHit(side)))events.splice(i,1);
+        if(e.type!=='attack')continue;
+        if(e.name==='stab'){if(!this.evidence.canPush())events.splice(i,1);continue;}
+        if(side==='left'||side==='right'){
+          // Only explicit strong frontal-straight evidence can overrule
+          // the 2D hook cue. The fallback below emits the canonical punch.
+          if(!this.evidence.canHit(side)||e.name.startsWith('hook_')&&this.evidence.confirmsStraight(side))events.splice(i,1);
+        }
       }
       if(!adjustingGuard&&!events.some(e=>e.name==='stab')){
         for(const e of this.evidence.fallback(now,ready)){
