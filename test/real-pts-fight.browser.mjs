@@ -32,6 +32,7 @@ function syntheticSlipTrace(){
 }
 const trace=synthetic?syntheticSlipTrace():JSON.parse(readFileSync(input,'utf8'));
 const thinned=trace.frame_timing==='thinned-source-pts';
+const pixelSampled=trace.sampled_observations?.kind==='actual-pixel-selection-before-fresh-model-inference';
 const profile=process.env.PTS_PROFILE||'upper';
 assert(['upper','full'].includes(profile));
 if(synthetic){
@@ -49,7 +50,16 @@ if(synthetic){
     for(const k of ['source_sha256','model_sha256','width','height'])assert.equal(trace[k],native[k]);
   }else{
     assert.equal(trace.frame_timing,'source-pts');
-    assert(!process.env.PTS_THIN_SOURCE,'native trace cannot be labeled thinned');
+    assert(!process.env.PTS_THIN_SOURCE,'native or pixel-selected trace cannot be labeled landmark-thinned');
+    if(pixelSampled){
+      const m=trace.sampled_observations;
+      assert(process.env.PTS_PIXEL_STRESS==='1','pixel substream is a delivery stress test, not native capture');
+      assert(/^[a-f0-9]{64}$/.test(m.parent_video_sha256)&&Number.isInteger(m.parent_frame_count)&&
+        Number.isInteger(m.step)&&m.step>=2&&Number.isInteger(m.offset)&&m.offset>=0&&m.offset<m.step&&
+        trace.frames.length===Math.ceil((m.parent_frame_count-m.offset)/m.step),'invalid pixel delivery metadata');
+    }else{
+      assert(!trace.sampled_observations&&!process.env.PTS_PIXEL_STRESS,'unexpected sampling metadata');
+    }
   }
   assert(trace.frames.length>=10&&trace.model_sha256);
   assert(trace.source_sha256||process.env.PTS_ALLOW_LEGACY==='1','source SHA missing: explicitly opt into historical observations for development only');
@@ -218,7 +228,7 @@ try{
     window.advance(300,null,0);
   },{rows:timeline,interrupt:process.env.PTS_INTERRUPT||'freeze'});
   const result=await page.evaluate(()=>window.ptsAudit);
-  const report={trace:trace.name,synthetic,thinned,sampling:trace.sampled_observations,profile,sourceHash:trace.source_sha256,preflight:{name:calibration.name,sha256:calibration.source_sha256,frame:calibrationIndex,separate:true},frames:timeline.length,baseline,...result,errors};
+  const report={trace:trace.name,synthetic,thinned,pixelSampled,sampling:trace.sampled_observations,profile,sourceHash:trace.source_sha256,preflight:{name:calibration.name,sha256:calibration.source_sha256,frame:calibrationIndex,separate:true},frames:timeline.length,baseline,...result,errors};
   console.log(JSON.stringify(report,null,2));
   assert.deepEqual(errors,[]);
   assert.equal(result.decoded.length,timeline.length,'capture missed a controlled source observation');
@@ -283,5 +293,5 @@ try{
     assert(result.readiness.some(r=>r.state==='waiting'&&r.at-baseline.at>=650&&r.at-baseline.at<=670),'180ms watchdog must revoke readiness');
     console.log('SYNTHETIC HELD SLIP GAP PASS',events);
   }
-  console.log(synthetic?'SYNTHETIC GAME PASS':thinned?'THINNED PTS GAME PASS':'PTS GAME PASS',result.decoded.length,synthetic?'controlled synthetic frames;':thinned?'controlled delivered source subset; not native inference;':'source frames;',result.recognized.length,'recognitions;',result.contacts.length,'contacts;',result.damage.length,'damage resolutions');
+  console.log(synthetic?'SYNTHETIC GAME PASS':thinned?'THINNED PTS GAME PASS':pixelSampled?'PIXEL SUBSTREAM GAME PASS':'PTS GAME PASS',result.decoded.length,synthetic?'controlled synthetic frames;':thinned?'controlled delivered source subset; not native inference;':pixelSampled?'fresh inference from selected actual pixels; not native camera rate;':'source frames;',result.recognized.length,'recognitions;',result.contacts.length,'contacts;',result.damage.length,'damage resolutions');
 }finally{await browser.close();await app.close()}

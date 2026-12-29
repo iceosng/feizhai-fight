@@ -62,6 +62,14 @@ export function midCadenceCompactRest(recent:readonly {at:number;arm?:QuickRestA
     dist(a.metric,first.metric)<.22&&Math.hypot(a.image.x-first.image.x,a.image.y-first.image.y)<.22;});
 }
 
+/** 11.988 FPS delivers alternating 83/84ms integer PTS gaps. The
+ * prior 85ms sparse lower bound and 82ms medium upper bound left this
+ * exact cadence unsupported. Only the close path admits those 83/84ms
+ * intervals; all independent compact/stable-arm checks stay in callers. */
+export function sparseRestCadence(times:readonly number[],close:boolean){
+  const min=close?83:85;
+  return times.length===3&&times.every(Number.isFinite)&&times.slice(1).every((t,i)=>t-times[i]>=min&&t-times[i]<=150);
+}
 /** A 50–80 FPS capture can observe the same real 80–110 ms folded
  * guard with five or more consecutive frames, rather than exactly three.
  * Every frame must actually support the compact rest and no gap may be
@@ -534,8 +542,7 @@ export class ArmMotionEvidence {
       const q0=quietHistory[0]?.arms[s];
       const sparseHistory=this.history.slice(-2);
       const sparseQuiet=sparseHistory.length===2&&sparseHistory.every(h=>!!h.arms[s])&&
-        now-sparseHistory[1].at>=85&&now-sparseHistory[1].at<=150&&
-        sparseHistory[1].at-sparseHistory[0].at>=85&&sparseHistory[1].at-sparseHistory[0].at<=150&&
+        sparseRestCadence([...sparseHistory.map(h=>h.at),now],this.closeMode)&&
         a.elbow<=112&&sparseHistory.every(h=>h.arms[s]!.elbow<=112&&movement(a,h.arms[s]!)<.22)&&
         movement(sparseHistory[0].arms[s]!,sparseHistory[1].arms[s]!)<.22;
       const midQuiet=this.closeMode&&midCadenceCompactRest([...this.history.slice(-2).map(f=>({at:f.at,arm:f.arms[s]})),{at:now,arm:a}],now);
@@ -907,13 +914,13 @@ export class ArmMotionEvidence {
       for(let i=0;i<=compact.length-5;i++)if(highCadenceCompactReacquire(compact.slice(i),now))return true;
     }
     let history=this.history.filter(f=>now-f.at<=155);
-    // At actual 8–11 FPS, a returning hand can be held still for the
+    // At actual 8–12 FPS, a returning hand can be held still for the
     // full 200–260ms but never produce three observations in 155ms.
     // Accept three measured sparse frames only if both intervals are
     // in the supported range. No resampling, no missing-wrist bridge.
     if(history.length<3){
       const sparse=this.history.slice(-3);
-      if(sparse.length===3&&sparse.slice(1).every((f,i)=>f.at-sparse[i].at>=85&&f.at-sparse[i].at<=150))
+      if(sparseRestCadence(sparse.map(f=>f.at),this.closeMode))
         history=sparse;
     }
     if(history.length<3||now-history[0].at<100)return false;

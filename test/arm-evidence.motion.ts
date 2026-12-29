@@ -1,7 +1,7 @@
 import {UpperProfileStraight,upperProfileOpeningProof} from '../src/games/fat-fighter/UpperProfileStraight';
 import assert from 'node:assert/strict';
 import {BodyPosePipeline} from '../src/games/fat-fighter/BodyPosePipeline';
-import {ArmMotionEvidence,midCadenceCompactRest,bilateralLowSpreadProof,foldedLowOutwardVeto,lowCompactReturnProof,highCadenceCompactReacquire,bilateralLateralPressProof,loweringCurlVeto,trailingStraightVeto,danglingStraightVeto,quickCompactReacquire,loweringGuardHookVeto,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto,edgeRiseProof,edgeStraightProof,lowReturnVeto,compactReturnProof,bodyOpeningProof,foldedReturnProof,bodyProjectionProof,passiveOppositeProof,edgeOtherReturned,raisedElbowExercise,bentLowExercise,sparseCompactReturnProof,sparseHighStraightProof,sparseBodyStraightProof,bilateralLowVerticalProof} from '../src/games/fat-fighter/ArmMotionEvidence';
+import {ArmMotionEvidence,sparseRestCadence,midCadenceCompactRest,bilateralLowSpreadProof,foldedLowOutwardVeto,lowCompactReturnProof,highCadenceCompactReacquire,bilateralLateralPressProof,loweringCurlVeto,trailingStraightVeto,danglingStraightVeto,quickCompactReacquire,loweringGuardHookVeto,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto,edgeRiseProof,edgeStraightProof,lowReturnVeto,compactReturnProof,bodyOpeningProof,foldedReturnProof,bodyProjectionProof,passiveOppositeProof,edgeOtherReturned,raisedElbowExercise,bentLowExercise,sparseCompactReturnProof,sparseHighStraightProof,sparseBodyStraightProof,bilateralLowVerticalProof} from '../src/games/fat-fighter/ArmMotionEvidence';
 import {decodeReplay,encodePoints,frameSample,syntheticReplay} from '../src/games/fat-fighter/PoseReplays';
 import {profileStraightProof,compactProfileStraightProof,profileStandingProof} from '../src/games/fat-fighter/ProfileStraightCue';
 import {bodyFacingAway} from '../src/games/fat-fighter/BodyGestures';
@@ -776,3 +776,19 @@ for(let i=0;i<200;i++){
  assert(!midCadenceCompactRest(frames.map((f,j)=>j===1?{...f,arm:{...a,metric:pos(-.12*sign,.37,-1.15)}}:f),now),'independent forward movement');
 }
 console.log('PHASE39: 200 medium-cadence compact-rest and adversarial groups passed.');
+
+
+// Phase40: exact rounded PTS at 11.988 FPS (83/84ms) must not
+// disappear between the medium/sparse windows; close capture only.
+for(let i=0;i<200;i++){
+ const t=1000+i*11,a=83+i%2,b=84-i%2;
+ assert(sparseRestCadence([t,t+a,t+a+b],true));
+ assert(!sparseRestCadence([t,t+a,t+a+b],false),'non-close baseline unchanged');
+ assert(!sparseRestCadence([t,t+82,t+166],true),'one interval below sparse bound');
+ assert(!sparseRestCadence([t,t+a,t+a+151],true),'gap outside allowed range');
+ assert(!sparseRestCadence([t,t,t+b],true),'duplicate');
+ assert(!sparseRestCadence([t,t+a],true),'no invented third sample');
+ assert(!sparseRestCadence([t,NaN,t+167],true),'nonfinite PTS');
+ assert(sparseRestCadence([t,t+100,t+200],false),'existing 10fps path preserved');
+}
+console.log('PHASE40: 200 exact 12FPS cadence boundaries and adversarial cases passed.');
