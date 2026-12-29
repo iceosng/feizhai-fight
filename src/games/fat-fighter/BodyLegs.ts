@@ -13,6 +13,8 @@ export function bodyPointVisible(joint: PoseSample['joints'][JointName], min: nu
 type Foot = { y: number; x: number; z: number; ky: number; kz: number };
 type Pose = Record<Side, Foot> & { hipY: number; sy: number };
 type Phase = { at: number; samples: number; fired: boolean };
+type JumpFrame={at:number;hip:number;feet:[number,number];spread:number;knees:[number,number];legReach:number};
+
 
 export class BodyLegs {
   private floor?: Pose;
@@ -22,6 +24,8 @@ export class BodyLegs {
   private observed = false;
   private newFloor?: {from:number;pose:Pose};
   private jumped = false;
+  private jumps:JumpFrame[]=[];
+  private landingUntil=-Infinity;
   private support: Record<Side, { from: number; y: number; x: number; z: number } | undefined> = { left: undefined, right: undefined };
 
   reset(): void {
@@ -31,6 +35,7 @@ export class BodyLegs {
     this.observed = false;
     this.newFloor = undefined;
     this.jumped = false;
+    this.jumps=[];this.landingUntil=-Infinity;
     this.support = { left: undefined, right: undefined };
   }
 
@@ -66,12 +71,58 @@ export class BodyLegs {
     const hipRise = (floor.hipY - hipY) / scale;
     const rises = BODY_SIDES.map(side => (floor[side].y - curr[side].y) / scale);
     const grounded = rises.every(r => Math.abs(r) < .15) && level;
-    if (grounded) this.jumped = false;
-
     const send = (name: string, side?: Side): GameEvent => ({
       type: side ? 'attack' : 'jump', name, timestamp: now, humanId: 'human-0', confidence: .85,
       payload: side ? { side, subtype: name.startsWith('kick') ? 'kick' : 'knee' } : {}
     });
+
+    if (grounded && now>=this.landingUntil) this.jumped = false;
+
+    // Metric camera poses: a real small jump can lift the image-space ankles
+    // by less than the legacy synthetic threshold. Require simultaneous
+    // upward travel of hips and both feet AND changing leg geometry so a
+    // stationary camera reframe/one raised foot does not become a jump.
+    const metric=sample.worldJoints;
+    if(metric){
+      const parts=['left_hip','right_hip','left_knee','right_knee','left_ankle','right_ankle','left_shoulder','right_shoulder'] as const;
+      const valid=parts.every(n=>metric[n]&&metric[n].confidence>=.45&&Object.values(metric[n].raw).every(Number.isFinite));
+      if(valid){
+        const q=(n:typeof parts[number])=>metric[n].raw;
+        const d=(a:ReturnType<typeof q>,b:ReturnType<typeof q>)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
+        const width=d(q('left_shoulder'),q('right_shoulder'));
+        const angle=(s:Side)=>{
+          const h=q(`${s}_hip`),k=q(`${s}_knee`),a=q(`${s}_ankle`);
+          const u={x:h.x-k.x,y:h.y-k.y,z:h.z-k.z},v={x:a.x-k.x,y:a.y-k.y,z:a.z-k.z};
+          const den=Math.hypot(u.x,u.y,u.z)*Math.hypot(v.x,v.y,v.z);
+          return den<.0001?NaN:Math.acos(Math.max(-1,Math.min(1,(u.x*v.x+u.y*v.y+u.z*v.z)/den)))*180/Math.PI;
+        };
+        const knees:[number,number]=[angle('left'),angle('right')];
+        if(width>.12&&width<.8&&knees.every(Number.isFinite)){
+          const frame:JumpFrame={at:now,hip:hipY,feet:[curr.left.y,curr.right.y],
+            spread:d(q('left_ankle'),q('right_ankle'))/width,knees,
+            legReach:(d(q('left_ankle'),q('left_hip'))+d(q('right_ankle'),q('right_hip')))/(2*width)};
+          this.jumps=this.jumps.filter(x=>now-x.at<=200);
+          const ascending=this.jumps.some(p=>{
+            const dt=now-p.at;if(dt<65||dt>160)return false;
+            const up=(p.hip-frame.hip)/scale,foot=frame.feet.map((y,i)=>(p.feet[i]-y)/scale);
+            const moving=Math.abs(frame.spread-p.spread)>.12||
+              (frame.knees[0]-p.knees[0]>9&&frame.knees[1]-p.knees[1]>9)||
+              Math.abs(frame.legReach-p.legReach)>.10;
+            return up>.09&&foot.every(x=>x>.055)&&Math.abs(foot[0]-foot[1])<.14&&moving;
+          });
+          this.jumps.push(frame);
+          const smallJump=level&&rises.every(r=>r>.07)&&hipRise>.14&&ascending;
+          if(smallJump&&now>=this.nextAt&&!this.jumped){
+            this.jumped=true;this.nextAt=now+350;this.landingUntil=now+300;this.phases={};
+            return {status:'ready',event:send('jump'),active:true};
+          }
+        }else this.jumps=[];
+      }else this.jumps=[];
+      if(now<this.landingUntil)return {status:'ready',active:true};
+    } else this.jumps=[];
+
+
+
 
     // Both feet and the hips need to rise. Standing up or bobbing the head is not a jump.
     if (rises.every(r => r > .205) && hipRise > .18 && level) {
@@ -79,6 +130,7 @@ export class BodyLegs {
       if (!this.jumped && now >= this.nextAt) {
         this.jumped = true;
         this.nextAt = now + 420;
+        if(metric)this.landingUntil=now+300;
         return { status: 'ready', event: send('jump'), active: true };
       }
       return { status: 'ready', active: true };

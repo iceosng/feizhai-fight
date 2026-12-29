@@ -123,7 +123,7 @@ export class BodyRecognition {
     const bothWrists = SIDES.every(wristReady);
     const armReady=(side:typeof SIDES[number])=>wristReady(side)&&!this.armReturn[side];
     const noseReady = this.noseFrames >= 4 && now - this.noseSince >= WARMUP_MS;
-    const dodge = noseReady && !legs.active ? this.dodge.update(sample.joints,now,true) : undefined;
+    const dodge = noseReady && !legs.active && !this.evidence.isBilateralExercise(now) ? this.dodge.update(sample.joints,now,true) : undefined;
     const sweeps = {
       left:this.sweeps.left.update(sample.joints,now,armReady('left') && !legs.active),
       right:this.sweeps.right.update(sample.joints,now,armReady('right') && !legs.active)
@@ -167,7 +167,7 @@ export class BodyRecognition {
       } else if (!this.pushLatched && sweeps[side].event) events.push(sweeps[side].event);
     }
     if (!bothWrists) this.block.reset();
-    if (!noseReady || legs.active) this.dodge.reset();
+    if (!noseReady || legs.active || this.evidence.isBilateralExercise(now)) this.dodge.reset();
     if (dodge) events.push(dodge);
     if(this.evidence.available){
       for(let i=events.length-1;i>=0;i--){

@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import {BodyPosePipeline} from '../src/games/fat-fighter/BodyPosePipeline';
+import {syntheticReplay,frameSample} from '../src/games/fat-fighter/PoseReplays';
+import type {PoseSample} from '../src/core/runtime/HumanRuntime';
+import {JOINT_NAMES,type JointName,type Vec3} from '../src/core/types';
+const raw=frameSample(syntheticReplay('full').frames[0],0)!.joints;
+const v=(x:number,y:number,z=0):Vec3=>({x,y,z});
+const metric:Partial<Record<JointName,Vec3>>={nose:v(0,-.72,-.08)};
+for(const side of ['left','right'] as const){
+ const a=side==='left'?-1:1;
+ metric[`${side}_shoulder`]=v(a*.18,-.43);
+ metric[`${side}_hip`]=v(a*.11,0);
+ metric[`${side}_knee`]=v(a*.11,.39,.02);
+ metric[`${side}_ankle`]=v(a*.11,.79);
+ metric[`${side}_elbow`]=v(a*.22,-.23);
+ metric[`${side}_wrist`]=v(a*.14,-.43,-.17);
+}
+const make=(i:number,t:number,hipRise=0,footRise=0,spread=0,arm=0):PoseSample=>{
+ const joint=(n:JointName)=>{
+  const p=raw[n].raw, s=n.startsWith('left')?-1:1;
+  const isFoot=/ankle|heel|foot/.test(n),isKnee=n.endsWith('knee');
+  if(n.endsWith('wrist')&&arm)return {raw:v(p.x+s*arm*.19,p.y-arm*.13,p.z),confidence:.96};
+  return {raw:v(p.x+s*(isFoot?spread:isKnee?spread*.5:0),p.y-(isFoot?footRise:isKnee?footRise*.5+hipRise*.5:hipRise),p.z),confidence:.96};
+ };
+ const world=(n:JointName)=>{
+  const p=metric[n]??v(0,0),s=n.startsWith('left')?-1:1;
+  return {raw:v(p.x+s*(n.endsWith('ankle')?spread*2:n.endsWith('knee')?spread:0),p.y,p.z),confidence:.96};
+ };
+ return {source:'metric-fixture',metricExpected:true,timestamp:t,frame:i,joints:Object.fromEntries(JOINT_NAMES.map(n=>[n,joint(n)])) as PoseSample['joints'],
+ worldJoints:Object.fromEntries(JOINT_NAMES.map(n=>[n,world(n)])) as PoseSample['joints']};
+};
+for(const profile of ['full','upper'] as const){
+ const pipe=new BodyPosePipeline(profile);let t=1000,i=0;
+ const actions:string[]=[];
+ const feed=(h=0,f=0,s=0,a=0)=>{t+=33;actions.push(...pipe.step(make(i++,t,h,f,s,a),t).events.map(e=>e.name));};
+ for(let j=0;j<25;j++)feed();
+ // Small actual jump: foot lift .035 is below the old .205 torso threshold.
+ for(let c=0;c<2;c++){
+  for(let k=1;k<=4;k++)feed(.045*k/4,.035*k/4,.04*k/4,1);
+  for(let k=3;k>=0;k--)feed(.045*k/4,.035*k/4,.04*k/4,1);
+  for(let k=0;k<23;k++)feed();
+ }
+ assert.equal(actions.filter(x=>x==='jump').length,profile==='full'?2:0,profile+' metric jump');
+ assert.equal(actions.filter(x=>x==='dodge').length,0,profile+' landing is not duck');
+ assert.equal(actions.some(x=>/punch|hook|uppercut|slash|stab|kick|knee/.test(x)),false,profile+' no phantom attacks');
+ const prior=actions.filter(x=>x==='jump').length;
+ // A squat moves the head/hips, not the feet. It cannot count as a jump.
+ for(let k=1;k<=5;k++)feed(-k*.014,0,0);
+ for(let k=5;k>=0;k--)feed(-k*.014,0,0);
+ assert.equal(actions.filter(x=>x==='jump').length,prior,profile+' planted squat is not jump');
+}
+console.log('METRIC LEGS: small bilateral jumps, landing veto, upper mode no jump, planted squats passed.');

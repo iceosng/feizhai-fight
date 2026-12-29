@@ -24,10 +24,11 @@ export class ArmMotionEvidence {
   private start=-Infinity;
   private lastHit?:{side:Side;at:number;score:number};
   private shieldUntil=-Infinity;
+  private exerciseUntil=-Infinity;
   private arms:Record<Side,Evidence>={left:empty(),right:empty()};
   private references:Partial<Record<Side,Arm>>={};
   available=false;
-  reset(){this.history=[];this.used={};this.arms={left:empty(),right:empty()};this.references={};this.available=false;this.start=-Infinity;this.lastHit=undefined;this.shieldUntil=-Infinity;}
+  reset(){this.history=[];this.used={};this.arms={left:empty(),right:empty()};this.references={};this.available=false;this.start=-Infinity;this.lastHit=undefined;this.shieldUntil=-Infinity;this.exerciseUntil=-Infinity;}
   update(sample:PoseSample,now:number){
     this.arms={left:empty(),right:empty()};this.references={};
     this.available=!!sample.worldJoints||!!sample.metricExpected||this.available;
@@ -64,6 +65,15 @@ export class ArmMotionEvidence {
     this.available=true;
     if(!Number.isFinite(this.start))this.start=now;
     this.history=this.history.filter(h=>now-h.at<=260);
+    // Opening both arms laterally/overhead (jumping jacks, stretching)
+    // is not a punch, even if one wrist has a large Z estimation change.
+    if(arms.left&&arms.right){
+      const l=arms.left,r=arms.right;
+      const sign=Math.sign(image.left_shoulder.raw.x-image.right_shoulder.raw.x);
+      const wide=l.image.x*sign>.72&&r.image.x*sign<-.72&&Math.abs(l.image.y-r.image.y)<.65;
+      const overhead=l.image.y<-1.05&&r.image.y<-1.05&&Math.abs(l.image.y-r.image.y)<.65;
+      if(wide||overhead)this.exerciseUntil=now+330;
+    }
     // Bilateral high cover: two hands simultaneously move up toward the face,
     // not straight out from it. Keep the veto through the end of the motion.
     if(arms.left&&arms.right&&arms.left.headScreen<.42&&arms.right.headScreen<.42&&arms.left.image.y<-.28&&arms.right.image.y<-.28){
@@ -86,7 +96,7 @@ export class ArmMotionEvidence {
         else continue;
       }
       // A 100–240 ms history spans several real video frames, rather than one noisy derivative.
-      if(now-this.start<250||now<this.shieldUntil)continue;
+      if(now-this.start<250||now<this.shieldUntil||this.isBilateralExercise(now))continue;
       const afterOther=this.lastHit&&this.lastHit.side!==s&&now-this.lastHit.at<260?this.lastHit.at-33:-Infinity;
       const candidates=this.history.filter(h=>now-h.at>=100&&h.at>=this.start+120&&h.at>=afterOther&&h.arms[s]);
       let best:Evidence=empty(),bestRest:Arm|undefined;
@@ -121,6 +131,10 @@ export class ArmMotionEvidence {
           d.y<Math.abs(d.x)*2.6&&Math.abs(d.x)<d.y*2.2&&a.metric.y-recent.metric.y>.08&&projected>.25;
         if(!extending&&!horizontal&&!rising&&!diagonal)continue;
         const kind=diagonal?'slash':rising?'uppercut':horizontal&&a.elbow<145?'hook':'punch';
+        // Lowering both hands into a resting stance is not a straight
+        // punch. Keep real forward extension and upward/diagonal moves.
+        if(kind==='punch'&&a.image.y>.57&&a.image.y>old.image.y+.07&&
+          !(forward>.35&&a.elbow>=130&&extension>=18))continue;
         const score=travel+projected+Math.max(0,extension)/80;
         if(score>best.score){best={eligible:true,forward:forward>=.22&&extension>=11&&reach>=.10,depth:forward,score,kind};bestRest=old;}
       }
@@ -130,6 +144,7 @@ export class ArmMotionEvidence {
     }
     this.history.push({at:now,arms});
   }
+  isBilateralExercise(now:number){return this.available&&now<this.exerciseUntil;}
   canHit(side:Side){
     const a=this.arms[side],other=this.arms[side==='left'?'right':'left'];
     return a.eligible&&(!other.eligible||this.canPush()||a.score>other.score*1.16);

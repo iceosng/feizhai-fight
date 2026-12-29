@@ -140,7 +140,9 @@ export class UpperBodyRecognition {
     else{this.faceFrames=0;this.slip.reset();}
     const warmed=this.count>=4&&now-this.started>=WARM;
     const faceReady=this.faceFrames>=4&&now-this.faceSince>=WARM;
-    const dodge=hasFace?this.slip.update(raw.nose.raw,ref,now,warmed&&faceReady):undefined;
+    const exercise=this.evidence.isBilateralExercise(now);
+    if(exercise)this.slip.reset();
+    const dodge=hasFace&&!exercise?this.slip.update(raw.nose.raw,ref,now,warmed&&faceReady):undefined;
     // A held guard has its own confirmation window. Begin confirming a
     // visible, steady bilateral pose during camera warm-up; keep strikes
     // gated until their full baseline is stable after skipped frames.
