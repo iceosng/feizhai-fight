@@ -10,7 +10,7 @@ for (const name of readdirSync(directory).filter(n=>n.endsWith('.json')&&!n.ends
  const full=new BodyPosePipeline('full'),upper=new BodyPosePipeline('upper');
  const result=data.frames.map((r:any,i:number)=>{
    const t=r.t+1000;
-   const sample:PoseSample|null=r.joints?{source:'mediapipe',frame:i,timestamp:t,joints:r.joints,worldJoints:process.env.VIDEO_EVIDENCE==='0'?undefined:r.world??undefined,metricExpected:process.env.VIDEO_EVIDENCE!=='0'}:null;
+   const sample:PoseSample|null=r.joints?{source:'mediapipe',frame:i,timestamp:t,joints:r.joints,worldJoints:process.env.VIDEO_EVIDENCE==='0'?undefined:r.world??undefined,metricExpected:process.env.VIDEO_EVIDENCE!=='0',imageAspect:data.width/Math.max(1,data.height)}:null;
    const brief=(profile:'full'|'upper',x:ReturnType<BodyPosePipeline['step']>)=>({visible:x.visible,ready:x.ready,framing:cameraFraming(profile,sample,x,data.width/Math.max(1,data.height)).reason,guard:x.guard,legs:x.legs,walk:x.walk,events:x.events.map(e=>({name:e.name,type:e.type,direction:e.payload.direction,side:e.payload.side}))});
    return {t:r.t,full:brief('full',full.step(sample,t)),upper:brief('upper',upper.step(sample,t))};
  });

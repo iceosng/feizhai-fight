@@ -88,7 +88,7 @@ export class MediaPipePoseAdapter {
           confidence: Number.isFinite(lm.visibility) ? Math.max(0, Math.min(1, lm.visibility)) : 0 };
       }
     }
-    return { source: this.source, timestamp: timestampMs, frame: this.frame++, joints, worldJoints, metricExpected: true };
+    return { source: this.source, timestamp: timestampMs, frame: this.frame++, joints, worldJoints, metricExpected: true, imageAspect: video.videoWidth / Math.max(1,video.videoHeight) };
   }
 
   dispose(): void {

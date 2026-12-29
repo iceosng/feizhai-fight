@@ -27,25 +27,49 @@ export class ArmMotionEvidence {
   private exerciseUntil=-Infinity;
   private arms:Record<Side,Evidence>={left:empty(),right:empty()};
   private references:Partial<Record<Side,Arm>>={};
+  private anchors:Partial<Record<Side,Arm>>={};
+  private pending:Partial<Record<Side,{start:number;at:number;peak:number;best:Evidence;arm:Arm;rest:Arm;low:Arm;lowAt:number}>>={};
   available=false;
-  reset(){this.history=[];this.used={};this.arms={left:empty(),right:empty()};this.references={};this.available=false;this.start=-Infinity;this.lastHit=undefined;this.shieldUntil=-Infinity;this.exerciseUntil=-Infinity;}
+  private closeMode=false;
+  private modeSamples:number[]=[];
+  private modeDecided=false;
+  get usesCloseRest(){return this.closeMode;}
+  constructor(private readonly closeCandidate=false){}
+  reset(){this.history=[];this.used={};this.arms={left:empty(),right:empty()};this.references={};this.anchors={};this.pending={};this.closeMode=false;this.modeSamples=[];this.modeDecided=false;this.available=false;this.start=-Infinity;this.lastHit=undefined;this.shieldUntil=-Infinity;this.exerciseUntil=-Infinity;}
   update(sample:PoseSample,now:number){
     this.arms={left:empty(),right:empty()};this.references={};
     this.available=!!sample.worldJoints||!!sample.metricExpected||this.available;
     const metric=sample.worldJoints, image=sample.joints;
-    if(!metric){this.history=[];this.start=-Infinity;return;}
+    if(!metric){this.history=[];this.anchors={};this.pending={};this.start=-Infinity;return;}
     const reliable=(n:keyof typeof metric)=>Number.isFinite(metric[n]?.confidence)&&metric[n].confidence>=.45
       &&Object.values(metric[n].raw).every(Number.isFinite);
     if(!BODY_SIDES.every(s=>reliable(`${s}_shoulder`)&&bodyPointVisible(image[`${s}_shoulder`],.5))){
-      this.history=[];this.start=-Infinity;return;
+      this.history=[];this.anchors={};this.pending={};this.start=-Infinity;return;
     }
     const span=dist(metric.left_shoulder.raw,metric.right_shoulder.raw);
-    const screenSpan=Math.hypot(image.left_shoulder.raw.x-image.right_shoulder.raw.x,image.left_shoulder.raw.y-image.right_shoulder.raw.y);
-    if(span<.12||span>.8||screenSpan<.045){this.history=[];this.start=-Infinity;return;}
+    const physicalAspect=sample.imageAspect&&Number.isFinite(sample.imageAspect)?Math.max(.3,Math.min(3.5,sample.imageAspect)):undefined;
+    // The close-range trajectory strategy is enabled only in upper mode
+    // and only after an adequately sized front/oblique camera observation.
+    // Hold the choice for the tracking session; never swap mid-punch.
+    if(this.closeCandidate&&!this.modeDecided&&physicalAspect){
+      const l=image.left_shoulder.raw,r=image.right_shoulder.raw,n=image.nose.raw;
+      const apparent=Math.hypot((l.x-r.x)*physicalAspect,l.y-r.y);
+      const face=(l.y+r.y)*.5-n.y;
+      const good=bodyPointVisible(image.nose,.5)&&face>.075&&apparent>.18;
+      this.modeSamples.push(good?1:0);
+      if(this.modeSamples.length>=3){
+        this.closeMode=this.modeSamples.filter(Boolean).length>=2;this.modeDecided=true;
+        // Do not mix normalized samples from the two coordinate strategies.
+        if(this.closeMode){this.history=[];this.start=-Infinity;this.anchors={};this.pending={};}
+      }
+    }
+    const aspect=this.closeMode?(physicalAspect??1):1;
+    const screenSpan=Math.hypot((image.left_shoulder.raw.x-image.right_shoulder.raw.x)*aspect,image.left_shoulder.raw.y-image.right_shoulder.raw.y);
+    if(span<.12||span>.8||screenSpan<.045){this.history=[];this.anchors={};this.pending={};this.start=-Infinity;return;}
     const arms={} as Record<Side,Arm>;
     const axis=sub(metric.left_shoulder.raw,metric.right_shoulder.raw);
     const h=Math.hypot(axis.x,axis.z);
-    if(h<.10){this.history=[];this.start=-Infinity;return;}
+    if(h<.10){this.history=[];this.anchors={};this.pending={};this.start=-Infinity;return;}
     const ax=axis.x/h,az=axis.z/h;
 
     for(const s of BODY_SIDES){
@@ -55,10 +79,10 @@ export class ArmMotionEvidence {
       const a=angle(sh,el,w);
       if(!Number.isFinite(a))continue;
       const offset=sub(w,sh,span);
-      arms[s]={metric:{x:offset.x*ax+offset.z*az,y:offset.y,z:offset.z*ax-offset.x*az},image:{x:(image[wrist].raw.x-image[shoulder].raw.x)/screenSpan,
+      arms[s]={metric:{x:offset.x*ax+offset.z*az,y:offset.y,z:offset.z*ax-offset.x*az},image:{x:(image[wrist].raw.x-image[shoulder].raw.x)*aspect/screenSpan,
         y:(image[wrist].raw.y-image[shoulder].raw.y)/screenSpan},
-        elbowImage:{x:(image[elbow].raw.x-image[shoulder].raw.x)/screenSpan,y:(image[elbow].raw.y-image[shoulder].raw.y)/screenSpan},
-        headScreen:bodyPointVisible(image.nose,.45)?Math.hypot(image[wrist].raw.x-image.nose.raw.x,image[wrist].raw.y-image.nose.raw.y)/screenSpan:Infinity,
+        elbowImage:{x:(image[elbow].raw.x-image[shoulder].raw.x)*aspect/screenSpan,y:(image[elbow].raw.y-image[shoulder].raw.y)/screenSpan},
+        headScreen:bodyPointVisible(image.nose,.45)?Math.hypot((image[wrist].raw.x-image.nose.raw.x)*aspect,image[wrist].raw.y-image.nose.raw.y)/screenSpan:Infinity,
         elbow:a,reach:dist(w,sh)/span};
     }
     if(this.history.length&&now-this.history[this.history.length-1].at>=180)this.reset();
@@ -84,24 +108,82 @@ export class ArmMotionEvidence {
       }
     }
     for(const s of BODY_SIDES){
-      const a=arms[s];if(!a){for(const h of this.history)delete h.arms[s];continue;}
+      const a=arms[s];if(!a){for(const h of this.history)delete h.arms[s];delete this.anchors[s];delete this.pending[s];continue;}
+      const movement=(p:Arm,q:Arm)=>Math.hypot(
+        Math.hypot(p.image.x-q.image.x,p.image.y-q.image.y),
+        dist(p.metric,q.metric)*.75);
+      // Anchor each hand to a measured resting pose. Follow slow stance
+      // changes only after a sustained quiet hold, never during a swing.
+      const quietHistory=this.history.filter(h=>now-h.at<=185&&h.arms[s]);
+      const q0=quietHistory[0]?.arms[s];
+      const quiet=!!q0&&quietHistory.length>=3&&now-quietHistory[0].at>=115
+        &&(a.elbow<120||a.image.y>.45&&a.metric.y>.35)&&quietHistory.every(h=>movement(h.arms[s]!,q0)<.22)&&movement(a,q0)<.22;
+      if(this.closeMode){
+        if(!this.anchors[s]&&quiet)this.anchors[s]=a;
+        else if(quiet&&!this.used[s]&&!this.pending[s]&&now-(this.lastHit?.at??-Infinity)>280)this.anchors[s]=a;
+      }
+      const anchor=this.closeMode?this.anchors[s]:a;
       const used=this.used[s];
       if(used){
         const previous=this.history[this.history.length-1]?.arms[s];
-        const quiet=previous&&dist(a.metric,previous.metric)<.08&&Math.hypot(a.image.x-previous.image.x,a.image.y-previous.image.y)<.07;
-        if(quiet)used.quietSince??=now;else used.quietSince=undefined;
-        const back=dist(a.metric,used.rest.metric)<.28&&Math.hypot(a.image.x-used.rest.image.x,a.image.y-used.rest.image.y)<.25;
+        const quietFrame=previous&&dist(a.metric,previous.metric)<.08&&Math.hypot(a.image.x-previous.image.x,a.image.y-previous.image.y)<.07;
+        if(quietFrame)used.quietSince??=now;else used.quietSince=undefined;
+        const back=this.closeMode?movement(a,used.rest)<.30&&a.elbow<120:
+          dist(a.metric,used.rest.metric)<.28&&Math.hypot(a.image.x-used.rest.image.x,a.image.y-used.rest.image.y)<.25;
         const newStance=now-used.at>=500&&a.elbow<110&&a.reach<used.rest.reach+.10;
-        if(now-used.at>=240&&(back||newStance)&&used.quietSince!==undefined&&now-used.quietSince>=100)delete this.used[s];
+        const rearmed=this.closeMode
+          ?back&&(quiet||quietFrame)||newStance&&used.quietSince!==undefined&&now-used.quietSince>=100
+          :(back||newStance)&&used.quietSince!==undefined&&now-used.quietSince>=100;
+        if(now-used.at>=240&&rearmed)delete this.used[s];
         else continue;
       }
       // A 100–240 ms history spans several real video frames, rather than one noisy derivative.
-      if(now-this.start<250||now<this.shieldUntil||this.isBilateralExercise(now))continue;
+      if(!anchor||now-this.start<250||now<this.shieldUntil||this.isBilateralExercise(now)){
+        delete this.pending[s];continue;
+      }
+      const pending=this.pending[s];
+      const excursion=movement(a,pending?.rest??anchor);
+      // Confirm a small turn/settle near peak before accepting an attack.
+      // No new strike may originate during its return toward the same anchor.
+      if(pending){
+        if(a.image.y>pending.low.image.y){pending.low=a;pending.lowAt=now;}
+        if(excursion>pending.peak){pending.peak=excursion;pending.at=now;pending.arm=a;}
+        const finished=(now-pending.at>=35&&excursion<pending.peak*.94)||(now-pending.at>=80&&excursion>=pending.peak*.87);
+        if(finished&&now-pending.start<=420){
+          // Classify the complete excursion, not the first twitch in the window.
+          const pk=pending.arm,rest=pending.rest;
+          const dy=rest.image.y-pk.image.y;
+          const outward=Math.sign(image[`${s}_shoulder`].raw.x-image[`${s==='left'?'right':'left'}_shoulder`].raw.x);
+          const inward=-(pk.image.x-rest.image.x)*outward;
+          const low=pending.low,lowRise=low.image.y-pk.image.y;
+          const upper=(rest.metric.y>.32&&pk.metric.y<.20&&dy>.65&&dy>Math.abs(inward)*1.15)
+            ||(pending.lowAt<pending.at&&pending.at-pending.lowAt<=420&&low.metric.y>.40&&pk.metric.y<.15
+               &&lowRise>.85&&lowRise>Math.abs(pk.image.x-low.image.x)*1.25);
+          const hook=inward>.65&&inward>Math.abs(dy)*1.15&&pk.elbow<155;
+          let kind=pending.best.kind;
+          if(upper)kind='uppercut';
+          else if(hook)kind='hook';
+          else if(pk.elbow-rest.elbow>20&&pk.elbow>=118&&pk.reach-rest.reach>.10)kind='punch';
+          // The final stroke must prove a real punch extension, not just a
+          // transient elbow angle in an intermediate noisy camera frame.
+          const elbowDrive=rest.elbowImage.y-pk.elbowImage.y;
+          const projectedDrive=rest.image.y<.35&&Math.abs(dy)>.25&&Math.sign(elbowDrive)===Math.sign(dy)&&Math.abs(elbowDrive)>.28&&pk.headScreen>.18;
+          const straightProof=projectedDrive||pending.best.forward||pk.elbow>=118&&pk.elbow-rest.elbow>=16&&pk.reach-rest.reach>.065
+            ||rest.metric.z-pk.metric.z>.35&&pk.elbow>=115&&pk.reach-rest.reach>.10;
+          if(kind==='punch'&&!straightProof){delete this.pending[s];continue;}
+          const otherHit=this.lastHit&&this.lastHit.side!==s&&now-this.lastHit.at<140;
+          if(!otherHit||pending.best.score>this.lastHit!.score*1.15){
+            this.arms[s]={...pending.best,kind};this.references[s]=rest;
+          }
+          delete this.pending[s];continue;
+        }
+        if(now-pending.start>420)delete this.pending[s];
+      }
       const afterOther=this.lastHit&&this.lastHit.side!==s&&now-this.lastHit.at<260?this.lastHit.at-33:-Infinity;
       const candidates=this.history.filter(h=>now-h.at>=100&&h.at>=this.start+120&&h.at>=afterOther&&h.arms[s]);
       let best:Evidence=empty(),bestRest:Arm|undefined;
       const recent=this.history.find(h=>now-h.at>=45&&now-h.at<=105&&h.arms[s])?.arms[s];
-      if(!recent)continue;
+      if(!recent||this.closeMode&&(movement(a,anchor)<.32||movement(a,anchor)<movement(recent,anchor)-.035))continue;
       for(const h of candidates){
         const old=h.arms[s]!,d=sub(a.metric,old.metric);
         const projected=Math.hypot(a.image.x-old.image.x,a.image.y-old.image.y);
@@ -136,15 +218,43 @@ export class ArmMotionEvidence {
         if(kind==='punch'&&a.image.y>.57&&a.image.y>old.image.y+.07&&
           !(forward>.35&&a.elbow>=130&&extension>=18))continue;
         const score=travel+projected+Math.max(0,extension)/80;
-        if(score>best.score){best={eligible:true,forward:forward>=.22&&extension>=11&&reach>=.10,depth:forward,score,kind};bestRest=old;}
+        if(score>best.score){best={eligible:true,forward:forward>=.22&&extension>=11&&reach>=.10
+          &&(!this.closeMode||anchor.metric.z-a.metric.z>.18&&a.elbow-anchor.elbow>=10&&a.reach-anchor.reach>.06),depth:forward,score,kind};bestRest=old;}
       }
       if(bestRest&&!(this.lastHit&&this.lastHit.side!==s&&now-this.lastHit.at<260&&best.score<this.lastHit.score*.95)){
-        this.arms[s]=best;this.references[s]=bestRest;
+        if(!this.closeMode){this.arms[s]=best;this.references[s]=bestRest;continue;}
+        const current=this.pending[s];
+        if(!current){
+          let low=a,lowAt=now;
+          for(const f of this.history){const p=f.arms[s];if(p&&p.image.y>low.image.y){low=p;lowAt=f.at;}}
+          this.pending[s]={start:now,at:now,peak:excursion,best,arm:a,rest:anchor,low,lowAt};
+        }
+        else if(best.score>current.best.score)current.best=best;
+        // A truly bilateral push is allowed to confirm without waiting for
+        // two different peak timestamps; single-hand cues stay pending.
+        if(best.forward){this.arms[s]=best;this.references[s]=anchor;}
+
       }
     }
+    if(!this.canPush())for(const s of BODY_SIDES)if(this.pending[s]){this.arms[s]=empty();delete this.references[s];}
     this.history.push({at:now,arms});
   }
   isBilateralExercise(now:number){return this.available&&now<this.exerciseUntil;}
+  /** A real guard often lies well ahead of the shoulder in a close webcam.
+   * A reacquired hand may re-arm only after a visible, bent, quiet hold;
+   * absolute image depth cannot define rest for every player. */
+  isResting(side:Side,now:number):boolean{
+    if(!this.available||!this.closeMode)return false;
+    const history=this.history.filter(f=>now-f.at<=155);
+    if(history.length<3||now-history[0].at<100)return false;
+    const first=history[0].arms[side],last=history[history.length-1]?.arms[side];
+    if(!first||!last||last.elbow>115&&!(last.image.y>.45&&last.metric.y>.35))return false;
+    return history.every(f=>{
+      const a=f.arms[side];
+      return !!a&&(a.elbow<=120||a.image.y>.45&&a.metric.y>.35)&&dist(a.metric,first.metric)<.20
+        &&Math.hypot(a.image.x-first.image.x,a.image.y-first.image.y)<.20;
+    });
+  }
   canHit(side:Side){
     const a=this.arms[side],other=this.arms[side==='left'?'right':'left'];
     return a.eligible&&(!other.eligible||this.canPush()||a.score>other.score*1.16);
@@ -158,6 +268,7 @@ export class ArmMotionEvidence {
       &&Math.min(l.score,r.score)>=Math.max(l.score,r.score)*.70;
   }
   consume(side:Side,now:number){
+    delete this.pending[side];
     const rest=this.references[side];if(rest){this.used[side]={at:now,rest};this.lastHit={side,at:now,score:this.arms[side].score};}
     this.arms[side]=empty();
   }

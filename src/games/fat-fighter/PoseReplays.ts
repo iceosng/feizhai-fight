@@ -44,13 +44,13 @@ export function encodePoints(sample:PoseSample|null,world=false):number[]|null{
     return [v.x,v.y,v.z,j.confidence].map(value=>Math.round(value*1e6)/1e6);
   });
 }
-export function frameSample(frame:PoseFrame,index:number):PoseSample|null{
+export function frameSample(frame:PoseFrame,index:number,imageAspect?:number):PoseSample|null{
   if(!frame.points)return null;
   const decode=(points:number[])=>Object.fromEntries(JOINT_NAMES.map((name,i)=>[
     name,{raw:{x:points[4*i],y:points[4*i+1],z:points[4*i+2]},confidence:points[4*i+3]}
   ])) as PoseSample['joints'];
   return {source:'compare-replay',timestamp:1000+frame.t,frame:index,joints:decode(frame.points),
-    worldJoints:frame.worldPoints?decode(frame.worldPoints):undefined,metricExpected:frame.worldPoints!==undefined};
+    worldJoints:frame.worldPoints?decode(frame.worldPoints):undefined,metricExpected:frame.worldPoints!==undefined,imageAspect};
 }
 export function decodeReplay(input:string):PoseReplay{
   if(input.length>MAX_REPLAY_BYTES)throw new Error('文件太大。');

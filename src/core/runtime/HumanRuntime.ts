@@ -23,6 +23,8 @@ export interface PoseSample {
   worldJoints?: Record<JointName, { raw: Vec3; confidence: number }>;
   /** A live adapter that supports metric joints must not silently downgrade on loss. */
   metricExpected?: boolean;
+  /** Actual camera width / height for geometrically consistent screen cues. */
+  imageAspect?: number;
 }
 
 export interface RuntimeConfig {

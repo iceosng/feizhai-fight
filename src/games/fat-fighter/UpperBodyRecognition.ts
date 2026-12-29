@@ -83,7 +83,7 @@ export class UpperBodyRecognition {
   private faceFrames=0;
   private faceSince=0;
   private pushLatched=false;
-  private evidence=new ArmMotionEvidence();
+  private evidence=new ArmMotionEvidence(true);
   private pendingGuard?:RecognitionResult;
   private reference?:UpperReference;
 
@@ -127,7 +127,7 @@ export class UpperBodyRecognition {
         if(!a.count)a.since=now;
         a.count++;
         const wrist=raw[`${side}_wrist`].raw,shoulder=s.raw;
-        if(a.returnRequired&&a.count>=2&&wrist.z-shoulder.z>-.11*ref.unit&&wrist.y>shoulder.y-ref.unit*.10)a.returnRequired=false;
+        if(a.returnRequired&&a.count>=2&&(this.evidence.isResting(side,now)||!this.evidence.usesCloseRest&&wrist.z-shoulder.z>-.11*ref.unit&&wrist.y>shoulder.y-ref.unit*.10))a.returnRequired=false;
         tracking[side]=a.count>=3&&now-a.since>=WARM;
         ready[side]=tracking[side]&&!a.returnRequired;
       }else{

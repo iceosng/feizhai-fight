@@ -336,7 +336,7 @@ function playbackTo(t:number,refresh=true){
   if(frameIndex<0||t<timeStamp(frameIndex)){frameIndex=-1;resetRun();}
   while(frameIndex+1<frames.length&&frames[frameIndex+1].t<=t){
     const index=++frameIndex,f=frames[index],next=frames[index+1];
-    processFrame(frameSample(f,index),f.t+1000,index?f.t-frames[index-1].t:0,f.t,
+    processFrame(frameSample(f,index,clip.kind==='camera'?clip.width/clip.height:undefined),f.t+1000,index?f.t-frames[index-1].t:0,f.t,
       {...f,width:clip.width,height:clip.height},true,refresh&&(!next||next.t>t));
   }
   seek.value=String(Math.max(0,frameIndex));

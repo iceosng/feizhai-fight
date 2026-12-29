@@ -1,0 +1,401 @@
+{
+  "source": "https://github.com/teddycitrus/shadow-box/tree/b5295a4/tests/fixtures",
+  "description": "Real camera MediaPipe raw landmarks, not video re-inference. Source ideal 640x480, exact aspect not stored. Sensitivity checked with 16:9. Original hand-checked peak labels, game event window -350/+250ms, no additional tolerance. Same participant. Full profile sees hips and legs outside the frame, so these are safe no-attack negatives, not full-body target coverage.",
+  "cases": [
+    {
+      "trace": "orthodox-cross-body-fixture.json",
+      "group": "keyboard-warrior-recorded-player",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "orthodox-cross-body-fixture.json",
+      "group": "keyboard-warrior-recorded-player",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "punch_right",
+          "start_ms": 2360,
+          "end_ms": 2960
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 4600,
+          "end_ms": 5200
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 7030,
+          "end_ms": 7630
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 9660,
+          "end_ms": 10260
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 12100,
+          "end_ms": 12700
+        }
+      ]
+    },
+    {
+      "trace": "orthodox-cross-head-fixture.json",
+      "group": "keyboard-warrior-recorded-player",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "orthodox-cross-head-fixture.json",
+      "group": "keyboard-warrior-recorded-player",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "punch_right",
+          "start_ms": 1880,
+          "end_ms": 2480
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 4520,
+          "end_ms": 5120
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 6970,
+          "end_ms": 7570
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 9060,
+          "end_ms": 9660
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 11320,
+          "end_ms": 11920
+        }
+      ]
+    },
+    {
+      "trace": "orthodox-duck-fixture.json",
+      "group": "keyboard-warrior-recorded-player",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "orthodox-duck-fixture.json",
+      "group": "keyboard-warrior-recorded-player",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "orthodox-guard-fixture.json",
+      "group": "keyboard-warrior-recorded-player",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "orthodox-guard-fixture.json",
+      "group": "keyboard-warrior-recorded-player",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "orthodox-jab-body-fixture.json",
+      "group": "keyboard-warrior-recorded-player",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "orthodox-jab-body-fixture.json",
+      "group": "keyboard-warrior-recorded-player",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "punch_left",
+          "start_ms": 1310,
+          "end_ms": 1910
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 4270,
+          "end_ms": 4870
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 5900,
+          "end_ms": 6500
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 8100,
+          "end_ms": 8700
+        }
+      ]
+    },
+    {
+      "trace": "orthodox-jab-head-fixture.json",
+      "group": "keyboard-warrior-recorded-player",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "orthodox-jab-head-fixture.json",
+      "group": "keyboard-warrior-recorded-player",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "punch_left",
+          "start_ms": 2000,
+          "end_ms": 2600
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 2730,
+          "end_ms": 3330
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 3560,
+          "end_ms": 4160
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 4390,
+          "end_ms": 4990
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 5350,
+          "end_ms": 5950
+        }
+      ]
+    },
+    {
+      "trace": "orthodox-lhook-head-fixture.json",
+      "group": "keyboard-warrior-recorded-player",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "orthodox-lhook-head-fixture.json",
+      "group": "keyboard-warrior-recorded-player",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "hook_left",
+          "start_ms": 1030,
+          "end_ms": 1630
+        },
+        {
+          "name": "hook_left",
+          "start_ms": 2870,
+          "end_ms": 3470
+        },
+        {
+          "name": "hook_left",
+          "start_ms": 4670,
+          "end_ms": 5270
+        },
+        {
+          "name": "hook_left",
+          "start_ms": 6810,
+          "end_ms": 7410
+        },
+        {
+          "name": "hook_left",
+          "start_ms": 8990,
+          "end_ms": 9590
+        }
+      ]
+    },
+    {
+      "trace": "orthodox-luppercut-fixture.json",
+      "group": "keyboard-warrior-recorded-player",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "orthodox-luppercut-fixture.json",
+      "group": "keyboard-warrior-recorded-player",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "uppercut_left",
+          "start_ms": 1750,
+          "end_ms": 2350
+        },
+        {
+          "name": "uppercut_left",
+          "start_ms": 4240,
+          "end_ms": 4840
+        },
+        {
+          "name": "uppercut_left",
+          "start_ms": 6860,
+          "end_ms": 7460
+        },
+        {
+          "name": "uppercut_left",
+          "start_ms": 9530,
+          "end_ms": 10130
+        },
+        {
+          "name": "uppercut_left",
+          "start_ms": 12370,
+          "end_ms": 12970
+        }
+      ]
+    },
+    {
+      "trace": "orthodox-rhook-head-fixture.json",
+      "group": "keyboard-warrior-recorded-player",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "orthodox-rhook-head-fixture.json",
+      "group": "keyboard-warrior-recorded-player",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "hook_right",
+          "start_ms": 1570,
+          "end_ms": 2170
+        },
+        {
+          "name": "hook_right",
+          "start_ms": 3640,
+          "end_ms": 4240
+        },
+        {
+          "name": "hook_right",
+          "start_ms": 5810,
+          "end_ms": 6410
+        },
+        {
+          "name": "hook_right",
+          "start_ms": 8560,
+          "end_ms": 9160
+        },
+        {
+          "name": "hook_right",
+          "start_ms": 11130,
+          "end_ms": 11730
+        }
+      ]
+    },
+    {
+      "trace": "orthodox-ruppercut-fixture.json",
+      "group": "keyboard-warrior-recorded-player",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "orthodox-ruppercut-fixture.json",
+      "group": "keyboard-warrior-recorded-player",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": [
+        {
+          "name": "uppercut_right",
+          "start_ms": 1450,
+          "end_ms": 2050
+        },
+        {
+          "name": "uppercut_right",
+          "start_ms": 3760,
+          "end_ms": 4360
+        },
+        {
+          "name": "uppercut_right",
+          "start_ms": 6110,
+          "end_ms": 6710
+        },
+        {
+          "name": "uppercut_right",
+          "start_ms": 8460,
+          "end_ms": 9060
+        },
+        {
+          "name": "uppercut_right",
+          "start_ms": 11000,
+          "end_ms": 11600
+        }
+      ]
+    },
+    {
+      "trace": "orthodox-slip-left-fixture.json",
+      "group": "keyboard-warrior-recorded-player",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "orthodox-slip-left-fixture.json",
+      "group": "keyboard-warrior-recorded-player",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "orthodox-slip-right-fixture.json",
+      "group": "keyboard-warrior-recorded-player",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "orthodox-slip-right-fixture.json",
+      "group": "keyboard-warrior-recorded-player",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    }
+  ]
+}

@@ -74,3 +74,48 @@ const ev=new ArmMotionEvidence();ev.update(q,1000);assert.equal(ev.available,tru
 ev.update({...q,worldJoints:undefined,metricExpected:true},1033);assert.equal(ev.available,true);assert.equal(ev.canPush(),false);assert.equal(ev.canHit('left'),false);
 ev.reset();assert.equal(ev.available,false);
 console.log('WORLD ARM: 200 noisy guard runs; 12 deliberate strikes/re-arms; metric replay and old replay compatibility passed.');
+
+// Reacquisition in a close-up: the guard is still in front of the shoulder
+// in raw Z. Do not stay locked forever and do not turn a held extension into
+// an attack just because a camera frame was reacquired.
+for(const profile of ['upper'] as const){
+ const pipe=new BodyPosePipeline(profile);let t=1000,i=0;const hits:string[]=[];
+ const guard:Patch={left_wrist:pos(.44,.40,-.55),right_wrist:pos(.56,.40,-.55)};
+ function feed(raw:Patch=guard,world:Patch={}){
+  t+=33;const r=frame(i++,t,raw,world);r.metricExpected=true;r.imageAspect=4/3;
+  hits.push(...pipe.step(r,t).events.filter(e=>e.type==='attack').map(e=>e.name));
+ }
+ for(let k=0;k<20;k++)feed();
+ t+=400;pipe.step(null,t);
+ for(let k=0;k<20;k++)feed();
+ assert.equal(hits.length,0,profile+' reacquired guard is not an attack');
+ for(let k=1;k<=5;k++){
+  const a=strike('left',k/5);feed({...guard,...a.raw},a.world);
+ }
+ for(let k=0;k<7;k++){const a=strike('left',1);feed({...guard,...a.raw},a.world);}
+ for(let k=0;k<24;k++)feed();
+ assert.deepEqual(hits,['punch_left'],profile+' real guard re-arms after tracking loss');
+}
+console.log('METRIC GUARD REACQUIRE: deep held guard does not fire, deliberate next strike fires once.');
+
+// Close camera path is selected automatically using the observed dimensions.
+// Both single-arm attacks (peak confirmation) and true bilateral push retain
+// the common game's event names at landscape aspect ratios.
+for(const aspect of [4/3,16/9]){
+ for(const action of ['left','right','push'] as const){
+  const pipe=new BodyPosePipeline('upper');const hits:string[]=[];let t=2000,i=0;
+  function feed(raw:Patch={},world:Patch={}){
+   t+=33;const r=frame(i++,t,raw,world);r.metricExpected=true;r.imageAspect=aspect;
+   hits.push(...pipe.step(r,t).events.filter(e=>e.type==='attack').map(e=>e.name));
+  }
+  for(let k=0;k<25;k++)feed();
+  const sides:Side[]=action==='push'?['left','right']:[action];
+  for(let round=0;round<2;round++){
+   for(let k=1;k<=5;k++){const parts=sides.map(s=>strike(s,k/5));feed(Object.assign({},...parts.map(p=>p.raw)),Object.assign({},...parts.map(p=>p.world)));}
+   for(let k=0;k<8;k++){const parts=sides.map(s=>strike(s,1));feed(Object.assign({},...parts.map(p=>p.raw)),Object.assign({},...parts.map(p=>p.world)));}
+   for(let k=0;k<24;k++)feed();
+  }
+  assert.deepEqual(hits,Array(2).fill(action==='push'?'stab':'punch_'+action),aspect+' close '+action);
+ }
+}
+console.log('METRIC CLOSE: two aspect ratios, 12 deliberate strikes and pushes, correct repeat counts.');
