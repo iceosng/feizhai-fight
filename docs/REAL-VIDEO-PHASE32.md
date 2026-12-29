@@ -37,3 +37,9 @@
 - CDEHP 官方 [下载页](https://cdehp-dataset.github.io/download) 确有多人RGB拳击与踢腿，但完整下载需邮件申请且许可限制未明确，不擅自联络、下载或声称使用。其他静态照片/非商用研究数据不作为商业游戏真实时序验收。
 
 继续：扩充真正单人正面拳术和坐姿、补快拳延迟与侧踢裁切；只保留真实可验证的修改。须达到独立人每动作每模式P/R/F1≥95%，并单独做Windows摄像头与延迟完整测试；本轮指标不是正式总体准确率。
+
+## 最终完整验证（实际已运行）
+
+- `python scripts/real-video/test-release-gate.py`、`test-video-timing.py`（4项）、`test-model-comparison.py`：全部通过。
+- `npm run test:arm-evidence`（含200组新增快收拳、下降护架拒绝）、`npm run test:motion`（480动作矩阵）、`node test/run.mjs body-random`（**3900**场景，seed 5351728）、`npm run build`：全部通过。旧真实作者拳击严格窗口 37TP/1FP/2FN，F1 96.10%、召回94.87%，仍仅一位作者开发样本；正式发布门槛明确 false。
+- 云端系统 Chromium 可执行文件缺失，首轮浏览器启动失败。复用项目 Puppeteer 官方浏览器安装器，在工作区安装 Google Chrome for Testing Headless Shell 159.0.8154.112 后重新运行 `BODY_UPPER=1 npm run test:body-camera`，实际游戏入口与渲染的半身教学9种攻击、4种防御、首次战斗、踢腿不扣血及直拳有效全部通过。此为合成摄像头/关键点输入的真实浏览器集成测试，不是 Windows 物理摄像头。
