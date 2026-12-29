@@ -16,7 +16,7 @@ type Phase = { at: number; samples: number; fired: boolean };
 type JumpFrame={at:number;hip:number;feet:[number,number];spread:number;knees:[number,number];legReach:number};
 
 
-type MetricLift = {side:Side; measuredSide:Side; at:number; minAngle:number; minProjected:number; dualExtensionSamples:number; flexFootY:number; samples:number; fired:boolean; highSince?:number; support:{x:number;y:number};before:MetricFootFrame[]};
+type MetricLift = {side:Side; measuredSide:Side; at:number; minAngle:number; minProjected:number; dualExtensionSamples:number; flexFootY:number; samples:number; fired:boolean; highSince?:number; support:{x:number;y:number};before:MetricFootFrame[]; kicked?:{at:number;bend:number;projected:number;ankle:number;screenY:number}; rechamber?:{at:number;lastAt:number;samples:number;minAngle:number;minProjected:number;flexFootY:number}; repeatOnly?:boolean};
 type MetricFootFrame = {at:number; feet:Record<Side,{x:number;y:number}>};
 /** Confirm a high foreshortened kick against an observed bent chamber. */
 export function foreshortenedKickProof(a:{bend:number;projected:number;knee:number;ankle:number},
@@ -69,7 +69,7 @@ class MetricLegCue {
     if(span<.12||span>.8){
       // A single foreshortened shoulder frame must not erase an already
       // observed chamber; no event may originate from that invalid frame.
-      if(this.phase)this.phase.dualExtensionSamples=0;
+      if(this.phase){this.phase.dualExtensionSamples=0;this.phase.rechamber=undefined;}
       return {active:!!this.phase&&!this.phase.fired&&now-this.phase.at<550};
     }
     const hipY=(j.left_hip.raw.y+j.right_hip.raw.y)*.5;
@@ -111,7 +111,7 @@ class MetricLegCue {
     });
     this.history.push({at:now,feet});
     if(candidates.length!==1){
-      if(this.phase)this.phase.dualExtensionSamples=0;
+      if(this.phase){this.phase.dualExtensionSamples=0;this.phase.rechamber=undefined;}
       // Brief pose noise during extension must not relabel another leg.
       if(this.phase&&!this.phase.fired&&now-this.phase.at<550)return {active:true};
       if(this.phase&&body[this.phase.side].knee>.68)this.phase=undefined;
@@ -128,11 +128,42 @@ class MetricLegCue {
       this.phase={side,measuredSide:side,at:now,minAngle:a.bend,minProjected:a.projected,dualExtensionSamples:0,flexFootY:a.ankle,samples:1,fired:false,support:{...feet[other]},before:this.history.filter(f=>f.at<now&&now-f.at<=185)};
       return {active:true};
     }
-    const p=this.phase!;p.measuredSide=side;p.samples++;
-    if(p.fired)return {active:true};
+    const p=this.phase!;const sameMeasuredSide=p.measuredSide===side;p.measuredSide=side;p.samples++;
+    if(p.fired){
+      // Count a second airborne kick only after a new observed compact
+      // chamber, not a held extension, a single noisy knee angle, or a
+      // return held as a knee. The planted foot must remain trustworthy.
+      const k=p.kicked;
+      const refold=!!k&&now-k.at>=100&&sameMeasuredSide&&stableSupport[side]&&
+        Math.hypot(feet[other].x-p.support.x,feet[other].y-p.support.y)<.22*torso&&
+        a.bend<=95&&k.bend-a.bend>=30&&a.projected<=85&&k.projected-a.projected>=35&&
+        a.ankle-k.ankle>=.30&&feet[side].y-k.screenY>=.15*torso;
+      if(!refold){p.rechamber=undefined;return {active:true};}
+      const r=p.rechamber;
+      if(!r||now-r.lastAt>150){
+        p.rechamber={at:now,lastAt:now,samples:1,minAngle:a.bend,minProjected:a.projected,flexFootY:a.ankle};
+        return {active:true};
+      }
+      r.samples++;r.lastAt=now;
+      if(a.bend<r.minAngle){r.minAngle=a.bend;r.flexFootY=a.ankle;}
+      r.minProjected=Math.min(r.minProjected,a.projected);
+      if(r.samples>=2&&now-r.at>=25){
+        // Same anatomical side, fresh measured chamber, and the existing
+        // attack cooldown. A return chamber alone cannot award a knee.
+        this.phase={side:p.side,measuredSide:side,at:r.at,minAngle:r.minAngle,minProjected:r.minProjected,
+          dualExtensionSamples:0,flexFootY:r.flexFootY,samples:r.samples,fired:false,
+          support:{...feet[other]},before:p.before,repeatOnly:true};
+      }
+      return {active:true};
+    }
     if(a.bend<p.minAngle){p.minAngle=a.bend;p.flexFootY=a.ankle;}
     if(Number.isFinite(a.projected))p.minProjected=Number.isFinite(p.minProjected)?Math.min(p.minProjected,a.projected):a.projected;
-    if(now-p.at>950){this.phase=undefined;return {active:false};}
+    if(now-p.at>950){
+      // Expired airborne recovery is not a new knee chamber. Wait for a
+      // real landing rather than letting the held leg initialize again.
+      if(p.repeatOnly){p.fired=true;p.kicked=undefined;return {active:true};}
+      this.phase=undefined;return {active:false};
+    }
     const extend=a.bend>=115&&a.bend-p.minAngle>=27&&p.flexFootY-a.ankle>.24;
     // Near a front kick, foreshortening may cap BOTH estimated knee
     // angles well below an anatomically straight leg. Require a genuine
@@ -143,14 +174,14 @@ class MetricLegCue {
       j[`${side}_ankle`].raw.y-hipY,j[`${side}_knee`].raw.y-hipY,torso);
     p.dualExtensionSamples=dual?p.dualExtensionSamples+1:0;
     if(now>=this.next&&p.samples>=2&&(extend||p.dualExtensionSamples>=2)&&stableSupport[side]){
-      p.fired=true;this.next=now+360;return {active:true,side:this.strikeSide(p,side,feet[other],torso),kind:'kick'};
+      p.fired=true;p.kicked={at:now,bend:a.bend,projected:a.projected,ankle:a.ankle,screenY:feet[side].y};this.next=now+360;return {active:true,side:this.strikeSide(p,side,feet[other],torso),kind:'kick'};
     }
     // Time the actual high bent knee, not the first small lifting frame.
     // Otherwise a preliminary step consumes the kick as a knee strike before
     // the shin extends. Allow brief flexion but require a sustained chamber.
     if(a.bend<100&&a.knee<.20)p.highSince??=now;
     else p.highSince=undefined;
-    if(now>=this.next&&p.samples>=4&&stableSupport[side]&&p.highSince!==undefined&&now-p.highSince>=200&&now-p.at>=320){
+    if(!p.repeatOnly&&now>=this.next&&p.samples>=4&&stableSupport[side]&&p.highSince!==undefined&&now-p.highSince>=200&&now-p.at>=320){
       p.fired=true;this.next=now+360;return {active:true,side:this.strikeSide(p,side,feet[other],torso),kind:'knee'};
     }
     return {active:true};

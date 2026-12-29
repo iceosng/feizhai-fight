@@ -56,8 +56,8 @@ console.log('METRIC LEGS: small bilateral jumps, landing veto, upper mode no jum
 // on a single screen-Z value. Losing the support foot cannot fire a kick.
 for(const profile of ['full','upper'] as const){
  for(const side of ['left','right'] as const){
-  for(const scenario of ['normal','hidden','swap','swap-first-chamber','swap-entire-chamber','knee','slow-chamber','moving-support'] as const){
-   for(let trial=0;trial<(profile==='full'&&(scenario==='swap-first-chamber'||scenario==='swap-entire-chamber')?50:1);trial++){
+  for(const scenario of ['normal','hidden','swap','swap-first-chamber','swap-entire-chamber','knee','slow-chamber','moving-support','double-kick','held-kick','return-hold'] as const){
+   for(let trial=0;trial<(profile==='full'&&(scenario==='swap-first-chamber'||scenario==='swap-entire-chamber'||scenario==='double-kick'||scenario==='held-kick'||scenario==='return-hold')?50:1);trial++){
    const hiddenSupport=scenario==='hidden';
    const pipe=new BodyPosePipeline(profile);let i=0,t=1000,chamberFrames=0;const events:string[]=[];
    const opposite=side==='left'?'right':'left';
@@ -107,14 +107,21 @@ for(const profile of ['full','upper'] as const){
    if(scenario==='slow-chamber')for(let j=0;j<10;j++)feed(true,false,true);
    for(let j=0;j<(scenario==='knee'?16:4);j++)feed(true,false);
    if(scenario!=='knee')for(let j=0;j<5;j++)feed(false,true);
+   if(scenario==='double-kick'){
+    for(let j=0;j<6;j++)feed(true,false);
+    for(let j=0;j<8;j++)feed(false,true);
+   }
+   if(scenario==='held-kick')for(let j=0;j<30;j++)feed(false,true);
+   if(scenario==='return-hold')for(let j=0;j<65;j++)feed(true,false);
    for(let j=0;j<24;j++)feed();
    const expected=profile==='full'&&!hiddenSupport?[ (scenario==='knee'?'knee_':'kick_')+side]:[];
+   if(profile==='full'&&scenario==='double-kick')expected.push('kick_'+side);
    assert.deepEqual(events,expected,profile+' '+side+' scenario='+scenario+' trial='+trial);
    }
   }
  }
 }
-console.log('METRIC KICKS: both sides, sustained knees, slow chambers, moving support, 200 seeded initial chamber swaps plus extension swaps, occlusion passed.');
+console.log('METRIC KICKS: both sides, sustained knees, slow chambers, moving support, 200 seeded initial chamber swaps plus extension swaps, occlusion; 100 same-leg double kicks, 100 held extensions, 100 prolonged recovery chambers; upper mode no leg event.');
 
 // A high projected leg pose can be reliable enough to suppress balancing
 // arm motions, without being reliable enough to award an attack.
