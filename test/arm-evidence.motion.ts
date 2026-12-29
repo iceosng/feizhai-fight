@@ -1903,3 +1903,8 @@ import {runPhase56ArmGuards} from './phase56-arm-guards';
 runPhase56ArmGuards(assert);
 import {runPhase56PivotJump} from './phase56-arm-guards';
 runPhase56PivotJump(assert);
+
+import {runPhase57RepeatProof} from './phase57-repeat-proof';
+runPhase57RepeatProof(assert);
+import {runPhase57ToePivot} from './phase57-repeat-proof';
+runPhase57ToePivot(assert);

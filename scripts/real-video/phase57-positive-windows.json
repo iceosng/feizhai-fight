@@ -1,0 +1,50 @@
+{
+  "provenance": "PRE INFERENCE: visual selection, partial developmental, target fixed region not verified identity. No claim of independent release accuracy. Marines guard clip exploratory unlabeled. Do not infer labels from model output.",
+  "cases": [
+    {
+      "trace": "gloves_pad-original-lite.json",
+      "group": "hands-within-gloves-athlete-unidentified",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase57-edited-sport-partial",
+      "target_box": [
+        0.0,
+        0.04,
+        0.91,
+        0.99
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 950,
+          "end_ms": 1250
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2490,
+          "end_ms": 3110
+        }
+      ]
+    },
+    {
+      "trace": "marines_bag-original-lite.json",
+      "group": "all-marine-boxing-athlete-unidentified",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase57-edited-sport-partial",
+      "target_box": [
+        0.03,
+        0.05,
+        0.75,
+        0.97
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 80,
+          "end_ms": 290
+        }
+      ]
+    }
+  ]
+}

@@ -28,8 +28,8 @@ export function plantedPivotJumpVeto(frame:JumpFrame,history:readonly JumpFrame[
   for(let i=0;i<history.length-1;i++){
     const p=history[i],mid=history[i+1];
     const dt=frame.at-p.at,adj=mid.at-p.at;
-    if(!p.contacts||!mid.contacts||p.sourceInvalid||mid.sourceInvalid||dt<65||dt>160||adj<15||adj>70||frame.at-mid.at<15||
-      p.spread-frame.spread<.55||frame.spread>p.spread*.70)continue;
+    if(!p.contacts||!mid.contacts||p.sourceInvalid||mid.sourceInvalid||dt<65||dt>186||
+      adj<15||adj>70||frame.at-mid.at<15)continue;
     const has=frame.sourceAt!==undefined;
     if((p.sourceAt!==undefined)!==has||(mid.sourceAt!==undefined)!==has)continue;
     if(has){
@@ -42,9 +42,22 @@ export function plantedPivotJumpVeto(frame:JumpFrame,history:readonly JumpFrame[
       endSpan=Math.abs(frame.contacts[0].toe.x-frame.contacts[1].toe.x);
     if(startSpan-endSpan<.30*scale||endSpan>startSpan*.60||endSpan>.42*scale)continue;
     for(let a=0;a<2;a++)for(let b=0;b<2;b++){
-      if(!match(p.contacts[a],frame.contacts[b])||
-        !mid.contacts.some(m=>match(m,frame.contacts![b])))continue;
-      if(Math.abs(p.contacts[1-a].toe.x-frame.contacts[1-b].toe.x)>=.35*scale)return true;
+      const before=p.contacts[a],now=frame.contacts[b],sweep=Math.abs(p.contacts[1-a].toe.x-frame.contacts[1-b].toe.x);
+      if(dt<=160&&p.spread-frame.spread>=.55&&frame.spread<=p.spread*.70&&
+        match(before,now)&&mid.contacts.some(m=>match(m,now))&&sweep>=.35*scale)return true;
+      // A pivot may lift the heel while the visible toe remains in
+      // contact. Require the actual source clock, an independently
+      // observed toe location in the adjacent sample, a strong heel
+      // rise relative to toe lift, and the same very narrow final
+      // stance. This is not a general low-jump or camera-motion veto.
+      const toeRise=before.toe.y-now.toe.y,heelRise=before.heel.y-now.heel.y;
+      const toeNear=(x:JumpFoot,y:JumpFoot)=>
+        Math.abs(x.toe.x-y.toe.x)<=.18*scale&&Math.abs(x.toe.y-y.toe.y)<=.145*scale&&
+        Math.abs(x.heel.x-y.heel.x)<=.13*scale;
+      if(has&&p.spread-frame.spread>=.23&&frame.spread<=p.spread*.82&&
+        toeNear(before,now)&&mid.contacts.some(m=>toeNear(m,now)&&toeNear(before,m))&&
+        heelRise>=.18*scale&&heelRise<=.40*scale&&heelRise-toeRise>=.12*scale&&
+        sweep>=.30*scale)return true;
     }
   }
   return false;

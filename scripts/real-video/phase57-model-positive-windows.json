@@ -1,0 +1,491 @@
+{
+  "note": "PRE-INFERENCE exact previous labels, new ROI target box; no formal accuracy.",
+  "cases": [
+    {
+      "trace": "javar_shadow_front-original-lite.json",
+      "group": "javar-jones-single-athlete",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase57-model-and-roi-comparison",
+      "target_box": [
+        0.1,
+        0.03,
+        0.98,
+        0.98
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 750,
+          "end_ms": 1050
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1350,
+          "end_ms": 1590
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1940,
+          "end_ms": 2150
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2340,
+          "end_ms": 2610
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2900,
+          "end_ms": 3190
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3380,
+          "end_ms": 3680
+        }
+      ],
+      "comparison_only": true
+    },
+    {
+      "trace": "javar_shadow_front-original-full.json",
+      "group": "javar-jones-single-athlete",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase57-model-and-roi-comparison",
+      "target_box": [
+        0.1,
+        0.03,
+        0.98,
+        0.98
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 750,
+          "end_ms": 1050
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1350,
+          "end_ms": 1590
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1940,
+          "end_ms": 2150
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2340,
+          "end_ms": 2610
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2900,
+          "end_ms": 3190
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3380,
+          "end_ms": 3680
+        }
+      ],
+      "comparison_only": true
+    },
+    {
+      "trace": "javar_shadow_roi-original-lite.json",
+      "group": "javar-jones-single-athlete",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase57-model-and-roi-comparison",
+      "target_box": [
+        0.05,
+        0.0,
+        0.98,
+        0.99
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 750,
+          "end_ms": 1050
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1350,
+          "end_ms": 1590
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1940,
+          "end_ms": 2150
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2340,
+          "end_ms": 2610
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2900,
+          "end_ms": 3190
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3380,
+          "end_ms": 3680
+        }
+      ],
+      "comparison_only": true
+    },
+    {
+      "trace": "javar_shadow_roi-original-full.json",
+      "group": "javar-jones-single-athlete",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase57-model-and-roi-comparison",
+      "target_box": [
+        0.05,
+        0.0,
+        0.98,
+        0.99
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 750,
+          "end_ms": 1050
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1350,
+          "end_ms": 1590
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1940,
+          "end_ms": 2150
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2340,
+          "end_ms": 2610
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2900,
+          "end_ms": 3190
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3380,
+          "end_ms": 3680
+        }
+      ],
+      "comparison_only": true
+    },
+    {
+      "trace": "javar_shadow_upper_roi-original-lite.json",
+      "group": "javar-jones-single-athlete",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase57-model-and-roi-comparison",
+      "target_box": [
+        0.05,
+        0.0,
+        0.98,
+        0.99
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 750,
+          "end_ms": 1050
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1350,
+          "end_ms": 1590
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1940,
+          "end_ms": 2150
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2340,
+          "end_ms": 2610
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2900,
+          "end_ms": 3190
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3380,
+          "end_ms": 3680
+        }
+      ],
+      "comparison_only": true
+    },
+    {
+      "trace": "javar_shadow_upper_roi-original-full.json",
+      "group": "javar-jones-single-athlete",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase57-model-and-roi-comparison",
+      "target_box": [
+        0.05,
+        0.0,
+        0.98,
+        0.99
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 750,
+          "end_ms": 1050
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1350,
+          "end_ms": 1590
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1940,
+          "end_ms": 2150
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2340,
+          "end_ms": 2610
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2900,
+          "end_ms": 3190
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3380,
+          "end_ms": 3680
+        }
+      ],
+      "comparison_only": true
+    },
+    {
+      "trace": "mae_keage_a-original-lite.json",
+      "group": "sdcsabac-kata-group-age-unverified",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase57-model-and-roi-comparison",
+      "target_box": [
+        0.15,
+        0.12,
+        0.95,
+        0.95
+      ],
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 550,
+          "end_ms": 1220
+        }
+      ],
+      "comparison_only": true
+    },
+    {
+      "trace": "mae_keage_a-original-full.json",
+      "group": "sdcsabac-kata-group-age-unverified",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase57-model-and-roi-comparison",
+      "target_box": [
+        0.15,
+        0.12,
+        0.95,
+        0.95
+      ],
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 550,
+          "end_ms": 1220
+        }
+      ],
+      "comparison_only": true
+    },
+    {
+      "trace": "mae_keage_c-original-lite.json",
+      "group": "sdcsabac-kata-group-age-unverified",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase57-model-and-roi-comparison",
+      "target_box": [
+        0,
+        0.06,
+        0.85,
+        0.98
+      ],
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 570,
+          "end_ms": 1100
+        }
+      ],
+      "comparison_only": true
+    },
+    {
+      "trace": "mae_keage_c-original-full.json",
+      "group": "sdcsabac-kata-group-age-unverified",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase57-model-and-roi-comparison",
+      "target_box": [
+        0,
+        0.06,
+        0.85,
+        0.98
+      ],
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 570,
+          "end_ms": 1100
+        }
+      ],
+      "comparison_only": true
+    },
+    {
+      "trace": "mae_keage_c_roi-original-lite.json",
+      "group": "sdcsabac-kata-group-age-unverified",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase57-model-and-roi-comparison",
+      "target_box": [
+        0.0,
+        0.02,
+        0.95,
+        0.98
+      ],
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 570,
+          "end_ms": 1100
+        }
+      ],
+      "comparison_only": true
+    },
+    {
+      "trace": "mae_keage_c_roi-original-full.json",
+      "group": "sdcsabac-kata-group-age-unverified",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase57-model-and-roi-comparison",
+      "target_box": [
+        0.0,
+        0.02,
+        0.95,
+        0.98
+      ],
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 570,
+          "end_ms": 1100
+        }
+      ],
+      "comparison_only": true
+    },
+    {
+      "trace": "mae_kekomi_a-original-lite.json",
+      "group": "sdcsabac-kata-group-age-unverified",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase57-model-and-roi-comparison",
+      "target_box": [
+        0.12,
+        0.07,
+        0.95,
+        0.98
+      ],
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 510,
+          "end_ms": 1080
+        }
+      ],
+      "comparison_only": true
+    },
+    {
+      "trace": "mae_kekomi_a-original-full.json",
+      "group": "sdcsabac-kata-group-age-unverified",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase57-model-and-roi-comparison",
+      "target_box": [
+        0.12,
+        0.07,
+        0.95,
+        0.98
+      ],
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 510,
+          "end_ms": 1080
+        }
+      ],
+      "comparison_only": true
+    },
+    {
+      "trace": "mae_kekomi_b-original-lite.json",
+      "group": "sdcsabac-kata-group-age-unverified",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase57-model-and-roi-comparison",
+      "target_box": [
+        0.01,
+        0.07,
+        0.9,
+        0.98
+      ],
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 560,
+          "end_ms": 1050
+        }
+      ],
+      "comparison_only": true
+    },
+    {
+      "trace": "mae_kekomi_b-original-full.json",
+      "group": "sdcsabac-kata-group-age-unverified",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase57-model-and-roi-comparison",
+      "target_box": [
+        0.01,
+        0.07,
+        0.9,
+        0.98
+      ],
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 560,
+          "end_ms": 1050
+        }
+      ],
+      "comparison_only": true
+    }
+  ]
+}

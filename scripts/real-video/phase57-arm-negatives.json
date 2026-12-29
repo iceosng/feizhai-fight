@@ -1,0 +1,225 @@
+{
+  "provenance": "PRE INFERENCE: visual selection, partial developmental, target fixed region not verified identity. No claim of independent release accuracy. Marines guard clip exploratory unlabeled. Do not infer labels from model output.",
+  "cases": [
+    {
+      "trace": "kabuie_interview-original-lite.json",
+      "group": "patrick-kabuie-interview",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase57-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          7900
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "dizon_interview-original-lite.json",
+      "group": "dizon-raymund-interview",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase57-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          7900
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "howard_gesture-original-lite.json",
+      "group": "nakire-howard-interview",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase57-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          7900
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "howard_hips-original-lite.json",
+      "group": "nakire-howard-interview",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase57-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          6900
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "johns_interview-original-lite.json",
+      "group": "lashanda-johns-interview",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase57-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          7900
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "skaggs_chair_squat-original-lite.json",
+      "group": "fit-for-duty-skaggs-repeated",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase57-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          6900
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "skaggs_chair_squat_b-original-lite.json",
+      "group": "fit-for-duty-skaggs-repeated",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase57-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          4900
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "andrious_cross_stretch-original-lite.json",
+      "group": "fit-for-duty-studio-group",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase57-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          6900
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "andrious_rotate-original-lite.json",
+      "group": "fit-for-duty-studio-group",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase57-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          8900
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "payne_chest_gesture-original-lite.json",
+      "group": "fit-for-duty-studio-group",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase57-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          6900
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "payne_arms_spread-original-lite.json",
+      "group": "fit-for-duty-studio-group",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase57-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          8900
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    }
+  ]
+}

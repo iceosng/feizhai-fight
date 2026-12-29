@@ -1033,8 +1033,58 @@ export function sparseCompactReturnProof(hit:ReturnArm|undefined,a:ReturnArm,pre
  * verified initial missed delivery may retain two genuinely observed
  * folded samples instead; never skip any actual observation.
  * Only close upper-body mode uses this proof. */
+/** A verified skipped delivery before the final peak is not an
+ * inferred opening. This proof uses three measured, deep folded samples
+ * then one exceptionally corroborated actually observed extended pulse.
+ * The glove must physically travel in the image independently of the
+ * shoulder, with high-confidence segment geometry and world depth.
+ * Without every measured sample and the exact source gap, do not fire. */
+function measuredLateGapRepeat(hit:Arm,usedAt:number,usedSourceAt:number|undefined,
+  frames:readonly Observation[],side:Side){
+  if(frames.length!==4||usedSourceAt===undefined||!Number.isFinite(usedAt)||
+    hit.elbow<130||hit.projectedElbow<120||hit.reach<1.40||
+    (hit.segments?.confidence??0)<.97||!hit.rawWrist||!hit.rawShoulder)return false;
+  let wall=usedAt,source=usedSourceAt;
+  for(let i=0;i<frames.length;i++){
+    const f=frames[i],gap=f.at-wall,sg=f.sourceAt===undefined?NaN:f.sourceAt-source;
+    if(f.sourceInvalid||!Number.isFinite(f.at)||!Number.isFinite(sg)||
+      (i===3?sg<62||sg>72||gap<45||gap>75||Math.abs(gap-sg)>25:
+       sg<29||sg>38||gap<15||gap>58||Math.abs(gap-sg)>25))return false;
+    wall=f.at;source=f.sourceAt!;
+  }
+  if(source-usedSourceAt<145||source-usedSourceAt>210||wall-usedAt<145||wall-usedAt>210||
+    Math.abs(source-usedSourceAt-(wall-usedAt))>35)return false;
+  const other:Side=side==='left'?'right':'left',xs=frames.map(f=>f.arms[side]),ys=frames.map(f=>f.arms[other]);
+  if(xs.some(x=>!x)||ys.some(y=>!y))return false;
+  const [a,b,c,p]=xs as Arm[],[o1,o2,o3,o4]=ys as Arm[];
+  const raw=(x:Arm)=>({x:x.image.x*x.screenSpan,y:x.image.y*x.screenSpan});
+  const radius=(x:Arm)=>Math.hypot(raw(x).x,raw(x).y);
+  if(![a,b,c,p].every(x=>!!x.rawWrist&&!!x.rawShoulder&&x.screenSpan>=.135&&
+    (x.segments?.confidence??0)>=.97&&Math.abs(x.segments!.upper-hit.segments!.upper)<=.14&&
+    Math.abs(x.segments!.fore-hit.segments!.fore)<=.17)||
+    ![o1,o2,o3].every(x=>(x.segments?.confidence??0)>=.93)||(o4.segments?.confidence??0)<.90)return false;
+  if(![a,b,c].every(x=>!x.seatedThigh&&x.elbow<=80&&x.projectedElbow<=52&&x.reach<=.98&&
+    hit.elbow-x.elbow>=50&&hit.reach-x.reach>=.50&&x.metric.z-hit.metric.z>=.50&&
+    radius(hit)-radius(x)>=.50*a.screenSpan)||
+    b.elbow>72||c.elbow>72||b.reach>.86||c.reach>.86||b.metric.z-hit.metric.z<.58||
+    c.metric.z-hit.metric.z<.63||dist(b.metric,c.metric)>.22||
+    Math.hypot(raw(b).x-raw(c).x,raw(b).y-raw(c).y)>.10*c.screenSpan)return false;
+  const direction=Math.sign(raw(p).x-raw(c).x);
+  const actualTravel=(p.rawWrist!.x-c.rawWrist!.x)*direction,
+    actualReturn=(hit.rawWrist.x-c.rawWrist!.x)*direction;
+  return direction!==0&&p.elbow>=145&&p.projectedElbow>=148&&p.reach>=1.42&&
+    p.reach-c.reach>=.60&&c.metric.z-p.metric.z>=.70&&
+    (raw(p).x-raw(c).x)*direction>=1.38*c.screenSpan&&actualTravel>=1.45*c.screenSpan&&
+    actualReturn>=.75*c.screenSpan&&
+    Math.hypot(p.rawShoulder!.x-c.rawShoulder!.x,p.rawShoulder!.y-c.rawShoulder!.y)<=.15*c.screenSpan&&
+    Math.abs(p.rawWrist!.y-c.rawWrist!.y)<=.12*c.screenSpan&&
+    o1.elbow<=100&&o2.elbow<=100&&o3.elbow<=100&&o4.reach<=o3.reach+.03&&
+    o3.metric.z-o4.metric.z<=.12;
+}
+
 export function fastCloseRepeatProof(hit:Arm,usedAt:number,usedSourceAt:number|undefined,
   frames:readonly Observation[],side:Side){
+  if(measuredLateGapRepeat(hit,usedAt,usedSourceAt,frames,side))return true;
   const sparseInitial=frames.length===4;
   if((!sparseInitial&&frames.length!==5&&frames.length!==6)||!Number.isFinite(usedAt)||hit.elbow<115||hit.projectedElbow<100||hit.reach<1.15||
     (hit.segments?.confidence??0)<.85)return false;
@@ -1078,7 +1128,21 @@ export function fastCloseRepeatProof(hit:Arm,usedAt:number,usedSourceAt:number|u
   if(own.some(x=>!Number.isFinite(x.screenSpan)||x.screenSpan<.12||
     !Number.isFinite(x.elbow)||!Number.isFinite(x.projectedElbow)||!Number.isFinite(x.reach)||
     !Number.isFinite(x.metric.z)||!Number.isFinite(rawX(x))||!Number.isFinite(rawY(x))))return false;
-  if(!folded.every(a=>a.elbow<=88&&a.projectedElbow<=62&&a.reach<=1.00&&
+  // A first still-contracting guard frame can sit just beyond the old
+  // normalized reach limit even though the next two observed frames
+  // are deeply folded. Keep all five actual frames: require exceptional
+  // observed continuation of the return, plus a stronger final pulse
+  // in both raw image and metric geometry.
+  const contractingFirst=frames.length===5&&hit.elbow>=125&&hit.projectedElbow>=115&&hit.reach>=1.30&&
+    r0.elbow<=85&&r0.projectedElbow<=58&&r0.reach<=1.05&&hit.reach-r0.reach>=.30&&
+    r0.reach-r1.reach>=.16&&r1.metric.z-r0.metric.z>=.13&&
+    [r1,r2].every(a=>a.elbow<=72&&a.projectedElbow<=52&&a.reach<=.87&&
+      hit.reach-a.reach>=.50&&a.metric.z-hit.metric.z>=.48)&&
+    peak.elbow>=145&&peak.projectedElbow>=148&&peak.reach-r2.reach>=.63&&
+    r2.metric.z-peak.metric.z>=.75&&Math.abs(rawX(peak)-rawX(r2))>=1.35*r2.screenSpan&&
+    r2.metric.z-opening.metric.z>=.25;
+  if(!folded.every((a,i)=>a.elbow<=88&&a.projectedElbow<=62&&
+    (a.reach<=1.00||i===0&&contractingFirst)&&
     hit.elbow-a.elbow>=30&&hit.reach-a.reach>=.22&&a.metric.z-hit.metric.z>=.27&&
     rawRadius(hit)-rawRadius(a)>=.20*r0.screenSpan))return false;
   if(sparseInitial&&!folded.every(a=>a.elbow<=74&&a.projectedElbow<=52&&a.reach<=.86&&
@@ -1553,7 +1617,8 @@ export class ArmMotionEvidence {
             (f.length!==4||this.history.every(h=>h.at<=used.at||h.at>=f[0].at))&&
             fastCloseRepeatProof(used.strike!,used.at,used.fastCloseSourceAt,f,s));
           if(frames){
-            const rest=frames[frames.length-3].arms[s]!;
+            const lateGap=frames.length===4&&frames[3].sourceAt!==undefined&&frames[2].sourceAt!==undefined&&frames[3].sourceAt!-frames[2].sourceAt!>=62;
+            const rest=frames[frames.length-(lateGap?2:3)].arms[s]!;
             this.arms[s]={eligible:true,forward:false,depth:0,score:movement(a,rest),kind:'punch',
               straightConfirmed:true,sparseKindConfirmed:true,fastRepeatOf:used.at};
             this.references[s]=rest;this.strikePeaks[s]=a;
