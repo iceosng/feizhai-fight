@@ -1,0 +1,93 @@
+{
+  "provenance": "Manual visual review of actual 8Hz contact sheets before first replay of these positive tracks. Same adult in both shots, partial positive windows only; initial in-progress action omitted. Generic wide/top views exploratory, no independent denominator.",
+  "cases": [
+    {
+      "trace": "rumble_frontal_combo-original-lite.json",
+      "group": "dvids-935618-boxer-2024",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "continuous-frontal-24fps",
+      "windows": [
+        {
+          "name": "arm_strike_right",
+          "start_ms": 1980,
+          "end_ms": 2350
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 3220,
+          "end_ms": 3490
+        },
+        {
+          "name": "arm_strike_right",
+          "start_ms": 3570,
+          "end_ms": 3900
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 4250,
+          "end_ms": 4520
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 4750,
+          "end_ms": 5030
+        },
+        {
+          "name": "arm_strike_right",
+          "start_ms": 5160,
+          "end_ms": 5460
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 7340,
+          "end_ms": 7720
+        }
+      ]
+    },
+    {
+      "trace": "rumble_close_fast-original-lite.json",
+      "group": "dvids-935618-boxer-2024",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "close-frontal-fast-24fps",
+      "windows": [
+        {
+          "name": "arm_strike_right",
+          "start_ms": 300,
+          "end_ms": 760
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 990,
+          "end_ms": 1330
+        },
+        {
+          "name": "arm_strike_right",
+          "start_ms": 1440,
+          "end_ms": 1740
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 1810,
+          "end_ms": 2050
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 2480,
+          "end_ms": 2780
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 2840,
+          "end_ms": 3140
+        },
+        {
+          "name": "arm_strike_right",
+          "start_ms": 3300,
+          "end_ms": 3630
+        }
+      ]
+    }
+  ]
+}

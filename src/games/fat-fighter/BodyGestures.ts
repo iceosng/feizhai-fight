@@ -159,9 +159,13 @@ export function bodyFacingAway(j: PoseSample['joints'],scale=torso(j)): boolean 
   // lateral protrusion, rather than accepting a depth-only guess.
   if(visible(j.left_ear,.75)&&visible(j.right_ear,.75)&&Math.abs(reverse)<.085*scale){
     const e1=j.left_ear.raw,e2=j.right_ear.raw;
+    // A high-confidence but geometrically impossible ear below the face
+    // is not a real side silhouette. Only reject the override when both
+    // apparent ears lie far below the face (not a tilted/oblique head).
+    const earBand=!(e1.y-nose.y>.80*scale&&e2.y-nose.y>.80*scale);
     const profileLeft=nose.x<Math.min(e1.x,e2.x)-.025*scale&&nose.x<=Math.min(left.x,right.x)+.012*scale;
     const profileRight=nose.x>Math.max(e1.x,e2.x)+.025*scale&&nose.x>=Math.max(left.x,right.x)-.012*scale;
-    if(profileLeft||profileRight)return false;
+    if(earBand&&(profileLeft||profileRight))return false;
   }
   return (reverse>.018*scale && noseBack>.045*scale)
     || (reverse>-.145*scale && noseBack>.056*scale);

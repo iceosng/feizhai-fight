@@ -414,6 +414,13 @@ if(profile==='full'){
   assert(hold(-.12).every(w=>w===0),'reacquisition recalibrates at the new stance');
   console.log('FOOTWORK GAP: original gap seed, deliberate opposite shift, reframe and tracking loss passed.');
 }
+// Seven reproducible harsh rear-pose failures from Phase36 seed 5361728.
+const rearCase=relevant.find(c=>c.kind==='turn')!;
+for(const seed of [261553266,155328794,2249700206,49104322,1718577846,3812949258,1506128902]){
+ const trial=replay(rearCase,seed,true);
+ assert(trial.recognition,profile+' rear-facing phantom '+seed+': '+trial.labels.join(','));
+}
+console.log('REAR PROFILE: seven fixed harsh seeds produce no phantom attacks.');
 const rounds=Number(process.env.BODY_RANDOM_ROUNDS??100);
 assert(Number.isInteger(rounds)&&rounds>0);
 const report:{name:string;kind:Kind;supplemental?:boolean;expected?:string;cases:ReturnType<typeof replay>[]}[]=relevant.map(

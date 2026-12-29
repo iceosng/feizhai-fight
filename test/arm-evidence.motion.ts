@@ -1,7 +1,7 @@
 import {UpperProfileStraight,upperProfileOpeningProof} from '../src/games/fat-fighter/UpperProfileStraight';
 import assert from 'node:assert/strict';
 import {BodyPosePipeline} from '../src/games/fat-fighter/BodyPosePipeline';
-import {ArmMotionEvidence,highCadenceCompactReacquire,bilateralLateralPressProof,loweringCurlVeto,trailingStraightVeto,danglingStraightVeto,quickCompactReacquire,loweringGuardHookVeto,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto,edgeRiseProof,edgeStraightProof,lowReturnVeto,compactReturnProof,bodyOpeningProof,foldedReturnProof,bodyProjectionProof,passiveOppositeProof,edgeOtherReturned,raisedElbowExercise,bentLowExercise,sparseCompactReturnProof,sparseHighStraightProof,sparseBodyStraightProof,bilateralLowVerticalProof} from '../src/games/fat-fighter/ArmMotionEvidence';
+import {ArmMotionEvidence,bilateralLowSpreadProof,lowCompactReturnProof,highCadenceCompactReacquire,bilateralLateralPressProof,loweringCurlVeto,trailingStraightVeto,danglingStraightVeto,quickCompactReacquire,loweringGuardHookVeto,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto,edgeRiseProof,edgeStraightProof,lowReturnVeto,compactReturnProof,bodyOpeningProof,foldedReturnProof,bodyProjectionProof,passiveOppositeProof,edgeOtherReturned,raisedElbowExercise,bentLowExercise,sparseCompactReturnProof,sparseHighStraightProof,sparseBodyStraightProof,bilateralLowVerticalProof} from '../src/games/fat-fighter/ArmMotionEvidence';
 import {decodeReplay,encodePoints,frameSample,syntheticReplay} from '../src/games/fat-fighter/PoseReplays';
 import {profileStraightProof,compactProfileStraightProof,profileStandingProof} from '../src/games/fat-fighter/ProfileStraightCue';
 import {bodyFacingAway} from '../src/games/fat-fighter/BodyGestures';
@@ -431,6 +431,9 @@ for(const mirror of [1,-1]){
  set('nose',-.033,.285,.08);set('left_eye',-.031,.27,0);set('right_eye',-.025,.27,0);
  set('left_ear',-.013,.27,0);set('right_ear',.003,.27,0);
  assert(!bodyFacingAway(f.joints,.28),'actual visible side face is not back-facing');
+ set('left_ear',-.013,.65,0);set('right_ear',.003,.65,0);
+ assert(bodyFacingAway(f.joints,.28),'physically impossible confident ears cannot override rear evidence');
+ set('left_ear',-.013,.27,0);set('right_ear',.003,.27,0);
  f.joints.left_ear.confidence=.3;
  assert(bodyFacingAway(f.joints,.28),'missing evidence retains conservative rear veto');
 }
@@ -674,3 +677,32 @@ for(let i=0;i<200;i++){
  assert(!highCadenceCompactReacquire(frames.map((f,j)=>j===2?{...f,arm:{...a,metric:pos(.70,.24,-.62)}}:f),now),'not quiet');
 }
 console.log('PHASE35: 200 high-rate compact-return sequences, no skipped/duplicate/hidden frames or moving arm.');
+
+// Phase36: three actual-observation-shaped synthetic samples of a
+// simultaneous low outward gesture. Independent arm, depth, missing or
+// unstable shoulder-scale evidence must not suppress an actual punch.
+for(let i=0;i<200;i++){
+ const sign=i%2?1:-1,n=.003*Math.sin(i),dt=40+i%4;
+ const a=(side:number,k:number)=>({image:{x:side*sign*(.19+.245*k),y:1.15+n},
+  metric:pos(side*(.18+.195*k),.71+n,-.76+.015*k),elbow:110+10*k,
+  projectedElbow:110+22*k,screenSpan:.108+n});
+ const frames=[0,1,2].map(k=>({at:k*dt,left:a(1,k),right:a(-1,k)}));
+ assert(bilateralLowSpreadProof(frames,sign));
+ assert(!bilateralLowSpreadProof(frames.slice(1),sign),'two frames insufficient');
+ assert(!bilateralLowSpreadProof(frames.map((f,k)=>k===1?{...f,at:0}:f),sign),'duplicate source time');
+ assert(!bilateralLowSpreadProof(frames.map((f,k)=>k===2?{...f,left:{...f.left,metric:{...f.left.metric,z:-1.15}}}:f),sign),'independent forward opening');
+ assert(!bilateralLowSpreadProof(frames.map((f,k)=>k===2?{...f,right:{...f.right,image:{...f.right.image,x:.02*sign}}}:f),sign),'other glove remains in guard');
+ assert(!bilateralLowSpreadProof(frames.map((f,k)=>k===1?{...f,left:{...f.left,screenSpan:.06}}:f),sign),'narrow unstable scale');
+ assert(!bilateralLowSpreadProof(frames.map((f,k)=>k===2?{...f,left:{...f.left,image:{...f.left.image,y:.12}}}:f),sign),'not low');
+ const rest=[0,1,2,3].map(k=>({at:1000+k*dt,arm:{image:{x:.06+n,y:.60-.09*k},
+  metric:pos(.02+n,.45-.045*k,-.78),elbow:88-k*3,reach:.90-.025*k}}));
+ const now=rest[3].at;
+ assert(lowCompactReturnProof(rest,now),'low folded arm only slightly moving upward');
+ assert(!lowCompactReturnProof(rest.slice(1),now),'not enough actual time');
+ assert(!lowCompactReturnProof(rest.map((f,k)=>k===2?{at:f.at}:f),now),'missing observation');
+ assert(!lowCompactReturnProof(rest.map((f,k)=>k===2?{...f,at:rest[1].at}:f),now),'duplicate');
+ assert(!lowCompactReturnProof(rest.map((f,k)=>k===2?{...f,arm:{...f.arm,elbow:130,reach:1.2}}:f),now),'already extended');
+ assert(!lowCompactReturnProof(rest.map((f,k)=>k===2?{...f,arm:{...f.arm,metric:{...f.arm.metric,z:-1.2}}}:f),now),'actual depth drive');
+ assert(!lowCompactReturnProof(rest.map((f,k)=>k===2?{...f,arm:{...f.arm,image:{...f.arm.image,x:.50}}}:f),now),'wide lateral motion');
+}
+console.log('PHASE36: 200 mirrored low-spread and 200 low compact recovery synthetic groups passed.');

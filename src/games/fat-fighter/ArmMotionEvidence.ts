@@ -63,6 +63,22 @@ export function highCadenceCompactReacquire(recent:readonly {at:number;arm?:Quic
     dist(f.arm.metric,a.metric)<.20&&Math.hypot(f.arm.image.x-a.image.x,f.arm.image.y-a.image.y)<.16);
 }
 
+/** A seated/standing boxer may return a folded arm slightly upward
+ * without a perfectly still guard. Four consecutive low compact frames
+ * with stable horizontal and depth geometry prove an actual held-short
+ * arm, not a new extension. Keep a strict depth/side motion bound; the
+ * later stroke still needs the ordinary independent attack proof. */
+export function lowCompactReturnProof(recent:readonly {at:number;arm?:QuickRestArm}[],now:number){
+  if(recent.length!==4||recent[3].at!==now||now-recent[0].at<115||now-recent[0].at>160||
+    recent.slice(1).some((f,i)=>f.at-recent[i].at<30||f.at-recent[i].at>55))return false;
+  const a=recent[0].arm,last=recent[3].arm;
+  if(!a||!last||a.image.y-last.image.y<.17||a.metric.y-last.metric.y<.07)return false;
+  return recent.every(f=>{const x=f.arm;return !!x&&x.elbow<=90&&x.reach<=.95&&
+    x.image.y>.25&&x.image.y<.65&&x.metric.y>.25&&x.metric.y<.55&&
+    Math.abs(x.image.x-a.image.x)<.12&&Math.abs(x.metric.x-a.metric.x)<.12&&
+    Math.abs(x.metric.z-a.metric.z)<.10&&Math.abs(x.metric.y-a.metric.y)<.17&&
+    Math.abs(x.image.y-a.image.y)<.33;});
+}
 /** A full arm hanging down at/behind the body's shoulder plane cannot
  * establish a forward straight merely because its elbow has unfolded.
  * Require the real image and metric streams to show downward excursion
@@ -275,6 +291,30 @@ export function bilateralLateralPressProof(frames:readonly LateralSample[],sign:
     a.metric.x*s>.40&&a.image.y>-.38&&a.image.y<.15&&a.metric.y>-.42&&a.metric.y<.18&&
     a.elbowImage.x*s*sign>.26&&a.elbowImage.y>.10&&a.elbowImage.y<.35&&a.elbow<116;
   return frames.every(f=>flared(f.left,1)&&flared(f.right,-1));
+}
+/** Low, synchronous outward glove spread (e.g. shrug/gesture) can look
+ * like a depth punch in low light. Require both real arms over consecutive
+ * frames, low wrists in both streams, outward rather than forward drive,
+ * and stable projected body scale. No single-arm motion is vetoed. */
+type LowSpreadArm=Pick<Arm,'image'|'metric'|'elbow'|'projectedElbow'|'screenSpan'>;
+type LowSpreadSample={at:number;left:LowSpreadArm;right:LowSpreadArm};
+export function bilateralLowSpreadProof(frames:readonly LowSpreadSample[],sign:number){
+  if(frames.length!==3||Math.abs(sign)!==1||frames[2].at-frames[0].at<70||
+    frames[2].at-frames[0].at>125||frames.slice(1).some((f,i)=>f.at-frames[i].at<25||f.at-frames[i].at>70))return false;
+  return BODY_SIDES.every(side=>{
+    const direction=side==='left'?1:-1;
+    const [a,b,c]=frames.map(f=>f[side]);
+    if(![a,b,c].every(p=>p.screenSpan>=.095&&p.image.y>.85&&p.metric.y>.50&&
+      Object.values(p.image).every(Number.isFinite)&&Object.values(p.metric).every(Number.isFinite)))return false;
+    if(Math.max(a.screenSpan,b.screenSpan,c.screenSpan)/Math.min(a.screenSpan,b.screenSpan,c.screenSpan)>1.12)return false;
+    const lateral=(p:LowSpreadArm)=>p.image.x*direction*sign;
+    const worldLateral=(p:LowSpreadArm)=>p.metric.x*direction;
+    return lateral(c)>.60&&worldLateral(c)>.45&&c.elbow>=120&&c.projectedElbow>=130&&
+      lateral(c)-lateral(a)>.35&&lateral(b)-lateral(a)>.12&&lateral(c)-lateral(b)>.12&&
+      worldLateral(c)-worldLateral(a)>.28&&worldLateral(b)>worldLateral(a)&&worldLateral(c)>worldLateral(b)&&
+      Math.abs(c.metric.z-a.metric.z)<.18&&Math.abs(b.metric.z-a.metric.z)<.18&&
+      Math.abs(c.image.y-a.image.y)<.30&&Math.abs(c.metric.y-a.metric.y)<.20;
+  })&&frames.every(f=>Math.abs(f.left.image.y-f.right.image.y)<.45);
 }
 /** Requires trusted bilateral hip, shoulder and wrist observations.
  * A real punch from a crouched stance still rises above the pelvis. */
@@ -654,10 +694,10 @@ export class ArmMotionEvidence {
       let best:Evidence=empty(),bestRest:Arm|undefined;
       let rejectedNonStrike:{rest:Arm;score:number}|undefined;
       const lateralFrames=this.history.slice(-2);
-      const lateralPress=!this.closeMode&&!!arms.left&&!!arms.right&&
-        lateralFrames.length===2&&lateralFrames.every(f=>f.arms.left&&f.arms.right)&&
-        bilateralLateralPressProof([...lateralFrames.map(f=>({at:f.at,left:f.arms.left!,right:f.arms.right!})),
-          {at:now,left:arms.left,right:arms.right}],Math.sign(ls.x-rs.x));
+      const bilateral=!this.closeMode&&arms.left&&arms.right&&lateralFrames.length===2&&lateralFrames.every(f=>f.arms.left&&f.arms.right)
+        ?[...lateralFrames.map(f=>({at:f.at,left:f.arms.left!,right:f.arms.right!})),{at:now,left:arms.left,right:arms.right}]:[];
+      const lateralPress=bilateralLateralPressProof(bilateral,Math.sign(ls.x-rs.x));
+      const lowSpread=bilateralLowSpreadProof(bilateral,Math.sign(ls.x-rs.x));
       // At 8–10 FPS a valid adjacent observation can be 100–125 ms
       // old. Never fabricate intermediate frames or bridge the 180 ms
       // interruption boundary. Preserve the normal high-FPS window.
@@ -753,7 +793,7 @@ export class ArmMotionEvidence {
         const score=travel+projected+Math.max(0,extension)/80;
         if(!this.closeMode&&kind==='punch'&&(danglingStraightVeto(a,old)||trailingStraightVeto(a,old,recent)||
           loweringCurlVeto(a,old,arms[s==='left'?'right':'left'],h.arms[s==='left'?'right':'left'],imageOutward)||
-          lateralPress&&a.elbow<112&&forward<.30&&extension<35)){
+          lateralPress&&a.elbow<112&&forward<.30&&extension<35||lowSpread)){
           if(!rejectedNonStrike||score>rejectedNonStrike.score)rejectedNonStrike={rest:old,score};
           continue;
         }
@@ -833,6 +873,7 @@ export class ArmMotionEvidence {
     // wrist or the extended portion of a fast combination.
     if(this.closeMode){
       if(quickCompactReacquire(this.history.slice(-3).map(f=>({at:f.at,arm:f.arms[side]})),now))return true;
+      if(lowCompactReturnProof(this.history.slice(-4).map(f=>({at:f.at,arm:f.arms[side]})),now))return true;
       const compact=this.history.filter(f=>now-f.at<=110).map(f=>({at:f.at,arm:f.arms[side]}));
       // A contiguous suffix allows the observed first compact frame to
       // follow a moving return; no interior observations are skipped.

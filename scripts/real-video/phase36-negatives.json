@@ -1,0 +1,29 @@
+{
+  "provenance": "Visually reviewed before classifier replay. Whole two no-strike sequences; no not-ready credit.",
+  "cases": [
+    {
+      "trace": "mcvicker_dark_full-original-lite.json",
+      "group": "mcvicker-2024",
+      "split": "development",
+      "windows": [
+        [
+          0,
+          5672
+        ]
+      ],
+      "note": "Standing, moving hands and shrugging; not striking."
+    },
+    {
+      "trace": "boxer_wrap_front-original-lite.json",
+      "group": "dvids-935618-boxer-2024",
+      "split": "development",
+      "windows": [
+        [
+          0,
+          5172
+        ]
+      ],
+      "note": "Hand tape wrapping; no strikes."
+    }
+  ]
+}
