@@ -52,15 +52,19 @@ try {
     check(stageTalk.next('retry') !== STAGE_TALK[key].intro[0], 'retry line differs from intro: ' + id);
   }
   let previous = heroAppearance(0, 'original');
-  const uniqueOutfits = new Set([previous.outfit.top]);
+  const startOutfit = previous.outfit.top;
   for (let level = 1; level <= 21; level++) {
     const next = heroAppearance(level, 'original');
     check(next.silhouette < previous.silhouette && next.depth < previous.depth && next.posture > previous.posture
       && next.face < previous.face, `level ${level} evolves posture and silhouette`);
-    uniqueOutfits.add(next.outfit.top);
+    check(next.phase === level && next.name !== previous.name, `distinct growth milestone ${level}`);
+    for (const shift of [0,8,16]) {
+      check(Math.abs(((next.outfit.top >> shift) & 255) - ((startOutfit >> shift) & 255)) <= 16,
+        `reference hoodie retains palette at step ${level}`);
+    }
     previous = next;
   }
-  check(uniqueOutfits.size === 22, 'visual difference at each growth step');
+  // Growth is continuous silhouette/posture; the reference costume no longer changes color each day.
   check(growthLevel({next:20, cleared:false, look:'original'}) === 20 &&
     growthLevel({next:20, cleared:true, look:'bright'}) === 21, 'roof win grants final growth');
   check(heroAppearance(8, 'bright').outfit.top === heroAppearance(8, 'original').outfit.top,

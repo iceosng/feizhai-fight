@@ -31,7 +31,7 @@ export class EventBus {
 
   emit(event: GameEvent): void {
     this.dispatch(event.name, event);
-    this.dispatch(event.type, event);
+    if (event.type !== event.name) this.dispatch(event.type, event);
     this.dispatch('*', event);
   }
 

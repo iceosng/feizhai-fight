@@ -1,0 +1,11 @@
+import { rolldown } from 'rolldown';
+import { mkdir } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+import { resolve } from 'node:path';
+const entry = 'campaign-bot.motion';
+await mkdir('node_modules/.cache/gie', {recursive:true});
+const bundle = await rolldown({input:`test/${entry}.ts`, platform:'node', external:['three']});
+const file = `node_modules/.cache/gie/${entry}.mjs`;
+await bundle.write({file, format:'esm'});
+await bundle.close();
+await import(pathToFileURL(resolve(file)).href);

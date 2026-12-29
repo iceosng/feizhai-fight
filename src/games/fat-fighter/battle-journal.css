@@ -1,0 +1,15 @@
+#battle-journal{color:#f7efd9;background:#263044;border:1px solid #aebcd5;border-radius:18px;width:min(650px,94vw);max-height:85dvh;overflow:auto;padding:1.2rem;font-family:inherit;font-size:15px;line-height:1.55}
+#battle-journal::backdrop{background:rgba(10,13,25,.78)}
+#battle-journal header{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+#battle-journal h2{margin:0;font-size:1.4rem;color:#ffdc83}
+#battle-journal p{margin:.5rem 0}
+#battle-journal button,#battle-journal select{background:#394962;color:#fff;border:1px solid #8490a8;border-radius:8px;padding:.55rem .7rem;font:inherit}
+#battle-journal select{width:100%;max-width:100%}
+#battle-journal button:disabled{opacity:.45}
+#battle-journal .journal-controls{display:flex;flex-wrap:wrap;gap:.5rem;margin:.75rem 0}
+#battle-journal input[type=range]{width:100%;accent-color:#ffcf72}
+#battle-journal .journal-timeline{list-style:none;overflow:auto;max-height:33dvh;padding:0;margin:.5rem 0}
+#battle-journal li{display:grid;grid-template-columns:4.5rem 3rem 1fr;align-items:baseline;gap:.45rem;border-bottom:1px solid #4c5971;padding:.4rem 0}
+#battle-journal li small{color:#b9c8de}
+#battle-journal li span{color:#ffdc83}
+#battle-journal li strong{font-weight:500;overflow-wrap:anywhere}

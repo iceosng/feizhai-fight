@@ -181,3 +181,24 @@ for (let i = 0; i < 10; i++) feed(neutral());
 console.log('EVENTS FIRED:');
 for (const f of fired) console.log('  •', f);
 console.log(`TOTAL: ${fired.length}`);
+
+// Named SDK subscribers must see one event when name and type are identical.
+import { EventBus } from '../src/core/event/EventBus';
+import type { GameEvent } from '../src/core/types';
+const deliveryBus = new EventBus();
+const delivered = { jump: 0, once: 0, wild: 0, attack: 0, left: 0 };
+const unjump = deliveryBus.on('jump', () => delivered.jump++);
+deliveryBus.once('jump', () => delivered.once++);
+deliveryBus.on('*', () => delivered.wild++);
+deliveryBus.on('attack', () => delivered.attack++);
+deliveryBus.on('punch_left', () => delivered.left++);
+const deliveryEvent: GameEvent = {type:'jump',name:'jump',timestamp:0,humanId:'test',confidence:1,payload:{}};
+deliveryBus.emit(deliveryEvent);
+if (delivered.jump !== 1 || delivered.once !== 1 || delivered.wild !== 1)
+  throw new Error('Duplicate SDK jump delivery');
+unjump();
+deliveryBus.emit(deliveryEvent);
+deliveryBus.emit({...deliveryEvent,type:'attack',name:'punch_left'});
+if (JSON.stringify(delivered) !== JSON.stringify({jump:1,once:1,wild:3,attack:1,left:1}))
+  throw new Error('Distinct subscription keys or unsubscribe broken');
+console.log('SDK EventBus single delivery, distinct keys and unsubscribe passed');

@@ -19,7 +19,11 @@
     "test:hand-camera": "node test/hand-camera.browser.mjs",
     "test:world": "node test/walk-world.browser.mjs",
     "test:body-camera": "node test/body-fight.browser.mjs",
-    "test:signatures": "node test/signatures.browser.mjs"
+    "test:signatures": "node test/signatures.browser.mjs",
+    "test:solo": "node test/run.mjs solo",
+    "test:campaign-bot": "node test/campaign-bot.mjs",
+    "test:journal-browser": "node test/battle-journal.browser.mjs",
+    "test:adaptive-browser": "node test/adaptive-boss.browser.mjs"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "^0.10.14",

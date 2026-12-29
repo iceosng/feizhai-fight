@@ -2,6 +2,7 @@
 // Combat System — damage rules, NPC attack AI, dodge/block windows, combo/crit
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { emptyHabits, loadHabits, saveHabits, planHabits, updateHabits, moveLabel, type HabitProfile, type AdaptivePlan } from './AdaptiveBoss';
 import type { GameEvent } from '../../core/types';
 import { hitZone, LAUNCH_SECONDS, type HitZone } from './attackMoves';
 import { ROUND_DIALOGUES, pick } from './dialogue';
@@ -117,6 +118,31 @@ export class Combat {
   private counterJab: { name: string; until: number } | null = null;
   private active = false;
   private bodyMode = false;
+  private adaptiveEnabled = false;
+  private habitProfile: HabitProfile = emptyHabits();
+  private adaptivePlan: AdaptivePlan = { retryAssist: 0 };
+  private adaptiveAttacks: string[] = [];
+  private adaptiveDodges: string[] = [];
+  private adaptiveGuard?: string;
+  private adaptiveRegular = 0;
+  enableAdaptivePlay(): void { this.adaptiveEnabled = true; }
+  getAdaptiveSummary(): string {
+    const p = this.adaptivePlan;
+    if (p.retryAssist) return '练习辅助 · 预警时间稍延长';
+    const hints = [];
+    if (p.guardMove && this.canAdaptiveGuard()) hints.push('对手已留意你的' + moveLabel(p.guardMove));
+    if (p.preferredDodge) hints.push('注意换方向闪避');
+    return hints.join(' · ');
+  }
+  private canAdaptiveGuard(): boolean {
+    return this.stage?.rule === 'classic' || this.stage?.rule === 'heal' || this.stage?.rule === 'mirror';
+  }
+  private finishAdaptive(won: boolean): void {
+    if (!this.adaptiveEnabled || !this.stage) return;
+    this.habitProfile = updateHabits(this.habitProfile,this.adaptiveAttacks,this.adaptiveDodges,this.stage.id,won);
+    saveHabits(this.habitProfile);
+  }
+
 
   setBodyMode(active: boolean): void { this.bodyMode = active; }
   private stage?: Stage;
@@ -150,6 +176,12 @@ export class Combat {
     if (stage?.id !== this.stage?.id) this.lastMissed = undefined;
     this.stage = stage;
     this.round = round;
+    this.adaptiveAttacks = [];
+    this.adaptiveDodges = [];
+    this.adaptiveGuard = undefined;
+    this.adaptiveRegular = 0;
+    this.habitProfile = this.adaptiveEnabled && stage ? loadHabits() : emptyHabits();
+    this.adaptivePlan = this.adaptiveEnabled && stage ? planHabits(this.habitProfile, stage.id) : { retryAssist: 0 };
     this.cfg = stage ? { round, npcMaxHp: stage.hp, playerMaxHp: 120,
       npcAttackInterval: stage.interval, npcBlockChance: 0 } : ROUND_CONFIGS[Math.min(round, ROUND_CONFIGS.length - 1)];
     this.gateOpen = false;
@@ -226,6 +258,10 @@ export class Combat {
     const body = this.bodyMode || event.payload.input === 'body';
     const baseDmg = moveBaseDamage(event.name, body);
     if (!baseDmg) return;
+    if (this.adaptiveEnabled) {
+      this.adaptiveAttacks.push(event.name);
+      if (this.adaptiveAttacks.length > 64) this.adaptiveAttacks.shift();
+    }
     // Refresh combo state at the impact clock, including when a slow frame spans expiry.
     if (body && this.combo && this.now - this.comboTimer > 2000) {
       this.combo = 0;
@@ -269,6 +305,10 @@ export class Combat {
     }
     if (denied) {
       this.cb.onNpcDamage(0, false, denied, false, zone);
+      return;
+    }
+    if (!counter && this.npcTelegraphing && this.adaptiveGuard === event.name) {
+      this.cb.onNpcDamage(0,false,'预警防守 · 换招或等反击',false,zone);
       return;
     }
     if (rule === 'jab') this.gateOpen = true;
@@ -331,6 +371,7 @@ export class Combat {
 
     if (this.npcHp <= 0) {
       this.active = false;
+      this.finishAdaptive(true);
       this.cb.onKO('npc');
     }
   }
@@ -380,6 +421,7 @@ export class Combat {
   private startNpcTelegraph(now: number): void {
     this.npcTelegraphing = true;
     this.npcTelegraphStart = now;
+    this.adaptiveGuard = undefined;
     const skill = signatureFor(this.stage?.id);
     const scripted = this.repeatMissed || this.rapidLeft > 0 || (this.stage?.rule === 'echo' && this.echoUsed && this.patternIndex === 1);
     if (skill && (this.signaturePhase > 0 || (!scripted && this.regularResolved >= 1 && now >= this.nextSignatureAt))) {
@@ -393,11 +435,27 @@ export class Combat {
       const next = pattern[this.patternIndex++ % pattern.length];
       this.attack = this.repeatMissed && this.lastMissed
         ? { ...this.lastMissed, text: '重放 · ' + this.lastMissed.text } : next;
+      if (!scripted && !this.attack.fake && this.stage && this.adaptiveEnabled && this.adaptiveRegular++ % 3 === 2) {
+        const preference = this.adaptivePlan.preferredDodge;
+        const alternative = preference && this.stage.beats.find(b => !b.fake && b.direction !== preference);
+        if (alternative && this.attack.direction === preference) {
+          // Change direction without increasing the original hit or shortening its warning.
+          this.attack = { ...alternative, damage: Math.min(this.attack.damage, alternative.damage),
+            duration: Math.max(this.attack.duration, alternative.duration), text: '换向试探 · ' + alternative.text };
+        }
+        if (this.canAdaptiveGuard() && this.adaptivePlan.guardMove) {
+          this.adaptiveGuard = this.adaptivePlan.guardMove;
+          this.attack = { ...this.attack, text: '防' + moveLabel(this.adaptiveGuard) + '，换招或先防 · ' + this.attack.text };
+        }
+      }
       this.repeatMissed = false;
       if (this.rapidLeft > 0) {
         this.rapidLeft--;
         this.attack = { ...this.attack, text: '连播 · ' + this.attack.text, duration: Math.max(610, this.attack.duration - 210) };
       }
+    }
+    if (this.adaptivePlan.retryAssist && !this.attack.cast && !this.attack.fake) {
+      this.attack = { ...this.attack, duration: this.attack.duration + this.adaptivePlan.retryAssist * 120 };
     }
     const guardGate = this.stage?.rule === 'guard' && !this.gateOpen && !this.attack.fake && this.attack.cast?.phase.defense !== 'side';
     const text = guardGate
@@ -421,8 +479,13 @@ export class Combat {
     if (cast && !cast.final) this.npcAttackTimer = now + 440;
     if (cast?.final) this.npcAttackTimer = Math.max(this.npcAttackTimer, now + 1550);
     const d = this.dialogue;
-    const dodgedInWindow = this.dodges.some(({ at, direction }) => at <= contact && contact - at <= 350
+    const successfulDodge = this.dodges.find(({ at, direction }) => at <= contact && contact - at <= 350
       && canEvade(this.attack, direction));
+    const dodgedInWindow = !!successfulDodge;
+    if (this.adaptiveEnabled && successfulDodge && (successfulDodge.direction === 'left' || successfulDodge.direction === 'right')) {
+      this.adaptiveDodges.push(successfulDodge.direction);
+      if (this.adaptiveDodges.length > 64) this.adaptiveDodges.shift();
+    }
     const guardsAtContact = cast?.phase.defense === 'side' ? [] : this.guards.filter(({ from, to }) => from <= contact && contact < to);
 
     if (dodgedInWindow || guardsAtContact.length) {
@@ -485,6 +548,7 @@ export class Combat {
 
     if (this.playerHp <= 0) {
       this.active = false;
+      this.finishAdaptive(false);
       this.cb.onKO('player');
     }
   }

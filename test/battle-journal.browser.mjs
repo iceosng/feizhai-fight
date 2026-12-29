@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import puppeteer from 'puppeteer-core';
+import { createServer } from 'vite';
+const app = await createServer({server:{host:'127.0.0.1',port:5229,strictPort:true}});
+await app.listen();
+const browser=await puppeteer.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/chromium',headless:true,pipe:true,args:['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+try{
+ const p=await browser.newPage(),errors=[];
+ p.on('pageerror',e=>errors.push(e.message));
+ await p.setViewport({width:1100,height:740});
+ await p.evaluateOnNewDocument(()=>{
+  localStorage.setItem('fat-fighter.voice.v1','off');
+  let ms=0,id=0;const pending=new Map();
+  Object.defineProperty(performance,'now',{value:()=>ms});
+  window.requestAnimationFrame=fn=>{pending.set(++id,fn);return id;};
+  window.cancelAnimationFrame=id=>pending.delete(id);
+  window.runFightFrames=n=>{for(let i=0;i<n;i++){ms+=30;const f=[...pending.values()];pending.clear();for(const frame of f)frame(ms);}};
+  for(const p of [WebGLRenderingContext.prototype,WebGL2RenderingContext.prototype])for(const key of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced'])if(p[key])p[key]=()=>{};
+  const real=window.setTimeout.bind(window);window.setTimeout=(fn,delay,...args)=>real(fn,[1510,520].includes(delay)?18:delay,...args);
+  Math.random=()=>.5;
+ });
+ await p.goto('http://127.0.0.1:5229/src/games/fat-fighter/index.html');
+ await p.waitForSelector('.journal-entry');
+ await p.click('#start-btn');await p.waitForFunction(()=>document.querySelector('#game').dataset.phase==='fight',{polling:30});
+ const key=(code,down)=>p.evaluate((code,down)=>window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code,key:code==='ShiftLeft'?'Shift':code,shiftKey:down&&code==='ShiftLeft'})),code,down);
+ await key('Space',true);await p.evaluate(()=>window.runFightFrames(15));await key('Space',false);
+ await key('ShiftLeft',true);await p.evaluate(()=>window.runFightFrames(30));await key('ShiftLeft',false);
+ await p.click('#fight-back');
+ await p.waitForFunction(()=>document.querySelector('#game').dataset.phase==='menu');
+ const before=await p.evaluate(()=>localStorage.getItem('fat-fighter.become-yourself.v1'));
+ await p.click('#intro-screen .journal-entry'); await p.waitForSelector('#battle-journal[open]');
+ let rec=await p.evaluate(()=>JSON.parse(localStorage.getItem('fat-fighter.battle-journal.v1'))[0]);
+ assert.equal(rec.outcome,'exit');
+ assert(rec.events.some(e=>e.kind==='action'&&e.action?.startsWith('punch')));
+ assert(rec.events.some(e=>e.kind==='health'&&e.delta<0));
+ assert(rec.events.some(e=>e.action==='guard_start'));
+ assert.equal(await p.$eval('#battle-journal ol',e=>e.children.length),rec.events.length);
+ await p.evaluate(()=>{const slider=document.querySelector('#battle-journal input');slider.value='0';slider.dispatchEvent(new Event('input'));});
+ assert.equal(await p.$eval('#battle-journal ol',e=>e.children.length),rec.events.filter(e=>e.ms===0).length);
+ assert.equal(await p.evaluate(()=>localStorage.getItem('fat-fighter.become-yourself.v1')),before);
+
+ await p.evaluate(()=>{window.journalDownloads=[];const create=URL.createObjectURL.bind(URL);URL.createObjectURL=blob=>{window.journalExport=blob.text();return create(blob);};const original=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(this.download.endsWith('.json')){window.journalDownloads.push(this.download);return;}original.call(this);};});
+ await p.evaluate(()=>[...document.querySelectorAll('#battle-journal button')].find(e=>e.textContent==='导出 JSON').click());
+ assert.equal(await p.evaluate(()=>window.journalDownloads.length),1);
+ assert.deepEqual(await p.evaluate(async()=>JSON.parse(await window.journalExport)),rec);
+ await p.evaluate(()=>document.querySelector('#battle-journal header button').click());
+ await p.reload();await p.waitForSelector('.journal-entry');
+ await p.click('#intro-screen .journal-entry');
+ assert.match(await p.$eval('#battle-journal select option',e=>e.textContent),/离开/);
+ assert.deepEqual(errors,[]);
+ console.log('BATTLE JOURNAL BROWSER PASSED: actual fight, HP, guard, timeline scrub, export button, reload, no campaign mutation');
+}finally{await browser.close();await app.close();}
