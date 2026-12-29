@@ -4,12 +4,15 @@ import { type PoseProfile } from './PoseProfile';
 import { UpperBodyRecognition } from './UpperBodyRecognition';
 import type { MotionTeacher } from './PersonalMotionModel';
 import { BodyFootwork } from './BodyFootwork';
+import { PoseContinuity } from './PoseContinuity';
 
 /** Capture timing is shared; each mode owns an independent recognizer. */
 export class BodyPosePipeline {
   private readonly full?:BodyRecognition;
   private readonly upper?:UpperBodyRecognition;
+  private readonly continuity:PoseContinuity;
   constructor(profile:PoseProfile='full',teacher?:MotionTeacher){
+    this.continuity=new PoseContinuity(profile);
     if(profile==='upper')this.upper=new UpperBodyRecognition(teacher);
     else this.full=new BodyRecognition();
   }
@@ -19,6 +22,11 @@ export class BodyPosePipeline {
   private last: (BodyFrame & {walk:-1|0|1;pose:PoseSample|null}) | undefined;
 
   interrupt(now:number):ReturnType<BodyPosePipeline['step']> {
+    this.continuity.reset();
+    return this.resetMotion(now);
+  }
+
+  private resetMotion(now:number):ReturnType<BodyPosePipeline['step']> {
     this.full?.interrupt();
     this.footwork.reset();
     // A null sample resets upper history, clears pose, and revokes readiness.
@@ -32,7 +40,15 @@ export class BodyPosePipeline {
       if(this.last&&now-this.lastObservation<180)return {...this.last,events:[]};
       sample=null;
     }
-    if(sample){this.lastCapture=sample.timestamp;this.lastObservation=now;}
+    if(sample){
+      this.lastCapture=sample.timestamp;this.lastObservation=now;
+      const discontinuity=this.continuity.observe(sample,now);
+      if(discontinuity){
+        // Drop the discontinuous sample rather than treating it as motion.
+        // Keep the new geometric anchor so alternating subjects never warm up.
+        return this.last={...this.resetMotion(now),discontinuity};
+      }
+    }
     if(this.upper){
       const output=this.upper.update(sample,now);
       return this.last={...output,walk:0,pose:output.visible&&sample?this.upper.avatar(sample):null};

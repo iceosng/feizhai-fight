@@ -19,6 +19,8 @@ const PAUSE_GAP_MS = 330;
 
 export interface BodyFrame {
   visible: boolean;
+  /** Hard geometric discontinuity from the shared capture pipeline. */
+  discontinuity?: import('./PoseContinuity').PoseDiscontinuity;
   ready: boolean;
   guard: boolean;
   legs: 'feet' | 'stand' | 'ready' | 'disabled';

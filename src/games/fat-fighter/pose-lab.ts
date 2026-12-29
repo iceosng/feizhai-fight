@@ -326,7 +326,8 @@ function addEvent(name:string, label:string,t:number,replay:boolean){
 function analyse(out:ReturnType<BodyPosePipeline['step']>,sample:PoseSample|null){
   let text:string;
   const goal=expected.value as Expected;
-  if(!sample) text='这帧没有骨架。先看摄像头画面、遮挡和光线。';
+  if(out.discontinuity)text=out.discontinuity==='peripheral'?'画面边缘的人体太小或太侧，已停止判招。请让玩家回到中央。':'骨架追踪位置或大小突然变化，已清除旧动作并等待重新校准。';
+  else if(!sample) text='这帧没有骨架。先看摄像头画面、遮挡和光线。';
   else if(!out.visible) text='检测到点，但身体没有稳定入镜或朝向不对；这一帧不出招。';
   else if(!out.ready) text='骨架已入镜。先站稳片刻，完成当前模式的校准。';
   else if(goal!=='none'&&!currentEventNames.has(goal)) {
@@ -340,13 +341,15 @@ function processFrame(sample:PoseSample|null, now:number, delta:number, t:number
 },replay:boolean,display:boolean){
   const out=pipeline.step(sample,now);
   if(profile==='upper'&&trajectoryToggle.checked){
-    const candidates=trajectory.update(sample?{...sample,imageAspect:frame.width/Math.max(1,frame.height)}:null,now);
+    if(out.discontinuity)trajectory.reset();
+    const candidates=trajectory.update(sample&&!out.discontinuity?{...sample,imageAspect:frame.width/Math.max(1,frame.height)}:null,now);
     for(const candidate of candidates){
       trajectoryCount++;
       el('trajectory-result').textContent=`已观察 ${trajectoryCount} 个候选 · 最近：${candidate.side==='left'?'左手':'右手'}，确认延迟 ${Math.round(candidate.at-candidate.peakAt)} ms（不是判招）`;
     }
   }
   if(fighter){
+    if(out.discontinuity)fighter.cancelInputActions();
     fighter.observeBody(out.pose,frame.width/Math.max(1,frame.height),out.legs==='ready');
     fighter.setBodyWalk(out.walk);
     fighter.setGuard(out.guard);

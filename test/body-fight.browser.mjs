@@ -9,7 +9,7 @@ const app = await createServer({
   plugins: [{
     name:'body-landmark-replay', enforce:'pre',
     transform(_source, id) {
-      if(process.env.BODY_INTERRUPTION && id.endsWith('/fat-fighter/Game.ts'))return _source+`
+      if((process.env.BODY_INTERRUPTION||process.env.BODY_SUBJECT) && id.endsWith('/fat-fighter/Game.ts'))return _source+`
         const originalUpdate=Game.prototype.update;
         Game.prototype.update=function(...args){
           const r=originalUpdate.apply(this,args);
@@ -69,6 +69,10 @@ Object.defineProperty(PlayerFighter.prototype,'mirrorTest',{value:function(){
               base[side+'_ankle'] = [x,name === 'knee' ? .77 : .75, name === 'knee' ? -.01 : -.16];
               base[side+'_heel'] = [x,.79,-.03];
               base[side+'_foot'] = [x,.81,-.03];
+            }
+            if(name==='other-person'){
+              base.left_wrist=[.41,.33,-.51];
+              for(const [key,[x,y,z=0]] of Object.entries(base))base[key]=[.5+(x-.5)*.70+.28,.35+(y-.35)*.70,z*.70];
             }
             if(name==='punch-extended')base[side+'_wrist']=[side==='left'?.41:.59,.33,-.51];
             if (name === 'punch' || name === 'hook' || name === 'uppercut' || name === 'wrist') {
@@ -250,6 +254,30 @@ try {
     const saved=await page.evaluate(()=>localStorage.getItem('fat-fighter.become-yourself.v1'));
     assert.equal(saved,null);
     console.log('UPPER GAME: all 9 attacks and 4 defenses in training; first real fight uses the same cropped landmarks, kicks do not damage and jab does.');
+  } else if (process.env.BODY_SUBJECT) {
+    const dt=33;
+    for(const profile of ['upper','body']){
+      await page.goto(url+(profile==='upper'?'?upper':''));
+      await page.click('button[data-mode="'+profile+'"]');
+      await confirmBodyCamera();
+      await page.waitForFunction(()=>document.querySelector('#game').dataset.phase==='fight',{timeout:10000,polling:50});
+      await tick(450,dt);
+      const hp=await text('#npc-hp-value');
+      await tick(33,dt,'other-person');
+      assert.equal(await page.$eval('#tracking-wait',e=>e.hidden),false);
+      assert.match(await text('#tracking-wait'),/追踪位置突然变化/);
+      assert.equal(await text('#npc-hp-value'),hp,'switching body cannot attack');
+      for(let i=0;i<12;i++){
+        await tick(33,dt,i%2?'other-person':'stand');
+        assert.equal(await page.$eval('#tracking-wait',e=>e.hidden),false);
+        assert.equal(await text('#npc-hp-value'),hp);
+      }
+      await tick(700,dt);
+      assert.equal(await page.$eval('#tracking-wait',e=>e.hidden),true,'stable single subject resumes');
+      await tick(520,dt,'punch','left');
+      assert.notEqual(await text('#npc-hp-value'),hp,'fresh punch hits after recovery');
+      console.log('SUBJECT CONTINUITY BROWSER PASS',profile,'single-frame cut, alternating views, protected health, guidance, stable recovery, new punch');
+    }
   } else if (process.env.BODY_INTERRUPTION) {
     const dt=33;
     for(const profile of ['upper','body']){

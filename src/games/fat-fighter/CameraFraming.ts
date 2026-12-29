@@ -5,7 +5,7 @@ import type { PoseProfile } from './PoseProfile';
 
 export interface CameraFraming {
   ready: boolean;
-  reason: 'empty'|'shoulders'|'hips'|'face'|'wrists'|'one-arm'|'distance'|'side-view'|'steadiness'|'ready';
+  reason: 'unstable-subject'|'empty'|'shoulders'|'hips'|'face'|'wrists'|'one-arm'|'distance'|'side-view'|'steadiness'|'ready';
   text: string;
 }
 
@@ -13,6 +13,7 @@ export interface CameraFraming {
 export function cameraFraming(profile:PoseProfile, sample:PoseSample|null, frame:BodyFrame, aspect?:number):CameraFraming {
   const result=(reason:CameraFraming['reason'],text:string,ready=false):CameraFraming=>({reason,text,ready});
   const upper=profile==='upper';
+  if(frame.discontinuity)return result('unstable-subject',frame.discontinuity==='peripheral'?'识别到了画面边缘的小幅人体。请让玩家回到中央，避免旁人干扰。':'追踪位置突然变化。请保持画面中只有一位玩家，站稳或坐稳，识别稳定后继续。');
   if(!sample)return result('empty',upper?'没看到人。坐稳或站稳，把脸和双肩移到画面中央。':'没看到人。正对镜头站稳，把身体移到画面中央。');
   const j=sample.joints;
   if(!BODY_SIDES.every(side=>bodyPointVisible(j[`${side}_shoulder`],upper ? .50 : .36))){

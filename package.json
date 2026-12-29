@@ -26,6 +26,7 @@
     "test:adaptive-browser": "node test/adaptive-boss.browser.mjs",
     "test:drill-browser": "node test/reaction-drill.browser.mjs",
     "test:camera-session": "node test/camera-session.browser.mjs",
+    "test:pose-continuity": "node test/run.mjs pose-continuity",
     "test:pose-frame-pump": "node test/pose-frame-pump.browser.mjs",
     "test:pose-calibration": "node test/pose-calibration.browser.mjs",
     "test:arm-evidence": "node test/run.mjs arm-evidence",

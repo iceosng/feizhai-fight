@@ -1,0 +1,111 @@
+{
+  "description": "Two CDC sources, four test variants, overlapping cropped/wide clip and same demonstrators. No intentional attacks. Development only. Subject switches, cutaways, exercise and bystanders; not independent participants. Record ready-frame coverage alongside false attacks.",
+  "sources": [
+    {
+      "clip": "chair-focused.mp4",
+      "source": "https://commons.wikimedia.org/wiki/File:30-Second_Chair_Stand_Test.webm",
+      "author": "CDC",
+      "license": "US public domain",
+      "start_s": 32,
+      "duration_s": 29,
+      "filter": "fps=25,crop=iw*0.48:ih:iw*0.17:0,scale=480:-2",
+      "group": "cdc-chair-demo"
+    },
+    {
+      "clip": "chair-wide.mp4",
+      "source": "https://commons.wikimedia.org/wiki/File:30-Second_Chair_Stand_Test.webm",
+      "author": "CDC",
+      "license": "US public domain",
+      "start_s": 32,
+      "duration_s": 29,
+      "filter": "fps=25,scale=640:-2",
+      "group": "cdc-chair-demo"
+    },
+    {
+      "clip": "chair-wide-later.mp4",
+      "source": "https://commons.wikimedia.org/wiki/File:30-Second_Chair_Stand_Test.webm",
+      "author": "CDC",
+      "license": "US public domain",
+      "start_s": 61,
+      "duration_s": 29,
+      "filter": "fps=25,scale=640:-2",
+      "group": "cdc-chair-demo"
+    },
+    {
+      "clip": "curl-wide.mp4",
+      "source": "https://commons.wikimedia.org/wiki/File:Muscle_Strengthening_at_Home_-_Bicep_Curls.webm",
+      "author": "CDC",
+      "license": "US public domain",
+      "start_s": 45,
+      "duration_s": 18,
+      "filter": "fps=25",
+      "group": "cdc-home-demo"
+    }
+  ],
+  "cases": [
+    {
+      "trace": "chair-focused-original-lite.json",
+      "group": "cdc-chair-demo",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "chair-focused-original-lite.json",
+      "group": "cdc-chair-demo",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "chair-wide-original-lite.json",
+      "group": "cdc-chair-demo",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "chair-wide-original-lite.json",
+      "group": "cdc-chair-demo",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "chair-wide-later-original-lite.json",
+      "group": "cdc-chair-demo",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "chair-wide-later-original-lite.json",
+      "group": "cdc-chair-demo",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "curl-wide-original-lite.json",
+      "group": "cdc-home-demo",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "curl-wide-original-lite.json",
+      "group": "cdc-home-demo",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    }
+  ]
+}
