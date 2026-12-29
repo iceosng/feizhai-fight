@@ -706,3 +706,35 @@ for(let i=0;i<200;i++){
  assert(!lowCompactReturnProof(rest.map((f,k)=>k===2?{...f,arm:{...f.arm,image:{...f.arm.image,x:.50}}}:f),now),'wide lateral motion');
 }
 console.log('PHASE36: 200 mirrored low-spread and 200 low compact recovery synthetic groups passed.');
+
+
+// Phase37: only the already-fired lateral reservation may survive a
+// bounded fresh, geometrically continuous pose gap. The next real
+// opposite dodge still succeeds after an observed quiet center.
+import {UpperSlip} from '../src/games/fat-fighter/UpperBodyRecognition';
+for(let i=0;i<200;i++){
+ const sign=i%2?1:-1,unit=.24+(i%11)*.003;
+ const ref={center:pos(.50,.30,0),unit},head=pos(.50,.15,0);
+ const slip=new UpperSlip();
+ const shifted=(f:number)=>pos(head.x+sign*f*unit,head.y,head.z);
+ assert(!slip.update(head,ref,1000,true));
+ assert.equal(slip.update(shifted(.40),ref,1040,true)?.payload.direction,sign>0?'left':'right');
+ assert(!slip.update(shifted(.65),ref,1080,true));
+ assert(!slip.update(shifted(.65),ref,1120,true));
+ const now=1120+180+i%50,held=slip.heldAcrossGap(now);
+ assert(held,'observed lateral hold before bounded late frame');
+ slip.reset();
+ const other=new UpperSlip();
+ assert(!other.resumeHeld(held,shifted(.1),ref,now),'moving during gap is not same held state');
+ assert(!other.resumeHeld(held,shifted(.65),{center:pos(.65,.3,0),unit},now),'subject relocation');
+ assert(!other.resumeHeld(held,shifted(.65),{center:ref.center,unit:unit*1.3},now),'scale cut');
+ assert(!other.resumeHeld(held,shifted(.65),ref,1360),'long gap');
+ assert(!other.resumeHeld(undefined,shifted(.65),ref,now),'hard reset does not retain proof');
+ assert(slip.resumeHeld(held,shifted(.65),ref,now));
+ assert(!slip.update(shifted(.65),ref,now,false),'no new event or velocity across late frame');
+ assert(!slip.update(shifted(.30),ref,now+50,true),'return is not reverse dodge');
+ assert(!slip.update(head,ref,now+100,true));
+ assert(!slip.update(head,ref,now+150,true),'quiet measured center rearms');
+ assert.equal(slip.update(shifted(-.42),ref,now+210,true)?.payload.direction,sign>0?'right':'left','later real opposite dodge preserved');
+}
+console.log('PHASE37: 200 mirrored gap/return/reset/actual opposite-dodge sequences passed.');

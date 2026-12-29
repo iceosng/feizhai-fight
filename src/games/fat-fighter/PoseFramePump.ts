@@ -20,27 +20,29 @@ const browserVisibility:Visibility|undefined=typeof document==='undefined'?undef
 };
 const browserClock:Clock={request:cb=>requestAnimationFrame(cb),cancel:id=>cancelAnimationFrame(id)};
 
+export type CaptureInterruption='stale'|'hidden';
 export type CaptureControl=(()=>void)&{check:()=>void};
 
 export function runPoseFramePump(
-  video:VideoLike, observe:(now:number,fresh:boolean,interrupted:boolean)=>void, clock:Clock=browserClock, watchdogMs=CAPTURE_WATCHDOG_MS, stalePollMs=watchdogMs, visibility=browserVisibility
+  video:VideoLike, observe:(now:number,fresh:boolean,interrupted:boolean,reason?:CaptureInterruption)=>void, clock:Clock=browserClock, watchdogMs=CAPTURE_WATCHDOG_MS, stalePollMs=watchdogMs, visibility=browserVisibility
 ):CaptureControl {
   let stopped=false,raf=0,vfc=0,lastPoll=-Infinity,lastFrame=-Infinity,videoTime=-Infinity;
   const usesVideoFrames=typeof video.requestVideoFrameCallback==='function'&&typeof video.cancelVideoFrameCallback==='function';
   let hidden=visibility?.hidden()??false, discontinuous=false;
+  let interruption:CaptureInterruption|undefined;
   // A visibility transition is immediate, even when RAF is throttled to zero.
   // Retain frame identities; returning to the tab is not itself a new frame.
-  const interrupt=(now:number)=>{
-    if(stopped||discontinuous)return;
-    discontinuous=true;
+  const interrupt=(now:number,reason:CaptureInterruption='stale')=>{
+    if(stopped||discontinuous&&(reason!=='hidden'||interruption==='hidden'))return;
+    discontinuous=true;interruption=reason;
     lastPoll=Math.max(now,lastPoll);
-    observe(lastPoll,false,true);
+    observe(lastPoll,false,true,reason);
   };
   const syncVisibility=()=>{
     const next=visibility?.hidden()??false;
     if(next===hidden)return;
     hidden=next;
-    if(hidden)interrupt(visibility!.now());
+    if(hidden)interrupt(visibility!.now(),'hidden');
     else videoTime=video.currentTime; // legacy path waits for a new frame
   };
   const unsubscribe=visibility?.subscribe(syncVisibility);
@@ -54,7 +56,7 @@ export function runPoseFramePump(
       // is a fresh presentation rather than the watchdog.
       if(Number.isFinite(lastFrame)&&now-lastFrame>=watchdogMs)interrupt(now);
       if(stopped)return;
-      lastFrame=now;discontinuous=false;
+      lastFrame=now;discontinuous=false;interruption=undefined;
     }else if(!discontinuous){interrupt(now);return;}
     lastPoll=now;observe(now,fresh,false);
   };
@@ -82,7 +84,7 @@ export function runPoseFramePump(
     }
     if(!stopped)raf=clock.request(animation);
   };
-  if(hidden)interrupt(visibility!.now());
+  if(hidden)interrupt(visibility!.now(),'hidden');
   if(usesVideoFrames)vfc=video.requestVideoFrameCallback(presented);
   raf=clock.request(animation);
   const stop=()=>{

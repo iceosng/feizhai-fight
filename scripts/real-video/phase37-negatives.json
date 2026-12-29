@@ -1,0 +1,53 @@
+{
+  "provenance": "Visual labels of clear actual non-strike clips, before replay; not-ready not credit, no formal negative release denominator for multi-subject mirrors.",
+  "cases": [
+    {
+      "trace": "cardio_instructor_rear-original-lite.json",
+      "group": "cardio-class-rear-multi-2022",
+      "split": "exploratory",
+      "windows": [
+        [
+          0,
+          7774
+        ]
+      ],
+      "note": "Warmup class, bilateral arm spreads, mirrors; no punches"
+    },
+    {
+      "trace": "cardio_instructor_rear_roi-original-lite.json",
+      "group": "cardio-class-rear-multi-2022",
+      "split": "exploratory",
+      "windows": [
+        [
+          0,
+          7774
+        ]
+      ],
+      "note": "Same source fixed rear crop; not-ready not pass"
+    },
+    {
+      "trace": "cardio_pink_floor-original-lite.json",
+      "group": "cardio-pink-2022",
+      "split": "exploratory",
+      "windows": [
+        [
+          0,
+          2336
+        ]
+      ],
+      "note": "Floor stretch, no attack"
+    },
+    {
+      "trace": "punsalan_interview-original-lite.json",
+      "group": "punsalan-2025",
+      "split": "exploratory",
+      "windows": [
+        [
+          0,
+          4922
+        ]
+      ],
+      "note": "Standing speech, no punch/dodge; limited wrist visibility"
+    }
+  ]
+}

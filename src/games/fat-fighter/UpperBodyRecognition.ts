@@ -21,19 +21,44 @@ const WARM=90;
 
 /** Seated evasions: compare the head to a quiet shoulder/face baseline. No
  * simulated pelvis, squat classifier or leg velocity enters this calculation. */
-class UpperSlip {
-  private baseline?:{x:number;y:number;shoulders:number;relativeX:number};
-  private last?:{x:number;y:number;t:number;shoulders:number};
+type SlipBaseline={x:number;y:number;shoulders:number;relativeX:number};
+type SlipObservation={x:number;y:number;t:number;shoulders:number;centerX:number;unit:number};
+type HeldSlip={baseline:SlipBaseline;last:SlipObservation;sign:number};
+export class UpperSlip {
+  private baseline?:SlipBaseline;
+  private last?:SlipObservation;
+  private heldSign=0;
   private dipFrames=0;
   private movedAt=-Infinity;
   private usedAt=-Infinity;
   private armed=true;
-  reset(){this.baseline=this.last=undefined;this.movedAt=-Infinity;this.armed=true;this.dipFrames=0;}
+  reset(){this.baseline=this.last=undefined;this.movedAt=-Infinity;this.armed=true;this.dipFrames=0;this.heldSign=0;}
+  // A single slightly late but valid same-pose observation must still
+  // restart recognition. Preserve only an already-fired lateral return
+  // reservation, never velocity, a candidate, or input-ready state.
+  heldAcrossGap(now:number):HeldSlip|undefined {
+    const b=this.baseline,p=this.last;
+    if(this.armed||!this.heldSign||!b||!p||now-p.t<180||now-p.t>230||
+      (p.x-b.x)*this.heldSign<.24*p.unit)return;
+    return {baseline:{...b},last:{...p},sign:this.heldSign};
+  }
+  resumeHeld(hold:HeldSlip|undefined,head:Vec3,ref:UpperReference,now:number):boolean {
+    if(!hold)return false;
+    const p=hold.last,{center,unit}=ref,x=head.x-.52*center.x;
+    // Corroborated head AND torso continuity at the same scale. A real
+    // null/interrupt or scene cut never passes a reservation here.
+    if(now-p.t<180||now-p.t>230||unit/p.unit<.85||unit/p.unit>1.18||
+      Math.abs(x-p.x)>.10*unit||Math.abs(head.y-p.y)>.10*unit||
+      Math.abs(center.x-p.centerX)>.10*unit||Math.abs(center.y-p.shoulders)>.10*unit)return false;
+    this.baseline={...hold.baseline};this.last={x,y:head.y,t:now,shoulders:center.y,centerX:center.x,unit};
+    this.armed=false;this.heldSign=hold.sign;this.movedAt=-Infinity;this.dipFrames=0;
+    return true;
+  }
   update(head:Vec3, ref:UpperReference, now:number, armed:boolean):GameEvent|undefined {
     const {center,unit}=ref;
     const x=head.x-.52*center.x,y=head.y,relativeX=head.x-center.x;
     if(!this.baseline||!this.last){
-      this.baseline={x,y,shoulders:center.y,relativeX};this.last={x,y,t:now,shoulders:center.y};return;
+      this.baseline={x,y,shoulders:center.y,relativeX};this.last={x,y,t:now,shoulders:center.y,centerX:center.x,unit};return;
     }
     const b=this.baseline;
     const elapsed=Math.max(.012,(now-this.last.t)/1000);
@@ -43,9 +68,9 @@ class UpperSlip {
     const previous=this.last.t;
     if(vy>.55&&(center.y-this.last.shoulders)>.012*unit)this.dipFrames++;
     else if(vy<-.14||elapsed>.15||Math.abs(vy)<.32)this.dipFrames=0;
-    this.last={x,y,t:now,shoulders:center.y};
+    this.last={x,y,t:now,shoulders:center.y,centerX:center.x,unit};
     if(Math.abs(dx)<.13&&Math.abs(dy)<.15&&speed<.66){
-      this.armed=true;this.movedAt=-Infinity;
+      this.armed=true;this.heldSign=0;this.movedAt=-Infinity;
       b.x+=(x-b.x)*.12;b.y+=(y-b.y)*.12;b.shoulders+=(center.y-b.shoulders)*.12;b.relativeX+=(relativeX-b.relativeX)*.12;
       return;
     }
@@ -58,7 +83,7 @@ class UpperSlip {
     const dip=this.dipFrames>=2&&dy>.23&&shoulderDrop>.065&&vy>.65;
     const slip=(relativeX-b.relativeX)*Math.sign(dx)>.085*unit&&Math.abs(dx)>.24&&dx*vx>0&&Math.abs(vx)>.76&&Math.abs(shoulderDrop)<.15&&Math.abs(dy)<.22;
     if(!dip&&!slip)return;
-    this.armed=false;this.usedAt=now;
+    this.armed=false;this.heldSign=dip?0:Math.sign(dx);this.usedAt=now;
     return {type:'gesture',name:'dodge',timestamp:now,humanId:'human-0',confidence:.86,
       payload:{direction:dip?'down':dx>0?'left':'right'}};
   }
@@ -103,7 +128,9 @@ export class UpperBodyRecognition {
     for(const rule of [...this.cues.left,...this.cues.right,this.push])this.arbiter.add(rule);
   }
 
-  update(sample:PoseSample|null,now:number):BodyFrame {
+  prepareHeldGap(now:number){return this.slip.heldAcrossGap(now);}
+  update(sample:PoseSample|null,now:number,observedHold?:HeldSlip):BodyFrame {
+    const heldGap=observedHold??(sample&&now-this.lastGood>=WINDOW?this.slip.heldAcrossGap(now):undefined);
     if(now-this.lastGood>=WINDOW)this.reset();
     const ref=sample?this.torso.measure(sample,now):null;
     const facing=!!sample&&!!ref&&!bodyFacingAway(sample.joints,ref.unit);
@@ -135,6 +162,7 @@ export class UpperBodyRecognition {
       return frame();
     }
     const {joints:raw}=sample;
+    if(heldGap&&visible(raw.nose,.55))this.slip.resumeHeld(heldGap,raw.nose.raw,ref,now);
     this.evidence.update(sample,now);
     const dt=Math.max(1/120,Math.min(1/8,(now-this.lastGood)/1000));
     if(!this.count)this.started=now;

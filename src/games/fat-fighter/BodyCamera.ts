@@ -23,9 +23,9 @@ export async function startBodyCamera(
     if(guarding!==active)onGuard(active);
     guarding=active;
   };
-  const stop=await openPoseCapture(video,({now,sample,width,height,interrupted,fresh})=>{
+  const stop=await openPoseCapture(video,({now,sample,width,height,interrupted,interruptionReason,fresh})=>{
     if(!isActive())return;
-    const output=interrupted?pipeline.interrupt(now):pipeline.step(sample,now);
+    const output=interrupted?pipeline.interrupt(now,interruptionReason==='stale'):pipeline.step(sample,now);
     if(output.ready!==tracked){tracked=output.ready;onTracking(tracked);}
     if(onFraming){
       const frame=withCaptureCadence(cameraFraming(profile,sample,output,width/Math.max(1,height)),cadence.update(now,fresh,!!interrupted));

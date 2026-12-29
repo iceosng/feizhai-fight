@@ -114,3 +114,29 @@ for(let i=0;i<1000;i++){
   check(v.listeners.size===0&&c.animations.size===0&&c.videos.size===0,'dispose removes visibility listener and frame callbacks');
 }
 console.log('CAPTURE INTERRUPTION: 1,000 deterministic hidden/resume/stall scenarios, both presented and legacy video paths.');
+
+// A hide after a stale watchdog must upgrade the interruption to hard.
+// This clears even the bounded held-slip return reservation; no pose or
+// previous attack survives either interruption.
+for(const legacy of [false,true]){
+  const c=new FakeFrameClock(),v=new FakeVisibility();
+  if(legacy){
+    Object.defineProperty(c.video,'requestVideoFrameCallback',{value:undefined});
+    Object.defineProperty(c.video,'cancelVideoFrameCallback',{value:undefined});
+  }
+  const observed:{fresh:boolean;interrupted:boolean;reason?:string}[]=[];
+  const release=runPoseFramePump(c.video,(_at,fresh,interrupted,reason)=>observed.push({fresh,interrupted,reason}),c.clock,180,180,v.source);
+  v.now=0;if(!legacy)c.frame(0,1);c.draw(0,0);
+  v.now=180;c.draw(180,0);
+  check(observed.at(-1)?.reason==='stale'&&observed.at(-1)?.interrupted===true,'late presentation has stale cause');
+  v.set(true,190);
+  check(observed.at(-1)?.reason==='hidden'&&observed.at(-1)?.interrupted===true,'hide upgrades stale interruption');
+  const before=observed.length;
+  v.now=200;if(!legacy)c.frame(200,2);c.draw(200,.2);
+  check(observed.length===before,'no recovery while hidden');
+  v.set(false,210);
+  v.now=250;if(!legacy)c.frame(250,3);c.draw(250,.25);
+  check(observed.at(-1)?.fresh===true&&observed.at(-1)?.reason===undefined,'resume only actual presentation');
+  release();
+}
+console.log('HARD UPGRADE: visibility after stale cancellation clears reservation in both pump paths.');

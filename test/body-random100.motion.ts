@@ -421,6 +421,12 @@ for(const seed of [261553266,155328794,2249700206,49104322,1718577846,3812949258
  assert(trial.recognition,profile+' rear-facing phantom '+seed+': '+trial.labels.join(','));
 }
 console.log('REAR PROFILE: seven fixed harsh seeds produce no phantom attacks.');
+if(profile==='upper'){
+ const returnCase=relevant.find(c=>c.kind==='opposite-return'&&c.side==='right')!;
+ const trial=replay(returnCase,1768958881,true);
+ assert(trial.recognition&&trial.combat&&trial.mappedDefense,'180ms held-slip return regression: '+trial.labels.join(','));
+ console.log('UPPER SLIP GAP: fixed seed 1768958881, no phantom opposite dodge.');
+}
 const rounds=Number(process.env.BODY_RANDOM_ROUNDS??100);
 assert(Number.isInteger(rounds)&&rounds>0);
 const report:{name:string;kind:Kind;supplemental?:boolean;expected?:string;cases:ReturnType<typeof replay>[]}[]=relevant.map(

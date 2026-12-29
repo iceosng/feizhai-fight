@@ -17,15 +17,22 @@ export class BodyPosePipeline {
     else this.full=new BodyRecognition();
   }
   private readonly footwork=new BodyFootwork();
+  private heldGap?:ReturnType<UpperBodyRecognition['prepareHeldGap']>;
   private lastCapture=-Infinity;
   private lastObservation=-Infinity;
   private last: (BodyFrame & {walk:-1|0|1;pose:PoseSample|null}) | undefined;
 
   upperDiagnosticSnapshot(now:number){return this.upper?.diagnosticSnapshot(now)??null;}
 
-  interrupt(now:number):ReturnType<BodyPosePipeline['step']> {
+  interrupt(now:number,stale=false):ReturnType<BodyPosePipeline['step']> {
+    const hold=stale?this.upper?.prepareHeldGap(now):undefined;
     this.continuity.reset();
-    return this.resetMotion(now);
+    const output=this.resetMotion(now);
+    // Reset still revokes readiness, guard, candidates and renderer. Only
+    // an already-fired, non-attacking return reservation may be checked
+    // on the next actual geometrically continuous frame.
+    this.heldGap=hold;
+    return output;
   }
 
   private resetMotion(now:number):ReturnType<BodyPosePipeline['step']> {
@@ -52,7 +59,8 @@ export class BodyPosePipeline {
       }
     }
     if(this.upper){
-      const output=this.upper.update(sample,now);
+      const hold=this.heldGap;this.heldGap=undefined;
+      const output=this.upper.update(sample,now,sample?hold:undefined);
       return this.last={...output,walk:0,pose:output.visible&&sample?this.upper.avatar(sample):null};
     }
     const output=this.full!.update(sample,now);

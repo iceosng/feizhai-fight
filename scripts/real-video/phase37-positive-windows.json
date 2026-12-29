@@ -1,0 +1,161 @@
+{
+  "provenance": "Manual 8Hz actual frame review before first classification of these new positive tracks; generic arm-strike family only (side uncertain); distinct groups, fixed ROI repeats not independent, wide scene contains other athletes and not single-subject release validation. No threshold tuning using these frozen clips.",
+  "cases": [
+    {
+      "trace": "cardio_pink_pad_combo-original-lite.json",
+      "group": "cardio-pink-2022",
+      "split": "validation",
+      "profile": "upper",
+      "cohort": "pink-side-eight-punch",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 870,
+          "end_ms": 1210
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1230,
+          "end_ms": 1590
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2040,
+          "end_ms": 2350
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2370,
+          "end_ms": 2740
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3080,
+          "end_ms": 3470
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3490,
+          "end_ms": 3870
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 5310,
+          "end_ms": 5660
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 5680,
+          "end_ms": 6120
+        }
+      ]
+    },
+    {
+      "trace": "cardio_pink_pad_roi-original-lite.json",
+      "group": "cardio-pink-2022",
+      "split": "validation",
+      "profile": "upper",
+      "cohort": "pink-tight-roi-same-shot",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 870,
+          "end_ms": 1210
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1230,
+          "end_ms": 1590
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2040,
+          "end_ms": 2350
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2370,
+          "end_ms": 2740
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3080,
+          "end_ms": 3470
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3490,
+          "end_ms": 3870
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 5310,
+          "end_ms": 5660
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 5680,
+          "end_ms": 6120
+        }
+      ]
+    },
+    {
+      "trace": "olympic_woman_bag-original-lite.json",
+      "group": "usa-boxing-woman-2012",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "wide-multi-person",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 80,
+          "end_ms": 260
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 290,
+          "end_ms": 540
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 570,
+          "end_ms": 830
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 950,
+          "end_ms": 1330
+        }
+      ]
+    },
+    {
+      "trace": "olympic_woman_bag_roi-original-lite.json",
+      "group": "usa-boxing-woman-2012",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "fixed-roi-same-shot",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 80,
+          "end_ms": 260
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 290,
+          "end_ms": 540
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 570,
+          "end_ms": 830
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 950,
+          "end_ms": 1330
+        }
+      ]
+    }
+  ]
+}

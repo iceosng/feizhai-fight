@@ -8,13 +8,38 @@ import puppeteer from 'puppeteer-core';
 import {createServer} from 'vite';
 
 const input=process.env.PTS_TRACE;
-if(!input)throw new Error('Set PTS_TRACE to a local source-PTS observation JSON file');
-const trace=JSON.parse(readFileSync(input,'utf8'));
+const synthetic=process.env.PTS_SYNTHETIC_SLIP==='1';
+if(!input&&!synthetic)throw new Error('Set PTS_TRACE to a local source-PTS observation JSON file');
+assert(!synthetic||!input,'synthetic test is deliberately separate from a real source');
+function syntheticSlipTrace(){
+  const frames=[];
+  const row=(t,nose)=>({t,joints:Object.fromEntries(Object.entries({
+    nose:[nose,.14],left_eye:[.52,.13],right_eye:[.48,.13],left_ear:[.55,.15],right_ear:[.45,.15],
+    left_shoulder:[.58,.30],right_shoulder:[.42,.30],left_elbow:[.60,.415],right_elbow:[.40,.415],
+    left_wrist:[.56,.40],right_wrist:[.44,.40],left_hip:[.55,.55],right_hip:[.45,.55],
+    left_knee:[.55,.72],right_knee:[.45,.72],left_ankle:[.55,.90],right_ankle:[.45,.90],
+    left_heel:[.55,.92],right_heel:[.45,.92],left_foot:[.55,.93],right_foot:[.45,.93]
+  }).map(([k,[x,y,z=0]])=>[k,{raw:{x,y,z},confidence:.98}]))});
+  for(let t=0;t<=320;t+=40)frames.push(row(t,.50));
+  frames.push(row(360,.40),row(400,.35),row(440,.35),row(480,.35));
+  // Real capture pump must issue watchdog reset in this 190ms virtual gap.
+  for(let t=670;t<=990;t+=40)frames.push(row(t,.35));
+  frames.push(row(1040,.40),row(1090,.45),row(1140,.50));
+  for(let t=1190;t<=1590;t+=50)frames.push(row(t,.50));
+  frames.push(row(1640,.60),row(1690,.65),row(1740,.65));
+  return {format:'feizhai-synthetic-pose-v1',name:'synthetic-held-slip-gap',frame_timing:'synthetic-test',width:960,height:540,frames};
+}
+const trace=synthetic?syntheticSlipTrace():JSON.parse(readFileSync(input,'utf8'));
 const profile=process.env.PTS_PROFILE||'upper';
 assert(['upper','full'].includes(profile));
-assert.equal(trace.frame_timing,'source-pts');
-assert(trace.frames.length>=10&&trace.model_sha256);
-assert(trace.source_sha256||process.env.PTS_ALLOW_LEGACY==='1','source SHA missing: explicitly opt into historical observations for development only');
+if(synthetic){
+  assert.equal(trace.frame_timing,'synthetic-test');assert.equal(profile,'upper');
+  assert(!process.env.PTS_PREFLIGHT_TRACE&&!process.env.PTS_CLASSIFIED,'synthetic fixture cannot use real-source oracle or preflight');
+}else{
+  assert.equal(trace.frame_timing,'source-pts');
+  assert(trace.frames.length>=10&&trace.model_sha256);
+  assert(trace.source_sha256||process.env.PTS_ALLOW_LEGACY==='1','source SHA missing: explicitly opt into historical observations for development only');
+}
 assert.equal(trace.frames[0].t,0);
 assert(trace.frames.every((f,i)=>Number.isFinite(f.t)&&(!i||f.t>trace.frames[i-1].t)));
 // Not every stress trace starts from a camera-check-ready stance. Permit
@@ -40,7 +65,7 @@ const app=await createServer({server:{host:'127.0.0.1',port,strictPort:true,hmr:
           const i=window.sourceIndex??0,r=window.ptsPlaying?frames[i]:preflight;
           if(window.ptsPlaying)window.ptsAudit.decoded.push({i,at:timestamp,t:r?.t});
           return r?.joints?{source:'mediapipe',frame:i,timestamp,joints:r.joints,worldJoints:r.world,
-            handIndex:r.handIndex,metricExpected:true,imageAspect:${trace.width/trace.height}}:null;
+            handIndex:r.handIndex,metricExpected:${!synthetic},imageAspect:${trace.width/trace.height}}:null;
         }
       }`;
     if(id.endsWith('/fat-fighter/Game.ts'))return src+`
@@ -48,6 +73,11 @@ const app=await createServer({server:{host:'127.0.0.1',port,strictPort:true,hmr:
       Game.prototype.onPlayerAttack=function(e){
         if(window.ptsPlaying)window.ptsAudit.recognized.push({name:e.name,at:e.timestamp,ready:this.inputReady,phase:this.state});
         return attack.call(this,e);
+      };
+      const dodge=Game.prototype.onPlayerDodge;
+      Game.prototype.onPlayerDodge=function(e){
+        if(window.ptsPlaying)window.ptsAudit.dodges.push({direction:e.payload.direction,at:e.timestamp,ready:this.inputReady});
+        return dodge.call(this,e);
       };
       const advance=Game.prototype.update;
       Game.prototype.update=function(dt){
@@ -96,7 +126,7 @@ try{
     window.sourceIndex=0;window.ptsPlaying=false;window.ptsPending=()=>vfc.size;
     let hidden=false;Object.defineProperty(document,'hidden',{configurable:true,get:()=>hidden});
     window.hideNow=()=>{hidden=true;document.dispatchEvent(new Event('visibilitychange'))};
-    window.ptsAudit={decoded:[],recognized:[],admission:[],contacts:[],damage:[],state:null};
+    window.ptsAudit={decoded:[],recognized:[],admission:[],contacts:[],damage:[],dodges:[],readiness:[],state:null};
     Object.defineProperty(performance,'now',{value:()=>now});
     window.requestAnimationFrame=fn=>{raf.set(++id,fn);return id};
     window.cancelAnimationFrame=key=>raf.delete(key);
@@ -104,7 +134,11 @@ try{
     HTMLVideoElement.prototype.cancelVideoFrameCallback=function(key){vfc.delete(key)};
     Object.defineProperty(HTMLVideoElement.prototype,'videoWidth',{get:()=>width});
     Object.defineProperty(HTMLVideoElement.prototype,'videoHeight',{get:()=>height});
-    const render=()=>{const q=[...raf.values()];raf.clear();for(const fn of q)fn(now)};
+    const render=()=>{const q=[...raf.values()];raf.clear();for(const fn of q)fn(now);
+      if(window.ptsPlaying){const state=document.querySelector('#game')?.dataset.tracking;
+        const previous=window.ptsAudit.readiness.at(-1);
+        if(previous?.state!==state)window.ptsAudit.readiness.push({at:now,state});
+      }};
     const emit=(i,t,repeat=false)=>{
       window.sourceIndex=i;
       if(!repeat)presented++;
@@ -157,7 +191,7 @@ try{
     window.advance(300,null,0);
   },{rows:timeline,interrupt:process.env.PTS_INTERRUPT||'freeze'});
   const result=await page.evaluate(()=>window.ptsAudit);
-  const report={trace:trace.name,profile,sourceHash:trace.source_sha256,preflight:{name:calibration.name,sha256:calibration.source_sha256,frame:calibrationIndex,separate:true},frames:timeline.length,baseline,...result,errors};
+  const report={trace:trace.name,synthetic,profile,sourceHash:trace.source_sha256,preflight:{name:calibration.name,sha256:calibration.source_sha256,frame:calibrationIndex,separate:true},frames:timeline.length,baseline,...result,errors};
   console.log(JSON.stringify(report,null,2));
   assert.deepEqual(errors,[]);
   assert.equal(result.decoded.length,timeline.length,'capture missed a controlled source observation');
@@ -170,7 +204,7 @@ try{
     const expected=oracle.records.filter(r=>r.t<=horizon).flatMap(r=>r[profile].events.filter(e=>e.type==='attack').map(e=>[r.t,e.name]));
     assert.deepEqual(result.recognized.map(e=>[e.at-baseline.at,e.name]),expected,'game capture classification differs from offline PTS replay');
   }
-  if(process.env.PTS_NO_ATTACK==='1'){assert.equal(result.recognized.length,0,'negative source produced attack');assert.equal(result.contacts.length,0);assert.equal(result.damage.length,0)}
+  if(synthetic||process.env.PTS_NO_ATTACK==='1'){assert.equal(result.recognized.length,0,'negative source produced attack');assert.equal(result.contacts.length,0);assert.equal(result.damage.length,0)}
   else assert(result.recognized.length,'no real-source attacks reach the game');
   assert(result.contacts.length<=result.admission.filter(x=>x.accepted).length,'phantom contact');
   assert.equal(new Set(result.contacts.map(x=>x.name+':'+x.at)).size,result.contacts.length,'duplicate contact');
@@ -196,5 +230,12 @@ try{
     assert(!result.contacts.some(c=>c.name===e.name&&c.at-baseline.at===e.t),'interrupted source produced stale contact '+JSON.stringify(e));
     assert(!result.damage.some(c=>c.name===e.name&&c.at-baseline.at===e.t),'interrupted source produced stale damage');
   }}
-  console.log('PTS GAME PASS',result.decoded.length,'source frames;',result.recognized.length,'recognitions;',result.contacts.length,'contacts;',result.damage.length,'damage resolutions');
+  if(synthetic){
+    const events=result.dodges.map(e=>({direction:e.direction,t:e.at-baseline.at}));
+    assert.deepEqual(events.map(e=>e.direction),['right','left'],'return generated a phantom dodge or real opposite dodge was lost');
+    assert(events[0].t<500&&events[1].t>=1640,'opposite action must come from new deliberate motion, not the return');
+    assert(result.readiness.some(r=>r.state==='waiting'&&r.at-baseline.at>=650&&r.at-baseline.at<=670),'180ms watchdog must revoke readiness');
+    console.log('SYNTHETIC HELD SLIP GAP PASS',events);
+  }
+  console.log(synthetic?'SYNTHETIC GAME PASS':'PTS GAME PASS',result.decoded.length,synthetic?'controlled synthetic frames;':'source frames;',result.recognized.length,'recognitions;',result.contacts.length,'contacts;',result.damage.length,'damage resolutions');
 }finally{await browser.close();await app.close()}
