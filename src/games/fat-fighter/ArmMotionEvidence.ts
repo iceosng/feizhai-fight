@@ -15,6 +15,17 @@ const angle=(a:Vec3,b:Vec3,c:Vec3)=>{
   return denom<.0001?NaN:Math.acos(Math.max(-1,Math.min(1,(p.x*q.x+p.y*q.y+p.z*q.z)/denom)))*180/Math.PI;
 };
 
+/** Treat the projected direction as secondary to verified elbow extension.
+ * These predicates are only applied to the close-camera confirmed trajectory,
+ * after the existing presence, velocity and bilateral guards. */
+export function closeStrikeGeometry(peak:Pick<Arm,'elbow'|'reach'|'image'|'metric'|'headScreen'>,
+  rest:Pick<Arm,'elbow'|'reach'|'image'|'metric'>,best:Evidence['kind']){
+  const bodyStraight=best==='punch'&&peak.elbow>=125&&peak.elbow-rest.elbow>=35&&
+    peak.reach-rest.reach>=.12&&peak.image.y-rest.image.y>.25&&peak.metric.y-rest.metric.y>.20;
+  const nearFaceCover=peak.headScreen<.48&&peak.elbow<105&&rest.metric.z-peak.metric.z<.22;
+  return {bodyStraight,nearFaceCover};
+}
+
 /** Monocular depth can move both wrists while the actual picture stays still.
  * Use model-estimated metric arm geometry and shoulder-relative projected motion
  * as a second opinion. Metric landmarks are estimates, not a depth sensor.
@@ -175,7 +186,12 @@ export class ArmMotionEvidence {
                &&lowRise>.85&&lowRise>Math.abs(pk.image.x-low.image.x)*1.25);
           const hook=inward>.65&&inward>Math.abs(dy)*1.15&&pk.elbow<155;
           let kind=pending.best.kind;
+          // A body-height straight can project as inward because the
+          // shoulder rotates. Require strong anatomical extension and
+          // downward displacement in both streams before overriding a hook.
+          const {bodyStraight,nearFaceCover}=closeStrikeGeometry(pk,rest,pending.best.kind);
           if(upper)kind='uppercut';
+          else if(bodyStraight)kind='punch';
           else if(hook)kind='hook';
           else if(pk.elbow-rest.elbow>20&&pk.elbow>=118&&pk.reach-rest.reach>.10)kind='punch';
           // The final stroke must prove a real punch extension, not just a
@@ -184,7 +200,10 @@ export class ArmMotionEvidence {
           const projectedDrive=rest.image.y<.35&&Math.abs(dy)>.25&&Math.sign(elbowDrive)===Math.sign(dy)&&Math.abs(elbowDrive)>.28&&pk.headScreen>.18;
           const straightProof=projectedDrive||pending.best.forward||pk.elbow>=118&&pk.elbow-rest.elbow>=16&&pk.reach-rest.reach>.065
             ||rest.metric.z-pk.metric.z>.35&&pk.elbow>=115&&pk.reach-rest.reach>.10;
-          const ruleAllowed=kind!=='punch'||straightProof;
+          // A bent glove moving into the face is a cover adjustment, not
+          // enough proof of a straight punch. Its depth must genuinely drive
+          // or the elbow must have opened away from the face.
+          const ruleAllowed=kind!=='punch'||straightProof&&!nearFaceCover;
           // Optional calibration only sees already tracked, confirmed excursions.
           // The default recognizer and bilateral/presence guards remain unchanged.
           const learned=this.teacher?.({side:s,at:now,peakAt:pending.at,rule:kind,ruleAllowed,features:[

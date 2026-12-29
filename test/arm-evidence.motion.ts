@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {BodyPosePipeline} from '../src/games/fat-fighter/BodyPosePipeline';
-import {ArmMotionEvidence} from '../src/games/fat-fighter/ArmMotionEvidence';
+import {ArmMotionEvidence,closeStrikeGeometry} from '../src/games/fat-fighter/ArmMotionEvidence';
 import {decodeReplay,encodePoints,frameSample,syntheticReplay} from '../src/games/fat-fighter/PoseReplays';
 import type {PoseSample} from '../src/core/runtime/HumanRuntime';
 import {JOINT_NAMES,type Vec3,type JointName} from '../src/core/types';
@@ -184,3 +184,21 @@ for(const profile of ['full','upper'] as const){
  assert(!hits.includes('stab'),'staggered glove heights cannot trigger two-hand push');
 }
 console.log('BILATERAL PUSH: asymmetric projected glove heights reject false double-hand push in both modes.');
+
+// Confirmed close-camera excursion: an inward body-level straight stays a
+// straight; a lateral/head hook or a folded glove near the face does not.
+for(let seed=0;seed<100;seed++){
+ const jitter=Math.sin(seed*1.73)*.025;
+ for(const sign of [-1,1]){
+  const rest={elbow:82+jitter*50,reach:.91+jitter,image:{x:sign*.08,y:-.14},metric:pos(0,-.17,-.9)};
+  const body={elbow:139+jitter*50,reach:1.15+jitter,image:{x:sign*1.0,y:.29+jitter},metric:pos(sign*.35,.23+jitter,-.95),headScreen:.8};
+  assert.equal(closeStrikeGeometry(body,rest,'punch').bodyStraight,true);
+  assert.equal(closeStrikeGeometry(body,rest,'hook').bodyStraight,false);
+  assert.equal(closeStrikeGeometry({...body,image:{...body.image,y:-.8},metric:{...body.metric,y:-.65}},rest,'punch').bodyStraight,false);
+  const cover={elbow:98+jitter*50,reach:1.01,image:{x:sign*.18,y:-.45},metric:pos(sign*.02,-.46,-1.02+jitter),headScreen:.40+jitter};
+  assert.equal(closeStrikeGeometry(cover,rest,'punch').nearFaceCover,true);
+  assert.equal(closeStrikeGeometry({...cover,metric:{...cover.metric,z:-1.35}},rest,'punch').nearFaceCover,false);
+  assert.equal(closeStrikeGeometry({...cover,elbow:126},rest,'punch').nearFaceCover,false);
+ }
+}
+console.log('CLOSE STRIKE GEOMETRY: 200 mirrored perturbation groups, body straight vs hook and near-face cover vs forward drive passed.');
