@@ -32,3 +32,5 @@
 - 200组镜像+变动渲染时间的快速组合新测试，每个确认拳只接触1次且按序；同手/腿/重复/过期/中断均拒绝。旧100组后接触连击、480动作矩阵、3900随机矩阵、solo里的200捕捉中断及30,000步伐时间组、生产构建均已实跑。完整测试日志随专用快进包备份。
 
 真实源许可及标注见 Phase32/31 原清单。报告不宣称总体95%：本轮修复的是从动作到击打**游戏端可靠性**，正式独立人、真实摄像头准确率门槛不变。后续优先独立真人坐姿/正面连续拳及更多实际快拳和腿击组合。
+
+本轮另外查找独立样本：Qualcomm QEVD 官方明确研究使用条款；KungFu-Fiesta 非商业许可；[MADS](https://visal.cs.cityu.edu.hk/research/mads/) 原始视频含武术但公开主页未明确商业使用许可，约24GB，不盲目下载。[Airmen trains for Rumble in the Deid IV](https://commons.wikimedia.org/wiki/File:Airmen_trains_for_Rumble_in_the_Deid_IV_(955484).webm) 标注美国政府公共领域，尚未评价该60秒影片的可用单人镜头，后续可核验。以上未下载、未推理、未计入本轮结果。
