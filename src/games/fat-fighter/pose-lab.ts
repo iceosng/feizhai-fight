@@ -337,11 +337,11 @@ function analyse(out:ReturnType<BodyPosePipeline['step']>,sample:PoseSample|null
   if(text!==lastAnnotation){analysis.textContent=text;lastAnnotation=text;}
 }
 function processFrame(sample:PoseSample|null, now:number, delta:number, t:number, frame:{
-  width:number;height:number;ms:number;fresh:boolean;failed:boolean;
+  width:number;height:number;ms:number;fresh:boolean;failed:boolean;interrupted?:boolean;
 },replay:boolean,display:boolean){
-  const out=pipeline.step(sample,now);
+  const out=frame.interrupted?pipeline.interrupt(now):pipeline.step(sample,now);
   if(profile==='upper'&&trajectoryToggle.checked){
-    if(out.discontinuity)trajectory.reset();
+    if(out.discontinuity||frame.interrupted)trajectory.reset();
     const candidates=trajectory.update(sample&&!out.discontinuity?{...sample,imageAspect:frame.width/Math.max(1,frame.height)}:null,now);
     for(const candidate of candidates){
       trajectoryCount++;
@@ -349,7 +349,7 @@ function processFrame(sample:PoseSample|null, now:number, delta:number, t:number
     }
   }
   if(fighter){
-    if(out.discontinuity)fighter.cancelInputActions();
+    if(out.discontinuity||frame.interrupted)fighter.cancelInputActions();
     fighter.observeBody(out.pose,frame.width/Math.max(1,frame.height),out.legs==='ready');
     fighter.setBodyWalk(out.walk);
     fighter.setGuard(out.guard);
@@ -396,7 +396,7 @@ function onFrame(f:CaptureFrame){
   if(recording&&f.width>0&&f.height>0){
     const p=Math.max(0,f.now-recordedAt);
     if(p<=MAX_REPLAY_MS && (!recording.frames.length || p>recording.frames[recording.frames.length-1].t)){
-      recording.frames.push({t:p,ms:Math.min(20000,f.ms),fresh:f.fresh,failed:f.failed,points:encodePoints(f.sample),worldPoints:encodePoints(f.sample,true),handIndexPoints:encodeHandIndex(f.sample)});
+      recording.frames.push({t:p,ms:Math.min(20000,f.ms),fresh:f.fresh,failed:f.failed,metricExpected:f.sample?.metricExpected??(f.sample?.worldJoints!==undefined),...(f.interrupted?{interrupted:true}:{}),points:encodePoints(f.sample),worldPoints:encodePoints(f.sample,true),handIndexPoints:encodeHandIndex(f.sample)});
     }
     if(guided){
       const cue=guidedCue(p);

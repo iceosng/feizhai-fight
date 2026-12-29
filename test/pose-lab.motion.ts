@@ -173,3 +173,14 @@ for(const [i,delta] of [0,150,149,50,30,30,30].entries()){
   for(const e of out.events)slowLabels.push(e.name);
 }
 assert.deepEqual(slowLabels,['block'],'held guard survives slow start without repeats');
+
+// A recording from a non-metric provider must not become metric-only on
+// replay just because the optional world-point field was explicitly null.
+const legacyRecorded=decodeReplay(JSON.stringify({...demo,kind:'camera',frames:demo.frames.map(f=>({...f,worldPoints:null,metricExpected:false}))}));
+assert.deepEqual(run(legacyRecorded),first);
+const metricSource=decodeReplay(JSON.stringify({...demo,frames:demo.frames.map(f=>({...f,worldPoints:null,metricExpected:true}))}));
+assert.equal(frameSample(metricSource.frames[0],0)?.metricExpected,true,'missing metric frame retains metric provider semantics');
+const interruptedCapture=decodeReplay(JSON.stringify({...demo,frames:demo.frames.map((f,i)=>i===25?{...f,points:null,fresh:false,interrupted:true}:f)}));
+assert.equal(interruptedCapture.frames[25].interrupted,true);
+assert.throws(()=>decodeReplay(JSON.stringify({...demo,frames:demo.frames.map((f,i)=>i===25?{...f,interrupted:true}:f)})));
+console.log('REPLAY PARITY: explicit metric provider and hard capture interruption preserved; invalid interruption rejected.');

@@ -94,3 +94,26 @@ with similar size and position. Future work: benchmark a bounded two-pose
 association path for bystanders while measuring camera latency and missed
 events, and investigate the side-view leg label issue. No change to default
 MediaPipe number of poses or model size in this phase.
+
+## Additional real browser bug found: live/replay parity
+
+The full pose-lab Chrome mock-camera test was failing in this release.
+Reproduced on the unmodified Phase 12 checkout: recorded 2D-only landmarks
+replayed as a metric-capable source because `worldPoints:null` was present.
+The actual recognition timeline changed from five expected events to only
+the double-hand guard. This was a pre-existing recorder/replay capability
+mismatch, not a new discontinuity-gate regression.
+
+Record the provider's explicit metric capability and hard capture interruption
+marker; preserve both through export/import, reviewed-batch conversion,
+replay, and personal calibration. Missing metric joints from the real
+metric-capable MediaPipe source still must NOT enable the legacy path.
+Older recordings without these fields retain their previous interpretation.
+The lab diagnostic now reports the reason for subject rejection, clears
+visual queued actions and resets the optional trajectory tracker on a cut.
+
+**Verified:** the actual Chrome pose-lab test now passes full and upper
+mock-camera recording/replay, five synthetic actions, exact seek,
+import/export, malformed JSON, mobile layout, and release of the camera.
+Unit parity tests pass, and all six actual-video and twelve recorded
+landmark event timelines are unchanged from the Phase 13 results above.

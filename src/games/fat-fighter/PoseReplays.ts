@@ -19,6 +19,9 @@ export interface PoseFrame {
   ms:number;
   fresh:boolean;
   failed:boolean;
+  /** Capture provider capability and explicit hard pause, recorded for exact replay. */
+  metricExpected?:boolean;
+  interrupted?:boolean;
   points:number[]|null;
   /** Optional metric landmark stream emitted by newer pose adapters. */
   worldPoints?:number[]|null;
@@ -73,7 +76,7 @@ export function frameSample(frame:PoseFrame,index:number,imageAspect?:number):Po
   const point=(i:number)=>({raw:{x:handPoints![i],y:handPoints![i+1],z:handPoints![i+2]},confidence:handPoints![i+3]});
   const handIndex=handPoints?{left:point(0),right:point(4)}:undefined;
   return {source:'compare-replay',timestamp:1000+frame.t,frame:index,joints:decode(frame.points),
-    worldJoints:frame.worldPoints?decode(frame.worldPoints):undefined,handIndex,metricExpected:frame.worldPoints!==undefined,imageAspect};
+    worldJoints:frame.worldPoints?decode(frame.worldPoints):undefined,handIndex,metricExpected:frame.metricExpected??(frame.worldPoints!==undefined),imageAspect};
 }
 export function decodeReplay(input:string):PoseReplay{
   if(input.length>MAX_REPLAY_BYTES)throw new Error('文件太大。');
@@ -88,11 +91,14 @@ export function decodeReplay(input:string):PoseReplay{
   const frames:PoseFrame[]=r.frames.map(f=>{
     if(!f||!bounded(f.t,0,MAX_REPLAY_MS)||f.t<=prev||!bounded(f.ms,0,20000)||
       typeof f.fresh!=='boolean'||typeof f.failed!=='boolean'||
+      (f.metricExpected!==undefined&&typeof f.metricExpected!=='boolean')||
+      (f.interrupted!==undefined&&typeof f.interrupted!=='boolean')||
+      (f.interrupted&&(f.points!==null||f.fresh))||
       (f.points!==null&&!validPoints(f.points))||
       (f.worldPoints!=null&&(!f.points||!validPoints(f.worldPoints)))||
       (f.handIndexPoints!=null&&(!f.points||!validPoints(f.handIndexPoints,8))))throw new Error('帧时间或骨架数据不合法。');
     prev=f.t;
-    return {t:f.t,ms:f.ms,fresh:f.fresh,failed:f.failed,points:f.points,...(f.worldPoints!==undefined?{worldPoints:f.worldPoints}: {}),...(f.handIndexPoints!==undefined?{handIndexPoints:f.handIndexPoints}:{})};
+    return {t:f.t,ms:f.ms,fresh:f.fresh,failed:f.failed,points:f.points,...(f.metricExpected!==undefined?{metricExpected:f.metricExpected}:{}),...(f.interrupted!==undefined?{interrupted:f.interrupted}:{}),...(f.worldPoints!==undefined?{worldPoints:f.worldPoints}: {}),...(f.handIndexPoints!==undefined?{handIndexPoints:f.handIndexPoints}:{})};
   });
   if(frames[0].t!==0)throw new Error('录像没有从第 0 帧开始。');
   if(r.reviewedAllEvents!==undefined&&typeof r.reviewedAllEvents!=='boolean')throw new Error('完整事件标记不合法。');

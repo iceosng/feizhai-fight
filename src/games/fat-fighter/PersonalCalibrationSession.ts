@@ -61,8 +61,10 @@ function prepare(input:PoseReplay):Prepared{
     }
     if(sample&&frame.points!.some((v,i)=>i%4===3&&v>=.45))observed.push(hashes(JSON.stringify(frame.points)));
     const t=frame.t+1000;
-    for(const c of tracker.update(sample,t))candidates.push({...c,at:c.at-1000,peakAt:c.peakAt-1000,startAt:c.startAt-1000});
-    for(const e of pipeline.step(sample,t).events)if(e.type==='attack')baseline.push({action:e.name,at:frame.t});
+    const output=frame.interrupted?pipeline.interrupt(t):pipeline.step(sample,t);
+    if(frame.interrupted||output.discontinuity)tracker.reset();
+    for(const c of tracker.update(output.discontinuity?null:sample,t))candidates.push({...c,at:c.at-1000,peakAt:c.peakAt-1000,startAt:c.startAt-1000});
+    for(const e of output.events)if(e.type==='attack')baseline.push({action:e.name,at:frame.t});
   }
   if(usableFrames<12||observed.length<12||new Set(observed).size<8)throw Error('有效且不同的骨架帧不足，请重新录制。');
   for(let i=0;i+7<observed.length;i++){
