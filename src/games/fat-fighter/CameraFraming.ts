@@ -51,7 +51,7 @@ export function cameraFraming(profile:PoseProfile, sample:PoseSample|null, frame
   }
   const armCount=BODY_SIDES.filter(side=>bodyPointVisible(j[`${side}_wrist`],upper ? .45 : .43)
     && (!upper||bodyPointVisible(j[`${side}_elbow`],.41))).length;
-  if(!armCount)return result('wrists',upper?'手肘或手腕没拍到。把双手放在胸口前，让手肘也留在画面里。':'没看清手腕。把双手放在胸口前，别让手腕出画。');
+  if(!armCount)return result('wrists',upper?'手肘或手腕没拍到。镜头稍微朝下或坐远一点，把脸放在画面上半部，双手抬到胸前。':'没看清手腕。把双手放在胸口前，别让手腕出画。');
   if(!frame.ready||!frame.visible)return result('steadiness','位置基本合适。正对镜头、保持不动，等识别稳定。');
   if(armCount===1)return result('one-arm',upper?'已看清一侧手肘和手腕。可以开打；想用双拳和格挡，把另一只手也放回画面。':'已看清一只手。可以开打；想用双拳和格挡，把另一只手腕也放回画面。',true);
   return result('ready',upper?'上半身已入镜：能看到脸、肩、手肘和手腕，可以开打。':'双肩、髋部和手腕已入镜，可以开打。',true);

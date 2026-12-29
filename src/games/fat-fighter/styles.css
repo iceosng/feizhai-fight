@@ -306,6 +306,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--mint); outline-
   font-weight: 850;
 }
 #tracking-wait {
+  max-width:min(82vw,520px);white-space:normal;text-align:center;pointer-events:none;
   color: #ffebbf;
   border-color: #b17b48;
   background: #3b2c23ee;

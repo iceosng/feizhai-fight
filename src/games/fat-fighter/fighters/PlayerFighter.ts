@@ -38,6 +38,7 @@ export class PlayerFighter {
   private groundX = this.spawnX;
   private walking: -1 | 0 | 1 = 0;
   private bodyWalking: -1 | 0 | 1 = 0;
+  private autoFootworkTarget:number|null=null;
   private stepPhase = 0;
   private stepBlend = 0;
   private readonly facing = 0.78;
@@ -194,8 +195,11 @@ export class PlayerFighter {
     this.preparationBlend = THREE.MathUtils.lerp(this.preparationBlend, this.preparation, 1 - Math.exp(-24 * dt));
     const ready = strike ? 0 : this.preparationBlend * (1 - block);
     const previousX = this.groundX;
-    if (!strike && !this.guard && slip < 0.1 && hurt < 0.1 && !this.fallen) {
-      this.groundX = THREE.MathUtils.clamp(this.groundX + (this.walking || this.bodyWalking) * 1.34 * dt, -2.38, -1.08);
+    if (!strike && !this.guard && slip < 0.1 && hurt < 0.1 && !this.fallen && !this.victory) {
+      const manual=this.walking||this.bodyWalking;
+      const difference=this.autoFootworkTarget===null?0:this.spawnX+this.autoFootworkTarget-this.groundX;
+      const step=manual?manual*1.34*dt:Math.abs(difference)<.012?0:Math.sign(difference)*Math.min(Math.abs(difference),.92*dt);
+      this.groundX = THREE.MathUtils.clamp(this.groundX + step, -2.38, -1.08);
     }
     const moving = Math.abs(previousX - this.groundX) > 0.0001;
     this.stepBlend = THREE.MathUtils.lerp(this.stepBlend, Number(moving), 1 - Math.exp(-15 * dt));
@@ -371,6 +375,9 @@ export class PlayerFighter {
   setGuard(active: boolean): void { this.guard = active; }
   setWalk(direction: -1 | 0 | 1): void { this.walking = direction; }
   setBodyWalk(direction: -1 | 0 | 1): void { this.bodyWalking = direction; }
+  setAutoFootworkTarget(offset:number|null):void {
+    this.autoFootworkTarget=offset===null||!Number.isFinite(offset)?null:THREE.MathUtils.clamp(offset,-.18,.30);
+  }
   get footworkOffset(): number { return this.groundX - this.spawnX; }
   setPreparation(percentage: number): void { this.preparation = percentage; }
   onBlock(): void { this.guardPulse = 0.26; }
@@ -436,6 +443,7 @@ export class PlayerFighter {
   }
 
   cancelInputActions(): void {
+    this.autoFootworkTarget=null;
     this.clearAttacks();
     this.dodgeTime = this.contactTime = Infinity;
     this.preparation = this.preparationBlend = 0;
@@ -450,6 +458,7 @@ export class PlayerFighter {
     this.clearBody();
     this.groundX = this.spawnX;
     this.walking = this.bodyWalking = 0;
+    this.autoFootworkTarget=null;
     this.stepPhase = this.stepBlend = 0;
     this.time = this.guardPulse = this.guardBlend = this.downTime = this.winTime = 0;
     this.preparation = this.preparationBlend = 0;

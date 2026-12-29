@@ -13,14 +13,14 @@ const suites = {
   'npc-pose': ['npc-pose.motion'],
   'beta-save': ['beta-save.motion', 'daily-habit.motion'],
   'body-random': ['body-random100.motion'],
-  solo: ['adaptive-boss.motion', 'battle-journal.motion', 'reaction-drill.motion', 'battle-review.motion', 'reaction-focus.motion', 'camera-session.motion'],
+  solo: ['adaptive-boss.motion', 'battle-journal.motion', 'reaction-drill.motion', 'battle-review.motion', 'reaction-focus.motion', 'camera-session.motion', 'camera-entry.motion'],
   campaign: ['campaign.motion', 'health-campaign.motion', 'signatures.motion', 'combat-defense-clock.motion']
 };
 const suite = suites[process.argv[2]];
 if (!suite) throw new Error('Unknown test suite');
 await mkdir('node_modules/.cache/gie', { recursive: true });
 for (const entry of suite) {
-  const bundle = await rolldown({ input: `test/${entry}.ts`, platform: 'node', external: ['three'] });
+  const bundle = await rolldown({ input: `test/${entry}.ts`, platform: 'node', external: ['three'], plugins:[{name:'ignore-css-in-node-tests',load(id){if(id.endsWith('.css'))return {code:'export default {}',moduleType:'js'};}}] });
   const file = `node_modules/.cache/gie/${entry}.mjs`;
   await bundle.write({ file, format: 'esm' });
   await bundle.close();

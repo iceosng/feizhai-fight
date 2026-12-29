@@ -185,7 +185,7 @@ try {
       {timeout:10000,polling:50});
     await page.$eval('#webcam', v => Object.defineProperty(v,'currentTime',{configurable:true,get:()=>performance.now()/1000}));
     await tick(330,33);
-    await page.waitForFunction(()=>!document.querySelector('#camera-check-go').disabled,{timeout:6000,polling:50});
+    await page.waitForFunction(()=>document.querySelector('#camera-check').dataset.state==='ready',{timeout:6000,polling:50});
     await page.click('#camera-check-go');
   };
   const start = async (stage = 0) => {
@@ -253,17 +253,29 @@ try {
     assert.match(await text('#camera-check-status'),/没看到人/);
     await tick(370,dt,'wrists-hidden');
     assert.match(await text('#camera-check-status'),/手肘或手腕没拍到/);
-    assert.equal(await page.$eval('#camera-check-go',e=>e.disabled),true);
+    assert.equal(await page.$eval('#camera-check-go',e=>e.disabled),false);
+    assert.match(await text('#camera-check-go'),/识别后开打/);
     await tick(370,dt,'bad-wrist');
     assert.match(await text('#camera-check-status'),/已看清一侧/);
     assert.equal(await page.$eval('#camera-check-go',e=>e.disabled),false);
     await tick(370,dt);
     assert.match(await text('#camera-check-status'),/上半身已入镜/);
     assert.match(await text('#camera-check-legs'),/不需要髋部或腿脚/);
+    await tick(370,dt,'wrists-hidden');
     await page.click('#camera-check-go');
     await page.waitForFunction(()=>document.querySelector('#game').dataset.phase==='fight',{timeout:10000,polling:50});
     assert.equal(await page.$eval('#game',e=>e.dataset.mode),'upper');
-    console.log('UPPER PREFLIGHT: missing person, hidden wrists, one-arm play and seated readiness without legs.');
+    assert.equal(await page.$eval('#camera-check',e=>e.open),false);
+    assert.equal(await page.$eval('#tracking-wait',e=>e.hidden),false);
+    const hp=await text('#player-hp-value'),npc=await text('#npc-hp-value');
+    await tick(6000,dt,'wrists-hidden');
+    assert.equal(await text('#player-hp-value'),hp,'waiting cannot lose health');
+    assert.equal(await text('#npc-hp-value'),npc,'waiting cannot cause an attack');
+    await tick(480,dt);
+    assert.equal(await page.$eval('#tracking-wait',e=>e.hidden),true,'camera readiness resumes fight');
+    await tick(520,dt,'punch','left');
+    assert.notEqual(await text('#npc-hp-value'),npc,'fresh punch after recovery can damage');
+    console.log('UPPER PREFLIGHT: missing person, hidden wrists, one-arm readiness, early entry paused with unchanged health, then fight resumes.');
   } else if (process.env.BODY_PREFLIGHT) {
     const dt=33;
     await page.goto(url);
@@ -274,16 +286,17 @@ try {
     await page.waitForFunction(()=>document.querySelector('#camera-check').open &&
       document.querySelector('#webcam').readyState>=2 && !document.querySelector('#cam-mini').hidden,
       {timeout:10000,polling:50});
-    assert.equal(await page.$eval('#camera-check-go',e=>e.disabled),true,'no instant start before tracking');
+    assert.equal(await page.$eval('#camera-check-go',e=>e.disabled),false,'initialized camera permits protected entry');
+    assert.match(await text('#camera-check-go'),/识别后开打/);
     assert.equal(await page.$eval('#game',e=>e.dataset.phase),'menu');
     await page.$eval('#webcam', v=>Object.defineProperty(v,'currentTime',{configurable:true,get:()=>performance.now()/1000}));
     await tick(380,dt,'bad-torso','left');
     assert.match(await text('#camera-check-status'),/还需要髋部/);
-    assert.equal(await page.$eval('#camera-check-go',e=>e.disabled),true);
+    assert.equal(await page.$eval('#camera-check-go',e=>e.disabled),false);
     assert.equal(await text('#camera-check-legs'),'');
     await tick(380,dt,'wrists-hidden','left');
     assert.match(await text('#camera-check-status'),/没看清手腕/);
-    assert.equal(await page.$eval('#camera-check-go',e=>e.disabled),true);
+    assert.equal(await page.$eval('#camera-check-go',e=>e.disabled),false);
     await tick(380,dt,'crop','left');
     assert.equal(await page.$eval('#camera-check-go',e=>e.disabled),false,'no leg camera does not block upper-body play');
     assert.match(await text('#camera-check-legs'),/脚没入镜/);

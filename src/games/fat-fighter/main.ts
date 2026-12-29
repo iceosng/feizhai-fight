@@ -24,6 +24,7 @@ import { PUNCH_MOVES } from './attackMoves';
 import { drawGesture, gestureDemo } from './practiceHands';
 import type { HandSample } from './HandControls';
 import type { CameraFraming } from './CameraFraming';
+import { CameraEntryGate } from './CameraEntryGate';
 
 import { isPoseMode } from './PoseProfile';
 
@@ -117,6 +118,7 @@ const game = new Game(arena, new HUD(), (label, cue) => {
 let mode: Mode = 'touch';
 let stream: MediaStream | undefined;
 const cameraSession=new CameraSession();
+let completeCameraEntry:(()=>void)|undefined;
 let closeCameraInput: (() => void) | undefined;
 let nextPunchAt = -Infinity;
 let lastDodge = -Infinity;
@@ -667,6 +669,7 @@ function render(): void {
 function stopCamera(): void {
   // Invalidate before the old recognizer's disposal emits release callbacks.
   cameraSession.end();
+  completeCameraEntry=undefined;
   const close=closeCameraInput, previous=stream;
   closeCameraInput=undefined;stream=undefined;
   close?.();
@@ -693,6 +696,7 @@ function useTouch(): void {
   mode = 'touch';
   root.dataset.mode = mode;
   game.setBodyMode(false);
+  game.setAutoFootwork(false);
   cameraPanel.hidden = true;
   cameraPreview.hidden = true;
   touchPad.hidden = false;
@@ -718,7 +722,10 @@ function showCheckTracking(ready:boolean):void {
   if(!cameraCheck.open||cameraCheck.dataset.state==='error'||cameraCheck.dataset.state==='loading')return;
   const body=isPoseMode(cameraCheck.dataset.mode??'');
   const canStart=body?ready&&checkFraming?.ready===true:ready;
-  checkGo.disabled=!canStart;
+  // Once camera and model are initialized the player may always enter the
+  // arena; the fight clock remains paused until actual framing is ready.
+  checkGo.disabled=false;
+  checkGo.textContent=canStart?'准备好了，开打':'先进入擂台，识别后开打';
   cameraCheck.dataset.state=canStart?'ready':'waiting';
   const message=body
     ?checkFraming?.text??'等待第一个清楚的画面，先正对镜头。'
@@ -741,6 +748,7 @@ function showCheckError(message:string):void {
   checkStatus.textContent=message;
   checkLegs.textContent='';
   checkGo.disabled=true;
+  checkGo.textContent='准备好了，开打';
   checkRetry.hidden=false;
 }
 function runCameraCheck(selected: Exclude<Mode,'touch'>):Promise<Mode|null> {
@@ -750,7 +758,7 @@ function runCameraCheck(selected: Exclude<Mode,'touch'>):Promise<Mode|null> {
     root.dataset.mode=mode;
     cameraCheck.dataset.mode=mode;
     element('camera-check-title').textContent=mode==='upper'?'上半身模式 · 入镜检查':mode==='body'?'全身模式 · 入镜检查':'双手模式 · 入镜检查';
-    element('camera-check-instruction').textContent=mode==='upper'?'坐稳或站稳，让脸、双肩、手肘和手腕入镜。不用拍到髋部和腿脚；按 A / D 移动。':mode==='body'
+    element('camera-check-instruction').textContent=mode==='upper'?'坐稳或站稳，让脸、双肩、手肘和手腕入镜。不用拍到髋部和腿脚；主角自动走位，A / D 可临时接管。':mode==='body'
       ?'先留出一步空间，正对镜头站稳。能看到脚才可用腿招和体感走动；也能按 A / D 移动。'
       :'把手放在镜头前，先张开一只手。还没准备好也可以直接改用键盘。';
     element('camera-check-preview').append(cameraPreview);
@@ -767,11 +775,12 @@ function runCameraCheck(selected: Exclude<Mode,'touch'>):Promise<Mode|null> {
       touchBtn.removeEventListener('click',touch);
       cameraCheck.removeEventListener('cancel',escape);
       if(choice!==selected) useTouch();
+      else completeCameraEntry?.();
       actionPanel.before(cameraPreview);
       cameraCheck.close();
       resolve(choice);
     };
-    const go=()=>{if(!checkGo.disabled&&inputReady)finish(selected);};
+    const go=()=>{if(!checkGo.disabled)finish(selected);};
     const cancel=()=>finish(null);
     const touch=()=>finish('touch');
     const escape=(event:Event)=>{event.preventDefault();cancel();};
@@ -781,6 +790,7 @@ function runCameraCheck(selected: Exclude<Mode,'touch'>):Promise<Mode|null> {
       inputReady=false;
       game.setInputReady(false);
       checkGo.disabled=true;
+      checkGo.textContent='正在启动摄像头…';
       checkRetry.hidden=true;
       checkLegs.textContent='';
       checkFraming=undefined;
@@ -814,6 +824,7 @@ function applyRoundMode(selected:Mode):void {
   mode=selected;
   root.dataset.mode=mode;
   game.setBodyMode(isPoseMode(mode));
+  game.setAutoFootwork(mode==='upper');
   touchPad.hidden=mode!=='touch';
   cameraPanel.hidden=cameraPreview.hidden=mode==='touch';
 }
@@ -852,13 +863,17 @@ async function startCamera(cameraMode: Exclude<Mode,'touch'>, stillActive = () =
     onPlayerDodge:(...args:Parameters<Game['onPlayerDodge']>)=>{if(isCurrent())game.onPlayerDodge(...args);},
     onPlayerJump:(...args:Parameters<Game['onPlayerJump']>)=>{if(isCurrent())game.onPlayerJump(...args);}
   };
+  const entryGate=new CameraEntryGate(cameraCheck.open&&isPoseMode(cameraMode));
+  let entryFraming:CameraFraming|undefined;
   function updateTracking(tracked: boolean): void {
     if(!isCurrent())return;
     inputReady = tracked;
     game.setInputReady(tracked);
     root.dataset.tracking = tracked ? 'ready' : 'waiting';
     trackingWait.hidden = tracked;
-    trackingWait.textContent = cameraMode === 'hand' ? '张开一只手，识别后继续' : cameraMode==='upper'?'请正对镜头，让脸、双肩、手肘和手腕入镜':'请正面朝向摄像头，让肩膀和髋部入镜';
+    trackingWait.textContent = tracked?'': entryGate.waitingForFirstFraming&&entryFraming
+      ? '战斗暂停 · '+entryFraming.text
+      : cameraMode === 'hand' ? '战斗暂停 · 张开一只手，识别后继续' : cameraMode==='upper'?'战斗暂停 · 让脸、双肩、手肘和手腕入镜':'战斗暂停 · 请正面朝向摄像头，让肩膀和髋部入镜';
     cameraStatus.textContent = tracked
       ? cameraMode === 'hand' ? '已识别到手部' : '已识别到身体'
       : cameraMode === 'hand' ? '把一只手举进画面' : '请站进摄像头画面';
@@ -875,6 +890,8 @@ async function startCamera(cameraMode: Exclude<Mode,'touch'>, stillActive = () =
     if (practice) showPracticePrompt();
     if(cameraCheck.open)showCheckTracking(tracked);
   }
+  const rawTracking=(tracked:boolean)=>updateTracking(entryGate.setTracking(tracked));
+  if(cameraCheck.open)completeCameraEntry=()=>updateTracking(entryGate.enter());
   updateTracking(false);
   cameraHands.textContent = '';
   pinchMeter.style.setProperty('--pinch', '0');
@@ -898,11 +915,11 @@ async function startCamera(cameraMode: Exclude<Mode,'touch'>, stillActive = () =
       return;
     }
     useTouch();
-    inputFeedback('已切换至触屏', 'status');
+    inputFeedback('已切换至键盘 / 触屏', 'status');
   };
 
   const dispose = cameraMode === 'hand'
-    ? await (await import('./HandCamera')).startHandCamera(video, overlay, safeInput, updateTracking, (progress) => {
+    ? await (await import('./HandCamera')).startHandCamera(video, overlay, safeInput, rawTracking, (progress) => {
         if(!isCurrent())return;
         pinchMeter.style.setProperty('--pinch', progress.toFixed(2));
         if (!practice || !showingDemo) game.setPlayerPreparation(progress);
@@ -916,7 +933,7 @@ async function startCamera(cameraMode: Exclude<Mode,'touch'>, stillActive = () =
         if (cameraHands.textContent !== status) cameraHands.textContent = status;
         if (practice && trainingHandStatus.textContent !== status) trainingHandStatus.textContent = status;
       },isCurrent)
-    : await (await import('./BodyCamera')).startBodyCamera(video, overlay, safeGame, updateTracking, safeInput.guard, event => {
+    : await (await import('./BodyCamera')).startBodyCamera(video, overlay, safeGame, rawTracking, safeInput.guard, event => {
         if(!isCurrent())return true;
         if (!practice) return false;
         const action = bodyLessonAction(event);
@@ -974,8 +991,11 @@ async function startCamera(cameraMode: Exclude<Mode,'touch'>, stillActive = () =
         }
       }, cameraMode==='upper'?'upper':'full', framing=>{
         if(!isCurrent())return;
+        entryFraming=framing;
+        if(cameraCheck.open&&cameraCheck.dataset.mode===cameraMode)checkFraming=framing;
+        const ready=entryGate.setFraming(framing.ready);
+        if(ready!==inputReady||!ready&&entryGate.waitingForFirstFraming)updateTracking(ready);
         if(cameraCheck.open&&cameraCheck.dataset.mode===cameraMode){
-          checkFraming=framing;
           showCheckTracking(inputReady);
         }else if(framing.reason==='distance'||framing.reason==='side-view'){
           cameraStatus.textContent=framing.text;
@@ -1115,7 +1135,7 @@ restart.addEventListener('click', () => {
 });
 element('switch-touch').addEventListener('click', () => {
   useTouch();
-  inputFeedback('已切换至触屏', 'status');
+  inputFeedback('已切换至键盘 / 触屏', 'status');
 });
 trainingEntry.addEventListener('click', () => openTraining());
 element('open-body-training').addEventListener('click', () => openTraining('body'));

@@ -14,6 +14,7 @@ import type { GameEvent } from '../../core/types';
 import { Vector3 } from 'three';
 import { Arena } from './Arena';
 import { HUD } from './HUD';
+import { seatedFootworkTarget } from './SeatedFootwork';
 import { Combat, moveBaseDamage, type OpponentCue } from './Combat';
 import { PlayerFighter } from './fighters/PlayerFighter';
 import type { NpcFighter } from './fighters/NpcFighter';
@@ -98,6 +99,15 @@ export class Game {
   private fightClock = 0;
   private opponentFeedback?: OpponentCue & { until: number };
   private bodyCameraOn = false;
+  private autoFootwork=false;
+  private manualFootworkHeld=false;
+  private manualFootworkUntil=-Infinity;
+  setAutoFootwork(enabled:boolean):void{
+    this.autoFootwork=enabled;
+    this.manualFootworkHeld=false;
+    this.manualFootworkUntil=-Infinity;
+    this.player.setAutoFootworkTarget(null);
+  }
   setBodyMode(active: boolean): void { this.combat.setBodyMode(active); }
   observeBody(sample: PoseSample | null, aspect?: number, legs?: boolean): void {
     this.bodyCameraOn = true;
@@ -404,6 +414,7 @@ export class Game {
     this.clockFrameAt = performance.now();
     const follow = this.bodyCameraOn && !this.demonstration && (this.state === 'idle' || this.state === 'fighting');
     if (this.state === 'fighting' && (!this.inputReady || this.audioPaused)) {
+      this.player.setAutoFootworkTarget(null);
       if (follow) this.player.update(dt, true);
       return;
     }
@@ -414,6 +425,8 @@ export class Game {
     }
     this.signatureFx?.update(dt);
     const motionDt = this.demonstration ? dt * 0.72 : dt;
+    this.player.setAutoFootworkTarget(this.state==='fighting'&&this.autoFootwork
+      ?seatedFootworkTarget(this.fightClock,this.manualFootworkUntil,this.manualFootworkHeld):null);
     const contact = this.player.update(motionDt, follow);
     if (this.npc?.update(motionDt)) {
       const floor = this.npc.model.position.clone().setY(0.05);
@@ -573,6 +586,8 @@ export class Game {
       this.setPlayerGuard(false);
       this.setPlayerPreparation(0);
       this.player.setWalk(0);
+      this.player.setAutoFootworkTarget(null);
+      this.manualFootworkHeld=false;
       this.setCameraWalk(0);
       this.clearTrainingStrike();
       this.combat.clearDefenseInput();
@@ -591,6 +606,11 @@ export class Game {
   }
 
   setPlayerWalk(direction: -1 | 0 | 1): void {
+    if(this.autoFootwork&&this.state==='fighting'){
+      if(direction||this.manualFootworkHeld)this.manualFootworkUntil=this.fightClock+1200;
+      this.manualFootworkHeld=!!direction;
+      if(direction)this.player.setAutoFootworkTarget(null);
+    }
     if (!direction || this.state === 'idle' || this.state === 'fighting') this.player.setWalk(direction);
   }
 
@@ -683,6 +703,7 @@ export class Game {
     await this.hud.banner('FIGHT!', 520);
 
     this.fightClock = 0;
+    this.manualFootworkHeld=false;this.manualFootworkUntil=-Infinity;
     this.dailyActionUsed = false;
     this.combat.startRound(i, this.fightClock, stage);
     this.journal.begin(i,stage.name,this.avatar,document.getElementById('game')?.dataset.mode ?? 'touch',this.combat.playerMaxHp,this.combat.npcMaxHp);
