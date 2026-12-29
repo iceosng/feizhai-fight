@@ -74,6 +74,26 @@ export function edgeStraightProof(a:EdgeArm,r:EdgeArm,elapsed:number){
     r.image.y-a.image.y>.85&&r.metric.y-a.metric.y>.65&&elapsed>=25&&elapsed<=160;
 }
 
+/** A low outward arm swing that has already started folding is not
+ * a new forward straight, even if an older local depth comparison jumps.
+ * An actually opening elbow or increasing reach preserves the candidate. */
+export function lowReturnVeto(a:Pick<Arm,'image'|'metric'|'projectedElbow'|'elbow'|'reach'>,
+  latest:Pick<Arm,'image'|'metric'|'projectedElbow'|'elbow'|'reach'>,outward:number){
+  return a.image.y>.75&&a.metric.y>.65&&latest.image.y>.75&&latest.metric.y>.65&&
+    latest.projectedElbow-a.projectedElbow>25&&a.elbow<=latest.elbow+2&&
+    a.reach<=latest.reach+.02&&(a.image.x-latest.image.x)*outward>.15;
+}
+
+type ReturnArm=Pick<Arm,'image'|'reach'|'elbow'>;
+/** True return from an observed strike peak to a compact guard. Caller
+ * also verifies elapsed time,trusted observations and quiet movement. */
+export function compactReturnProof(hit:ReturnArm|undefined,a:ReturnArm,prior:readonly ReturnArm[]){
+  return !!hit&&prior.length>=3&&hit.elbow>=115&&a.elbow<=100&&
+    hit.elbow-a.elbow>=25&&hit.reach-a.reach>=.15&&
+    Math.hypot(hit.image.x,hit.image.y)-Math.hypot(a.image.x,a.image.y)>=.35&&
+    prior.every(p=>p.elbow<=105&&hit.reach-p.reach>=.10);
+}
+
 /** Monocular depth can move both wrists while the actual picture stays still.
  * Use model-estimated metric arm geometry and shoulder-relative projected motion
  * as a second opinion. Metric landmarks are estimates, not a depth sensor.
@@ -87,6 +107,7 @@ export class ArmMotionEvidence {
   private exerciseUntil=-Infinity;
   private arms:Record<Side,Evidence>={left:empty(),right:empty()};
   private references:Partial<Record<Side,Arm>>={};
+  private strikePeaks:Partial<Record<Side,Arm>>={};
   private anchors:Partial<Record<Side,Arm>>={};
   private pending:Partial<Record<Side,{start:number;at:number;peak:number;best:Evidence;arm:Arm;rest:Arm;low:Arm;lowAt:number}>>={};
   available=false;
@@ -96,9 +117,9 @@ export class ArmMotionEvidence {
   private modeDecided=false;
   get usesCloseRest(){return this.closeMode;}
   constructor(private readonly closeCandidate=false,private readonly teacher?:MotionTeacher){}
-  reset(){this.history=[];this.used={};this.arms={left:empty(),right:empty()};this.references={};this.anchors={};this.pending={};this.closeMode=false;this.modeSamples=[];this.modeDecided=false;this.available=false;this.start=-Infinity;this.lastHit=undefined;this.shieldUntil=-Infinity;this.exerciseUntil=-Infinity;this.pushAligned=false;}
+  reset(){this.history=[];this.used={};this.arms={left:empty(),right:empty()};this.references={};this.strikePeaks={};this.anchors={};this.pending={};this.closeMode=false;this.modeSamples=[];this.modeDecided=false;this.available=false;this.start=-Infinity;this.lastHit=undefined;this.shieldUntil=-Infinity;this.exerciseUntil=-Infinity;this.pushAligned=false;}
   update(sample:PoseSample,now:number){
-    this.arms={left:empty(),right:empty()};this.references={};this.pushAligned=false;
+    this.arms={left:empty(),right:empty()};this.references={};this.strikePeaks={};this.pushAligned=false;
     this.available=!!sample.worldJoints||!!sample.metricExpected||this.available;
     const metric=sample.worldJoints, image=sample.joints;
     if(!metric){this.history=[];this.anchors={};this.pending={};this.start=-Infinity;return;}
@@ -220,10 +241,18 @@ export class ArmMotionEvidence {
           hit.reach-p.reach>=.10&&Math.hypot(hit.image.x,hit.image.y)-Math.hypot(p.image.x,p.image.y)>=.32;
         const sparseReturn=!this.closeMode&&previous&&now-previousAt>=85&&now-previousAt<=150&&previousAt>used.at&&
           returned(previous)&&returned(a);
+        // A close-up strike may settle into a different compact guard.
+        // Re-arm from its observed attack peak, not the original guard
+        // coordinates. Require a sustained visible bent return on both
+        // the model geometry and projected wrist-to-shoulder distance.
+        const closeRecovered=this.closeMode&&quiet&&compactReturnProof(hit,a,quietHistory.map(h=>h.arms[s]!));
         const rearmed=this.closeMode
-          ?back&&(quiet||quietFrame)||newStance&&used.quietSince!==undefined&&now-used.quietSince>=100
+          ?closeRecovered||back&&(quiet||quietFrame)||newStance&&used.quietSince!==undefined&&now-used.quietSince>=100
           :sparseReturn||(back||newStance)&&(sparseQuiet||used.quietSince!==undefined&&now-used.quietSince>=100);
-        if(now-used.at>=240&&rearmed)delete this.used[s];
+        if(now-used.at>=240&&rearmed){
+          delete this.used[s];
+          if(closeRecovered){this.anchors[s]=a;for(const f of this.history)if(now-f.at>155)delete f.arms[s];continue;}
+        }
         else continue;
       }
       // A 100–240 ms history spans several real video frames, rather than one noisy derivative.
@@ -248,14 +277,14 @@ export class ArmMotionEvidence {
           const mid=this.history.find(h=>h.at>rise.at+20&&now-h.at>=25&&h.arms[s]&&
             h.arms[s]!.image.y<r.image.y-.20&&h.arms[s]!.image.y>a.image.y+.20);
           if(mid){this.arms[s]={eligible:true,forward:false,depth:0,score:movement(a,r),kind:'uppercut'};
-            this.references[s]=r;delete this.pending[s];continue;}
+            this.references[s]=r;this.strikePeaks[s]=a;delete this.pending[s];continue;}
         }
       }
       // An already-confirmed, extending high straight near the top edge
       // should not wait for a retraction that might be outside the image.
       if(this.closeMode&&!this.teacher&&pending&&pending.best.kind==='punch'&&
         edgeStraightProof(a,pending.rest,now-pending.start)){
-        this.arms[s]={...pending.best,kind:'punch',straightConfirmed:true};this.references[s]=pending.rest;
+        this.arms[s]={...pending.best,kind:'punch',straightConfirmed:true};this.references[s]=pending.rest;this.strikePeaks[s]=a;
         delete this.pending[s];continue;
       }
       const excursion=movement(a,pending?.rest??anchor);
@@ -311,7 +340,7 @@ export class ArmMotionEvidence {
           if(learned!==undefined)kind=learned;
           const otherHit=this.lastHit&&this.lastHit.side!==s&&now-this.lastHit.at<140;
           if(!otherHit||pending.best.score>this.lastHit!.score*1.15){
-            this.arms[s]={...pending.best,kind};this.references[s]=rest;
+            this.arms[s]={...pending.best,kind};this.references[s]=rest;this.strikePeaks[s]=pk;
           }
           delete this.pending[s];continue;
         }
@@ -403,6 +432,13 @@ export class ArmMotionEvidence {
         // an open elbow; do not merely impose a slower two-hand cooldown.
         if(!this.closeMode&&kind==='punch'&&heldCover)continue;
         if(!this.closeMode&&kind==='punch'&&a.elbow<105&&d.y>.10&&dyImage>.12&&Math.abs(dxImage)<.27&&forward<.35)continue;
+        // Low outward balancing movements after a turn may appear to have
+        // depth drive relative to an old frame. Require a coherent current
+        // extension rather than firing from the return/rotation phase:
+        // the immediately adjacent image elbow is folding, world elbow and
+        // reach are no longer opening, and the glove is already below chest.
+        const latest=lastObservation?.arms[s];
+        if(!this.closeMode&&kind==='punch'&&latest&&lowReturnVeto(a,latest,imageOutward))continue;
         if(kind==='punch'&&a.image.y>.57&&a.image.y>old.image.y+.07&&
           !(forward>.35&&a.elbow>=130&&extension>=18))continue;
         const score=travel+projected+Math.max(0,extension)/80;
@@ -469,7 +505,7 @@ export class ArmMotionEvidence {
   }
   consume(side:Side,now:number){
     delete this.pending[side];
-    const rest=this.references[side];if(rest){this.used[side]={at:now,rest,strike:this.history[this.history.length-1]?.arms[side]};this.lastHit={side,at:now,score:this.arms[side].score};}
+    const rest=this.references[side];if(rest){this.used[side]={at:now,rest,strike:this.strikePeaks[side]??this.history[this.history.length-1]?.arms[side]};this.lastHit={side,at:now,score:this.arms[side].score};}
     this.arms[side]=empty();
   }
   fallback(now:number,allow:Record<Side,boolean>):GameEvent[]{

@@ -329,3 +329,8 @@ python scripts/real-video/score.py manifest.json /path/to/results --release-gate
 - [boxe.ml](https://github.com/leonardosm14/boxe.ml)（MIT）：其自录Adam使用帧级标签、YOLOv8骨架轨迹分类和前后手分离，可参考手侧与拳法两阶段分类。测试录像和标注详见 REAL-VIDEO-PHASE22.md；不直接采用其依赖H100的训练流水线或权重。
 - [Aziz097/shadow-boxing](https://github.com/Aziz097/shadow-boxing)（MIT）：手部21点、姿态33点及面部信息并用，作者的正面真实游戏GIF中肘腕过度裁切、覆盖虚拟头盔。补灰边不能创造画外的真实手；身体识别成功不表示可出拳。
 - 真实出招观测率不是渲染率，低于15FPS持续提示，18FPS恢复后解除。视频帧原时间轴不重复或擅自变速，原生帧率/原裁切与外部作者标注留档。
+
+### 第23轮补充：固定模型实测优先于盲目换大模型
+
+- docs/REAL-VIDEO-PHASE23.md 的同视频 Lite/Full CPU对照：Full模型对沙袋低FPS个别左直拳有益，但侧背标签匹配变差，红衣全身护脸和跳踢落地误拳增加；大多数样本中位处理更慢。默认保留 Lite，后续更换模型必须同时验证延迟、误触发与独立受试者，不能以模型大小或单帧置信度作判断。
+- 近景新拳架的回收应相对已观察的攻击峰值判断（肘折回、伸距收回、稳定可见多帧），不强迫玩家每一拳回到完全一致的像素位置。

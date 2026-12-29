@@ -246,11 +246,11 @@ try {
     const before=await text('#npc-hp-value');
     await tick(1600,33);
     const result=await page.evaluate(()=>({attacks:window.realActions,contacts:window.realContacts}));
-    const after=await text('#npc-hp-value'),expected=process.env.BODY_REAL_EXPECT||'punch_right';
-    console.log('REAL SINGLE BROWSER',result,'HP',before,'→',after);
-    assert.deepEqual(result.attacks,[expected]);
-    assert.deepEqual(result.contacts,[expected]);
-    assert.equal(Number.parseInt(before)-Number.parseInt(after),8,'one real source straight and no false second hit');
+    const after=await text('#npc-hp-value'),expected=(process.env.BODY_REAL_EXPECT||'punch_right').split(',');
+    console.log('REAL SOURCE BROWSER',result,'HP',before,'→',after);
+    assert.deepEqual(result.attacks,expected);
+    assert.deepEqual(result.contacts,expected);
+    assert.equal(Number.parseInt(before)-Number.parseInt(after),8*expected.length,'one contact per reviewed real source straight, no phantom attack');
   } else if(process.env.BODY_REAL_COMBO){
     await page.goto(url+'?upper');
     await page.click('button[data-mode="upper"]');

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {BodyPosePipeline} from '../src/games/fat-fighter/BodyPosePipeline';
-import {ArmMotionEvidence,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto,edgeRiseProof,edgeStraightProof} from '../src/games/fat-fighter/ArmMotionEvidence';
+import {ArmMotionEvidence,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto,edgeRiseProof,edgeStraightProof,lowReturnVeto,compactReturnProof} from '../src/games/fat-fighter/ArmMotionEvidence';
 import {decodeReplay,encodePoints,frameSample,syntheticReplay} from '../src/games/fat-fighter/PoseReplays';
 import type {PoseSample} from '../src/core/runtime/HumanRuntime';
 import {JOINT_NAMES,type Vec3,type JointName} from '../src/core/types';
@@ -301,3 +301,33 @@ for(const profile of ['full','upper'] as const){
  }
 }
 console.log('SPARSE ARM: 12 two-strike runs at 100/120/140ms, no held extension repeats.');
+
+// An outward low glove was mistaken for a straight after an actual
+// spinning-kick landing. The earlier model depth jump is insufficient if
+// the current, still visible elbow has folded and reach stopped increasing.
+for(let i=0;i<200;i++){
+ const sign=i%2?1:-1,n=.01*Math.sin(i*2.17);
+ const prev={image:{x:.49*sign,y:1.06+n},metric:{x:.35*sign,y:.99+n,z:-.40},elbow:130,projectedElbow:178,reach:1.13};
+ const a={image:{x:.79*sign,y:.95+n},metric:{x:.38*sign,y:.85+n,z:-.62},elbow:128,projectedElbow:138,reach:1.115};
+ assert(lowReturnVeto(a,prev,sign));
+ assert(!lowReturnVeto({...a,reach:1.28},prev,sign),'actual opening reach retained');
+ assert(!lowReturnVeto({...a,elbow:143},prev,sign),'actual opening elbow retained');
+ assert(!lowReturnVeto({...a,projectedElbow:170},prev,sign),'projection is not folding');
+ assert(!lowReturnVeto({...a,image:{x:.20*sign,y:.95}},prev,sign),'toward target, not outward recovery');
+ assert(!lowReturnVeto({...a,metric:{...a.metric,y:.3}},prev,sign),'ordinary body-height punch preserved');
+}
+console.log('LOW RETURN: 200 mirrored groups; low folding/rotating glove rejected, open reach, open elbow and body-height punch preserved.');
+
+for(let i=0;i<200;i++){
+ const sign=i%2?1:-1,n=.025*Math.sin(i*2.37);
+ const peak={image:{x:-.54*sign,y:-1.2+n},elbow:128,reach:1.28};
+ const guard={image:{x:-.26*sign,y:-.08+n},elbow:78,reach:.90};
+ const quiet=[{...guard,elbow:83,reach:.97},guard,{...guard,elbow:77,reach:.91}];
+ assert(compactReturnProof(peak,guard,quiet));
+ assert(!compactReturnProof(undefined,guard,quiet),'must have observed strike peak');
+ assert(!compactReturnProof(peak,peak,[peak,peak,peak]),'held extension never re-arms');
+ assert(!compactReturnProof(peak,guard,quiet.slice(0,2)),'single/two samples insufficient');
+ assert(!compactReturnProof(peak,guard,[...quiet.slice(0,2),peak]),'interrupted return insufficient');
+ assert(!compactReturnProof(peak,{...guard,reach:1.22},quiet),'reach must contract');
+}
+console.log('COMPACT GUARD: 200 mirrored groups; measured complete return to new guard can re-arm, held/missing/unstable return cannot.');
