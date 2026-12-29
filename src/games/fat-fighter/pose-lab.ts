@@ -11,6 +11,7 @@ import {
   syntheticReplay, type Expected, type PoseReplay
 } from './PoseReplays';
 import { PlayerFighter } from './fighters/PlayerFighter';
+import { PoseCalibration, CALIBRATION_MS, CALIBRATION_STEPS, type CalibrationPhase } from './PoseCalibration';
 
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
 const camera=el<HTMLButtonElement>('camera'),record=el<HTMLButtonElement>('record'),save=el<HTMLButtonElement>('export');
@@ -41,6 +42,77 @@ let mappedAction='';
 const currentEventNames = new Set<string>();
 const getEnd=()=>clip?.frames[clip.frames.length-1]?.t??0;
 const timeStamp=(index:number)=>clip?.frames[index]?.t??0;
+
+const calStart=el<HTMLButtonElement>('cal-start'),calCancel=el<HTMLButtonElement>('cal-cancel');
+const calExport=el<HTMLButtonElement>('cal-export'),calStatus=el('cal-status'),calResult=el('cal-result');
+const calProgress=el<HTMLProgressElement>('cal-progress');
+let calibration=new PoseCalibration(profile),calIndex=0,calPhase:CalibrationPhase|null=null,calAt=0,calLastUI=0;
+const calNames={guard:'静止',left:'左直拳',right:'右直拳'} as const;
+const calGuide={guard:'双手自然收在胸前，保持身体与手腕静止 3 秒。',left:'5 秒内轻轻做几次左直拳，出拳后收回，右手保持稳定。',right:'5 秒内轻轻做几次右直拳，出拳后收回，左手保持稳定。'} as const;
+function calUI(){
+  calStart.disabled=active!=='live'||!!recording||!!calPhase;
+  calCancel.hidden=calIndex===0&&!calPhase||calIndex===3;
+  calProgress.hidden=!calPhase;
+  calExport.disabled=calIndex!==3;
+  calStart.textContent=calIndex===3?'重新检测':`开始${calNames[CALIBRATION_STEPS[calIndex]]}检测`;
+}
+function calReset(message:string){
+  calibration.end();calibration=new PoseCalibration(profile);calIndex=0;calPhase=null;
+  calResult.hidden=true;calResult.replaceChildren();calStatus.textContent=message;calProgress.value=0;calUI();
+}
+function calReport(){
+  const data=calibration.summary();
+  const card=(title:string,lines:string[])=>{
+    const section=document.createElement('div'),heading=document.createElement('strong');heading.textContent=title;section.append(heading);
+    for(const line of lines){const p=document.createElement('p');p.textContent=line;section.append(p);}
+    return section;
+  };
+  const f=(v:number|null)=>v===null?'—':v.toFixed(2);
+  calResult.replaceChildren(...CALIBRATION_STEPS.map(phase=>{
+    const v=data.phases[phase];
+    return card(calNames[phase],[`有效 ${v.valid}/${v.fresh} 帧 · ${Math.round(v.ratio*100)}% · 连续时长 ${v.seconds.toFixed(1)}s`,
+      v.sufficient?'样本够用':!v.stable?'身体尺度波动较大，保持距离与朝向重测。':'有效帧不足或捕捉间隔过长，检查光线、入镜和帧率。']);
+  }),...(['left','right'] as const).map(side=>{
+    const a=data.arms[side];
+    const tip=a.quality==='insufficient'?'不可判断：先收足静止和该侧出拳样本。':a.quality==='separated'?'本轮动作与静止信号可区分，仍需回放验证判招。':'本轮静止噪声与动作重叠，先检查站位、遮挡，轻做完整动作再测。';
+    return card(`${side==='left'?'左':'右'}手腕 · ${data.profile==='full'?'躯干长':'肩宽'}/秒`,[
+      `屏幕平面速度：静止 P95 ${f(a.noiseXY)} / 出拳 P85 ${f(a.motionXY)}`,
+      `估计深度速度：静止 P95 ${f(a.noiseDepth)} / 出拳 P85 ${f(a.motionDepth)}`,
+      `二维肘角：静止中位 ${f(a.guardAngle)}° / 出拳 P85 ${f(a.punchAngle)}°`,tip]);
+  }));
+  calResult.hidden=false;
+}
+function calCapture(f:CaptureFrame){
+  if(!calPhase)return;
+  const elapsed=f.now-calAt;
+  if(elapsed<0)return;
+  if(elapsed<CALIBRATION_MS[calPhase])calibration.observe(f.failed?null:f.sample,f.fresh,f.width/Math.max(1,f.height));
+  if(elapsed>=CALIBRATION_MS[calPhase]){
+    calibration.end();calPhase=null;calIndex++;
+    calProgress.value=1;
+    if(calIndex===3){calStatus.textContent='检测结束。下方结果只用于诊断，不会写入识别设置。';calReport();}
+    else calStatus.textContent=`准备好后，点击下一阶段。${calGuide[CALIBRATION_STEPS[calIndex]]}`;
+    ui();return;
+  }
+  if(f.now-calLastUI>=100){
+    calLastUI=f.now;calProgress.value=Math.max(0,elapsed/CALIBRATION_MS[calPhase]);
+    calStatus.textContent=`${calGuide[calPhase]} 剩余 ${((CALIBRATION_MS[calPhase]-elapsed)/1000).toFixed(1)} 秒`;
+  }
+}
+calStart.addEventListener('click',()=>{
+  if(active!=='live'||recording||calPhase)return;
+  if(calIndex===3)calReset('开始新的检测。');
+  calPhase=CALIBRATION_STEPS[calIndex];calibration.begin(calPhase);
+  calAt=performance.now();calLastUI=calAt;calProgress.value=0;
+  calStatus.textContent=calGuide[calPhase];ui();
+});
+calCancel.addEventListener('click',()=>{calReset('已取消检测。可以重新开始。');ui();});
+calExport.addEventListener('click',()=>{
+  if(calIndex!==3)return;
+  const blob=new Blob([JSON.stringify(calibration.summary(),null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='肥宅格斗-摄像头信号诊断.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
 
 function setStatus(msg:string){status.textContent=msg;}
 function resetRun(){
@@ -80,9 +152,9 @@ function setProfile(value:PoseProfile){
   el('profile-guide').textContent=value==='upper'?'半身独立判招：看脸、双肩、手肘和手腕。不读取髋腿。':'全身独立判招：髋部用于稳定身体坐标；腿招需双脚入镜。';
 }
 function ui(){
-  selectProfile.disabled=!!recording||active==='loading';
+  selectProfile.disabled=!!recording||!!calPhase||active==='loading';
   camera.textContent=active==='loading'?'取消连接':active==='live'?'关闭摄像头':'开启摄像头';
-  record.disabled=active!=='live';
+  record.disabled=active!=='live'||!!calPhase;
   record.textContent=recording?'结束录制':'录制关键点';
   expected.disabled=!!recording||active==='replay';
   save.disabled=!!recording||!clip;
@@ -91,6 +163,7 @@ function ui(){
   el('playback').hidden=active!=='replay';
   el<HTMLButtonElement>('previous').disabled=frameIndex<=0;
   el<HTMLButtonElement>('next').disabled=!clip||frameIndex>=clip.frames.length-1;
+  calUI();
 }
 function finishRecord(quiet=false){
   if(!recording)return;
@@ -109,6 +182,7 @@ function closeCamera(){
   if(stream){stream.getTracks().forEach(track=>track.stop());stream=undefined;}
   video.srcObject=null;video.hidden=true;
   if(active==='live'||active==='loading')active='offline';
+  if(calIndex!==3)calReset('摄像头关闭，本次未完成的检测已取消。');
 }
 function setDiagnostic(label:string,quality:string,rig:string,force=false){
   const now=performance.now();
@@ -187,6 +261,7 @@ function processFrame(sample:PoseSample|null, now:number, delta:number, t:number
 }
 function onFrame(f:CaptureFrame){
   if(active!=='live')return;
+  calCapture(f);
   if(!liveOrigin)liveOrigin=f.now;
   if(recording&&!recording.frames.length&&f.width>0&&f.height>0){
     recordedAt=f.now;
@@ -293,7 +368,7 @@ function animation(now:number){
 selectProfile.addEventListener('change',()=>{
   if(recording||active==='loading')return;
   const next=selectProfile.value as PoseProfile;
-  setProfile(next);resetRun();
+  setProfile(next);resetRun();calReset('模式已切换，请重新检测。');
   if(active==='replay'&&clip)expected.value=next==='upper'&&isLegAction(clip.expected)?'none':clip.expected;
   if(active==='replay'){
     frameIndex=-1;desired=0;playing=false;jumpTo(0);
@@ -309,7 +384,8 @@ mappedPreview.addEventListener('change',()=>{
 camera.addEventListener('click',()=>void cameraClick());
 record.addEventListener('click',()=>{
   if(recording){finishRecord();return;}
-  if(active!=='live')return;
+  if(active!=='live'||calPhase)return;
+  if(calIndex!==3)calReset('关键点录制开始，未完成的检测已取消。');
   resetRun();
   recording={format:'feizhai-body-compare',version:1,kind:'camera',profile,width:video.videoWidth||640,height:video.videoHeight||480,
     expected:expected.value as Expected,frames:[]};

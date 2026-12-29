@@ -8,9 +8,9 @@ import type { Game } from './Game';
 import { cameraFraming, type CameraFraming } from './CameraFraming';
 
 export async function startBodyCamera(
-  video: HTMLVideoElement, canvas: HTMLCanvasElement, game: Game,
+  video: HTMLVideoElement, canvas: HTMLCanvasElement, game: Pick<Game,'setCameraWalk'|'observeBody'|'clearBodyCamera'|'onPlayerAttack'|'onPlayerDodge'|'onPlayerJump'>,
   onTracking: (ready: boolean) => void, onGuard: (held: boolean) => void, onPractice?: (event: GameEvent) => boolean,
-  onLegs?: (status: BodyFrame['legs']) => void, profile:PoseProfile='full', onFraming?: (status:CameraFraming) => void
+  onLegs?: (status: BodyFrame['legs']) => void, profile:PoseProfile='full', onFraming?: (status:CameraFraming) => void, isActive:()=>boolean=()=>true
 ): Promise<() => void> {
   const pipeline=new BodyPosePipeline(profile);
   const ctx=canvas.getContext('2d')!;
@@ -20,6 +20,7 @@ export async function startBodyCamera(
     guarding=active;
   };
   const stop=await openPoseCapture(video,({now,sample,width,height})=>{
+    if(!isActive())return;
     const output=pipeline.step(sample,now);
     if(output.ready!==tracked){tracked=output.ready;onTracking(tracked);}
     if(onFraming){
@@ -41,8 +42,10 @@ export async function startBodyCamera(
   });
   return ()=>{
     stop();
-    setGuard(false);
-    game.setCameraWalk(0);
-    game.clearBodyCamera();
+    if(isActive()){
+      setGuard(false);
+      game.setCameraWalk(0);
+      game.clearBodyCamera();
+    }else guarding=false;
   };
 }

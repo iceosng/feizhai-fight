@@ -134,6 +134,11 @@ try {
   page.on('pageerror', e => errors.push(e.message));
   await page.setViewport({width:1160, height:780});
   await page.evaluateOnNewDocument(() => {
+    // This fixture's explicitly virtual RAF clock cannot be mixed with the
+    // browser-native video callback clock. Test the legacy fallback here;
+    // native presented-frame cadence is covered by pose-frame-pump.browser.
+    Object.defineProperty(HTMLVideoElement.prototype,'requestVideoFrameCallback',{configurable:true,value:undefined});
+    Object.defineProperty(HTMLVideoElement.prototype,'cancelVideoFrameCallback',{configurable:true,value:undefined});
     let now = 0, id = 0;
     const seed = Number(new URLSearchParams(location.search).get('campaign-test'));
     if (seed > 0) localStorage.setItem("fat-fighter.become-yourself.v1", JSON.stringify({next:seed, version:2, cleared:false,look:'original'}));

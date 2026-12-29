@@ -1,0 +1,14 @@
+import {CameraSession} from '../src/games/fat-fighter/CameraSession';
+const session=new CameraSession();
+let count=0;
+const old=session.begin(),dispatch=()=>{if(old())count++};
+dispatch();
+session.end();
+dispatch();
+const next=session.begin();
+dispatch();
+if(next())count++;
+if(old()||!next()||count!==2)throw Error('stale camera lease delivered');
+session.end();
+if(next())throw Error('closed camera remained active');
+console.log('CAMERA SESSION PASS: invalidated on stop and replacement');

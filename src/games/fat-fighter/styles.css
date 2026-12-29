@@ -938,3 +938,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--mint); outline-
 #drill-status { font-weight:800; }
 #reaction-drill[data-phase="cue"] { border-color:#78ded0; }
 #reaction-drill[data-phase="complete"] { border-color:#ffc68f; }
+
+#drill-details { font-size:13px; color:#dce9e5; padding:.6rem 0 0; }
+#drill-details ul{margin:.25rem 0;padding-inline-start:1.2rem;display:grid;gap:.25rem;}
+#drill-details li{overflow-wrap:anywhere;}

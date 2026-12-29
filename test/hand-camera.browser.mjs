@@ -21,6 +21,11 @@ page.on('pageerror', error => errors.push(String(error)));
 try {
   await page.setViewport({width:1120,height:780});
   await page.evaluateOnNewDocument((photos) => {
+    // This fixture's explicitly virtual RAF clock cannot be mixed with the
+    // browser-native video callback clock. Test the legacy fallback here;
+    // native presented-frame cadence is covered by pose-frame-pump.browser.
+    Object.defineProperty(HTMLVideoElement.prototype,'requestVideoFrameCallback',{configurable:true,value:undefined});
+    Object.defineProperty(HTMLVideoElement.prototype,'cancelVideoFrameCallback',{configurable:true,value:undefined});
     // Software WebGL can take over 180 ms for one frame in headless CI.
     // Replay at a fixed virtual cadence so the model output, not the machine's
     // scheduling jitter, drives classification. This isn't a speed test.

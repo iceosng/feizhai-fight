@@ -33,6 +33,11 @@ try {
   p.on('pageerror',e=>errors.push(String(e)));
   await p.setViewport({width:1240,height:840});
   await p.evaluateOnNewDocument(()=>{
+    // This fixture's explicitly virtual RAF clock cannot be mixed with the
+    // browser-native video callback clock. Test the legacy fallback here;
+    // native presented-frame cadence is covered by pose-frame-pump.browser.
+    Object.defineProperty(HTMLVideoElement.prototype,'requestVideoFrameCallback',{configurable:true,value:undefined});
+    Object.defineProperty(HTMLVideoElement.prototype,'cancelVideoFrameCallback',{configurable:true,value:undefined});
     const raf=new Map();let id=0,t=0;
     Object.defineProperty(performance,'now',{value:()=>t});
     window.requestAnimationFrame=cb=>{raf.set(++id,cb);return id;};

@@ -51,6 +51,20 @@
   <input id="seek" aria-label="回放进度" type="range" min="0" max="0" value="0">
   <output id="time">0.00 / 0.00 秒</output>
 </section>
+<section class="calibration" aria-labelledby="cal-title">
+  <div class="eyebrow">本地诊断 · 可选</div>
+  <h2 id="cal-title">静止 / 出拳信号对照</h2>
+  <p>同一摄像头、光线和站位，分开测静止噪声与左右直拳。只统计可信关键点，不保存照片或视频、不上传数据；导出仅包含统计值，不修改游戏识别阈值。</p>
+  <p id="cal-status" role="status">先开启摄像头，再开始检测。</p>
+  <div class="cal-actions">
+    <button id="cal-start" type="button" disabled>开始静止检测</button>
+    <button id="cal-cancel" type="button" hidden>取消检测</button>
+    <button id="cal-export" type="button" disabled>导出诊断 JSON</button>
+  </div>
+  <progress id="cal-progress" value="0" max="1" hidden aria-label="当前检测进度"></progress>
+  <div id="cal-result" hidden aria-live="polite"></div>
+  <small>深度信号是单镜头估计，不是实测距离；此处不是动作识别率。请轻轻出拳，保持安全距离。</small>
+</section>
 <section class="detail">
   <div><h2>判招结果</h2><p id="analysis">先做一次动作。骨架点飘、角色没跟上、判招没触发，分别看三块画面。</p></div>
   <div><h2>动作时间线</h2><p id="event-empty">还没有识别事件。</p><ul id="events" aria-label="识别事件"></ul></div>

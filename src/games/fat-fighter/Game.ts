@@ -392,7 +392,10 @@ export class Game {
     this.audioPaused = open;
     if (open && this.state === 'fighting') {
       this.setPlayerWalk(0);
+      this.setCameraWalk(0);
       this.setPlayerGuard(false);
+      this.clearTrainingStrike(); // no animation contact may be consumed during pause
+      this.combat.clearDefenseInput();
     }
   }
 
@@ -564,7 +567,7 @@ export class Game {
   }
 
   setInputReady(ready: boolean): void {
-    if (this.state === 'fighting' && ready !== this.inputReady) this.log('tracking',ready?'追踪恢复':'追踪暂停（不计战斗时间）');
+    if (this.state === 'fighting' && ready !== this.inputReady) this.log('tracking',this.bodyCameraOn ? (ready?'追踪恢复':'追踪暂停（不计战斗时间）') : (ready?'输入恢复':'输入暂停（不计战斗时间）'));
     this.inputReady = ready;
     if (!ready && !this.demonstration) {
       this.setPlayerGuard(false);
@@ -581,9 +584,9 @@ export class Game {
   }
 
   setCameraWalk(direction: -1 | 0 | 1): void {
-    this.player.setBodyWalk(this.state === 'fighting' && this.inputReady ? direction : 0);
+    this.player.setBodyWalk(this.state === 'fighting' && this.inputReady && !this.audioPaused ? direction : 0);
     const root=document.getElementById('game')!;
-    const hint=this.state==='fighting'&&this.inputReady?String(direction):'0';
+    const hint=this.state==='fighting'&&this.inputReady&&!this.audioPaused?String(direction):'0';
     if(root.dataset.bodyWalk!==hint)root.dataset.bodyWalk=hint;
   }
 

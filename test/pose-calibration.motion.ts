@@ -1,0 +1,40 @@
+import { PoseCalibration,CALIBRATION_STEPS } from '../src/games/fat-fighter/PoseCalibration';
+import type { PoseSample } from '../src/core/runtime/HumanRuntime';
+import type { JointName } from '../src/core/types';
+function check(ok:boolean,message:string){if(!ok)throw Error(message);}
+const frame=(timestamp:number,side?:'left'|'right',offset=0,confidence=1,scale=1,hips=true):PoseSample=>{
+  const joints={} as PoseSample['joints'];
+  function put(id:JointName,x:number,y:number,z=0,c=confidence){
+    joints[id]={raw:{x:.5+(x-.5)*scale,y:.5+(y-.5)*scale,z:z*scale},confidence:c};
+  }
+  put('nose',.5,.20);put('left_shoulder',.40,.37);put('right_shoulder',.60,.37);
+  put('left_elbow',.35,.48);put('right_elbow',.65,.48);
+  put('left_wrist',.40,.40,side==='left'?offset:0);put('right_wrist',.60,.40,side==='right'?offset:0);
+  if(hips){put('left_hip',.43,.66);put('right_hip',.57,.66);}
+  return {source:'synthetic',timestamp,frame:timestamp,joints};
+};
+for(const profile of ['full','upper'] as const){
+  const c=new PoseCalibration(profile);
+  for(const phase of CALIBRATION_STEPS){
+    c.begin(phase);
+    for(let i=0;i<100;i++){
+      const f=frame(i*33,phase==='guard'?undefined:phase,Math.sin(i*.35)*-.12,1,1,profile==='full');
+      c.observe(f,true,4/3);c.observe(f,true,4/3);c.observe(f,false,4/3);
+    }
+    c.end();
+  }
+  const s=c.summary();
+  check(s.phases.guard.valid===100,'duplicates and non-fresh not counted');
+  check(s.arms.left.quality==='separated'&&s.arms.right.quality==='separated','valid motion separates');
+  check(s.arms.left.noiseDepth===0&&s.arms.left.motionDepth!>1,'depth diagnostics');
+  c.begin('left');for(let i=0;i<100;i++)c.observe(frame(i*33,undefined,0,.5),true,4/3);c.end();
+  check(c.summary().arms.left.quality==='insufficient','bad confidence refused');
+  c.begin('left');for(let i=0;i<100;i++)c.observe(frame(i*33,undefined,0,1,1,profile==='full'),true,4/3);c.end();
+  check(c.summary().arms.left.quality==='overlap','stationary punch phase not mistaken for separation');
+  c.begin('right');for(let i=0;i<100;i++)c.observe(frame(i*200,'right',-.2*Math.sin(i),1,1,profile==='full'),true,4/3);c.end();
+  check(c.summary().arms.right.quality==='insufficient','gap invalidates velocity evidence');
+}
+const unstable=new PoseCalibration('upper');unstable.begin('guard');
+for(let i=0;i<100;i++)unstable.observe(frame(i*33,undefined,0,1,i%2?.6:1,false),true,4/3);
+unstable.end();check(!unstable.summary().phases.guard.stable,'changed distance flagged');
+console.log('Pose calibration diagnostic PASS: independent profiles, motion separation, no motion, low confidence, duplicates and gaps, unstable framing');

@@ -5,6 +5,7 @@ import { DualHandControls } from './DualHandControls';
 import type { HandSample } from './HandControls';
 import { HAND_BONES, sampleHand } from './HandLandmarks';
 import { HandIdentity, type HandCandidate } from './HandIdentity';
+import { runPoseFramePump } from './PoseFramePump';
 
 export async function startHandCamera(
   video: HTMLVideoElement,
@@ -13,7 +14,8 @@ export async function startHandCamera(
   onTracking: (tracked: boolean) => void,
   onPrepare: (progress: number) => void,
   onError: (err: unknown) => void,
-  onHands: (hands: Partial<Record<'left' | 'right', HandSample>>) => void
+  onHands: (hands: Partial<Record<'left' | 'right', HandSample>>) => void,
+  isActive:()=>boolean=()=>true
 ): Promise<() => void> {
   const files = await resolveVisionFiles();
   const options = {
@@ -27,29 +29,19 @@ export async function startHandCamera(
   }).catch(() => HandLandmarker.createFromOptions(files, options));
 
   const ctx = canvas.getContext('2d')!;
-  let raf = 0;
-  let videoTime = -1;
-  let lastFrame = -Infinity;
   const identity = new HandIdentity();
   const controls = new DualHandControls(input, onTracking, onPrepare);
-
-  function frame(now: number): void {
-    if (video.readyState >= 2 && videoTime !== video.currentTime) {
-      videoTime = video.currentTime;
-      lastFrame = now;
-      try {
-        processFrame(now);
-      } catch (err) {
-        onError(err);
-        return;
-      }
-    } else if (now - lastFrame > 145) {
-      controls.update({}, now);
-      onHands({});
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+  let stopPump=()=>{};
+  stopPump=runPoseFramePump(video,(now,fresh)=>{
+    if(!isActive())return;
+    if(fresh){
+      try{processFrame(now);}
+      catch(error){stopPump();onError(error);}
+    } else {
+      controls.update({},now);onHands({});
+      ctx.clearRect(0,0,canvas.width,canvas.height);
     }
-    raf = requestAnimationFrame(frame);
-  }
+  },undefined,145,16);
 
   function processFrame(now: number): void {
     const capture = landmarker.detectForVideo(video, now);
@@ -98,9 +90,8 @@ export async function startHandCamera(
     onHands(samples);
   }
 
-  raf = requestAnimationFrame(frame);
   return () => {
-    cancelAnimationFrame(raf);
+    stopPump();
     controls.reset();
     landmarker.close();
   };

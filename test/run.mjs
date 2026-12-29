@@ -5,15 +5,15 @@ import { resolve } from 'node:path';
 const suites = {
   smoke: ['smoke'],
   fighter: ['fatfighter.smoke'],
-  motion: ['hand-landmarks.motion', 'recognition.motion', 'animation.motion', 'boxer-bones.motion', 'avatar-rig.motion', 'fight-effects.motion', 'extended.motion', 'body-combat.motion', 'body-diverse.motion'],
+  motion: ['hand-landmarks.motion', 'recognition.motion', 'animation.motion', 'boxer-bones.motion', 'avatar-rig.motion', 'fight-effects.motion', 'extended.motion', 'body-combat.motion', 'body-diverse.motion', 'live-retarget.motion'],
   'hero-pose': ['hero-pose.motion'],
-  'pose-lab': ['pose-lab.motion'],
+  'pose-lab': ['pose-lab.motion','pose-calibration.motion','pose-frame-pump.motion'],
   'pose-continuous': ['pose-continuous.motion'],
   'npc-pose': ['npc-pose.motion'],
   'beta-save': ['beta-save.motion', 'daily-habit.motion'],
   'body-random': ['body-random100.motion'],
-  solo: ['adaptive-boss.motion', 'battle-journal.motion', 'reaction-drill.motion', 'battle-review.motion'],
-  campaign: ['campaign.motion', 'health-campaign.motion', 'signatures.motion']
+  solo: ['adaptive-boss.motion', 'battle-journal.motion', 'reaction-drill.motion', 'battle-review.motion', 'reaction-focus.motion', 'camera-session.motion'],
+  campaign: ['campaign.motion', 'health-campaign.motion', 'signatures.motion', 'combat-defense-clock.motion']
 };
 const suite = suites[process.argv[2]];
 if (!suite) throw new Error('Unknown test suite');

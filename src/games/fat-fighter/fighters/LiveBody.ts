@@ -56,14 +56,16 @@ export class LiveBody {
   observe(sample: PoseSample | null, aspect = 1, legsReady = false): void {
     if (!sample) { this.track = false; return; }
     const now = sample.timestamp;
-    if (!Number.isFinite(now)) return;
-    if (now < this.at || now - this.at > 320) this.clear();
+    // PosePipeline may deliver the same capture while the next image is pending.
+    // Rendering must not treat a cached pose as fresh input or advance its filters.
+    if (!Number.isFinite(now) || now <= this.at) return;
+    if (now - this.at > 320) this.clear();
     const elapsed = now - this.at;
     this.at = now;
     const a = range(aspect || 1, .55, 2.25);
     for (const name of BODY_POINTS) {
       const joint = sample.joints[name];
-      if (!joint || joint.confidence < (/_foot$|_heel$/.test(name) ? .42 : .48)) continue;
+      if (!joint || !Number.isFinite(joint.confidence) || joint.confidence < (/_foot$|_heel$/.test(name) ? .42 : .48)) continue;
       const {x,y,z} = joint.raw;
       const anchor=sample.source==='upper-torso-anchor'&&name.endsWith('_hip');
       if (![x,y,z].every(Number.isFinite) || x < -.15 || x > 1.15 || y < -.15 || y > (anchor?1.65:1.15)) continue;
@@ -76,7 +78,11 @@ export class LiveBody {
         const dt=range(elapsed,8,85);
         const speed=last.point.distanceTo(point)/Math.max(this.torso||.28,.12)/(dt*.001);
         const fast=MathUtils.smoothstep(speed,1.4,5.8);
-        const tau=MathUtils.lerp(44,16,fast);
+        // Confidence shapes visual response only. Strong observations retain the
+        // established latency, while marginal landmarks need repeated evidence
+        // instead of snapping an arm on a single noisy camera frame.
+        const reliability=MathUtils.smoothstep(joint.confidence,.48,.90);
+        const tau=MathUtils.lerp(44,16,fast)*(1+2*(1-reliability));
         const blend=1-Math.exp(-dt/tau);
         const depthBlend=1-Math.exp(-dt/(tau+14*(1-fast)));
         last.point.x+=blend*(point.x-last.point.x);

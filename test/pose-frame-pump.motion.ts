@@ -1,0 +1,61 @@
+import { runPoseFramePump } from '../src/games/fat-fighter/PoseFramePump';
+const check=(value:boolean,message:string)=>{if(!value)throw new Error(message);};
+class FakeFrameClock {
+  private next=1;
+  readonly animations=new Map<number,FrameRequestCallback>();
+  readonly videos=new Map<number,VideoFrameRequestCallback>();
+  readonly clock={request:(fn:FrameRequestCallback)=>this.add(this.animations,fn),cancel:(id:number)=>this.animations.delete(id)};
+  readonly video={readyState:2,currentTime:0,
+    requestVideoFrameCallback:(fn:VideoFrameRequestCallback)=>this.add(this.videos,fn),
+    cancelVideoFrameCallback:(id:number)=>this.videos.delete(id)};
+  private add<T>(m:Map<number,T>,fn:T):number{const id=this.next++;m.set(id,fn);return id;}
+  draw(now:number,playback:number){this.video.currentTime=playback;const pending=[...this.animations.values()];this.animations.clear();pending.forEach(fn=>fn(now));}
+  frame(now:number,presentedFrames:number){
+    const pending=[...this.videos.values()];this.videos.clear();
+    pending.forEach(fn=>fn(now,{presentedFrames,mediaTime:this.video.currentTime} as VideoFrameCallbackMetadata));
+  }
+}
+const c=new FakeFrameClock(), samples:{at:number;fresh:boolean}[]=[];
+const stop=runPoseFramePump(c.video,(at,fresh)=>samples.push({at,fresh}),c.clock);
+let oldFrames=0,lastTime=-1;
+// A 30fps camera presenting on alternate paints while the media playback clock
+// advances at every 60Hz repaint. The previous poll condition detects 60 samples.
+for(let i=0;i<60;i++){
+  const at=i*1000/60;
+  if(i%2===0)c.frame(at,i/2+1);
+  c.draw(at,i/60);
+  if(c.video.currentTime!==lastTime){oldFrames++;lastTime=c.video.currentTime;}
+}
+check(oldFrames===60&&samples.filter(s=>s.fresh).length===30,'presented cadence avoids duplicate detector calls');
+check(samples.filter(s=>!s.fresh).length===0,'healthy camera emits no false stale observation');
+c.frame(1000,30); // duplicate presentation identity
+check(samples.filter(s=>s.fresh).length===30,'duplicate presentation suppressed');
+c.draw(1150,1.15); // video callback frozen, playback clock still advances
+check(samples.at(-1)?.fresh===false,'watchdog emits null observation despite advancing playback clock');
+c.draw(1334,1.334);
+check(samples.filter(s=>!s.fresh).length===2,'watchdog repeats until recovery');
+c.frame(1340,31);c.draw(1340,1.34);
+check(samples.at(-1)?.fresh===true,'recovery uses next presentation');
+stop();stop();c.draw(2000,2);c.frame(2000,32);
+check(c.animations.size===0&&c.videos.size===0&&samples.at(-1)?.at===1340,'stop is idempotent and cancels both paths');
+const f=new FakeFrameClock(),v=f.video as unknown as HTMLVideoElement;
+Object.defineProperty(v,'requestVideoFrameCallback',{value:undefined});
+Object.defineProperty(v,'cancelVideoFrameCallback',{value:undefined});
+const fallbackSamples:{at:number;fresh:boolean}[]=[];
+const release=runPoseFramePump(v,(at,fresh)=>fallbackSamples.push({at,fresh}),f.clock);
+f.draw(0,0);f.draw(30,0);f.draw(60,.04);f.draw(245,.04);
+check(fallbackSamples.map(x=>x.fresh).join(',')==='true,true,false','legacy browser changes only and stale watchdog');
+release();
+const h=new FakeFrameClock(),handFrames:boolean[]=[];
+const stopHand=runPoseFramePump(h.video,(_at,fresh)=>handFrames.push(fresh),h.clock,145);
+h.frame(0,1);h.draw(144,.144);h.draw(145,.145);
+check(handFrames.join(',')==='true,false','145ms hand-camera watchdog triggers sooner than body');
+stopHand();
+console.log('POSE FRAME PUMP PASS: 60 legacy polls → 30 actual frame calls; duplicate/freeze/recovery/stop/fallback verified');
+
+const fast=new FakeFrameClock(), staleTimes:number[]=[];
+const halt=runPoseFramePump(fast.video,(at,fresh)=>{if(!fresh)staleTimes.push(at);},fast.clock,145,16);
+fast.frame(0,1);
+for(let at=0;at<=340;at+=10)fast.draw(at,at/1000);
+check(staleTimes[0]===150&&staleTimes.includes(330),'hand null observations preserve fast guard and tracking release checks');
+halt();

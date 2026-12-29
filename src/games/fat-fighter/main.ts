@@ -1,7 +1,8 @@
 import { FighterAudio } from './FighterAudio';
 import { activeCampaignKey, profileStorageKey } from './PlayerStorage';
 import { bindAccountGate } from './AccountGate';
-import { ReactionDrill, drillSequence } from './ReactionDrill';
+import { ReactionDrill, drillSequence, focusedDrillSequence } from './ReactionDrill';
+import { CameraSession } from './CameraSession';
 import { VoicePlayer } from './VoicePlayer';
 import { LOOKS, SAVE_VERSION, checkInTotal, readProgress, type Look, type Progress } from './Campaign';
 import { decodeBackup, encodeBackup, MAX_BACKUP_BYTES } from './BetaSave';
@@ -115,6 +116,7 @@ const game = new Game(arena, new HUD(), (label, cue) => {
 }, voice, audio);
 let mode: Mode = 'touch';
 let stream: MediaStream | undefined;
+const cameraSession=new CameraSession();
 let closeCameraInput: (() => void) | undefined;
 let nextPunchAt = -Infinity;
 let lastDodge = -Infinity;
@@ -227,6 +229,7 @@ const drillPanel=element('reaction-drill'),drillToggle=element<HTMLButtonElement
 const drillProgress=element('drill-progress'),drillStatus=element('drill-status'),drillReport=element('drill-report');
 const drillTimer=element<HTMLProgressElement>('drill-timer');
 let drill:ReactionDrill|undefined;
+let drillSerial=0;
 const drillActive=()=>!!drill&&drill.phase!=='complete';
 const drillReady=()=>practice&&inputReady&&!showingDemo&&(trainingMode==='touch'||!!stream)&&!audioDialog.open&&!document.hidden;
 const actionLabel=(id:string)=>LESSONS[trainingMode].find(row=>row[0]===id)?.[1]??id;
@@ -243,11 +246,11 @@ function drillControls():void {
 function updateDrillPanel():void {
   const active=drillActive();
   drillToggle.disabled=!active&&(!drillReady()||practiceLanding);
-  const label=active?'结束挑战':drill?.phase==='complete'?'再挑战':'开始挑战';
+  const label=active?'结束挑战':drill?.phase==='complete'?(drill.summary().weak.length?'针对性再挑战':'再挑战'):'开始挑战';
   if(drillToggle.textContent!==label)drillToggle.textContent=label;
   drillProgress.hidden=!drill;
   drillControls();
-  if(!drill){delete drillPanel.dataset.phase;return;}
+  if(!drill){delete drillPanel.dataset.phase;element('drill-details').hidden=true;return;}
   drillPanel.dataset.phase=drill.phase;
   drillTimer.value=drill.remaining;
   const summary=drill.summary();
@@ -259,6 +262,20 @@ function updateDrillPanel():void {
     +(drill.phase==='complete'?(summary.average!==null?` · 平均游戏响应 ${summary.average}ms`:'')
       +(summary.weak.length?`；建议单练：${summary.weak.map(actionLabel).join('、')}`:'；本轮没有超时或不匹配'):'');
   if(drillReport.textContent!==report)drillReport.textContent=report;
+  const details=element('drill-details');
+  details.hidden=drill.phase!=='complete';
+  if(!details.hidden && details.dataset.rendered!==String(drillSerial)){
+    details.dataset.rendered=String(drillSerial);
+    const title=document.createElement('strong');title.textContent=`首次就正确：${summary.clean}/${summary.total}`;
+    const list=document.createElement('ul');
+    for(const m of summary.moves){
+      const row=document.createElement('li');
+      const labels=m.confusedWith.slice(0,2).map(e=>`${actionLabel(e.action)} ×${e.count}`);
+      row.textContent=`${actionLabel(m.action)}：正确 ${m.correct}/${m.prompted} · 超时 ${m.timeout} · 不匹配 ${m.wrong}`+(labels.length?`（游戏识别为 ${labels.join('、')}）`:'');
+      list.append(row);
+    }
+    details.replaceChildren(title,list);
+  }
 }
 function stopDrill(restore=false):void {
   if(!drill)return;
@@ -276,7 +293,8 @@ function startDrill():void {
   if(!drillReady()||practiceLanding)return;
   game.stopDemonstration();game.clearTrainingStrike();
   practiceLanding=practicePassed=false;practiceWalk=null;
-  drill=new ReactionDrill(drillSequence(trainingMode));
+  const sequence=drill?.phase==='complete'?focusedDrillSequence(trainingMode,drill.results):drillSequence(trainingMode);
+  drill=new ReactionDrill(sequence);drillSerial++;
   practiceResult.hidden=true;
   if(bodyPractice())stageResult.textContent='等待随机提示，完成后收回准备姿势。';
   updateDrillPanel();showPracticePrompt();
@@ -647,10 +665,16 @@ function render(): void {
 }
 
 function stopCamera(): void {
-  closeCameraInput?.();
-  closeCameraInput = undefined;
-  stream?.getTracks().forEach((track) => track.stop());
-  stream = undefined;
+  // Invalidate before the old recognizer's disposal emits release callbacks.
+  cameraSession.end();
+  const close=closeCameraInput, previous=stream;
+  closeCameraInput=undefined;stream=undefined;
+  close?.();
+  previous?.getTracks().forEach(track=>track.stop());
+  game.clearBodyCamera();
+  game.setCameraWalk(0);
+  game.setPlayerGuard(false);
+  game.setPlayerPreparation(0);
   video.srcObject = null;
   overlay.getContext('2d')?.clearRect(0, 0, overlay.width, overlay.height);
 }
@@ -796,19 +820,40 @@ function applyRoundMode(selected:Mode):void {
 
 async function startCamera(cameraMode: Exclude<Mode,'touch'>, stillActive = () => true): Promise<void> {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('摄像头需要在 HTTPS 或本机 localhost 下使用');
+  const lease=cameraSession.begin();
   const currentStream = await navigator.mediaDevices.getUserMedia({
     video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
     audio: false
   });
-  if (!stillActive()) {
+  if (!lease() || !stillActive()) {
     currentStream.getTracks().forEach(track => track.stop());
     return;
   }
   stream = currentStream;
   video.srcObject = currentStream;
+  const isCurrent=()=>lease()&&stream===currentStream;
   await video.play();
-  if (!stillActive()) return;
+  if (!isCurrent() || !stillActive()) {
+    if(isCurrent())stopCamera();
+    else currentStream.getTracks().forEach(track=>track.stop());
+    return;
+  }
+  const safeInput:FighterInput={
+    punch:(move,side)=>{if(isCurrent())input.punch(move,side);},
+    dodge:(direction,at)=>{if(isCurrent())input.dodge(direction,at);},
+    guard:(held,at)=>{if(isCurrent())input.guard(held,at);},
+    walk:direction=>{if(isCurrent())input.walk?.(direction);}
+  };
+  const safeGame={
+    setCameraWalk:(...args:Parameters<Game['setCameraWalk']>)=>{if(isCurrent())game.setCameraWalk(...args);},
+    observeBody:(...args:Parameters<Game['observeBody']>)=>{if(isCurrent())game.observeBody(...args);},
+    clearBodyCamera:()=>{if(isCurrent())game.clearBodyCamera();},
+    onPlayerAttack:(...args:Parameters<Game['onPlayerAttack']>)=>{if(isCurrent())game.onPlayerAttack(...args);},
+    onPlayerDodge:(...args:Parameters<Game['onPlayerDodge']>)=>{if(isCurrent())game.onPlayerDodge(...args);},
+    onPlayerJump:(...args:Parameters<Game['onPlayerJump']>)=>{if(isCurrent())game.onPlayerJump(...args);}
+  };
   function updateTracking(tracked: boolean): void {
+    if(!isCurrent())return;
     inputReady = tracked;
     game.setInputReady(tracked);
     root.dataset.tracking = tracked ? 'ready' : 'waiting';
@@ -835,7 +880,7 @@ async function startCamera(cameraMode: Exclude<Mode,'touch'>, stillActive = () =
   pinchMeter.style.setProperty('--pinch', '0');
 
   const cameraEnded = () => {
-    if (stream !== currentStream) return;
+    if (!isCurrent()) return;
     if(cameraCheck.open) {
       stopCamera();
       inputReady=false;
@@ -846,7 +891,7 @@ async function startCamera(cameraMode: Exclude<Mode,'touch'>, stillActive = () =
     }
     if (practice) {
       stopCamera();
-      inputReady = false;
+      inputReady = false;game.setInputReady(false);practiceLanding=false;
       cameraPreview.hidden = trainingCameraSlot.hidden = true;
       trainingCamera.textContent = '重新开启摄像头';
       showPracticePrompt();
@@ -857,19 +902,22 @@ async function startCamera(cameraMode: Exclude<Mode,'touch'>, stillActive = () =
   };
 
   const dispose = cameraMode === 'hand'
-    ? await (await import('./HandCamera')).startHandCamera(video, overlay, input, updateTracking, (progress) => {
+    ? await (await import('./HandCamera')).startHandCamera(video, overlay, safeInput, updateTracking, (progress) => {
+        if(!isCurrent())return;
         pinchMeter.style.setProperty('--pinch', progress.toFixed(2));
         if (!practice || !showingDemo) game.setPlayerPreparation(progress);
         if (inputReady) cameraStatus.textContent = progress >= 1 ? '双手格挡中' : progress > 0 ? '捏合已识别' : '已识别到手部';
       }, cameraEnded, (hands) => {
+        if(!isCurrent())return;
         const label = (sample?: HandSample) => !sample ? '未稳定'
           : sample.pose === 'pinch' ? '捏合' : sample.pose === 'open' ? '张开'
           : sample.pose === 'uncertain' ? '看不清' : sample.pose ? '未张开' : sample.pinch < 0.38 ? '捏合' : '张开';
         const status = `左手${label(hands.left)} · 右手${label(hands.right)}`;
         if (cameraHands.textContent !== status) cameraHands.textContent = status;
         if (practice && trainingHandStatus.textContent !== status) trainingHandStatus.textContent = status;
-      })
-    : await (await import('./BodyCamera')).startBodyCamera(video, overlay, game, updateTracking, input.guard, event => {
+      },isCurrent)
+    : await (await import('./BodyCamera')).startBodyCamera(video, overlay, safeGame, updateTracking, safeInput.guard, event => {
+        if(!isCurrent())return true;
         if (!practice) return false;
         const action = bodyLessonAction(event);
         if (!action || showingDemo || practicePassed || !inputReady || practiceLanding) return true;
@@ -914,22 +962,25 @@ async function startCamera(cameraMode: Exclude<Mode,'touch'>, stillActive = () =
         } else stageResult.textContent = '上一招还没收完。回到准备姿势，再做一次。';
         return true;
       }, status => {
+        if(!isCurrent())return;
         const text = status==='disabled'?'上半身跟随 · 腿招关闭':status === 'ready' ? '腿脚就绪 · 前踢 16 / 抬膝 14'
           : status === 'stand' ? '双脚着地，站稳一下' : '退后一点，让双膝和鞋都入镜';
         cameraHands.textContent = text;
         if (practice) trainingBodyStatus.textContent = text;
-        if(cameraCheck.open&&stillActive()&&cameraCheck.dataset.mode===cameraMode){
+        if(cameraCheck.open&&isCurrent()&&cameraCheck.dataset.mode===cameraMode){
           checkLegMessage=status==='disabled'?'不需要髋部或腿脚入镜。':status==='ready'?'双脚就绪：腿招和体感走动可用。'
             :status==='stand'?'已看到双脚，把双脚放回地面，站稳片刻。':'脚没入镜或没拍清：后退一步，让双膝和鞋都进入画面。也可直接开打，暂时不用腿招。';
           showCheckTracking(inputReady);
         }
       }, cameraMode==='upper'?'upper':'full', framing=>{
-        if(!stillActive()||!cameraCheck.open||cameraCheck.dataset.mode!==cameraMode)return;
+        if(!isCurrent()||!cameraCheck.open||cameraCheck.dataset.mode!==cameraMode)return;
         checkFraming=framing;
         showCheckTracking(inputReady);
-      });
-  if (!stillActive() || stream !== currentStream) {
+      },isCurrent);
+  if (!isCurrent() || !stillActive()) {
     dispose();
+    if(isCurrent())stopCamera();
+    else currentStream.getTracks().forEach(track=>track.stop());
     throw new Error('摄像头连接已结束');
   }
 
@@ -1104,14 +1155,14 @@ const fightWalkButtons=[...document.querySelectorAll<HTMLButtonElement>('[data-f
 function syncFightWalk():void {
   const direction=Math.sign(Number(walkKeys.has('KeyD'))-Number(walkKeys.has('KeyA'))
     +[...walkPointers.values()].reduce<number>((x,y)=>x+y,0)) as -1|0|1;
-  game.setPlayerWalk(isFighting()&&!practice?direction:0);
+  game.setPlayerWalk(isFighting()&&!practice&&!audioDialog.open?direction:0);
   for(const b of fightWalkButtons)b.dataset.held=String(direction!==0 && direction===Number(b.dataset.fightStep));
 }
 function releaseFightWalk():void {
   walkKeys.clear();walkPointers.clear();syncFightWalk();
 }
 window.addEventListener('keydown',e=>{
-  if (!isFighting() || practice || (e.code!=='KeyA'&&e.code!=='KeyD') || e.altKey||e.ctrlKey||e.metaKey
+  if (!isFighting() || practice || audioDialog.open || (e.code!=='KeyA'&&e.code!=='KeyD') || e.altKey||e.ctrlKey||e.metaKey
       || (e.target instanceof Element && e.target.closest('select,input,textarea,[contenteditable]'))) return;
   e.preventDefault();walkKeys.add(e.code);syncFightWalk();
 });
@@ -1120,7 +1171,7 @@ window.addEventListener('blur',releaseFightWalk);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseFightWalk();});
 for(const b of fightWalkButtons){
   b.addEventListener('pointerdown',e=>{
-    if(e.button!==0 || !isFighting())return;
+    if(e.button!==0 || !isFighting() || audioDialog.open)return;
     e.preventDefault();b.setPointerCapture(e.pointerId);
     walkPointers.set(e.pointerId,Number(b.dataset.fightStep) as -1|1);syncFightWalk();
   });

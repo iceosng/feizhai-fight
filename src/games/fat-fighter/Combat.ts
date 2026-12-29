@@ -18,6 +18,7 @@ export interface OpponentCue {
 }
 
 const CLOCK_OPENING_MS = 1450;
+const DEFENSE_HISTORY_MS = 1500;
 
 export interface HealthChange {
   side: 'player' | 'npc';
@@ -113,6 +114,7 @@ export class Combat {
   private casts = 0;
   private attack: SkillAttack = ATTACK_PATTERNS[0][0];
   private playerGuard = false;
+  private lastGuardChangeAt = -Infinity;
   private counterStart = -Infinity;
   private counterDuration = 0;
   private counterJab: { name: string; until: number } | null = null;
@@ -201,6 +203,7 @@ export class Combat {
     this.npcTelegraphing = false;
     this.dodges = [];
     this.guards = this.playerGuard ? [{ from: now, to: Infinity, canParry: false }] : [];
+    this.lastGuardChangeAt = now;
     this.patternIndex = this.regularResolved = this.signaturePhase = this.casts = 0;
     this.nextSignatureAt = now + 5200;
     this.counterStart = -Infinity;
@@ -218,7 +221,8 @@ export class Combat {
   update(now: number): void {
     this.now = now;
     if (!this.active) return;
-    this.guards = this.guards.filter((guard) => guard.to >= now - 1500);
+    this.guards = this.guards.filter((guard) => guard.to >= this.defenseHistoryCutoff(now));
+    this.dodges = this.dodges.filter((dodge) => dodge.at >= this.defenseHistoryCutoff(now));
 
     // Combo decay
     if (this.combo > 0 && now - this.comboTimer > 2000) {
@@ -376,10 +380,19 @@ export class Combat {
     }
   }
 
+  /** Keep history through the exact pending impact. Pruning against frame arrival
+   * alone would erase a valid defense when a late update crosses its contact. */
+  private defenseHistoryCutoff(referenceAt: number): number {
+    const earliest = this.npcTelegraphing
+      ? Math.min(referenceAt, this.npcTelegraphStart + this.attack.duration)
+      : referenceAt;
+    return earliest - DEFENSE_HISTORY_MS;
+  }
+
   /** Player performs a dodge (from GIE event). Counts if it lands during a telegraph. */
   onPlayerDodge(event: GameEvent, at = this.now): void {
-    if (!this.active) return;
-    this.dodges = this.dodges.filter((dodge) => dodge.at >= at - 1500);
+    if (!this.active || !Number.isFinite(at) || at < this.roundStartedAt) return;
+    this.dodges = this.dodges.filter((dodge) => dodge.at >= this.defenseHistoryCutoff(at));
     this.dodges.push({ at, direction: event.payload.direction });
     if (this.npcTelegraphing) {
       const d = this.dialogue;
@@ -389,14 +402,22 @@ export class Combat {
 
   /** Player performs a block (from GIE event). */
   onPlayerBlock(_event: GameEvent, at = this.now): void {
-    if (!this.active) return;
-    if (!this.playerGuard) this.guards.push({ from: at, to: at + 300, canParry: false });
+    if (!this.active || !Number.isFinite(at) || at < this.roundStartedAt) return;
+    if (!this.playerGuard) {
+      this.guards = this.guards.filter((guard) => guard.to >= this.defenseHistoryCutoff(at));
+      this.guards.push({ from: at, to: at + 300, canParry: false });
+    }
   }
 
   setPlayerGuard(active: boolean, at = this.now): void {
-    if (active === this.playerGuard) return;
+    if (active === this.playerGuard || !Number.isFinite(at)) return;
+    // Held transitions are delivered in order. If timestamp estimates jitter
+    // backwards, never backdate the release before its own activation (or a
+    // new press before the preceding release).
+    at = Math.max(at, this.lastGuardChangeAt, this.active ? this.roundStartedAt : -Infinity);
+    this.lastGuardChangeAt = at;
     this.playerGuard = active;
-    this.guards = this.guards.filter((guard) => guard.to >= at - 1500);
+    this.guards = this.guards.filter((guard) => guard.to >= this.defenseHistoryCutoff(at));
     if (active) this.guards.push({ from: at, to: Infinity, canParry: true });
     else {
       const last = this.guards[this.guards.length - 1];
@@ -409,6 +430,7 @@ export class Combat {
     this.dodges = [];
     this.guards = [];
     this.playerGuard = false;
+    this.lastGuardChangeAt = this.now;
   }
 
   private interruptForLaunch(): void {

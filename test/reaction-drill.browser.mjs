@@ -36,6 +36,14 @@ try{
   await tick(24);
  }
  assert.equal(await phase(),'complete');assert.match(await state(),/正确 11\/12 · 超时 1 · 不匹配 1/);
+ assert.equal(await page.$eval('#drill-toggle',e=>e.textContent),'针对性再挑战');
+ assert.match(await page.$eval('#drill-details',e=>e.textContent),/首次就正确：10\/12/);
+ const focused=[];
+ await page.click('#drill-toggle');await tick(24);
+ for(let n=0;n<12;n++){const a=await action();focused.push(a);await tick(4);await press(keyMap[a]);assert.equal(await phase(),'rest');await tick(24);}
+ assert.equal(await phase(),'complete');assert.equal(new Set(focused).size,6);
+ assert(focused.every((a,i)=>!i||a!==focused[i-1]));assert(focused.every(a=>focused.filter(x=>x===a).length<=4));
+
  assert.equal(await page.evaluate(()=>localStorage.getItem('fat-fighter.become-yourself.v1')),save);
  // Separate upper body / full body / hand callback boundaries; no physical camera claim.
  for(const mode of ['hand','upper','body']){
