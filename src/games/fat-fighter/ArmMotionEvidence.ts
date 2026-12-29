@@ -407,6 +407,33 @@ export function bilateralLowVerticalProof(frames:readonly LowExerciseSample[]){
  });
 }
 
+type PartialLiftHand={y:number;metricY:number;confidence:number;elbowY?:number};
+type PartialLiftFrame={at:number;span:number;left:PartialLiftHand;right:PartialLiftHand};
+/** A weak but observed far wrist can corroborate a simultaneous overhead
+ * lift without ever becoming eligible to attack. The far elbow is not
+ * reconstructed. Require concordant rising wrists in image AND metric
+ * streams, a reliable near elbow, and a multi-frame ascent. */
+export function partialBilateralLiftProof(frames:readonly PartialLiftFrame[],side:Side){
+  if(frames.length<3)return false;
+  const other=side==='left'?'right':'left',a=frames[0],b=frames[frames.length-1];
+  const duration=b.at-a.at;
+  if(duration<95||duration>210||frames.some((f,i)=>i>0&&(f.at<=frames[i-1].at||f.at-frames[i-1].at>100)))return false;
+  const scale=Math.max(a.span,b.span);
+  if(scale<.045||scale>.16||Math.min(...frames.map(f=>f.span))<scale*.70)return false;
+  if(!frames.every(f=>[f.at,f.span,...BODY_SIDES.flatMap(s=>[f[s].y,f[s].metricY,f[s].confidence])].every(Number.isFinite)&&
+    f[side].confidence>=.80&&f[side].elbowY!==undefined&&Number.isFinite(f[side].elbowY)&&
+    f[other].confidence>=.39&&f[other].confidence<=.65))return false;
+  if(!frames.some(f=>f[other].elbowY===undefined))return false;
+  const rise=(s:Side)=>a[s].y-b[s].y,metricRise=(s:Side)=>a[s].metricY-b[s].metricY;
+  if(!BODY_SIDES.every(s=>rise(s)>=scale*1.10&&metricRise(s)>=.40&&
+    b[s].y<-.60*scale&&b[s].metricY<-.27))return false;
+  if(Math.min(rise(side),rise(other))<Math.max(rise(side),rise(other))*.65||
+    Math.min(metricRise(side),metricRise(other))<Math.max(metricRise(side),metricRise(other))*.60||
+    a[side].elbowY!-b[side].elbowY!<scale*.55)return false;
+  return frames.slice(1).every((f,i)=>BODY_SIDES.every(s=>f[s].y<=frames[i][s].y+scale*.09&&
+    f[s].metricY<=frames[i][s].metricY+.06));
+}
+
 /** Monocular depth can move both wrists while the actual picture stays still.
  * Use model-estimated metric arm geometry and shoulder-relative projected motion
  * as a second opinion. Metric landmarks are estimates, not a depth sensor.
@@ -421,6 +448,8 @@ export class ArmMotionEvidence {
   private exerciseUntil=-Infinity;
   private lowExerciseUntil=-Infinity;
   private lowVerticalHistory:LowExerciseSample[]=[];
+  private partialLiftHistory:PartialLiftFrame[]=[];
+  private partialLiftUntil:Partial<Record<Side,number>>={};
   private arms:Record<Side,Evidence>={left:empty(),right:empty()};
   private references:Partial<Record<Side,Arm>>={};
   private strikePeaks:Partial<Record<Side,Arm>>={};
@@ -433,16 +462,16 @@ export class ArmMotionEvidence {
   private modeDecided=false;
   get usesCloseRest(){return this.closeMode;}
   constructor(private readonly closeCandidate=false,private readonly teacher?:MotionTeacher){}
-  reset(){this.profileStraight.reset();this.history=[];this.used={};this.arms={left:empty(),right:empty()};this.references={};this.strikePeaks={};this.anchors={};this.pending={};this.closeMode=false;this.modeSamples=[];this.modeDecided=false;this.available=false;this.start=-Infinity;this.lastHit=undefined;this.shieldUntil=-Infinity;this.exerciseUntil=-Infinity;this.lowExerciseUntil=-Infinity;this.lowVerticalHistory=[];this.pushAligned=false;}
+  reset(){this.profileStraight.reset();this.history=[];this.used={};this.arms={left:empty(),right:empty()};this.references={};this.strikePeaks={};this.anchors={};this.pending={};this.closeMode=false;this.modeSamples=[];this.modeDecided=false;this.available=false;this.start=-Infinity;this.lastHit=undefined;this.shieldUntil=-Infinity;this.exerciseUntil=-Infinity;this.lowExerciseUntil=-Infinity;this.lowVerticalHistory=[];this.partialLiftHistory=[];this.partialLiftUntil={};this.pushAligned=false;}
   update(sample:PoseSample,now:number){
     this.arms={left:empty(),right:empty()};this.references={};this.strikePeaks={};this.pushAligned=false;
     this.available=!!sample.worldJoints||!!sample.metricExpected||this.available;
     const metric=sample.worldJoints, image=sample.joints;
-    if(!metric){this.profileStraight.reset();this.lowVerticalHistory=[];this.history=[];this.anchors={};this.pending={};this.start=-Infinity;return;}
+    if(!metric){this.profileStraight.reset();this.lowVerticalHistory=[];this.partialLiftHistory=[];this.partialLiftUntil={};this.history=[];this.anchors={};this.pending={};this.start=-Infinity;return;}
     const reliable=(n:keyof typeof metric)=>Number.isFinite(metric[n]?.confidence)&&metric[n].confidence>=.45
       &&Object.values(metric[n].raw).every(Number.isFinite);
     if(!BODY_SIDES.every(s=>reliable(`${s}_shoulder`)&&bodyPointVisible(image[`${s}_shoulder`],.5))){
-      this.profileStraight.reset();this.lowVerticalHistory=[];this.history=[];this.anchors={};this.pending={};this.start=-Infinity;return;
+      this.profileStraight.reset();this.lowVerticalHistory=[];this.partialLiftHistory=[];this.partialLiftUntil={};this.history=[];this.anchors={};this.pending={};this.start=-Infinity;return;
     }
     const span=dist(metric.left_shoulder.raw,metric.right_shoulder.raw);
     const physicalAspect=sample.imageAspect&&Number.isFinite(sample.imageAspect)?Math.max(.3,Math.min(3.5,sample.imageAspect)):undefined;
@@ -458,7 +487,7 @@ export class ArmMotionEvidence {
       if(this.modeSamples.length>=3){
         this.closeMode=this.modeSamples.filter(Boolean).length>=2;this.modeDecided=true;
         // Do not mix normalized samples from the two coordinate strategies.
-        if(this.closeMode){this.lowVerticalHistory=[];this.history=[];this.start=-Infinity;this.anchors={};this.pending={};}
+        if(this.closeMode){this.lowVerticalHistory=[];this.partialLiftHistory=[];this.partialLiftUntil={};this.history=[];this.start=-Infinity;this.anchors={};this.pending={};}
       }
     }
     const aspect=this.closeMode?(physicalAspect??1):1;
@@ -474,12 +503,12 @@ export class ArmMotionEvidence {
     const profileSide=!this.closeMode&&!this.teacher?this.profileStraight.update(sample,now,screenSpan<.045):undefined;
     if(span<.12||span>.8||screenSpan<.045){
       if(profileSide&&span>=.12&&span<=.8)this.arms[profileSide]={eligible:true,forward:false,depth:0,score:1,kind:'punch',straightConfirmed:true};
-      this.lowVerticalHistory=[];this.history=[];this.anchors={};this.pending={};this.start=-Infinity;return;
+      this.lowVerticalHistory=[];this.partialLiftHistory=[];this.partialLiftUntil={};this.history=[];this.anchors={};this.pending={};this.start=-Infinity;return;
     }
     const arms={} as Record<Side,Arm>;
     const axis=sub(metric.left_shoulder.raw,metric.right_shoulder.raw);
     const h=Math.hypot(axis.x,axis.z);
-    if(h<.10){this.lowVerticalHistory=[];this.history=[];this.anchors={};this.pending={};this.start=-Infinity;return;}
+    if(h<.10){this.lowVerticalHistory=[];this.partialLiftHistory=[];this.partialLiftUntil={};this.history=[];this.anchors={};this.pending={};this.start=-Infinity;return;}
     const ax=axis.x/h,az=axis.z/h;
 
     for(const s of BODY_SIDES){
@@ -510,6 +539,36 @@ export class ArmMotionEvidence {
       this.lowVerticalHistory=this.lowVerticalHistory.filter(f=>now-f.at<=760);
       this.lowVerticalHistory.push({at:now,left:arms.left,right:arms.right});
     }
+    // Keep corroborating weak wrist observations separate from Arm. They
+    // can veto a measured synchronized lift, never supply attack geometry.
+    const liftHands={} as Partial<Record<Side,PartialLiftHand>>;
+    for(const side of BODY_SIDES){
+      const wrist=`${side}_wrist` as const,shoulder=`${side}_shoulder` as const,elbow=`${side}_elbow` as const;
+      if(!bodyPointVisible(image[wrist],.39)||!Number.isFinite(metric[wrist].confidence)||
+        metric[wrist].confidence<.39||!Object.values(metric[wrist].raw).every(Number.isFinite))continue;
+      liftHands[side]={y:image[wrist].raw.y-image[shoulder].raw.y,
+        metricY:(metric[wrist].raw.y-metric[shoulder].raw.y)/span,
+        confidence:Math.min(image[wrist].confidence,metric[wrist].confidence),
+        elbowY:arms[side]&&bodyPointVisible(image[elbow],.8)?image[elbow].raw.y-image[shoulder].raw.y:undefined};
+    }
+    if(liftHands.left&&liftHands.right){
+      const last=this.partialLiftHistory[this.partialLiftHistory.length-1];
+      if(last&&(now<=last.at||now-last.at>100))this.partialLiftHistory=[];
+      this.partialLiftHistory=this.partialLiftHistory.filter(f=>now-f.at<=210);
+      this.partialLiftHistory.push({at:now,span:Math.hypot(ls.x-rs.x,ls.y-rs.y),left:liftHands.left,right:liftHands.right});
+      for(const side of BODY_SIDES){
+        const other=side==='left'?'right':'left';
+        if(!arms[side]||arms[other])continue;
+        const start=this.partialLiftHistory.findIndex((_,i)=>partialBilateralLiftProof(this.partialLiftHistory.slice(i),side));
+        if(start<0)continue;
+        this.partialLiftUntil[side]=now+140;
+        // This is an occupied physical excursion, not a hit. An actual
+        // observed return is needed before considering a new strike.
+        const rest=this.history.find(f=>f.at===this.partialLiftHistory[start].at)?.arms[side];
+        if(rest&&!this.used[side])this.used[side]={at:now,rest,strike:arms[side]};
+        delete this.pending[side];
+      }
+    }else this.partialLiftHistory=[];
     const lowVertical=bilateralLowVerticalProof(this.lowVerticalHistory);
     // Opening both arms laterally/overhead (jumping jacks, stretching)
     // is not a punch, even if one wrist has a large Z estimation change.
@@ -600,7 +659,7 @@ export class ArmMotionEvidence {
         else continue;
       }
       // A 100–240 ms history spans several real video frames, rather than one noisy derivative.
-      if(!anchor||now-this.start<250||now<this.shieldUntil||now<this.lowExerciseUntil||lowVertical||this.isBilateralExercise(now)){
+      if(!anchor||now-this.start<250||now<(this.partialLiftUntil[s]??-Infinity)||now<this.shieldUntil||now<this.lowExerciseUntil||lowVertical||this.isBilateralExercise(now)){
         delete this.pending[s];continue;
       }
       const pending=this.pending[s];
@@ -887,7 +946,7 @@ export class ArmMotionEvidence {
    * Preserve hand-use/cooldown state, but restart the measured trajectory. */
   discardLegMotion(now:number){
     this.history=[];this.pending={};this.anchors={};this.references={};this.strikePeaks={};
-    this.arms={left:empty(),right:empty()};this.lowVerticalHistory=[];this.profileStraight.reset();
+    this.arms={left:empty(),right:empty()};this.lowVerticalHistory=[];this.partialLiftHistory=[];this.partialLiftUntil={};this.profileStraight.reset();
     this.start=now-200;this.pushAligned=false;
   }
   /** After a strong lateral leg reservation, trust a fresh observed

@@ -1,0 +1,227 @@
+{
+  "provenance": "Frozen before first pose replay. Visually selected generic arm strike windows, 10fps contact sheets; same boxer original/ROI/angles are not independent. Bag, mitts, other people and cuts cause occlusion, labels not exhaustive and not formal release accuracy.",
+  "cases": [
+    {
+      "trace": "bocanegra_far_bag-original-lite.json",
+      "group": "bocanegra",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "new_sport_selected_windows",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 280,
+          "end_ms": 560
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 580,
+          "end_ms": 850
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 950,
+          "end_ms": 1250
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1480,
+          "end_ms": 1790
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2050,
+          "end_ms": 2390
+        }
+      ]
+    },
+    {
+      "trace": "bocanegra_far_bag_roi-original-lite.json",
+      "group": "bocanegra",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "new_sport_selected_roi",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 280,
+          "end_ms": 560
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 580,
+          "end_ms": 850
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 950,
+          "end_ms": 1250
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1480,
+          "end_ms": 1790
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2050,
+          "end_ms": 2390
+        }
+      ]
+    },
+    {
+      "trace": "bocanegra_black_bag-original-lite.json",
+      "group": "bocanegra",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "new_sport_selected_windows",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 850,
+          "end_ms": 1250
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2750,
+          "end_ms": 3180
+        }
+      ]
+    },
+    {
+      "trace": "bocanegra_far_bag-original-lite.json",
+      "group": "bocanegra",
+      "split": "validation",
+      "profile": "upper",
+      "cohort": "new_sport_selected_windows",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 280,
+          "end_ms": 560
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 580,
+          "end_ms": 850
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 950,
+          "end_ms": 1250
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1480,
+          "end_ms": 1790
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2050,
+          "end_ms": 2390
+        }
+      ]
+    },
+    {
+      "trace": "bocanegra_far_bag_roi-original-lite.json",
+      "group": "bocanegra",
+      "split": "validation",
+      "profile": "upper",
+      "cohort": "new_sport_selected_roi",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 280,
+          "end_ms": 560
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 580,
+          "end_ms": 850
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 950,
+          "end_ms": 1250
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1480,
+          "end_ms": 1790
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2050,
+          "end_ms": 2390
+        }
+      ]
+    },
+    {
+      "trace": "bocanegra_black_bag-original-lite.json",
+      "group": "bocanegra",
+      "split": "validation",
+      "profile": "upper",
+      "cohort": "new_sport_selected_windows",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 850,
+          "end_ms": 1250
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2750,
+          "end_ms": 3180
+        }
+      ]
+    },
+    {
+      "trace": "bocanegra_close_bag-original-lite.json",
+      "group": "bocanegra",
+      "split": "validation",
+      "profile": "upper",
+      "cohort": "new_sport_selected_windows",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 1250,
+          "end_ms": 1610
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1710,
+          "end_ms": 2070
+        }
+      ]
+    },
+    {
+      "trace": "bocanegra_student_close-original-lite.json",
+      "group": "bocanegra-student",
+      "split": "validation",
+      "profile": "upper",
+      "cohort": "new_sport_selected_windows",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 100,
+          "end_ms": 350
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 680,
+          "end_ms": 1040
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1260,
+          "end_ms": 1630
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2530,
+          "end_ms": 2850
+        }
+      ]
+    }
+  ]
+}

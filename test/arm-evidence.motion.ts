@@ -1,7 +1,7 @@
 import {UpperProfileStraight,upperProfileOpeningProof} from '../src/games/fat-fighter/UpperProfileStraight';
 import assert from 'node:assert/strict';
 import {BodyPosePipeline} from '../src/games/fat-fighter/BodyPosePipeline';
-import {ArmMotionEvidence,sparseSettledReturn,sparseRestCadence,midCadenceCompactRest,bilateralLowSpreadProof,foldedLowOutwardVeto,lowCompactReturnProof,highCadenceCompactReacquire,bilateralLateralPressProof,loweringCurlVeto,trailingStraightVeto,danglingStraightVeto,quickCompactReacquire,loweringGuardHookVeto,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto,edgeRiseProof,edgeStraightProof,lowReturnVeto,compactReturnProof,bodyOpeningProof,foldedReturnProof,bodyProjectionProof,passiveOppositeProof,edgeOtherReturned,raisedElbowExercise,bentLowExercise,sparseCompactReturnProof,sparseHighStraightProof,sparseBodyStraightProof,bilateralLowVerticalProof} from '../src/games/fat-fighter/ArmMotionEvidence';
+import {partialBilateralLiftProof,ArmMotionEvidence,sparseSettledReturn,sparseRestCadence,midCadenceCompactRest,bilateralLowSpreadProof,foldedLowOutwardVeto,lowCompactReturnProof,highCadenceCompactReacquire,bilateralLateralPressProof,loweringCurlVeto,trailingStraightVeto,danglingStraightVeto,quickCompactReacquire,loweringGuardHookVeto,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto,edgeRiseProof,edgeStraightProof,lowReturnVeto,compactReturnProof,bodyOpeningProof,foldedReturnProof,bodyProjectionProof,passiveOppositeProof,edgeOtherReturned,raisedElbowExercise,bentLowExercise,sparseCompactReturnProof,sparseHighStraightProof,sparseBodyStraightProof,bilateralLowVerticalProof} from '../src/games/fat-fighter/ArmMotionEvidence';
 import {decodeReplay,encodePoints,frameSample,syntheticReplay} from '../src/games/fat-fighter/PoseReplays';
 import {profileStraightProof,compactProfileStraightProof,profileStandingProof} from '../src/games/fat-fighter/ProfileStraightCue';
 import {bodyFacingAway} from '../src/games/fat-fighter/BodyGestures';
@@ -853,3 +853,29 @@ for(const side of sideList){
  assert.deepEqual(events,['punch_'+side],'fresh real arm trajectory after measured landing '+side);
 }
 console.log('CROPPED HIGH RECOVERY: both sides no balance attack, new post-landing strike accepted.');
+
+
+// Partly obscured synchronized arm raises. The weak hand can corroborate
+// only; missing observations, independent uppercut, or cadence break fail.
+for(const side of sideList)for(let i=0;i<100;i++){
+ const other=side==='left'?'right':'left';
+ const scale=.055+(i%15)*.005,dt=32+i%12;
+ const frames=Array.from({length:5},(_,k)=>({
+  at:1000+k*dt,span:scale*(1+(k%2)*.03),
+  [side]:{y:scale*(.85-.50*k),metricY:.35-.19*k,confidence:.91,elbowY:scale*(1.6-.35*k)},
+  [other]:{y:scale*(.82-.48*k),metricY:.32-.17*k,confidence:.43+(i%5)*.025}
+ })) as Parameters<typeof partialBilateralLiftProof>[0];
+ assert.equal(partialBilateralLiftProof(frames,side),true);
+ const variant=(fn:(v:typeof frames[number],k:number)=>void)=>frames.map((v,k)=>{
+  const c=structuredClone(v);fn(c,k);return c;
+ });
+ assert.equal(partialBilateralLiftProof(variant((v,k)=>{v[other].y=scale*.8;v[other].metricY=.32}),side),false);
+ assert.equal(partialBilateralLiftProof(variant((v,k)=>{if(k===2)v[other].confidence=.30}),side),false);
+ assert.equal(partialBilateralLiftProof(variant((v,k)=>{if(k===2)v[other].y=NaN}),side),false);
+ assert.equal(partialBilateralLiftProof(variant((v,k)=>{if(k>=3)v.at+=180}),side),false);
+ assert.equal(partialBilateralLiftProof(variant((v,k)=>{if(k===2)v.at=NaN}),side),false);
+ assert.equal(partialBilateralLiftProof(variant((v,k)=>{v[side].elbowY=scale*1.6}),side),false);
+ assert.equal(partialBilateralLiftProof(variant((v,k)=>{v[other].metricY=.32}),side),false);
+ assert.equal(partialBilateralLiftProof(variant((v,k)=>{v[other].elbowY=scale*.4;v[other].confidence=.90}),side),false);
+}
+console.log('Partial bilateral lift: 200 mirrored/cadence variants and 1600 non-lift or missing-sample checks passed');

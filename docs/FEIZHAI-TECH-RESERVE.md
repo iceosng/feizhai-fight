@@ -425,3 +425,6 @@ python scripts/real-video/score.py manifest.json /path/to/results --release-gate
 ### Phase42：全身高踢平衡与实际伤害保护
 - `croppedHighLegReservation` 将「保留平衡手、避免误伤」和「证明一次真正踢腿」严格分开。两个实际连续抬高腿观测及底边裁切、中置信支撑踝；180ms观察预留不会因脚部状态reset丢失，也不因缺失观测延长。严重下半身裁切仅在2500ms实测恢复上下文内清除手击候选，实际落地或硬中断清除，不暂停战斗、不授予额外伤害。红带真实177帧游戏假KO的三拳39HP归零，原16HP真踢保留，新真人短片2真踢均造成32HP。参见 REAL-VIDEO-PHASE42.md。
 - `score-arm-negatives.py` 与冻结清单：对练腿、举膝、护架和收腿时的假拳独立评价，允许实际leg events，不把不就绪当正确。下一步针对一只腕肘被挡时的双手协调上举误上勾；真实Turbo绿色运动者仍误扣16HP，原/ROI同人不算独立。全身/半身输入结构继续独立，勿把高踢未测支撑脚脑补成伤害。
+
+### Phase 43: partial observation as corroboration, never actuation
+For a weakly visible opposite wrist, retain raw image/world vertical evidence in a separate bounded time window rather than relaxing the complete arm confidence threshold. Synchronous high bilateral lift can veto a phantom near-arm uppercut when the opposite elbow is not reliably visible, while that weak wrist can never initiate an attack. Require actual multi-frame motion, consistent scale, near elbow drive, and observed recovery; never advance cooldown or stop the fight clock for a rejected excursion. Paired real browser: full phantom 16→0 HP, upper false recognition 1→0 (no prior damage), 209 other historic tracks and 144 thinned traces unchanged. New boxer real 28 HP preserved. See REAL-VIDEO-PHASE43.md and source manifests for exact constraints and limited evidence.
