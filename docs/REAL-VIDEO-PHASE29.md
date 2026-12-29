@@ -14,3 +14,9 @@
 恢复授权的 Kihon 基础拳脚（Willy Strohmeier, CC BY 2.0）、Campeao GIF（PDI Student, CC BY-SA 4.0）、Man boxing training GIF（RusherXX, CC BY-SA 4.0）、Savate（Benoît Prieur, CC0）；处理只裁切/缩放、静音、保留原始时间尺度，使用同一 MediaPipe Lite 模型重新推理，共6段1303帧。基线952db74 vs. 含第28轮拳法修复和本轮重复踢候选，半身与全身所有事件和时间戳一致。
 
 另已取得同一跆拳道表演者的第2、5、6套视频，来源 [Taekwondo Poomsae 8 Forms v1](https://data.mendeley.com/datasets/bjy7vr4xkt/1) CC BY 4.0。第2、5套新增6个正面/侧面踢击窗口，由人工375ms图像采样预先标注；同一表演者不计增加参与者。其余后视角、出画等仅作干扰回归。具体窗口 `scripts/real-video/phase29-positive-windows.json`。三套全量回归尚待运行结果核对，不宣称新增真人连踢识别率或正式95%。
+
+## 完整真人追加回归与第2次修正
+
+全部9段共4434帧，其中4373帧有姿态。第1版发现第5套全身7200ms上勾拳、7433ms/9500ms下闪消失，7500ms增加直拳；第6套少了两个落地附近的下闪。逐帧检查第5套6.6–8.0s，原7200ms是踢后交叉护臂，7500ms是两臂打开，不能把新直拳当作正确改善。根因为没有有效候选腿时，新的回收准备相位延长了原本已结束的腿动作保留期，改变了手臂/闪避时序。第2版保持原动作保留规则（无确认候选或异常尺度时，重复踢准备不能额外占用手臂时段），仍允许两次真实再收腿后再出招。
+
+对952db74基线重放全部9段，第2版两种模式所有事件及时间戳完全一致：0/9条改变，同时保留新双踢模拟用例。新第2、5套预先人工标注6次通用踢全部命中（基线及候选均6/6）；第6套7/8不变，Kihon正面3/3、侧向1/2、Savate ROI 2/3不变。均为正例窗口覆盖，不是P/R/F1。可用 `python scripts/real-video/compare-events.py BASELINE CANDIDATE --require-identical` 做同源保护集回归。下一轮重点仍是寻找不同人的真实同腿连续踢录像、侧向快拳、实际摄像头。

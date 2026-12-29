@@ -70,7 +70,7 @@ class MetricLegCue {
       // A single foreshortened shoulder frame must not erase an already
       // observed chamber; no event may originate from that invalid frame.
       if(this.phase){this.phase.dualExtensionSamples=0;this.phase.rechamber=undefined;}
-      return {active:!!this.phase&&!this.phase.fired&&now-this.phase.at<550};
+      return {active:!!this.phase&&!this.phase.fired&&!this.phase.repeatOnly&&now-this.phase.at<550};
     }
     const hipY=(j.left_hip.raw.y+j.right_hip.raw.y)*.5;
     const torso=Math.max(.065,hipY-(j.left_shoulder.raw.y+j.right_shoulder.raw.y)*.5);
@@ -113,7 +113,7 @@ class MetricLegCue {
     if(candidates.length!==1){
       if(this.phase){this.phase.dualExtensionSamples=0;this.phase.rechamber=undefined;}
       // Brief pose noise during extension must not relabel another leg.
-      if(this.phase&&!this.phase.fired&&now-this.phase.at<550)return {active:true};
+      if(this.phase&&!this.phase.fired&&!this.phase.repeatOnly&&now-this.phase.at<550)return {active:true};
       if(this.phase&&body[this.phase.side].knee>.68)this.phase=undefined;
       return {active:false};
     }
