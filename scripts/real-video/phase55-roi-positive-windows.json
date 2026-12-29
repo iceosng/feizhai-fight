@@ -1,0 +1,25 @@
+{
+  "provenance": "PRE-INFERENCE same exact source time fixed crop of kata_jodan_kick_a, no new actor, same broad side kick window visibly confirmed with closer ROI. Stress only.",
+  "cases": [
+    {
+      "trace": "kata_jodan_kick_a_roi-original-lite.json",
+      "group": "sdcsabac-kata-group-age-unverified",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase55-kata-kick-roi-same-source",
+      "target_box": [
+        0.12,
+        0.04,
+        0.99,
+        0.96
+      ],
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 800,
+          "end_ms": 1480
+        }
+      ]
+    }
+  ]
+}

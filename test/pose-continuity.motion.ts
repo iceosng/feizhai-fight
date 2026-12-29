@@ -122,3 +122,42 @@ for(const profile of ['full','upper'] as const){
  }
 }
 console.log('CLOSE-UP CUT: 200 perspective discontinuities stopped; horizontal-only face/shoulder turns retained.');
+
+// Phase55: when a real camera cut to a low shot is partially smoothed by
+// the pose model, center displacement alone may be below the ordinary
+// cut threshold. All measured torso/face/world-scale factors must agree.
+for(const profile of ['full','upper'] as const){
+ for(let seed=0;seed<200;seed++){
+  let at=1000;const dt=25+seed%31, j=(seed%15-7)*.0005;
+  const fixture=(time:number,compressed:boolean,variant=-1)=>{
+   const q=rig(profile,time,0,0,1,false,true);
+   q.imageAspect=16/9;
+   const cx=.40+j, cy=compressed?.60+j:.35+j;
+   const set=(n:keyof typeof q.joints,x:number,y:number)=>{q.joints[n].raw.x=x;q.joints[n].raw.y=y;q.joints[n].confidence=.96;};
+   const half=compressed?.057:.093, ear=compressed?.019:.030, gap=compressed?.047:.136;
+   set('left_shoulder',cx+half,cy-(compressed?.025:0));
+   set('right_shoulder',cx-half,cy+(compressed?.025:0));
+   set('nose',cx+.01,cy-gap);
+   set('left_ear',cx+ear,cy-gap-.02);set('right_ear',cx-ear,cy-gap-.02);
+   set('left_eye',cx+.013,cy-gap-.025);set('right_eye',cx-.013,cy-gap-.025);
+   set('left_hip',cx+.05,cy+(compressed?.23:.50));set('right_hip',cx-.05,cy+(compressed?.23:.50));
+   q.worldJoints=structuredClone(q.joints);
+   q.worldJoints.left_shoulder.raw={x:compressed?.095:.15,y:-.38,z:0};
+   q.worldJoints.right_shoulder.raw={x:compressed?-.095:-.15,y:-.38,z:0};
+   if(compressed&&variant===0){q.worldJoints.left_shoulder.raw.x=.15;q.worldJoints.right_shoulder.raw.x=-.15;}
+   if(compressed&&variant===1){q.joints.left_ear.raw.x=cx+.030;q.joints.right_ear.raw.x=cx-.030;}
+   if(compressed&&variant===2){q.joints.nose.raw.y=cy-.136;}
+   if(compressed&&variant===3){q.worldJoints.left_shoulder.confidence=.55;}
+   if(compressed&&variant===4)q.metricExpected=false;
+   return q;
+  };
+  const run=(variant:number)=>{
+   const pipe=new BodyPosePipeline(profile);
+   for(let i=0;i<12;i++)pipe.step(fixture(at+=dt,false),at);
+   return pipe.step(fixture(at+=dt,true,variant),at);
+  };
+  const result=run(-1);assert.equal(result.discontinuity,'relocation');assert(!result.ready&&!result.events.length&&!result.pose);
+  for(let variant=0;variant<5;variant++)assert.equal(run(variant).discontinuity,undefined,'compression alone without independent corroboration is not a cut');
+ }
+}
+console.log('DOWNWARD COMPRESSED CUT: 400 multi-stream cuts stopped, 2000 non-cut counterexamples retained, both profiles.');

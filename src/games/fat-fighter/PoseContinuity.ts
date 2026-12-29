@@ -4,7 +4,7 @@ import type {PoseProfile} from './PoseProfile';
 
 export type PoseDiscontinuity='relocation'|'peripheral';
 type Point={x:number;y:number};
-type Anchor={left:Point;right:Point;center:Point;aux?:Point;span:number;extent?:number;faceWidth?:number;faceHeight?:number;at:number;aspect:number};
+type Anchor={left:Point;right:Point;center:Point;aux?:Point;span:number;extent?:number;faceWidth?:number;faceHeight?:number;nose?:Point;worldShoulderSpan?:number;at:number;aspect:number};
 const mid=(a:Point,b:Point):Point=>({x:(a.x+b.x)*.5,y:(a.y+b.y)*.5});
 const delta=(a:Point,b:Point):Point=>({x:a.x-b.x,y:a.y-b.y});
 const len=(a:Point)=>Math.hypot(a.x,a.y);
@@ -45,7 +45,12 @@ export class PoseContinuity {
     const le=point('left_ear'),re=point('right_ear'),ley=point('left_eye'),rey=point('right_eye');
     const faceWidth=le&&re?len(delta(le,re)):undefined;
     const faceHeight=nose&&ley&&rey?Math.abs(mid(ley,rey).y-nose.y):undefined;
-    const current:Anchor={left,right,center,aux,span,extent,faceWidth,faceHeight,at:now,aspect:ratio};
+    const wl=sample.worldJoints?.left_shoulder,wr=sample.worldJoints?.right_shoulder;
+    const validWorld=(p:typeof wl)=>!!p&&p.confidence>=.75&&Number.isFinite(p.confidence)&&
+      [p.raw.x,p.raw.y,p.raw.z].every(Number.isFinite);
+    const worldShoulderSpan=validWorld(wl)&&validWorld(wr)?Math.hypot(
+      wl!.raw.x-wr!.raw.x,wl!.raw.y-wr!.raw.y,wl!.raw.z-wr!.raw.z):undefined;
+    const current:Anchor={left,right,center,aux,span,extent,faceWidth,faceHeight,nose,worldShoulderSpan,at:now,aspect:ratio};
     const prior=this.previous;
     // A narrow, small head-and-shoulder projection at the extreme edge is
     // often a bystander or a clipped side view. Even high detector confidence
@@ -83,6 +88,21 @@ export class PoseContinuity {
     const faceHeightRatio=faceHeight!==undefined&&prior.faceHeight!==undefined&&faceHeight>.012&&prior.faceHeight>.012?faceHeight/prior.faceHeight:1;
     const closeCut=sample.metricExpected&&dt<=65&&distance>.065&&sameScale(spanRatio,faceWidthRatio,2.10)&&
       sameScale(spanRatio,faceHeightRatio,1.65);
-    return relocation||resize||closeCut?'relocation':null;
+    // A cut from upright guard to a kneeling/low camera shot may be
+    // partially smoothed by the model. Relocation or resize alone can
+    // miss its very first frame. Require a large synchronous DOWNWARD
+    // jump of nose and both shoulders plus independent simultaneous
+    // shrink of face/shoulders in image, anatomical world shoulder
+    // span, and vertical nose-to-shoulder gap. A genuine duck/turn with
+    // a stable head or world scale does not satisfy this conjunction.
+    const prevHeadGap=prior.nose?prior.center.y-prior.nose.y:0;
+    const headGap=nose?center.y-nose.y:1;
+    const compressedCut=sample.metricExpected&&dt<=65&&!!nose&&!!prior.nose&&
+      centerDelta.y>=.20&&l.y>=.16&&r.y>=.16&&nose.y-prior.nose.y>=.29&&
+      prevHeadGap>=.10&&headGap>=-.02&&headGap<=.078&&headGap<=prevHeadGap*.60&&
+      spanRatio<=.75&&faceWidthRatio<=.75&&
+      !!worldShoulderSpan&&!!prior.worldShoulderSpan&&prior.worldShoulderSpan>=.16&&
+      worldShoulderSpan>=.10&&worldShoulderSpan/prior.worldShoulderSpan<=.82;
+    return relocation||resize||closeCut||compressedCut?'relocation':null;
   }
 }

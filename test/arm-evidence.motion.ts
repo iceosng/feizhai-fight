@@ -1721,3 +1721,133 @@ console.log('PHASE52 LAP: 800 measured-geometry/seated-thigh/clock perturbations
  }
  console.log('Occluded side-step guard: 2000 proof perturbations; 9000 non-veto counterexamples.');
 }
+
+// Phase55: real five-observation fast-repeat geometry. The first opening
+// world elbow can lag, but a stronger independently corroborated image
+// opening and final depth/raw excursion must agree. Test numeric fixtures,
+// not additional video frames or people.
+{
+ const m=(elbow:number,projectedElbow:number,reach:number,rx:number,ry:number,
+  x:number,y:number,z:number,screenSpan:number)=>({
+  elbow,projectedElbow,reach,image:{x:rx/screenSpan,y:ry/screenSpan},metric:{x,y,z},elbowImage:{x:0,y:.8},
+  headScreen:1,borderY:.5,screenSpan,rearmQuality:false,segments:{upper:.72,fore:.69,confidence:.97}
+ });
+ const hit=m(125.1,113.7,1.307,-.447,.018,-.511,.133,-1.196,.2284);
+ const folded=[
+  m(71.4,49.2,.903,-.294,.108,-.325,.376,-.754,.2687),
+  m(64.8,43.7,.788,-.270,.115,-.288,.318,-.661,.2629),
+  m(69.6,46.5,.847,-.271,.124,-.483,.343,-.606,.2445),
+ ];
+ const opening=m(85.6,72.3,.992,-.365,.127,-.435,.334,-.826,.2309);
+ const peak=m(137.1,140.8,1.394,-.578,.137,-.347,.298,-1.316,.1636);
+ const other=[
+  m(86.5,36,1.011,-.178,.073,.305,.301,-.916,.2687),
+  m(86.8,32.6,.979,-.160,.073,.380,.286,-.856,.2629),
+  m(84.7,30.3,.949,-.143,.070,.467,.294,-.772,.2445),
+  m(81.4,46.7,.795,-.190,.071,.188,.306,-.710,.2309),
+  m(124.8,109.6,.946,-.379,.081,-.197,.307,-.873,.1636),
+ ];
+ let seed=55455;const n=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296-.5);
+ for(let i=0;i<1000;i++){
+  const s=i%2?'left':'right',o=s==='left'?'right':'left',used=1000,src=3000;
+  const perturb=(a:ReturnType<typeof m>)=>({...a,elbow:a.elbow+n()*.35,reach:a.reach+n()*.001,projectedElbow:a.projectedElbow+n()*.15});
+  const frames=[...folded,opening,peak].map((a,k)=>({at:used+([50,67,117,133,167][k])+Math.round(n()*2),sourceAt:src+Math.round((k+1)*33.36),arms:{[s]:perturb(a),[o]:perturb(other[k])}}));
+  assert(fastCloseRepeatProof(hit,used,src,frames,s),'strong five-observation dual-stream repeat');
+  for(let k=0;k<10;k++){
+   const f=structuredClone(frames);
+   if(k===0)f.splice(0,1);
+   if(k===1)f[3].arms[s]!.elbow=81;
+   if(k===2)f[3].arms[s]!.projectedElbow=65;
+   if(k===3)f[3].arms[s]!.metric.z=-.72;
+   if(k===4)f[4].arms[s]!.projectedElbow=133;
+   if(k===5)f[4].arms[s]!.metric.z=-1.12;
+   if(k===6)f[4].arms[s]!.image.x=-2.3;
+   if(k===7)f[3].sourceAt=f[2].sourceAt;
+   if(k===8)f[4].arms[o]!.reach=1.1;
+   if(k===9)delete f[2].arms[o];
+   assert(!fastCloseRepeatProof(hit,used,src,f,s),'unsafe dual-stream repeat '+k);
+  }
+ }
+ console.log('Dual stream five-observation pulse: 1000 proof perturbations and 10000 rejected counterexamples.');
+}
+
+// Phase55: foot pivot is not a step if the visible supporting ankle
+// remains at floor height, drifts smoothly a small amount, and both
+// streams give two consecutive independently high lateral extensions.
+import {plantedPivotKickProof} from '../src/games/fat-fighter/BodyLegs';
+{
+ const v=(bend:number,projected:number,knee:number,ankle:number,screenKnee:number,screenAnkle:number,lateral:number)=>({bend,projected,knee,ankle,screenKnee,screenAnkle,lateral,trusted:true});
+ const own=[v(55.7,49,-.21,.40,-.43,.14,-.71),v(107,141,-.3,.03,-.44,-.1,-1.75),
+  v(104,113,-.23,.16,-.37,.02,-1.16),v(145,166,-.53,-.87,-.77,-1.03,-1.87),
+  v(141,148.5,-.67,-.76,-.87,-.97,-1.85)];
+ const op=[v(136,175,1.13,2.09,1.19,2,.41),v(150,177,1.14,2.3,1.3,2.32,.46),
+  v(152,175,1.18,2.24,1.37,2.42,.48),v(159,174,1.2,2.28,1.35,2.41,.53),
+  v(164,170,1.19,2.27,1.31,2.42,.57)];
+ let seed=55552;const n=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296-.5);
+ for(let i=0;i<1000;i++){
+  const s=i%2?'right':'left',other=s==='left'?'right':'left',dir=i%2?1:-1;
+  const fs=own.map((a,k)=>({at:1000+k*40,wallAt:5000+[0,34,84,117,167][k],fromSource:i%2===0,
+    torso:[.0757,.0691,.0671,.0671,.0671][k],profile:[.88,.97,1.02,1.07,1.06][k],
+    feet:{[s]:{x:.5-a.lateral*.07*dir,y:.6+a.screenAnkle*.07},
+      [other]:{x:.5+[0,-.0054,-.0125,-.0156,-.0184][k]*dir+n()*.0004,y:.65+[0,.0026,.0031,.0031,.0037][k]+n()*.0003}},
+    legs:{[s]:{...a,bend:a.bend+n()*.3,lateral:a.lateral*dir},[other]:op[k]},
+    supportVisible:{[s]:true,[other]:true}})) as Parameters<typeof plantedPivotKickProof>[0];
+  if(i%2)for(const f of fs){f.fromSource=false;f.wallAt=undefined;}
+  assert(plantedPivotKickProof(fs,s),'measured planted foot pivot with two high extensions');
+  for(let k=0;k<10;k++){
+   const f=structuredClone(fs);
+   if(k===0)f[2].supportVisible[other]=false;
+   if(k===1)f[4].legs[s].projected=95;
+   if(k===2)f[3].legs[s].bend=95;
+   if(k===3)f[2].feet[other].y+=.024;
+   if(k===4)f[2].feet[other].x+=.04;
+   if(k===5)f[2].legs[other].bend=110;
+   if(k===6)f[0].legs[s].bend=105;
+   if(k===7)f[3].at+=70;
+   if(k===8)f[4].legs[s].lateral=.40*dir;
+   if(k===9)f[3].legs[s].trusted=false;
+   assert(!plantedPivotKickProof(f,s),'unsafe pivot support '+k);
+  }
+ }
+ console.log('Planted pivot kick: 1000 corroborated perturbations, 10000 rejected counterexamples.');
+}
+
+
+// Phase55: a previously accepted bent arc can otherwise leave a mobile
+// boxing guard locked for seconds. A measured fresh bilateral compact
+// stance is sufficient only after the caller's long stale-hit timer.
+import {longFoldedGuardRearmProof} from '../src/games/fat-fighter/ArmMotionEvidence';
+{
+ const m=(elbow:number,projectedElbow:number,reach:number,rx:number,ry:number,x:number,y:number,z:number,screenSpan:number)=>({
+  elbow,projectedElbow,reach,image:{x:rx/screenSpan,y:ry/screenSpan},metric:{x,y,z},elbowImage:{x:0,y:.8},
+  headScreen:.75,borderY:.5,screenSpan,rearmQuality:false,segments:{upper:.72,fore:.69,confidence:.97}
+ });
+ const hit=m(69,23,.83,-.106,.081,-.123,.2,-.797,.363);
+ const a=[m(64,19,.77,-.058,.114,-.200,.169,-.720,.406),m(63,19,.74,-.072,.099,-.197,.151,-.699,.397),
+  m(70,23,.78,-.086,.119,-.190,.245,-.712,.390),m(71,24,.818,-.093,.114,-.192,.229,-.761,.387),
+  m(71,24,.81,-.096,.111,-.177,.242,-.752,.376)];
+ const b=[m(75,17,.83,.043,.146,.133,.276,-.773,.406),m(74,15,.80,.037,.131,.143,.245,-.745,.397),
+  m(75,14,.81,.040,.117,.166,.233,-.758,.390),m(73,12,.80,.031,.110,.153,.222,-.754,.387),
+  m(74,9,.81,.013,.102,.203,.197,-.764,.376)];
+ let seed=55655;const n=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296-.5);
+ for(let i=0;i<1000;i++){
+  const s=i%2?'left':'right',other=s==='left'?'right':'left';
+  const perturb=(x:ReturnType<typeof m>)=>({...x,elbow:x.elbow+n()*.5,reach:x.reach+n()*.006});
+  const f=a.map((x,k)=>({at:1000+[0,17,67,83,117][k]+Math.round(n()*2),sourceAt:i%2?3000+k*33:undefined,arms:{[s]:perturb(x),[other]:perturb(b[k])}}));
+  if(i%2===0)f.forEach((x,k)=>x.at=1000+k*33);
+  assert(longFoldedGuardRearmProof(hit,f,s),'compact changing guard after a stale bent arc');
+  for(let k=0;k<8;k++){
+   const frames=structuredClone(f),h=structuredClone(hit);
+   if(k===0)h.elbow=128;
+   if(k===1)frames[3].arms[s]!.reach=1.2;
+   if(k===2)frames[2].arms[s]!.metric.z=-1.2;
+   if(k===3)frames[2].arms[other]!.elbow=120;
+   if(k===4)frames[4].arms[s]!.image.x=-1.4;
+   if(k===5)delete frames[2].arms[other];
+   if(k===6)frames[2].at=frames[1].at;
+   if(k===7)frames[1].arms[s]!.segments.confidence=.65;
+   assert(!longFoldedGuardRearmProof(h,frames,s),'unsafe stale guard rearm '+k);
+  }
+ }
+ console.log('Stale bent guard rearm: 1000 observed-shape perturbations, 8000 rejected counterexamples.');
+}

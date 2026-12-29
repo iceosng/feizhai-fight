@@ -68,6 +68,41 @@ export function fastSideKickProof(frames:readonly FastSideFrame[],side:Side){
     (b.lateral-e.lateral)*sign>=.10&&Math.abs(e.lateral)<Math.abs(a.lateral)*.70;
 }
 
+/** An observed high lateral extension may pivot a truly planted
+ * supporting foot. Two successive clear extension peaks are required,
+ * after the independently measured compact chamber. A slow horizontal
+ * drift of the SUPPORT landmark (stable floor-height and each adjacent
+ * displacement bounded) is allowed only with strong measured anatomy,
+ * never on a step, held knee, missing toe, or one-frame apex. */
+export function plantedPivotKickProof(frames:readonly FastSideFrame[],side:Side){
+  if(frames.length!==5)return false;
+  const other=side==='left'?'right':'left',end=frames[4],peak=frames[3],chamber=frames[0];
+  const a=end.legs[side],b=peak.legs[side],c=chamber.legs[side],torso=Math.min(...frames.map(f=>f.torso));
+  if(!Number.isFinite(torso)||torso<.065||Math.max(...frames.map(f=>f.torso))>torso*1.20||
+    frames.some((f,i)=>!Number.isFinite(f.at)||!!f.fromSource!==!!end.fromSource||i>0&&(f.at-frames[i-1].at<25||f.at-frames[i-1].at>55)))return false;
+  if(end.fromSource&&(frames.some((f,i)=>!Number.isFinite(f.wallAt)||i>0&&
+    (f.wallAt!-frames[i-1].wallAt!<10||f.wallAt!-frames[i-1].wallAt!>75||
+      Math.abs(f.wallAt!-frames[i-1].wallAt!-(f.at-frames[i-1].at))>30))||
+      Math.abs(end.wallAt!-chamber.wallAt!-(end.at-chamber.at))>55))return false;
+  if(!frames.every(f=>f.legs[side].trusted&&f.legs[other].trusted&&f.supportVisible[other]&&
+    f.legs[other].bend>=130&&f.legs[other].projected>=155&&f.legs[other].knee>=.95&&
+    f.legs[other].ankle>=1.85&&f.legs[other].screenAnkle>=1.55))return false;
+  const support=frames.map(f=>f.feet[other]);
+  if(support.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y))||
+    Math.max(...support.map(p=>p.y))-Math.min(...support.map(p=>p.y))>.14*torso||
+    Math.max(...support.map(p=>p.x))-Math.min(...support.map(p=>p.x))>.34*torso||
+    Math.abs(support[4].x-support[0].x)<.18*torso||
+    support.some((p,i)=>i>0&&Math.abs(p.x-support[i-1].x)>.12*torso))return false;
+  // Compact actual chamber followed by a strong two-frame side
+  // extension in BOTH streams. Use the same anatomical leg and support.
+  const high=(x:FastSideLeg)=>x.bend>=138&&x.projected>=145&&x.knee<-.35&&
+    x.ankle<-.55&&x.screenKnee<-.50&&x.screenAnkle<-.65&&Math.abs(x.lateral)>=1.55;
+  return c.bend<=65&&c.projected<=65&&c.ankle>=.25&&
+    c.screenAnkle>=.02&&Math.abs(c.lateral)<.95&&high(b)&&high(a)&&
+    Math.sign(a.lateral)===Math.sign(b.lateral)&&c.ankle-a.ankle>=.85&&
+    Math.abs(a.lateral-b.lateral)<.30;
+}
+
 /** A lifted leg must be supported by the other visible planted foot. The
  * bend -> extension transition is measured in metric pose geometry rather
  * than relying on monocular screen Z, which changes dramatically at the
@@ -249,7 +284,8 @@ class MetricLegCue {
     const dual=foreshortenedKickProof(a,p.minAngle,p.minProjected,p.flexFootY,
       j[`${side}_ankle`].raw.y-hipY,j[`${side}_knee`].raw.y-hipY,torso);
     p.dualExtensionSamples=dual?p.dualExtensionSamples+1:0;
-    if(now>=this.next&&p.samples>=2&&(extend||p.dualExtensionSamples>=2)&&stableSupport[side]){
+    const observedPivot=extend&&p.minAngle<=65&&p.minProjected<=65&&plantedPivotKickProof(this.fastHistory.slice(-5),side);
+    if(now>=this.next&&p.samples>=2&&(extend||p.dualExtensionSamples>=2)&&(stableSupport[side]||observedPivot)){
       p.fired=true;p.kicked={at:now,bend:a.bend,projected:a.projected,ankle:a.ankle,screenY:feet[side].y};this.next=now+360;return {active:true,side:this.strikeSide(p,side,feet[other],torso),kind:'kick'};
     }
     // Time the actual high bent knee, not the first small lifting frame.

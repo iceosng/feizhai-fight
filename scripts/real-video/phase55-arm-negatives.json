@@ -1,0 +1,161 @@
+{
+  "provenance": "PRE-INFERENCE: visually reviewed interviews clipped/resting/hidden hands, sustained guard, karate block and knee/kick with non-attacking raised arms. Arm-only negatives; shot cuts and ambiguous transitions excluded. Readiness separate; no formal precision.",
+  "cases": [
+    {
+      "trace": "sanchez_talk-original-lite.json",
+      "group": "sanchez-boxer-single-athlete",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase55-reviewed-non-strike",
+      "windows": [
+        [
+          0,
+          4970
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "sanchez_bag_close-original-lite.json",
+      "group": "sanchez-boxer-single-athlete",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase55-reviewed-non-strike",
+      "windows": [
+        [
+          1500,
+          3900
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "sanchez_bag_wide-original-lite.json",
+      "group": "sanchez-boxer-single-athlete",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase55-reviewed-non-strike",
+      "windows": [
+        [
+          1940,
+          2350
+        ],
+        [
+          2920,
+          3420
+        ],
+        [
+          4000,
+          4420
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "harris_front_talk-original-lite.json",
+      "group": "khalfani-harris-interview",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase55-reviewed-non-strike",
+      "windows": [
+        [
+          0,
+          8890
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "bartee_arms_back-original-lite.json",
+      "group": "obed-bartee-el-interview",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase55-reviewed-non-strike",
+      "windows": [
+        [
+          0,
+          6650
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "kata_jodan_kick_b-original-lite.json",
+      "group": "sdcsabac-kata-group-age-unverified",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase55-reviewed-non-strike",
+      "windows": [
+        [
+          0,
+          560
+        ],
+        [
+          740,
+          1360
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "kata_shodan_front-original-lite.json",
+      "group": "sdcsabac-kata-group-age-unverified",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase55-reviewed-non-strike",
+      "windows": [
+        [
+          0,
+          2580
+        ],
+        [
+          2930,
+          3880
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    }
+  ]
+}

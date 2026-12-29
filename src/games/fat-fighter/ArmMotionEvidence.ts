@@ -832,6 +832,32 @@ export function occludedSideStepStraightVeto(frames:readonly Observation[],side:
     o.reach>=1.08&&oEnd.reach>=1.08&&o.image.y>=1.55&&oEnd.image.y>=1.15;
 }
 
+/** A confirmed bent arc can stay locked to a stale low guard anchor
+ * while the player gets back to a different compact boxing stance. After
+ * a long hold-off, re-arm ONLY from five consecutive actual bilateral
+ * compact, near-face observations with bounded raw and world drift.
+ * This never emits a strike or reuses an old peak. */
+export function longFoldedGuardRearmProof(strike:Arm,frames:readonly Observation[],side:Side){
+  if(frames.length!==5||!continuousArmSamples(frames,20,55)||
+    strike.elbow>85||strike.projectedElbow>45||strike.reach>.95)return false;
+  const duration=frames[4].at-frames[0].at;
+  if(duration<115||duration>175)return false;
+  const other:Side=side==='left'?'right':'left',raw=(a:Arm)=>({x:a.image.x*a.screenSpan,y:a.image.y*a.screenSpan});
+  for(const s of [side,other]){
+    const list=frames.map(f=>f.arms[s]);
+    if(list.some(a=>!a))return false;
+    const arms=list as Arm[],first=arms[0];
+    if(arms.some(a=>(a.segments?.confidence??0)<.90||a.screenSpan<.24||
+      a.elbow>(s===side?82:90)||a.projectedElbow>45||a.reach>.94||
+      a.headScreen<.40||a.headScreen>.95||a.image.y<.10||a.image.y>.53||
+      dist(a.metric,first.metric)>.19||Math.hypot(raw(a).x-raw(first).x,raw(a).y-raw(first).y)>.15*first.screenSpan))return false;
+    if(Math.max(...arms.map(a=>a.metric.z))-Math.min(...arms.map(a=>a.metric.z))>.12||
+      Math.max(...arms.map(a=>a.reach))-Math.min(...arms.map(a=>a.reach))>.12)return false;
+    if(arms.some((a,i)=>i>0&&dist(a.metric,arms[i-1].metric)>.13))return false;
+  }
+  return true;
+}
+
 type ReturnArm=Pick<Arm,'image'|'reach'|'elbow'>;
 /** True return from an observed strike peak to a compact guard. Caller
  * also verifies elapsed time,trusted observations and quiet movement. */
@@ -914,7 +940,20 @@ export function fastCloseRepeatProof(hit:Arm,usedAt:number,usedSourceAt:number|u
   if(Math.abs(r1.reach-r2.reach)>.10||dist(r1.metric,r2.metric)>.31||Math.abs(r1.metric.z-r2.metric.z)>.15||
     Math.hypot(rawX(r1)-rawX(r2),rawY(r1)-rawY(r2))>.18*r2.screenSpan)return false;
   const direction=Math.sign(rawX(peak)-rawX(r2));
-  if(!direction||opening.elbow-r2.elbow<18||opening.projectedElbow-r2.projectedElbow<22||
+  // At a real 30fps delivery the first opening world angle can lag the
+  // image angle while a fist is turning through depth. Require *all five*
+  // actual observations, high projected opening/peak angles, stronger
+  // unnormalized travel and world depth at both opening and final peak.
+  // This narrowly corroborated path is not available for a missing frame.
+  const strongDualStreamPulse=frames.length===5&&direction!==0&&
+    peak.elbow>=136&&peak.projectedElbow>=138&&
+    peak.reach-r2.reach>=.53&&peak.reach-opening.reach>=.40&&
+    r2.metric.z-peak.metric.z>=.65&&opening.metric.z-peak.metric.z>=.40&&
+    (rawX(peak)-rawX(r2))*direction>=1.20*r2.screenSpan&&
+    opening.elbow-r2.elbow>=15&&opening.projectedElbow-r2.projectedElbow>=25&&
+    opening.reach-r2.reach>=.14&&r2.metric.z-opening.metric.z>=.20&&
+    (rawX(opening)-rawX(r2))*direction>=.33*r2.screenSpan;
+  if(!direction||opening.elbow-r2.elbow<18&&!strongDualStreamPulse||opening.projectedElbow-r2.projectedElbow<22||
     (opening.reach-r2.reach<.13&&!(opening.reach-r2.reach>=.10&&opening.elbow-r2.elbow>=25&&opening.projectedElbow-r2.projectedElbow>=25))||r2.metric.z-opening.metric.z<.15||
     (rawX(opening)-rawX(r2))*direction<.25*r2.screenSpan)return false;
   // A marginal world-angle peak is only equivalent with independently
@@ -923,7 +962,7 @@ export function fastCloseRepeatProof(hit:Arm,usedAt:number,usedSourceAt:number|u
     peak.reach-r2.reach>=.55&&peak.reach-opening.reach>=.40&&
     r2.metric.z-peak.metric.z>=.60&&
     (rawX(peak)-rawX(r2))*direction>=1.15*r2.screenSpan;
-  return (peak.elbow>=138||strongProjectivePeak)&&peak.projectedElbow>=130&&peak.elbow-opening.elbow>=30&&
+  return (peak.elbow>=138||strongProjectivePeak||strongDualStreamPulse)&&peak.projectedElbow>=130&&peak.elbow-opening.elbow>=30&&
     peak.projectedElbow-opening.projectedElbow>=35&&peak.reach-r2.reach>=.48&&peak.reach-opening.reach>=.28&&
     r2.metric.z-peak.metric.z>=.52&&opening.metric.z-peak.metric.z>=.28&&
     (rawX(peak)-rawX(opening))*direction>=.40*r2.screenSpan&&
@@ -1425,12 +1464,15 @@ export class ArmMotionEvidence {
               mediumSpan&&sourceCadence(85)&&used.mediumReturn&&mediumObservedCompactReturn(used.returnPeak!,frames,now);
           });
         }
+        const newCompactGuard=this.closeMode&&!this.teacher&&!this.currentSourceInvalid&&!!hit&&
+          this.lastHit?.side===s&&this.lastHit.at===used.at&&now-used.at>=1200&&
+          longFoldedGuardRearmProof(hit,[...this.history.slice(-4),{at:now,sourceAt:this.currentSourceAt,arms}],s);
         const rearmed=this.closeMode
-          ?closeRecovered||back&&(quiet||quietFrame)||newStance&&used.quietSince!==undefined&&now-used.quietSince>=100
+          ?newCompactGuard||closeRecovered||back&&(quiet||quietFrame)||newStance&&used.quietSince!==undefined&&now-used.quietSince>=100
           :confirmedReturn||sparseReturn||(back||newStance)&&(sparseQuiet||used.quietSince!==undefined&&now-used.quietSince>=100);
         if(now-used.at>=240&&rearmed){
           delete this.used[s];
-          if(closeRecovered){this.anchors[s]=a;for(const f of this.history)if(now-f.at>155)delete f.arms[s];continue;}
+          if(closeRecovered||newCompactGuard){this.anchors[s]=a;for(const f of this.history)if(now-f.at>155)delete f.arms[s];continue;}
           if(confirmedReturn){this.compactRestart[s]=true;for(const f of this.history)if(now-f.at>100)delete f.arms[s];continue;}
         }
         else continue;
