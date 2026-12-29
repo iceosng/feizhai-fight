@@ -2,6 +2,7 @@ import type { GameEvent } from '../../core/types';
 import type { BodyFrame } from './BodyRecognition';
 import { BodyPosePipeline } from './BodyPosePipeline';
 import { openPoseCapture } from './PoseCapture';
+import type { CaptureControl } from './PoseFramePump';
 import { drawPoseSkeleton } from './PoseSkeleton';
 import type { PoseProfile } from './PoseProfile';
 import type { Game } from './Game';
@@ -11,7 +12,7 @@ export async function startBodyCamera(
   video: HTMLVideoElement, canvas: HTMLCanvasElement, game: Pick<Game,'setCameraWalk'|'observeBody'|'clearBodyCamera'|'onPlayerAttack'|'onPlayerDodge'|'onPlayerJump'>,
   onTracking: (ready: boolean) => void, onGuard: (held: boolean) => void, onPractice?: (event: GameEvent) => boolean,
   onLegs?: (status: BodyFrame['legs']) => void, profile:PoseProfile='full', onFraming?: (status:CameraFraming) => void, isActive:()=>boolean=()=>true
-): Promise<() => void> {
+): Promise<CaptureControl> {
   const pipeline=new BodyPosePipeline(profile);
   const ctx=canvas.getContext('2d')!;
   let tracked=false,guarding=false,legStatus:BodyFrame['legs']|undefined,framingKey='';
@@ -20,9 +21,9 @@ export async function startBodyCamera(
     if(guarding!==active)onGuard(active);
     guarding=active;
   };
-  const stop=await openPoseCapture(video,({now,sample,width,height})=>{
+  const stop=await openPoseCapture(video,({now,sample,width,height,interrupted})=>{
     if(!isActive())return;
-    const output=pipeline.step(sample,now);
+    const output=interrupted?pipeline.interrupt(now):pipeline.step(sample,now);
     if(output.ready!==tracked){tracked=output.ready;onTracking(tracked);}
     if(onFraming){
       const frame=cameraFraming(profile,sample,output,width/Math.max(1,height));
@@ -43,12 +44,12 @@ export async function startBodyCamera(
       if(event.name==='jump')game.onPlayerJump(event.timestamp);
     }
   });
-  return ()=>{
+  return Object.assign(()=>{
     stop();
     if(isActive()){
       setGuard(false);
       game.setCameraWalk(0);
       game.clearBodyCamera();
     }else guarding=false;
-  };
+  },{check:stop.check});
 }

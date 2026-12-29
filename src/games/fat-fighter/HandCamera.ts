@@ -5,7 +5,7 @@ import { DualHandControls } from './DualHandControls';
 import type { HandSample } from './HandControls';
 import { HAND_BONES, sampleHand } from './HandLandmarks';
 import { HandIdentity, type HandCandidate } from './HandIdentity';
-import { runPoseFramePump } from './PoseFramePump';
+import { runPoseFramePump, type CaptureControl } from './PoseFramePump';
 
 export async function startHandCamera(
   video: HTMLVideoElement,
@@ -16,7 +16,7 @@ export async function startHandCamera(
   onError: (err: unknown) => void,
   onHands: (hands: Partial<Record<'left' | 'right', HandSample>>) => void,
   isActive:()=>boolean=()=>true
-): Promise<() => void> {
+): Promise<CaptureControl> {
   const files = await resolveVisionFiles();
   const options = {
     runningMode: 'VIDEO' as const,
@@ -29,16 +29,18 @@ export async function startHandCamera(
   }).catch(() => HandLandmarker.createFromOptions(files, options));
 
   const ctx = canvas.getContext('2d')!;
-  const identity = new HandIdentity();
+  let identity = new HandIdentity();
   const controls = new DualHandControls(input, onTracking, onPrepare);
-  let stopPump=()=>{};
-  stopPump=runPoseFramePump(video,(now,fresh)=>{
+  let stopPump:CaptureControl=Object.assign(()=>{},{check:()=>{}});
+  stopPump=runPoseFramePump(video,(now,fresh,interrupted)=>{
     if(!isActive())return;
     if(fresh){
       try{processFrame(now);}
       catch(error){stopPump();onError(error);}
     } else {
-      controls.update({},now);onHands({});
+      if(interrupted){controls.reset();identity=new HandIdentity();}
+      else controls.update({},now);
+      onHands({});
       ctx.clearRect(0,0,canvas.width,canvas.height);
     }
   },undefined,145,16);
@@ -90,9 +92,9 @@ export async function startHandCamera(
     onHands(samples);
   }
 
-  return () => {
+  return Object.assign(() => {
     stopPump();
     controls.reset();
     landmarker.close();
-  };
+  },{check:stopPump.check});
 }

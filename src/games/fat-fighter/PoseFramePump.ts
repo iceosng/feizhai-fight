@@ -6,24 +6,61 @@ type Clock={
   request: (cb: FrameRequestCallback)=>number;
   cancel: (id:number)=>void;
 };
+type Visibility={
+  hidden:()=>boolean;
+  now:()=>number;
+  subscribe:(listener:()=>void)=>()=>void;
+};
+const browserVisibility:Visibility|undefined=typeof document==='undefined'?undefined:{
+  hidden:()=>document.hidden,now:()=>performance.now(),
+  subscribe:listener=>{
+    document.addEventListener('visibilitychange',listener);
+    return ()=>document.removeEventListener('visibilitychange',listener);
+  }
+};
 const browserClock:Clock={request:cb=>requestAnimationFrame(cb),cancel:id=>cancelAnimationFrame(id)};
 
+export type CaptureControl=(()=>void)&{check:()=>void};
+
 export function runPoseFramePump(
-  video:VideoLike, observe:(now:number,fresh:boolean)=>void, clock:Clock=browserClock, watchdogMs=CAPTURE_WATCHDOG_MS, stalePollMs=watchdogMs
-):()=>void {
+  video:VideoLike, observe:(now:number,fresh:boolean,interrupted:boolean)=>void, clock:Clock=browserClock, watchdogMs=CAPTURE_WATCHDOG_MS, stalePollMs=watchdogMs, visibility=browserVisibility
+):CaptureControl {
   let stopped=false,raf=0,vfc=0,lastPoll=-Infinity,lastFrame=-Infinity,videoTime=-Infinity;
   const usesVideoFrames=typeof video.requestVideoFrameCallback==='function'&&typeof video.cancelVideoFrameCallback==='function';
+  let hidden=visibility?.hidden()??false, discontinuous=false;
+  // A visibility transition is immediate, even when RAF is throttled to zero.
+  // Retain frame identities; returning to the tab is not itself a new frame.
+  const interrupt=(now:number)=>{
+    if(stopped||discontinuous)return;
+    discontinuous=true;
+    lastPoll=Math.max(now,lastPoll);
+    observe(lastPoll,false,true);
+  };
+  const syncVisibility=()=>{
+    const next=visibility?.hidden()??false;
+    if(next===hidden)return;
+    hidden=next;
+    if(hidden)interrupt(visibility!.now());
+    else videoTime=video.currentTime; // legacy path waits for a new frame
+  };
+  const unsubscribe=visibility?.subscribe(syncVisibility);
   const emit=(now:number,fresh:boolean)=>{
-    if(stopped||!Number.isFinite(now)||now<lastPoll)return;
+    if(stopped||hidden||!Number.isFinite(now)||now<lastPoll)return;
     if(fresh){
       // MediaPipe VIDEO mode requires strictly increasing timestamps.
       if(now<=lastFrame)return;
-      lastFrame=now;
-    }
-    lastPoll=now;observe(now,fresh);
+      // RAF may have been fully suspended or starved by a long main-thread
+      // task. Never bridge that gap with a gesture, even if the next callback
+      // is a fresh presentation rather than the watchdog.
+      if(Number.isFinite(lastFrame)&&now-lastFrame>=watchdogMs)interrupt(now);
+      if(stopped)return;
+      lastFrame=now;discontinuous=false;
+    }else if(!discontinuous){interrupt(now);return;}
+    lastPoll=now;observe(now,fresh,false);
   };
   const presented:VideoFrameRequestCallback=(now,metadata)=>{
     if(stopped)return;
+    syncVisibility();
     // mediaTime alone is not a reliable frame sequence; presentedFrames is.
     if(video.readyState>=2&&metadata.presentedFrames!==lastPresented){
       lastPresented=metadata.presentedFrames;
@@ -34,6 +71,8 @@ export function runPoseFramePump(
   let lastPresented=-1;
   const animation:FrameRequestCallback=(now)=>{
     if(stopped)return;
+    syncVisibility();
+    if(hidden){if(!stopped)raf=clock.request(animation);return;}
     if(!usesVideoFrames&&video.readyState>=2&&Number.isFinite(video.currentTime)&&video.currentTime!==videoTime){
       videoTime=video.currentTime;emit(now,true);
     }else if(now-lastFrame>=watchdogMs&&now-lastPoll>=stalePollMs){
@@ -43,11 +82,20 @@ export function runPoseFramePump(
     }
     if(!stopped)raf=clock.request(animation);
   };
+  if(hidden)interrupt(visibility!.now());
   if(usesVideoFrames)vfc=video.requestVideoFrameCallback(presented);
   raf=clock.request(animation);
-  return ()=>{
+  const stop=()=>{
     if(stopped)return;
-    stopped=true;clock.cancel(raf);
+    stopped=true;unsubscribe?.();clock.cancel(raf);
     if(usesVideoFrames)video.cancelVideoFrameCallback(vfc);
   };
+  return Object.assign(stop,{check:()=>{
+    if(stopped)return;
+    syncVisibility();
+    const now=visibility?.now()??performance.now();
+    // The game renders independently of the capture loop. Check before it
+    // advances HP/time so RAF ordering after a stall cannot sneak in damage.
+    if(!hidden&&Number.isFinite(lastFrame)&&now-lastFrame>=watchdogMs)interrupt(now);
+  }});
 }

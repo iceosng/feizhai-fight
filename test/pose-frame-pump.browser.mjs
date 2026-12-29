@@ -17,21 +17,35 @@ try{
     const paint=(i)=>{ctx.fillStyle=i%2?'red':'green';ctx.fillRect(0,0,100,100);track.requestFrame();};
     const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     const playing=video.play();paint(0);await playing;
-    let actual=0,watchdog=0,staleBefore=0,afterStop=0;
-    const stop=runPoseFramePump(video,(_time,fresh)=>{if(fresh)actual++;else watchdog++;});
+    let actual=0,watchdog=0,staleBefore=0,afterStop=0,interruptions=0;
+    const stop=runPoseFramePump(video,(_time,fresh,interrupted)=>{if(fresh)actual++;else watchdog++;if(interrupted)interruptions++;});
     for(let i=0;i<12;i++){paint(i);await sleep(70);}
     const healthy=actual,healthyWatchdog=watchdog;
     await sleep(450);staleBefore=watchdog-healthyWatchdog;
     const frozen=actual;paint(12);await sleep(100);
     const recovered=actual>frozen;
-    stop();afterStop=actual+watchdog;paint(13);await sleep(230);
+    // Drive a visibility event while using actual Chrome canvas/video frame callbacks.
+    const beforeHide=actual,hardBefore=interruptions;
+    Object.defineProperty(document,'hidden',{configurable:true,value:true});
+    document.dispatchEvent(new Event('visibilitychange'));
+    const immediate=interruptions===hardBefore+1;
+    paint(13);await sleep(100);
+    const suppressed=actual===beforeHide;
+    Object.defineProperty(document,'hidden',{configurable:true,value:false});
+    document.dispatchEvent(new Event('visibilitychange'));
+    const noImplicit=actual===beforeHide;
+    paint(14);await sleep(100);
+    const freshAfterResume=actual>beforeHide;
+    delete document.hidden;
+    stop();afterStop=actual+watchdog;paint(15);await sleep(230);
     track.stop();video.remove();canvas.remove();
-    return {healthy,healthyWatchdog,staleBefore,recovered,frozen,actual,afterStop,sum:actual+watchdog};
+    return {healthy,healthyWatchdog,staleBefore,recovered,frozen,actual,afterStop,sum:actual+watchdog,immediate,suppressed,noImplicit,freshAfterResume};
   });
   console.log(outcome);
   assert(outcome.healthy>=8&&outcome.healthy<=14,'real presented pipeline should only process requested canvas frames');
   assert(outcome.staleBefore>=1,'frozen stream triggers stale watchdog');
   assert(outcome.recovered,'new presentation recovered');
+  assert(outcome.immediate&&outcome.suppressed&&outcome.noImplicit&&outcome.freshAfterResume,'visibility immediately interrupts real frame callbacks and resumes only on new presentation');
   assert.equal(outcome.afterStop,outcome.sum,'stopped loop emits nothing');
   console.log('POSE FRAME PUMP BROWSER PASS: actual Chrome synthetic video frame callbacks + frozen/recovery/stop');
 }finally{await browser.close();await server.close();}

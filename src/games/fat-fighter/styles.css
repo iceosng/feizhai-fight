@@ -413,6 +413,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--mint); outline-
   gap: 7px;
   padding: 12px;
 }
+#camera-panel .camera-actions{display:flex;flex-direction:column;gap:6px;flex-shrink:0}
 #camera-panel strong, #camera-panel small { display: block; }
 #camera-panel strong { font-size: 14px; margin-bottom: 4px; }
 #camera-panel #camera-hands { color: var(--mint); }

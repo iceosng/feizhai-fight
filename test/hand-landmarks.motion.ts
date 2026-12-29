@@ -80,3 +80,21 @@ assert.deepEqual(stable.assign([{...a,sample:read(open,0)}, {...b,sample:read(op
 const reacquired = stable.assign([a, b], 132);
 assert.equal(reacquired.right, b);
 console.log('21-point replay: open/pinch/fist at 3 scales × 3 angles, depth overlap, missing points, jab/guard gating, side continuity and overlap passed.');
+
+// A hard capture interruption must cancel a half-finished pinch or guard,
+// including a switch away from the page shorter than ordinary tracking grace.
+for(let i=0;i<100;i++){
+  controls.reset();actions.length=0;
+  hold(open,5);hold(pinched,3);
+  controls.reset();
+  hold(open,5);
+  assert.deepEqual(actions,[],'release after discontinuity must not punch');
+  hold(pinched,3);hold(open,5);
+  assert.deepEqual(actions.splice(0),['jab:left'],'fresh pinch still recognizes');
+  hold(open,5,open);hold(pinched,10,pinched);
+  controls.reset();
+  assert.deepEqual(actions.splice(0),['block','release'],'hard interruption releases guard once');
+  hold(open,5,open);
+  assert.deepEqual(actions,[],'no guard or attack carried across interruption');
+}
+console.log('HAND INTERRUPT: 100 pinch/guard reset cycles, no phantom attack, validated next gesture.');

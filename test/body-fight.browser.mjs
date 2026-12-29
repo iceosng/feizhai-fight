@@ -9,6 +9,14 @@ const app = await createServer({
   plugins: [{
     name:'body-landmark-replay', enforce:'pre',
     transform(_source, id) {
+      if(process.env.BODY_INTERRUPTION && id.endsWith('/fat-fighter/Game.ts'))return _source+`
+        const originalUpdate=Game.prototype.update;
+        Game.prototype.update=function(...args){
+          const r=originalUpdate.apply(this,args);
+          window.captureAudit={clock:this.fightClock,ready:this.inputReady,guard:this.guardHeld};
+          return r;
+        };
+      `;
       if ((process.env.BODY_MIRROR || process.env.BODY_RIG || process.env.BODY_TRAINING) && id.endsWith('/PlayerFighter.ts')) {
         return _source + `
 Object.defineProperty(PlayerFighter.prototype,'mirrorTest',{value:function(){
@@ -242,6 +250,66 @@ try {
     const saved=await page.evaluate(()=>localStorage.getItem('fat-fighter.become-yourself.v1'));
     assert.equal(saved,null);
     console.log('UPPER GAME: all 9 attacks and 4 defenses in training; first real fight uses the same cropped landmarks, kicks do not damage and jab does.');
+  } else if (process.env.BODY_INTERRUPTION) {
+    const dt=33;
+    for(const profile of ['upper','body']){
+      await page.goto(url+(profile==='upper'?'?upper':''));
+      await page.click('button[data-mode="'+profile+'"]');
+      await confirmBodyCamera();
+      await page.waitForFunction(()=>document.querySelector('#game').dataset.phase==='fight',{timeout:10000,polling:50});
+      await tick(450,dt);
+      const health=async()=>[await text('#player-hp-value'),await text('#npc-hp-value')];
+      const audit=()=>page.evaluate(()=>window.captureAudit);
+      const initial=await health();
+      const before=(await audit()).clock;
+      const visibility=hidden=>page.evaluate(hidden=>{
+        Object.defineProperty(document,'hidden',{configurable:true,value:hidden});
+        document.dispatchEvent(new Event('visibilitychange'));
+      },hidden);
+      // Dispatch visibility with no RAF callbacks: the pause must be immediate.
+      await visibility(true);
+      assert.equal(await page.$eval('#tracking-wait',e=>e.hidden),false);
+      await tick(7000,dt,'punch','left');
+      assert.deepEqual(await health(),initial,profile+' hidden health');
+      assert.equal((await audit()).clock,before,profile+' hidden clock');
+      await visibility(false);
+      assert.equal(await page.$eval('#tracking-wait',e=>e.hidden),false,'visibility is not tracking');
+      await tick(66,dt,'punch-extended','left');
+      assert.deepEqual(await health(),initial,'held wrist cannot deal damage on return');
+      assert.equal((await audit()).clock,before,'rewarm remains paused');
+      await tick(420,dt);
+      assert.equal(await page.$eval('#tracking-wait',e=>e.hidden),true,'fresh stance resumes');
+      const oldNpc=await text('#npc-hp-value');
+      await tick(520,dt,'punch','left');
+      assert.notEqual(await text('#npc-hp-value'),oldNpc,'new punch damages normally');
+      // This single giant render step runs the game before the capture loop.
+      const clockBeforeStall=(await audit()).clock, healthBeforeStall=await health();
+      await tick(2000,2000);
+      assert.equal((await audit()).clock,clockBeforeStall,'first render after camera stall is paused');
+      assert.deepEqual(await health(),healthBeforeStall);
+      await tick(450,dt);
+      assert.equal(await page.$eval('#tracking-wait',e=>e.hidden),true,'stall rewarm resumes');
+      // Simulated unplug through the actual MediaStreamTrack listener.
+      await page.$eval('#webcam',v=>v.srcObject.getVideoTracks()[0].dispatchEvent(new Event('ended')));
+      const disconnected=await health();
+      assert.match(await text('#tracking-wait'),/摄像头连接已断开/);
+      assert.equal(await page.$eval('#game',e=>e.dataset.mode),profile);
+      await tick(6000,dt);
+      assert.deepEqual(await health(),disconnected,'disconnect must not silently start keyboard combat');
+      const disconnectedClock=(await audit()).clock;
+      await page.click('#reconnect-camera');
+      await page.waitForFunction(()=>document.querySelector('#webcam').readyState>=2&&document.querySelector('#reconnect-camera').hidden,{timeout:10000,polling:50});
+      await tick(66,dt);
+      assert.equal((await audit()).clock,disconnectedClock,'reconnect does not advance clock before warmup');
+      await tick(450,dt);
+      assert.equal(await page.$eval('#tracking-wait',e=>e.hidden),true,'reconnection continues same battle');
+      assert.equal(await page.$eval('#game',e=>e.dataset.mode),profile);
+      await page.$eval('#webcam',v=>v.srcObject.getVideoTracks()[0].dispatchEvent(new Event('ended')));
+      await page.click('#switch-touch');
+      assert.equal(await page.$eval('#game',e=>e.dataset.mode),'touch');
+      assert.equal(await page.$eval('#tracking-wait',e=>e.hidden),true);
+      console.log('CAPTURE INTERRUPTION BROWSER PASS',profile,'hidden health/clock, warmup, new punch, stall, disconnect, reconnect, explicit keyboard');
+    }
   } else if (process.env.UPPER_PREFLIGHT) {
     const dt=33;
     await page.goto(url+'?upper');

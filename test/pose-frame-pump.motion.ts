@@ -59,3 +59,58 @@ fast.frame(0,1);
 for(let at=0;at<=340;at+=10)fast.draw(at,at/1000);
 check(staleTimes[0]===150&&staleTimes.includes(330),'hand null observations preserve fast guard and tracking release checks');
 halt();
+
+// Explicit visibility transitions must not wait for an animation watchdog.
+// Use the real pump with deterministic callbacks in both browser paths.
+class FakeVisibility {
+  now=0;hidden=false;
+  listeners=new Set<()=>void>();
+  source={now:()=>this.now,hidden:()=>this.hidden,subscribe:(fn:()=>void)=>{
+    this.listeners.add(fn);return ()=>this.listeners.delete(fn);
+  }};
+  set(hidden:boolean,at:number){this.now=at;this.hidden=hidden;this.listeners.forEach(fn=>fn());}
+}
+for(let i=0;i<1000;i++){
+  const c=new FakeFrameClock(),v=new FakeVisibility();
+  const legacy=i%2===0;
+  if(legacy){
+    Object.defineProperty(c.video,'requestVideoFrameCallback',{value:undefined});
+    Object.defineProperty(c.video,'cancelVideoFrameCallback',{value:undefined});
+  }
+  const observations:{at:number;fresh:boolean;interrupted:boolean}[]=[];
+  const pump=runPoseFramePump(c.video,(at,fresh,interrupted)=>observations.push({at,fresh,interrupted}),c.clock,180,180,v.source);
+  let frame=1;
+  const present=(at:number)=>{
+    v.now=at;
+    if(!legacy)c.frame(at,frame++);
+    c.draw(at,at/1000);
+  };
+  present(10);present(43);
+  const before=observations.length, hiddenAt=44+i%30;
+  v.set(true,hiddenAt);
+  check(observations.length===before+1&&observations.at(-1)?.interrupted===true
+    &&observations.at(-1)?.at===hiddenAt,'immediate interrupt on hidden even without RAF');
+  present(hiddenAt+20);present(hiddenAt+40);
+  check(observations.length===before+1,'hidden video callbacks cannot restart recognition');
+  const resume=hiddenAt+50+(i*101)%60000;
+  v.set(false,resume);
+  check(observations.length===before+1,'visibility alone is not fresh');
+  c.draw(resume,c.video.currentTime);
+  check(!observations.at(-1)?.fresh,'frozen frame cannot restart on resume');
+  present(resume+33);
+  check(observations.at(-1)?.fresh===true,'new presentation restarts recognition');
+  const count=observations.length;
+  // Game's own RAF may run before capture RAF after a main-thread stall.
+  v.now=resume+213;pump.check();
+  check(observations.length===count+1&&observations.at(-1)?.interrupted===true,'pre-render watchdog pauses before advancing combat');
+  present(resume+230);
+  check(observations.at(-1)?.fresh===true,'capture after pre-render interrupt can rewarm');
+  v.now=resume+500;
+  const index=observations.length;
+  if(!legacy)c.frame(v.now,frame++);else c.draw(v.now,v.now/1000);
+  check(observations[index]?.interrupted===true&&observations[index+1]?.fresh===true,
+    'fresh arrival after silent gap emits hard reset first');
+  pump();v.set(true,resume+600);present(resume+630);
+  check(v.listeners.size===0&&c.animations.size===0&&c.videos.size===0,'dispose removes visibility listener and frame callbacks');
+}
+console.log('CAPTURE INTERRUPTION: 1,000 deterministic hidden/resume/stall scenarios, both presented and legacy video paths.');

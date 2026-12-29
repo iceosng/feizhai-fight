@@ -61,6 +61,12 @@ export class BodyRecognition {
     ]) this.arbiter.add(rule);
   }
 
+  interrupt():void {
+    this.announced=false;
+    this.lastGood=-Infinity;
+    this.resetObservation(false);
+  }
+
   update(sample: PoseSample | null, now: number): BodyFrame {
     if (now - this.lastGood >= PAUSE_GAP_MS) this.announced = false;
     if (!sample || !TORSO.every(name => visible(sample.joints[name], 0.36)) || bodyFacingAway(sample.joints)) {

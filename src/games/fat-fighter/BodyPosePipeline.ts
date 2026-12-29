@@ -18,6 +18,15 @@ export class BodyPosePipeline {
   private lastObservation=-Infinity;
   private last: (BodyFrame & {walk:-1|0|1;pose:PoseSample|null}) | undefined;
 
+  interrupt(now:number):ReturnType<BodyPosePipeline['step']> {
+    this.full?.interrupt();
+    this.footwork.reset();
+    // A null sample resets upper history, clears pose, and revokes readiness.
+    // Keep lastCapture monotonic so an old sample cannot be reused.
+    this.last=undefined;this.lastObservation=-Infinity;
+    return this.step(null,now);
+  }
+
   step(sample:PoseSample|null, now:number):BodyFrame & {walk:-1|0|1;pose:PoseSample|null} {
     if(sample && (!Number.isFinite(sample.timestamp) || sample.timestamp<=this.lastCapture)){
       if(this.last&&now-this.lastObservation<180)return {...this.last,events:[]};

@@ -119,3 +119,48 @@ for(let k=0;k<1000;k++){
  }
 }
 console.log('SEATED FOOTWORK: real rig bounded forward/back steps, zero auto strikes, manual override/cooldown, pause, guard, punch contact, reset and 30,000 variable-frame checks.');
+
+// Hard capture interruption bypasses ordinary short occlusion grace.
+// Both camera profiles must discard their previous pose and rewarm.
+for(const profile of ['full','upper'] as const){
+  for(let i=0;i<100;i++){
+    const pipeline=new BodyPosePipeline(profile);
+    const reference=syntheticReplay(profile).frames[0];
+    let now=1000;
+    function step(){
+      const sample=frameSample(reference,0,4/3)!;sample.timestamp=now+=33;
+      return pipeline.step(sample,now);
+    }
+    let out=step();for(let j=0;j<12;j++)out=step();
+    assert(out.ready,profile+' warm starting stance');
+    const stamp=now;now+=1+i%20;
+    out=pipeline.interrupt(now);
+    assert(!out.ready&&!out.guard&&!out.events.length&&out.walk===0&&out.pose===null);
+    const stale=frameSample(reference,0,4/3)!;stale.timestamp=stamp;
+    out=pipeline.step(stale,now);
+    assert(!out.ready&&!out.events.length,'stale sample cannot resume after hard interruption');
+    for(let j=0;j<3;j++){out=step();assert(!out.ready&&!out.events.length,'new samples need warmup');}
+    for(let j=0;j<6;j++)out=step();
+    assert(out.ready&&!out.events.length,'quiet fresh stance resumes without phantom attack');
+  }
+}
+// Actual fighter animation queued before a camera cut must never contact
+// after resuming. The game pause path calls the same cancellation method.
+const interruptedPlayer=new PlayerFighter();
+assert(interruptedPlayer.onAttack(jab));
+const interruptionStub={
+  state:'fighting',inputReady:true,bodyCameraOn:true,audioPaused:false,demonstration:undefined,
+  player:interruptedPlayer,log:()=>{},setPlayerGuard:(held:boolean)=>interruptedPlayer.setGuard(held),
+  setPlayerPreparation:(progress:number)=>interruptedPlayer.setPreparation(progress),setCameraWalk:()=>{},
+  clearTrainingStrike(){Game.prototype.clearTrainingStrike.call(this as unknown as Game);},
+  combat:{clearDefenseInput:()=>{}}
+};
+Game.prototype.setInputReady.call(interruptionStub as unknown as Game,false);
+let ghostContacts=0;
+for(let i=0;i<50;i++)ghostContacts+=Number(!!interruptedPlayer.update(.033,true));
+assert.equal(ghostContacts,0,'queued camera strike canceled when capture interrupted');
+assert(interruptedPlayer.onAttack(jab));
+let newContacts=0;
+for(let i=0;i<50;i++)newContacts+=Number(!!interruptedPlayer.update(.033,true));
+assert.equal(newContacts,1,'new strike still produces one contact');
+console.log('CAPTURE REWARM: 200 full/upper interruptions, stale sample rejected and pending real fighter attack canceled.');

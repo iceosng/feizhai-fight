@@ -40,6 +40,7 @@ const overlay = element<HTMLCanvasElement>('skeleton-canvas');
 const cameraStatus = element('camera-status');
 const cameraHands = element('camera-hands');
 const cameraPanel = element('camera-panel');
+const reconnectCamera=element<HTMLButtonElement>('reconnect-camera');
 const cameraPreview = element('cam-mini');
 const trackingWait = element('tracking-wait');
 const pinchMeter = element('pinch-meter');
@@ -119,7 +120,7 @@ let mode: Mode = 'touch';
 let stream: MediaStream | undefined;
 const cameraSession=new CameraSession();
 let completeCameraEntry:(()=>void)|undefined;
-let closeCameraInput: (() => void) | undefined;
+let closeCameraInput: import('./PoseFramePump').CaptureControl | undefined;
 let nextPunchAt = -Infinity;
 let lastDodge = -Infinity;
 let punchFromLeft = true;
@@ -651,6 +652,7 @@ function render(): void {
     requestAnimationFrame(render);
     return;
   }
+  closeCameraInput?.check?.();
   game.update(dt);
   tickDrill(dt);
   if(root.dataset.heroArt!==game.heroArt)root.dataset.heroArt=game.heroArt;
@@ -698,6 +700,7 @@ function useTouch(): void {
   game.setBodyMode(false);
   game.setAutoFootwork(false);
   cameraPanel.hidden = true;
+  reconnectCamera.hidden=true;reconnectCamera.disabled=false;
   cameraPreview.hidden = true;
   touchPad.hidden = false;
   input.guard(false);
@@ -884,7 +887,9 @@ async function startCamera(cameraMode: Exclude<Mode,'touch'>, stillActive = () =
       input.guard(false);
       practiceWalk = null;
       clearRecognitionFeedback();
-      cameraHands.textContent = '';
+      // BodyCamera owns the leg-status label; it may not change when the
+      // entry gate changes. Do not erase it on an unrelated readiness update.
+      if(cameraMode==='hand')cameraHands.textContent = '';
       pinchMeter.style.setProperty('--pinch', '0');
     }
     if (practice) showPracticePrompt();
@@ -914,8 +919,12 @@ async function startCamera(cameraMode: Exclude<Mode,'touch'>, stillActive = () =
       showPracticePrompt();
       return;
     }
-    useTouch();
-    inputFeedback('已切换至键盘 / 触屏', 'status');
+    // A disconnected camera must not silently resume the enemy and timer
+    // with keyboard controls the player has not chosen.
+    updateTracking(false);
+    stopCamera();
+    showCameraDisconnected('摄像头连接已断开');
+    inputFeedback('摄像头已断开，战斗已暂停', 'status');
   };
 
   const dispose = cameraMode === 'hand'
@@ -1132,6 +1141,35 @@ restart.addEventListener('click', () => {
   voice.unlock();
   restart.blur();
   void game.restart();
+});
+function showCameraDisconnected(message:string):void {
+  cameraStatus.textContent=message;
+  cameraHands.textContent='';
+  cameraPreview.hidden=true;
+  trackingWait.hidden=false;
+  trackingWait.textContent='战斗暂停 · '+message+'，请重连或改用键盘 / 触屏';
+  reconnectCamera.hidden=false;
+  reconnectCamera.disabled=false;
+}
+reconnectCamera.addEventListener('click',async()=>{
+  const chosen=mode;
+  if(chosen==='touch'||practice||root.dataset.phase!=='fight'||reconnectCamera.disabled)return;
+  stopCamera();
+  reconnectCamera.disabled=true;
+  cameraStatus.textContent='正在重新连接摄像头…';
+  const active=()=>mode===chosen&&!practice&&root.dataset.phase==='fight';
+  try{
+    await startCamera(chosen,active);
+    if(!active()||!stream)return;
+    cameraPreview.hidden=false;
+    reconnectCamera.hidden=true;
+  }catch(error){
+    if(active()){
+      stopCamera();
+      inputReady=false;game.setInputReady(false);
+      showCameraDisconnected(cameraErrorText(error));
+    }
+  }finally{reconnectCamera.disabled=false;}
 });
 element('switch-touch').addEventListener('click', () => {
   useTouch();
