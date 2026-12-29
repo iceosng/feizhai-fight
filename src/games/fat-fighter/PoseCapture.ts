@@ -3,6 +3,7 @@ import type { PoseSample } from '../../core/runtime/HumanRuntime';
 import { runPoseFramePump, type CaptureControl, type CaptureInterruption } from './PoseFramePump';
 import {UpperCaptureRecovery} from './UpperCaptureRecovery';
 import type {PoseProfile} from './PoseProfile';
+import {defaultPoseDelegate} from './PoseDelegate';
 
 export interface CaptureFrame {
   now:number;
@@ -15,12 +16,23 @@ export interface CaptureFrame {
   height:number;
   failed:boolean;
 }
-export async function openPoseCapture(video:HTMLVideoElement, observe:(frame:CaptureFrame)=>void,profile:PoseProfile|(()=>PoseProfile)='full'):Promise<CaptureControl> {
-  let detector=new MediaPipePoseAdapter();
+export type PoseModelQuality='lite'|'full';
+export type PoseCaptureOptions={quality?:PoseModelQuality;delegate?:'GPU'|'CPU'};
+export type PoseCaptureControl=CaptureControl&{readonly quality:PoseModelQuality;readonly delegate:'GPU'|'CPU'};
+export async function openPoseCapture(video:HTMLVideoElement, observe:(frame:CaptureFrame)=>void,profile:PoseProfile|(()=>PoseProfile)='full',options:PoseCaptureOptions={}):Promise<PoseCaptureControl> {
+  // A model is chosen once for this capture lease. A delegate fallback
+  // uses the same model, does not mix model histories, or silently change
+  // the requested quality. Lite remains the gameplay default.
+  const quality:PoseModelQuality=options.quality==='full'?'full':'lite';
+  const modelPath=`${import.meta.env.BASE_URL}models/pose_landmarker_${quality}.task`;
+  let delegate:'GPU'|'CPU'=options.delegate??defaultPoseDelegate();
+  let detector=new MediaPipePoseAdapter({modelPath,delegate});
   try {await detector.init();}
-  catch {
+  catch(error) {
     detector.dispose();
-    detector=new MediaPipePoseAdapter({delegate:'CPU'});
+    if(delegate==='CPU'&&options.delegate==='CPU')throw error;
+    delegate=delegate==='GPU'?'CPU':'GPU';
+    detector=new MediaPipePoseAdapter({modelPath,delegate});
     try { await detector.init(); } catch(error) {detector.dispose();throw error;}
   }
   const getProfile=typeof profile==='function'?profile:()=>profile;
@@ -44,5 +56,5 @@ export async function openPoseCapture(video:HTMLVideoElement, observe:(frame:Cap
     }
     observe({now,sample,fresh,interrupted,interruptionReason,ms:fresh?performance.now()-start:0,width:video.videoWidth,height:video.videoHeight,failed});
   });
-  return Object.assign(()=>{stopPump();detector.dispose();},{check:stopPump.check});
+  return Object.assign(()=>{stopPump();detector.dispose();},{check:stopPump.check,quality,delegate});
 }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {ValidationCollection,decodeStudy,guidedCue,GUIDED_CUES,GUIDED_END} from '../src/games/fat-fighter/ValidationCollection';
+import {PersonalCalibrationSession} from '../src/games/fat-fighter/PersonalCalibrationSession';
 import {syntheticReplay,decodeReplay,type PoseReplay} from '../src/games/fat-fighter/PoseReplays';
 const study=new ValidationCollection();
 assert.equal(guidedCue(0).active,false);
@@ -32,3 +33,21 @@ assert.throws(()=>decodeReplay(JSON.stringify({...full,cueMs:[1000,1000]})));
 assert.equal(decodeReplay(JSON.stringify({...full,cueMs:[100,500,800]})).cueMs!.length,3);
 assert.throws(()=>decodeReplay(JSON.stringify({...full,reviewedAllAttacks:false})));
 console.log('VALIDATION COLLECTION: guided timing never creates labels; reviewed-only both modes, no duplicate or synthetic clips, immutable snapshot, valid cue times, negative and positive counts, round-trip.');
+const knownFull={...full,poseQuality:'full' as const,poseDelegate:'CPU' as const};
+assert.equal(decodeReplay(JSON.stringify(knownFull)).poseQuality,'full');
+assert.equal(decodeReplay(JSON.stringify(knownFull)).poseDelegate,'CPU');
+assert.equal(decodeReplay(JSON.stringify(full)).poseQuality,undefined);
+assert.throws(()=>decodeReplay(JSON.stringify({...full,poseDelegate:'CPU'})));
+assert.throws(()=>decodeReplay(JSON.stringify({...full,poseQuality:'turbo'})));
+assert.throws(()=>decodeReplay(JSON.stringify({...syntheticReplay(),poseQuality:'lite'})));
+assert.throws(()=>study.add(knownFull),/同一姿态模型/);
+const modelStudy=new ValidationCollection();modelStudy.add(knownFull);
+assert.throws(()=>modelStudy.add({...negative,poseQuality:'lite',poseDelegate:'GPU'}),/同一姿态模型/);
+modelStudy.add({...negative,poseQuality:'full',poseDelegate:'GPU'});
+assert.deepEqual(decodeStudy(JSON.stringify(modelStudy.export())).clips.map(c=>c.poseDelegate),['CPU','GPU']);
+
+assert.throws(()=>new PersonalCalibrationSession().train({...negative,poseQuality:'full'}),/Full 实验模型/);
+
+import {poseDelegateForRenderer} from '../src/games/fat-fighter/PoseDelegate';
+for(const name of ['ANGLE (Google SwiftShader)', 'Mesa llvmpipe','Microsoft Basic Render Driver','Software Rasterizer'])assert.equal(poseDelegateForRenderer(name),'CPU');
+for(const name of ['NVIDIA GeForce RTX','AMD Radeon','ANGLE Intel UHD','WebKit WebGL',undefined,null])assert.equal(poseDelegateForRenderer(name),'GPU');

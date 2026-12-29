@@ -8,7 +8,7 @@ import { ProjectedArmTracker } from './ProjectedArmTracker';
 import { ValidationCollection,GUIDED_CUES,GUIDED_END,guidedCue } from './ValidationCollection';
 import { PersonalCalibrationSession, PERSONAL_ACTIONS, type Metrics } from './PersonalCalibrationSession';
 import { drawPoseSkeleton } from './PoseSkeleton';
-import { openPoseCapture, type CaptureFrame } from './PoseCapture';
+import { openPoseCapture, type CaptureFrame, type PoseModelQuality } from './PoseCapture';
 import {
   decodeReplay, encodePoints, encodeHandIndex, EXPECTED, frameSample, isLegAction, MAX_REPLAY_BYTES, MAX_REPLAY_FRAMES, MAX_REPLAY_MS,
   syntheticReplay, type ActionAnnotation, type Expected, type PoseReplay
@@ -20,6 +20,8 @@ const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById
 const camera=el<HTMLButtonElement>('camera'),record=el<HTMLButtonElement>('record'),save=el<HTMLButtonElement>('export');
 const video=el<HTMLVideoElement>('video'),skeleton=el<HTMLCanvasElement>('skeleton'),ctx=skeleton.getContext('2d')!;
 const selectProfile=el<HTMLSelectElement>('profile');
+const selectQuality=el<HTMLSelectElement>('pose-quality');
+let captureModel:{poseQuality:PoseModelQuality;poseDelegate:'GPU'|'CPU'}|undefined;
 let profile:PoseProfile='full';
 const expected=el<HTMLSelectElement>('expected'), file=el<HTMLInputElement>('file'), empty=el('video-empty');
 const play=el<HTMLButtonElement>('play'), seek=el<HTMLInputElement>('seek'), status=el('status'), events=el('events');
@@ -92,12 +94,12 @@ function personalUI(){
   el('personal-calibration').hidden=profile!=='upper';
   if(profile!=='upper')return;
   const s=personalSession.summary,r=personalSession.report();
-  const ready=active==='replay'&&!playing&&clip?.kind==='camera'&&clip.profile==='upper'&&!!(clip.reviewedNoAttack||clip.reviewedAllAttacks);
+  const ready=active==='replay'&&!playing&&clip?.kind==='camera'&&clip.profile==='upper'&&clip.poseQuality!=='full'&&!!(clip.reviewedNoAttack||clip.reviewedAllAttacks);
   personalTrain.disabled=!ready||s.locked;
   personalTest.disabled=!ready||!s.ready;
   personalReset.disabled=!s.trainingClips&&!r.clips;
   personalExport.disabled=!s.trainingClips;
-  el('personal-guide').textContent=s.locked?'模型已冻结。只接受未使用过的新录像；重新学习需清空本轮。':
+  el('personal-guide').textContent=clip?.poseQuality==='full'&&active==='replay'?'Full 为对照实验，个人学习请录制 Lite 模型。':s.locked?'模型已冻结。只接受未使用过的新录像；重新学习需清空本轮。':
     `已学习 ${s.trainingClips} 段 · 未匹配标记 ${s.missedTrainingMarks} 次 · 左/右负例 ${s.negativeCandidates.left}/${s.negativeCandidates.right} · ${s.ready?'可开始测试（未训练的动作仍可能漏招）':'双手各至少两种动作，每种至少2个候选。'}`;
   const card=(title:string,detail:string)=>{
     const d=document.createElement('div'),b=document.createElement('strong'),p=document.createElement('p');
@@ -249,6 +251,7 @@ function setProfile(value:PoseProfile){
 }
 function ui(){
   selectProfile.disabled=!!recording||!!calPhase||active==='loading';
+  selectQuality.disabled=active==='live'||active==='loading';
   camera.textContent=active==='loading'?'取消连接':active==='live'?'关闭摄像头':'开启摄像头';
   record.disabled=active!=='live'||!!calPhase;
   guidedStart.disabled=active!=='live'||!!calPhase||!!recording;
@@ -432,15 +435,18 @@ async function cameraClick(){
     await video.play();
     if(id!==generation)return;
     setStatus('正在加载本地姿态模型…');
-    const stop=await openPoseCapture(video,onFrame,()=>profile);
+    const quality=selectQuality.value==='full'?'full':'lite';
+    captureModel=undefined;
+    const stop=await openPoseCapture(video,onFrame,()=>profile,{quality});
     if(id!==generation){stop();return;}
+    captureModel=stop.quality&&stop.delegate?{poseQuality:stop.quality,poseDelegate:stop.delegate}:undefined;
     closeCapture=stop;resetRun();liveOrigin=0;active='live';
     session.getVideoTracks().forEach(track=>track.addEventListener('ended',()=>{
       if(id!==generation)return;
       closeCamera();empty.hidden=false;empty.textContent='摄像头已断开。';
       setStatus('摄像头已断开，可重新连接。');ui();
     },{once:true}));
-    setStatus('摄像头已开启。站稳再出招；开始录制时会重新校准。');
+    setStatus('摄像头已开启 · '+(captureModel?captureModel.poseQuality.toUpperCase()+' / '+captureModel.poseDelegate:'型号未知')+'。站稳再出招；开始录制时会重新校准。');
   }catch(error){
     if(id!==generation)return;
     closeCamera();
@@ -457,7 +463,7 @@ function playbackStart(r:PoseReplay){
   empty.textContent=r.kind==='synthetic'?'模拟样例，没有真人摄像头或录像。':'只录了关键点，没有保存原视频。';
   seek.max=String(r.frames.length-1);
   el('view-record').hidden=true;
-  setStatus(r.kind==='synthetic'?(profile==='upper'?'上半身模拟样例：仅上半身关键点，左右直拳和格挡。':'模拟样例：左右直拳、格挡、左右前踢和脚部遮挡。'):'已载入关键点录像。回放时重新运行游戏判招，不读取预先保存的结果。');
+  setStatus(r.kind==='synthetic'?(profile==='upper'?'上半身模拟样例：仅上半身关键点，左右直拳和格挡。':'模拟样例：左右直拳、格挡、左右前踢和脚部遮挡。'):'已载入关键点录像 · '+(r.poseQuality?r.poseQuality.toUpperCase()+' / '+(r.poseDelegate??'未知'):'型号未知')+'。回放时重新运行游戏判招，不读取预先保存的结果。');
   jumpTo(0);
 }
 function playbackTo(t:number,refresh=true){
@@ -522,7 +528,7 @@ function startRecording(withGuide:boolean){
   if(calIndex!==3)calReset('关键点录制开始，未完成的检测已取消。');
   resetRun();
   recording={format:'feizhai-body-compare',version:1,kind:'camera',profile,width:video.videoWidth||640,height:video.videoHeight||480,
-    expected:expected.value as Expected,frames:[],...(guided?{cueMs:[...GUIDED_CUES]}:{})};
+    expected:expected.value as Expected,frames:[],...captureModel,...(guided?{cueMs:[...GUIDED_CUES]}:{})};
   recordedAt=performance.now();lastRendered=0;
   setStatus('正在录制关键点。先站稳一拍，再做选中的动作。');
   ui();

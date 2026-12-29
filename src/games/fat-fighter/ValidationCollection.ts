@@ -33,6 +33,7 @@ export class ValidationCollection{
  add(input:PoseReplay){
    if(this.clips.length>=MAX_STUDY_CLIPS)throw Error('单批最多30段。先导出，再清空并继续采集。');
    const clip=checkReviewedClip(input),id=fingerprint(clip);
+   if(this.clips.some(c=>c.poseQuality!==clip.poseQuality))throw Error('一批验收录像只能使用同一姿态模型；请单独导出实验批次。');
    if(this.ids.has(id))throw Error('这段录像已加入本批，不能重复计数。');
    const size=new TextEncoder().encode(JSON.stringify(clip)).length;
    if(this.bytes+size+1000>MAX_STUDY_BYTES)throw Error('本批接近16 MB，请先导出。');

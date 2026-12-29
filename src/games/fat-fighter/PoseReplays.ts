@@ -37,6 +37,9 @@ export interface PoseReplay {
   expected:Expected;
   profile?:PoseProfile; // Older version-1 replays default to full.
   frames:PoseFrame[];
+  /** Capture model provenance; legacy files intentionally remain unknown. */
+  poseQuality?:'lite'|'full';
+  poseDelegate?:'GPU'|'CPU';
   /** Manually reviewed action peak times, never generated from predictions. */
   annotations?:ActionAnnotation[];
   reviewedNoAttack?:boolean;
@@ -86,6 +89,8 @@ export function decodeReplay(input:string):PoseReplay{
     r.kind!=='camera'&&r.kind!=='synthetic'||!bounded(r.width,1,8192)||!bounded(r.height,1,8192)||
     typeof r.expected!=='string'||!Object.prototype.hasOwnProperty.call(EXPECTED,r.expected)||
     !Array.isArray(r.frames)||r.frames.length<2||r.frames.length>MAX_REPLAY_FRAMES)throw new Error('不是有效的动作对照台录像。');
+  if((r.poseQuality!==undefined&&(!['lite','full'].includes(r.poseQuality)||r.kind!=='camera'))||
+    (r.poseDelegate!==undefined&&(!['GPU','CPU'].includes(r.poseDelegate)||!r.poseQuality)))throw Error('姿态模型标记不合法。');
   const validPoints=(p:unknown,count=JOINT_NAMES.length*4)=>Array.isArray(p)&&p.length===count&&p.every((num,i)=>i%4===3?bounded(num,0,1):bounded(num,-25,25));
   let prev=-1;
   const frames:PoseFrame[]=r.frames.map(f=>{
@@ -111,7 +116,7 @@ export function decodeReplay(input:string):PoseReplay{
   if(r.reviewedAllAttacks&&!r.reviewedNoAttack&&!r.annotations?.some(a=>/^(punch_|hook_|uppercut_|slash_|kick_|knee_|stab$)/.test(a.action)))throw new Error('完整标注必须包含攻击或确认无攻击。');
   if(r.reviewedAllEvents&&!r.reviewedNoAttack&&!r.reviewedAllAttacks)throw new Error('完整事件标注需核对全部攻击。');
   return {format:r.format,version:r.version,kind:r.kind,profile:r.profile??'full',width:r.width,height:r.height,expected:r.expected,frames,
-    ...(r.annotations!==undefined?{annotations:r.annotations}:{}),...(r.reviewedNoAttack!==undefined?{reviewedNoAttack:r.reviewedNoAttack}:{}),...(r.reviewedAllAttacks!==undefined?{reviewedAllAttacks:r.reviewedAllAttacks}:{}),...(r.reviewedAllEvents!==undefined?{reviewedAllEvents:r.reviewedAllEvents}:{}),...(r.cueMs!==undefined?{cueMs:r.cueMs}:{})};
+    ...(r.poseQuality!==undefined?{poseQuality:r.poseQuality}:{}),...(r.poseDelegate!==undefined?{poseDelegate:r.poseDelegate}:{}),...(r.annotations!==undefined?{annotations:r.annotations}:{}),...(r.reviewedNoAttack!==undefined?{reviewedNoAttack:r.reviewedNoAttack}:{}),...(r.reviewedAllAttacks!==undefined?{reviewedAllAttacks:r.reviewedAllAttacks}:{}),...(r.reviewedAllEvents!==undefined?{reviewedAllEvents:r.reviewedAllEvents}:{}),...(r.cueMs!==undefined?{cueMs:r.cueMs}:{})};
 }
 
 const v=(x:number,y:number,z=0):Vec3=>({x,y,z});

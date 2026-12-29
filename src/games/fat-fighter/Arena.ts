@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { FightEffects } from './FightEffects';
 import { gymBackdrop, ringCanvas } from './arenaArt';
 import { buildScenery, type Scenery } from './StageScenery';
+import { defaultPoseDelegate } from './PoseDelegate';
 
 export class Arena {
   renderer!: THREE.WebGLRenderer;
@@ -104,8 +105,12 @@ export class Arena {
   }
 
   init(): void {
-    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+    // A known software renderer shares CPU resources with pose inference.
+    // Lower only the 3D backbuffer cost; layout, HUD, bones and contact
+    // timing stay identical. Hardware keeps its existing visual preset.
+    const software=defaultPoseDelegate()==='CPU';
+    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !software, alpha: true });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, software ? .55 : 1.75));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.22;

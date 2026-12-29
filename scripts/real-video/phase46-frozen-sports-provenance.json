@@ -1,0 +1,89 @@
+{
+  "provenance": "Manual visual review before model replay; same editorial film may have multiple actors but counted as one source group conservatively. No readiness claim for cut/partial framing. No audio retained.",
+  "clips": [
+    {
+      "clip": "boxing_dark_bag",
+      "source": "https://www.dvidshub.net/video/914819/we-warfighters-full-length",
+      "author": "MSgt Alexander Cook",
+      "source_seek_s": 15.6,
+      "duration_s": 3.1,
+      "license": "DVIDS PUBLIC DOMAIN visual source; https://www.dvidshub.net/about/copyright; only sports footage processed; no media or likeness distributed",
+      "source_sha256": "47d54a6f353129923f24be57933310fc9c7ddf73b198fb009e7a66c23daf88b6",
+      "remarks": "Editor cuts from cropped feet to black-glove bag work; extreme backlight.",
+      "split": "development",
+      "group": "warfighters-sports-session"
+    },
+    {
+      "clip": "boxing_dark_bag_gray",
+      "source": "https://www.dvidshub.net/video/914819/we-warfighters-full-length",
+      "author": "MSgt Alexander Cook",
+      "source_seek_s": 62.6,
+      "duration_s": 2.9,
+      "license": "DVIDS PUBLIC DOMAIN visual source; https://www.dvidshub.net/about/copyright; only sports footage processed; no media or likeness distributed",
+      "source_sha256": "6411b8ca2b7c9d2d8b3cc5441f1015ce8211502fe4858c7fd0d14ee066636aeb",
+      "remarks": "Dark wide bag, edit to cropped gray-shirt athlete and portrait; identity changes.",
+      "split": "development",
+      "group": "warfighters-sports-session"
+    },
+    {
+      "clip": "boxing_dark_guard",
+      "source": "https://www.dvidshub.net/video/914819/we-warfighters-full-length",
+      "author": "MSgt Alexander Cook",
+      "source_seek_s": 37.0,
+      "duration_s": 2.2,
+      "license": "DVIDS PUBLIC DOMAIN visual source; https://www.dvidshub.net/about/copyright; only sports footage processed; no media or likeness distributed",
+      "source_sha256": "c31bbf3ffc97b684d69431639f27aaacaaf43a9b593b1a8b29422a2794bef272",
+      "remarks": "Overhead bag then black glove guard cut.",
+      "split": "development",
+      "group": "warfighters-sports-session"
+    },
+    {
+      "clip": "boxing_dark_portrait",
+      "source": "https://www.dvidshub.net/video/914819/we-warfighters-full-length",
+      "author": "MSgt Alexander Cook",
+      "source_seek_s": 68.1,
+      "duration_s": 2.8,
+      "license": "DVIDS PUBLIC DOMAIN visual source; https://www.dvidshub.net/about/copyright; only sports footage processed; no media or likeness distributed",
+      "source_sha256": "4c338709d1152796b8043a5d16febc3cc149d50384e6cb45f40ac6dda0939df7",
+      "remarks": "Overhead bag then cropped neutral portrait cut.",
+      "split": "development",
+      "group": "warfighters-sports-session"
+    },
+    {
+      "clip": "boxing_dark_white_gloves",
+      "source": "https://www.dvidshub.net/video/914819/we-warfighters-full-length",
+      "author": "MSgt Alexander Cook",
+      "source_seek_s": 30.0,
+      "duration_s": 4.6,
+      "license": "DVIDS PUBLIC DOMAIN visual source; https://www.dvidshub.net/about/copyright; only sports footage processed; no media or likeness distributed",
+      "source_sha256": "d9a56bb7b342cf4b532d32e2dfc44be57de488ca542766916f3c7eb7f2f4d29b",
+      "remarks": "Very dark side-to-front boxing, glove and arm crop; selected positive drill windows only.",
+      "split": "development",
+      "group": "warfighters-sports-session"
+    },
+    {
+      "clip": "boxing_dark_guard_hold",
+      "source": "https://www.dvidshub.net/video/914819/we-warfighters-full-length",
+      "author": "MSgt Alexander Cook",
+      "source_seek_s": 37.65,
+      "duration_s": 1.45,
+      "license": "DVIDS PUBLIC DOMAIN visual source; https://www.dvidshub.net/about/copyright; only sports footage processed; no media or likeness distributed",
+      "source_sha256": "a8b4c419143df4b58c0015e44b23c49a20652fddfeed91df1fcc048e515f4548",
+      "remarks": "Static guard close-up with elbows partly/fully out of view, no visible arm attack.",
+      "split": "development",
+      "group": "warfighters-sports-session"
+    },
+    {
+      "clip": "boxing_dark_portrait_hold",
+      "source": "https://www.dvidshub.net/video/914819/we-warfighters-full-length",
+      "author": "MSgt Alexander Cook",
+      "source_seek_s": 68.55,
+      "duration_s": 2.2,
+      "license": "DVIDS PUBLIC DOMAIN visual source; https://www.dvidshub.net/about/copyright; only sports footage processed; no media or likeness distributed",
+      "source_sha256": "d9f2d0af4850dd3ded164750df828cca9bf8edd2863db806acf491abeaae112f",
+      "remarks": "Stationary speaking portrait, hands mostly out of image, no visible arm attack.",
+      "split": "development",
+      "group": "warfighters-sports-session"
+    }
+  ]
+}

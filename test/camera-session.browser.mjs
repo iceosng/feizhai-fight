@@ -47,7 +47,10 @@ try{
  const attack=()=>p.evaluate(()=>{window.bodySession.g.observeBody(null,1,false);window.bodySession.g.onPlayerAttack({type:'attack',name:'punch_left',payload:{input:'body',side:'left'},timestamp:performance.now(),humanId:'fixture',confidence:1});});
  await attack();await p.click('#audio-open');await p.waitForSelector('#audio-settings[open]');await tick(40);
  assert.equal(await hp(),original);
- await p.evaluate(()=>document.querySelector('#audio-settings').close());await tick(5);assert.equal(await hp(),original);
+ await p.evaluate(()=>document.querySelector('#audio-settings').close());
+ // Even if a real browser defers the queued close event, the next
+ // render must reconcile dialog.open before accepting new input.
+ await tick(5);assert.equal(await p.$eval('#audio-settings',e=>e.open),false);assert.equal(await hp(),original);
  // Follow-up attack must still work after successful preflight (modal closure is not lease expiry).
  await attack();await tick(20);assert.notEqual(await hp(),original,'new camera input after modal go must work');
  // A new visible subject after a hard capture break cannot reuse the old

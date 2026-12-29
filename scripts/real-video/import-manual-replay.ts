@@ -24,7 +24,7 @@ if(frames.some((f,i)=>i>0&&f.t<=frames[i-1].t))throw Error('Invalid frame times 
 const trace=basename(input,'.json')+'-manual.json';
 const target=resolve(output);mkdirSync(target,{recursive:true});
 const dest=resolve(target,trace);const manifestPath=resolve(target,basename(input,'.json')+'-manifest.json');
-const data={format:'feizhai-video-pose-v1',name:trace,variant:'manual-camera-landmarks',width:clip.width,height:clip.height,frames};
+const data={format:'feizhai-video-pose-v1',name:trace,variant:'manual-camera-landmarks',width:clip.width,height:clip.height,poseQuality:clip.poseQuality,poseDelegate:clip.poseDelegate,frames};
 const manifest={description:'Manually reviewed action peaks from camera keypoints, not video re-inference. Review every event in the selected scope and use distinct anonymized groups for validation.',
  cases:[{trace,group,split,profile:clip.profile??'full',scope:all?'all':'attack-only',events:annotations.map(a=>({name:a.action,start_ms:Math.max(0,Math.round(a.at-350)),end_ms:Math.min(Math.round(end),Math.round(a.at+250))}))}]};
 writeFileSync(dest,JSON.stringify(data),{flag:'wx'});

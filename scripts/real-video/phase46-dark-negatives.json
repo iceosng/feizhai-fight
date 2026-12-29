@@ -1,0 +1,149 @@
+{
+  "provenance": "Pre-reviewed stationary portrait/guard; partial framing and low light are explicit; missing readiness cannot pass.",
+  "cases": [
+    {
+      "trace": "boxing_dark_guard_hold-original-lite.json",
+      "group": "warfighters-sports-session",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          1350
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "boxing_dark_guard_hold-original-lite.json",
+      "group": "warfighters-sports-session",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          1350
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "boxing_dark_portrait_hold-original-lite.json",
+      "group": "warfighters-sports-session",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          2100
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "boxing_dark_portrait_hold-original-lite.json",
+      "group": "warfighters-sports-session",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          2100
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "boxing_dark_guard_hold-original-full.json",
+      "group": "warfighters-sports-session",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          1350
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "boxing_dark_guard_hold-original-full.json",
+      "group": "warfighters-sports-session",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          1350
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "boxing_dark_portrait_hold-original-full.json",
+      "group": "warfighters-sports-session",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          2100
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "boxing_dark_portrait_hold-original-full.json",
+      "group": "warfighters-sports-session",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          2100
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    }
+  ]
+}

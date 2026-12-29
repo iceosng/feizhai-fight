@@ -40,6 +40,7 @@ function prepare(input:PoseReplay):Prepared{
   // Revalidate even if the caller has a mutable in-memory recording.
   const clip=decodeReplay(JSON.stringify(input));
   if(clip.kind!=='camera'||clip.profile!=='upper')throw Error('请用上半身真人关键点录像，不能用模拟或全身模式。');
+  if(clip.poseQuality==='full')throw Error('Full 实验模型录像不能用于 Lite 个人学习；请使用游戏默认模型重新录制。');
   const labels=(clip.annotations??[]).filter(a=>attack(a.action));
   if(!clip.reviewedAllAttacks&&!clip.reviewedNoAttack)throw Error('请先手工确认整段攻击已标注，或整段无攻击。');
   if(labels.some(m=>!supported(m.action)))throw Error('个人轨迹实验只支持直拳、摆拳、上勾拳和斜挥；含其他攻击的录像请单独保留。');

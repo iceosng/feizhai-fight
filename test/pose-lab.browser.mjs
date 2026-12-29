@@ -13,6 +13,7 @@ const mock=process.env.LAB_MOCK?await createServer({server:{host:'127.0.0.1',por
     if(!id.endsWith('/MediaPipePoseAdapter.ts'))return src;
     return `import { frameSample,syntheticReplay } from '/src/games/fat-fighter/PoseReplays';
     export class MediaPipePoseAdapter {
+      constructor(options){window.poseAdapterOptions=options;}
       index=0; clip=syntheticReplay(new URLSearchParams(location.search).has('upper')?'upper':'full');
       init(){} dispose(){}
       detect(video,now) {
@@ -131,18 +132,25 @@ try {
     await p.setViewport({width:1200,height:820});
     await p.goto(`http://127.0.0.1:${mockPort}/src/games/fat-fighter/pose-lab.html`);
     await p.waitForSelector('#camera');
+    assert.equal(await p.$eval('#pose-quality',e=>e.value),'lite');
+    await p.select('#pose-quality','full');
     await p.click('#camera');
     await p.waitForFunction(()=>document.querySelector('#status').textContent.includes('摄像头已开启'),{polling:30});
+    assert(await p.$eval('#pose-quality',e=>e.disabled));
+    assert.match(await p.evaluate(()=>window.poseAdapterOptions.modelPath),/pose_landmarker_full.task$/);
+    if(shots){await p.evaluate(()=>window.scrollTo(0,0));await p.screenshot({path:join(shots,'04-Full-实验档位-摄像头夹具.jpg'),type:'jpeg',quality:92});}
     await p.$eval('#video',v=>Object.defineProperty(v,'currentTime',{get:()=>performance.now()/1000}));
     await p.click('#record');
     await p.evaluate(()=>window.step(196,true));
     await p.click('#record');
     await p.click('#export');
     const captured=JSON.parse(await p.evaluate(()=>window.labExport));
-    assert.equal(captured.kind,'camera');assert(captured.frames.length>170);
+    assert.equal(captured.kind,'camera');assert.equal(captured.poseQuality,'full');assert.equal(captured.poseDelegate,'CPU');assert(captured.frames.length>170);
     assert(captured.frames.some(f=>f.points?.length>0));
     await p.click('#view-record');
     assert.equal(await p.$eval('#video',v=>v.srcObject),null);
+    assert.equal(await p.$eval('#pose-quality',e=>e.disabled),false);
+    assert.match(await p.$eval('#status',e=>e.textContent),/FULL/);
     await p.click('#play');
     await p.evaluate(()=>window.step(270,true));
     assert.deepEqual((await readEvents()).map(s=>s.split(' · ').at(-1)),['左直拳','右直拳','双手格挡','左前踢','右前踢']);
@@ -155,6 +163,7 @@ try {
     await p.click('#record');await p.evaluate(()=>window.step(155,true));await p.click('#record');
     await p.click('#export');
     assert.equal(JSON.parse(await p.evaluate(()=>window.labExport)).profile,'upper');
+    assert.equal(JSON.parse(await p.evaluate(()=>window.labExport)).poseQuality,'lite');
     await p.click('#view-record');await p.click('#play');await p.evaluate(()=>window.step(170,true));
     assert.deepEqual((await readEvents()).map(s=>s.split(' · ').at(-1)),['左直拳','右直拳','双手格挡']);
     assert.equal(await p.$eval('#video',v=>v.srcObject),null);

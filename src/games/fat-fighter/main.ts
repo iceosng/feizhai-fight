@@ -653,6 +653,9 @@ function render(): void {
     return;
   }
   closeCameraInput?.check?.();
+  // Dialog close events are queued by the browser. Reconcile actual modal
+  // state before advancing combat so a delayed event cannot strand input.
+  game.setAudioPause(audioDialog.open);
   game.update(dt);
   tickDrill(dt);
   if(root.dataset.heroArt!==game.heroArt)root.dataset.heroArt=game.heroArt;
@@ -1221,7 +1224,7 @@ element('audio-open').addEventListener('click', () => {
   game.setAudioPause(audioDialog.open);
   if (audioDialog.open) releaseFightWalk();
 });
-audioDialog.addEventListener('close', () => game.setAudioPause(false));
+audioDialog.addEventListener('close', () => game.setAudioPause(audioDialog.open));
 root.addEventListener('click', e => {
   if (!(e.target instanceof Element)) return;
   const button=e.target.closest('button:not([disabled])');

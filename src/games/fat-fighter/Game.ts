@@ -399,6 +399,7 @@ export class Game {
   }
 
   setAudioPause(open: boolean): void {
+    if(this.audioPaused===open)return;
     this.audioPaused = open;
     if (open && this.state === 'fighting') {
       this.setPlayerWalk(0);

@@ -87,6 +87,7 @@ def release_gate(report):
             if row['negative_clips']<20 or (row.get('negative_ready_pass_rate') or 0)<.95:issues.append('Need >=20 negative clips and >=95% negative pass')
             if row.get('raw_video_clips',0)!=row['clips']:issues.append('Landmark-only traces are not raw-video inference')
             if row.get('verified_pts_clips',0)!=row['clips']:issues.append('Every release clip requires source hash, model hash and verified source-PTS timing')
+            if len(row.get('model_hashes',[]))!=1:issues.append('Every release profile must use one fixed pose model hash')
             for action in actions:
                 m=row['by_action'].get(action)
                 if not m or m['tp']+m['fn']<100:issues.append(action+': fewer than 100 ground-truth events')
@@ -112,7 +113,7 @@ def main():
     validation={c['group'] for c in cases if c['split']=='validation'}
     if development&validation:raise ValueError('group leakage between development and validation')
     suffix='.baseline.json' if args.baseline else '.classified.json'
-    totals=collections.defaultdict(lambda:{'counts':collections.defaultdict(lambda:[0,0,0]),'strict':0,'cases':0,'negative':0,'negative_correct':0,'groups':set(),'raw_video_clips':0,'verified_pts_clips':0,'negative_ready_correct':0,'negative_low_quality':0,'action_groups':collections.defaultdict(set)})
+    totals=collections.defaultdict(lambda:{'counts':collections.defaultdict(lambda:[0,0,0]),'strict':0,'cases':0,'negative':0,'negative_correct':0,'groups':set(),'raw_video_clips':0,'verified_pts_clips':0,'model_hashes':set(),'negative_ready_correct':0,'negative_low_quality':0,'action_groups':collections.defaultdict(set)})
     details=[]
     traces=[]
     for c in cases:
@@ -134,7 +135,9 @@ def main():
         counts,tp,fp,fn=score(expected,actual,args.tolerance_ms)
         key=(c['split'],c['profile'],scope);v=totals[key]
         v['raw_video_clips']+=int(bool(trace.get('model_sha256')) and trace.get('variant') in ('original','upper-crop'))
-        v['verified_pts_clips']+=int(raw_video_evidence(trace))
+        verified=raw_video_evidence(trace)
+        v['verified_pts_clips']+=int(verified)
+        if verified:v['model_hashes'].add(trace['model_sha256'])
         v['cases']+=1;v['strict']+=int(fp==0 and fn==0);v['groups'].add(c['group'])
         if not expected:
             v['negative']+=1;v['negative_correct']+=int(fp==0)
@@ -152,7 +155,7 @@ def main():
         micro=metrics(*(sum(x[i] for x in v['counts'].values()) for i in range(3)))
         macro=[x['f1'] for x in per.values() if x['f1'] is not None]
         report.append({'split':split,'profile':profile,'scope':scope,'groups':len(v['groups']),
-            'clips':v['cases'],'raw_video_clips':v['raw_video_clips'],'verified_pts_clips':v['verified_pts_clips'],'strict_clip_rate':v['strict']/v['cases'],
+            'clips':v['cases'],'raw_video_clips':v['raw_video_clips'],'verified_pts_clips':v['verified_pts_clips'],'model_hashes':sorted(v['model_hashes']),'strict_clip_rate':v['strict']/v['cases'],
             'negative_clips':v['negative'],'negative_pass_rate':v['negative_correct']/v['negative'] if v['negative'] else None,
             'negative_ready_pass_rate':v['negative_ready_correct']/v['negative'] if v['negative'] else None,'negative_low_quality':v['negative_low_quality'],
             'macro_f1':sum(macro)/len(macro) if macro else None,'micro':micro,'by_action':per})
