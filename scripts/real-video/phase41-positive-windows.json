@@ -1,0 +1,169 @@
+{
+  "provenance": "8Hz actual source contact sheets reviewed before first replay; selected visible center participant or foreground redbelt/white shirt/black pad boxing athlete. Generic kick/arm-family windows, not exhaustive precision or exact side. Same people, crops, and group framing not independent; camera cut at first frames excluded. Kunsan last kick support foot approaches/crosses frame border, exploratory.",
+  "cases": [
+    {
+      "trace": "kunsan_front_kicks_group-original-lite.json",
+      "group": "kunsan-601314-center-whitebelt",
+      "profile": "full",
+      "cohort": "full-group-front",
+      "split": "validation",
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 1280,
+          "end_ms": 1950
+        },
+        {
+          "name": "kick",
+          "start_ms": 3450,
+          "end_ms": 4230
+        },
+        {
+          "name": "kick",
+          "start_ms": 5350,
+          "end_ms": 6000
+        }
+      ]
+    },
+    {
+      "trace": "kunsan_front_kicks_center-original-lite.json",
+      "group": "kunsan-601314-center-whitebelt",
+      "profile": "full",
+      "cohort": "same-shot-cropped-center",
+      "split": "validation",
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 1280,
+          "end_ms": 1950
+        },
+        {
+          "name": "kick",
+          "start_ms": 3450,
+          "end_ms": 4230
+        },
+        {
+          "name": "kick",
+          "start_ms": 5350,
+          "end_ms": 6000
+        }
+      ]
+    },
+    {
+      "trace": "kunsan_redbelt_kicks-original-lite.json",
+      "group": "kunsan-601314-redbelt",
+      "profile": "full",
+      "cohort": "redbelt-front-high",
+      "split": "validation",
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 620,
+          "end_ms": 1280
+        },
+        {
+          "name": "kick",
+          "start_ms": 2460,
+          "end_ms": 3130
+        }
+      ]
+    },
+    {
+      "trace": "walker_group_shadow-original-lite.json",
+      "group": "walker-773684-white-shirt",
+      "profile": "upper",
+      "cohort": "group-stance",
+      "split": "validation",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 1000,
+          "end_ms": 1380
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1420,
+          "end_ms": 1880
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2600,
+          "end_ms": 3010
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3020,
+          "end_ms": 3550
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 4300,
+          "end_ms": 4870
+        }
+      ]
+    },
+    {
+      "trace": "walker_white_shadow_roi-original-lite.json",
+      "group": "walker-773684-white-shirt",
+      "profile": "upper",
+      "cohort": "same-shot-fixed-crop",
+      "split": "validation",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 1000,
+          "end_ms": 1380
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1420,
+          "end_ms": 1880
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2600,
+          "end_ms": 3010
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3020,
+          "end_ms": 3550
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 4300,
+          "end_ms": 4870
+        }
+      ]
+    },
+    {
+      "trace": "walker_black_pad-original-lite.json",
+      "group": "walker-773684-black-shirt",
+      "profile": "upper",
+      "cohort": "partner-pad-oblique",
+      "split": "validation",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 730,
+          "end_ms": 1180
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1185,
+          "end_ms": 1530
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2200,
+          "end_ms": 2530
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2690,
+          "end_ms": 3220
+        }
+      ]
+    }
+  ]
+}

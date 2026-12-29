@@ -1,0 +1,137 @@
+{
+  "provenance": "Manually visually reviewed exercise intervals before first replay; repeated session/multiple participants/partial framing not formal. No strike events intended. Ready metrics always reported; no pausing counted correct.",
+  "cases": [
+    {
+      "trace": "chair_front_hold-original-lite.json",
+      "group": "chair-154386-session",
+      "split": "exploratory",
+      "windows": [
+        [
+          0,
+          6067
+        ]
+      ],
+      "note": "seated bilateral light weight forward hold/lower, no athletic strike"
+    },
+    {
+      "trace": "chair_lower_out-original-lite.json",
+      "group": "chair-154386-session",
+      "split": "exploratory",
+      "windows": [
+        [
+          0,
+          7733
+        ]
+      ],
+      "note": "seated lowering weights then lateral raises, no strike"
+    },
+    {
+      "trace": "chair_lateral_raise-original-lite.json",
+      "group": "chair-154386-session",
+      "split": "exploratory",
+      "windows": [
+        [
+          0,
+          3933
+        ]
+      ],
+      "note": "seated bilateral lateral raises, no strike"
+    },
+    {
+      "trace": "chair_curl_close-original-lite.json",
+      "group": "chair-154386-session",
+      "split": "exploratory",
+      "windows": [
+        [
+          0,
+          4267
+        ]
+      ],
+      "note": "seated dumbbell curls cropped head; tracking may not ready"
+    },
+    {
+      "trace": "chair_overhead-original-lite.json",
+      "group": "chair-154386-session",
+      "split": "exploratory",
+      "windows": [
+        [
+          0,
+          7733
+        ]
+      ],
+      "note": "seated bilateral overhead/forward weight rise, exploratory"
+    },
+    {
+      "trace": "chair_bent_side-original-lite.json",
+      "group": "chair-154386-session",
+      "split": "exploratory",
+      "windows": [
+        [
+          0,
+          2733
+        ]
+      ],
+      "note": "seated forward bend with lateral weights, exploratory"
+    },
+    {
+      "trace": "chair_bent_group-original-lite.json",
+      "group": "chair-154386-session",
+      "split": "exploratory",
+      "windows": [
+        [
+          0,
+          4733
+        ]
+      ],
+      "note": "same class forward bend and weight raise"
+    },
+    {
+      "trace": "chair_leg_extension-original-lite.json",
+      "group": "chair-154386-session",
+      "split": "exploratory",
+      "windows": [
+        [
+          0,
+          4733
+        ]
+      ],
+      "note": "seated therapeutic-style leg extension, not a deliberate kick; upper should never emit legs; full stage not release"
+    },
+    {
+      "trace": "chair_bicycle-original-lite.json",
+      "group": "chair-154386-session",
+      "split": "exploratory",
+      "windows": [
+        [
+          0,
+          5067
+        ]
+      ],
+      "note": "seated cycle motion; full-stage standing not possible, upper legs ignored"
+    },
+    {
+      "trace": "walker_rope-original-lite.json",
+      "group": "walker-773684-rope",
+      "split": "exploratory",
+      "windows": [
+        [
+          0,
+          3767
+        ]
+      ],
+      "note": "standing jump rope, no deliberate arm strike"
+    },
+    {
+      "trace": "kunsan_sitting_floor-original-lite.json",
+      "group": "kunsan-601314-floor",
+      "split": "exploratory",
+      "windows": [
+        [
+          0,
+          4771
+        ]
+      ],
+      "note": "seated floor movement, leg mobility exercise, no fighting"
+    }
+  ]
+}

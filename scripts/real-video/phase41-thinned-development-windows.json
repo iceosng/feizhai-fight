@@ -1,0 +1,225 @@
+{
+  "provenance": "Phase36 frozen seven physical windows on same development actor. Actual source PTS subset, all offsets original base, no synthetic keypoints; repeated phase challenges not independent or accuracy. Phase41 reconstructed exact Phase39 delivery substreams by source SHA and frame index; scope reused, no new participant.",
+  "cases": [
+    {
+      "trace": "rumble_frontal_combo-original-lite-thin2-0.json",
+      "group": "dvids-935618-boxer-2024",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "12fps-delivery-offset-0",
+      "windows": [
+        {
+          "name": "arm_strike_right",
+          "start_ms": 1980,
+          "end_ms": 2350
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 3220,
+          "end_ms": 3490
+        },
+        {
+          "name": "arm_strike_right",
+          "start_ms": 3570,
+          "end_ms": 3900
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 4250,
+          "end_ms": 4520
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 4750,
+          "end_ms": 5030
+        },
+        {
+          "name": "arm_strike_right",
+          "start_ms": 5160,
+          "end_ms": 5460
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 7340,
+          "end_ms": 7720
+        }
+      ]
+    },
+    {
+      "trace": "rumble_frontal_combo-original-lite-thin2-1.json",
+      "group": "dvids-935618-boxer-2024",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "12fps-delivery-offset-1",
+      "windows": [
+        {
+          "name": "arm_strike_right",
+          "start_ms": 1980,
+          "end_ms": 2350
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 3220,
+          "end_ms": 3490
+        },
+        {
+          "name": "arm_strike_right",
+          "start_ms": 3570,
+          "end_ms": 3900
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 4250,
+          "end_ms": 4520
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 4750,
+          "end_ms": 5030
+        },
+        {
+          "name": "arm_strike_right",
+          "start_ms": 5160,
+          "end_ms": 5460
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 7340,
+          "end_ms": 7720
+        }
+      ]
+    },
+    {
+      "trace": "rumble_frontal_combo-original-lite-thin3-0.json",
+      "group": "dvids-935618-boxer-2024",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "8fps-delivery-offset-0",
+      "windows": [
+        {
+          "name": "arm_strike_right",
+          "start_ms": 1980,
+          "end_ms": 2350
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 3220,
+          "end_ms": 3490
+        },
+        {
+          "name": "arm_strike_right",
+          "start_ms": 3570,
+          "end_ms": 3900
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 4250,
+          "end_ms": 4520
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 4750,
+          "end_ms": 5030
+        },
+        {
+          "name": "arm_strike_right",
+          "start_ms": 5160,
+          "end_ms": 5460
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 7340,
+          "end_ms": 7720
+        }
+      ]
+    },
+    {
+      "trace": "rumble_frontal_combo-original-lite-thin3-1.json",
+      "group": "dvids-935618-boxer-2024",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "8fps-delivery-offset-1",
+      "windows": [
+        {
+          "name": "arm_strike_right",
+          "start_ms": 1980,
+          "end_ms": 2350
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 3220,
+          "end_ms": 3490
+        },
+        {
+          "name": "arm_strike_right",
+          "start_ms": 3570,
+          "end_ms": 3900
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 4250,
+          "end_ms": 4520
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 4750,
+          "end_ms": 5030
+        },
+        {
+          "name": "arm_strike_right",
+          "start_ms": 5160,
+          "end_ms": 5460
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 7340,
+          "end_ms": 7720
+        }
+      ]
+    },
+    {
+      "trace": "rumble_frontal_combo-original-lite-thin3-2.json",
+      "group": "dvids-935618-boxer-2024",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "8fps-delivery-offset-2",
+      "windows": [
+        {
+          "name": "arm_strike_right",
+          "start_ms": 1980,
+          "end_ms": 2350
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 3220,
+          "end_ms": 3490
+        },
+        {
+          "name": "arm_strike_right",
+          "start_ms": 3570,
+          "end_ms": 3900
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 4250,
+          "end_ms": 4520
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 4750,
+          "end_ms": 5030
+        },
+        {
+          "name": "arm_strike_right",
+          "start_ms": 5160,
+          "end_ms": 5460
+        },
+        {
+          "name": "arm_strike_left",
+          "start_ms": 7340,
+          "end_ms": 7720
+        }
+      ]
+    }
+  ]
+}

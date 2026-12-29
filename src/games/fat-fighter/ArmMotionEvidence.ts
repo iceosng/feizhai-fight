@@ -70,6 +70,21 @@ export function sparseRestCadence(times:readonly number[],close:boolean){
   const min=close?83:85;
   return times.length===3&&times.every(Number.isFinite)&&times.slice(1).every((t,i)=>t-times[i]>=min&&t-times[i]<=150);
 }
+/** A close, occluded glove can return toward the shoulder and settle
+ * in the final two of three real near-12FPS observations. Reacquisition does
+ * not require the first returning position to already be stationary.
+ * The contraction and the final two compact frames must be observed. */
+export function sparseSettledReturn(frames:readonly {at:number;arm?:QuickRestArm}[],now:number){
+  if(frames.length!==3||frames[2].at!==now||
+    frames.slice(1).some((f,i)=>f.at-frames[i].at<80||f.at-frames[i].at>95))return false;
+  const [a,b,c]=frames.map(f=>f.arm);
+  if(!a||!b||!c)return false;
+  return a.elbow<=100&&a.reach<=1.10&&b.elbow<=90&&c.elbow<=90&&b.reach<=.95&&c.reach<=.95&&
+    a.reach-c.reach>=.12&&a.reach-b.reach>=.08&&c.reach<=b.reach+.025&&
+    b.metric.z-a.metric.z>=.10&&c.metric.z-a.metric.z>=.14&&
+    dist(b.metric,c.metric)<.10&&Math.hypot(b.image.x-c.image.x,b.image.y-c.image.y)<.12&&
+    Math.hypot(a.image.x-c.image.x,a.image.y-c.image.y)<.26;
+}
 /** A 50–80 FPS capture can observe the same real 80–110 ms folded
  * guard with five or more consecutive frames, rather than exactly three.
  * Every frame must actually support the compact rest and no gap may be
@@ -906,6 +921,7 @@ export class ArmMotionEvidence {
     // quiet observations demonstrate reacquisition; never use an unseen
     // wrist or the extended portion of a fast combination.
     if(this.closeMode){
+      if(sparseSettledReturn(this.history.slice(-3).map(f=>({at:f.at,arm:f.arms[side]})),now))return true;
       if(quickCompactReacquire(this.history.slice(-3).map(f=>({at:f.at,arm:f.arms[side]})),now))return true;
       if(lowCompactReturnProof(this.history.slice(-4).map(f=>({at:f.at,arm:f.arms[side]})),now))return true;
       const compact=this.history.filter(f=>now-f.at<=110).map(f=>({at:f.at,arm:f.arms[side]}));

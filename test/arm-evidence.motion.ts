@@ -1,7 +1,7 @@
 import {UpperProfileStraight,upperProfileOpeningProof} from '../src/games/fat-fighter/UpperProfileStraight';
 import assert from 'node:assert/strict';
 import {BodyPosePipeline} from '../src/games/fat-fighter/BodyPosePipeline';
-import {ArmMotionEvidence,sparseRestCadence,midCadenceCompactRest,bilateralLowSpreadProof,foldedLowOutwardVeto,lowCompactReturnProof,highCadenceCompactReacquire,bilateralLateralPressProof,loweringCurlVeto,trailingStraightVeto,danglingStraightVeto,quickCompactReacquire,loweringGuardHookVeto,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto,edgeRiseProof,edgeStraightProof,lowReturnVeto,compactReturnProof,bodyOpeningProof,foldedReturnProof,bodyProjectionProof,passiveOppositeProof,edgeOtherReturned,raisedElbowExercise,bentLowExercise,sparseCompactReturnProof,sparseHighStraightProof,sparseBodyStraightProof,bilateralLowVerticalProof} from '../src/games/fat-fighter/ArmMotionEvidence';
+import {ArmMotionEvidence,sparseSettledReturn,sparseRestCadence,midCadenceCompactRest,bilateralLowSpreadProof,foldedLowOutwardVeto,lowCompactReturnProof,highCadenceCompactReacquire,bilateralLateralPressProof,loweringCurlVeto,trailingStraightVeto,danglingStraightVeto,quickCompactReacquire,loweringGuardHookVeto,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto,edgeRiseProof,edgeStraightProof,lowReturnVeto,compactReturnProof,bodyOpeningProof,foldedReturnProof,bodyProjectionProof,passiveOppositeProof,edgeOtherReturned,raisedElbowExercise,bentLowExercise,sparseCompactReturnProof,sparseHighStraightProof,sparseBodyStraightProof,bilateralLowVerticalProof} from '../src/games/fat-fighter/ArmMotionEvidence';
 import {decodeReplay,encodePoints,frameSample,syntheticReplay} from '../src/games/fat-fighter/PoseReplays';
 import {profileStraightProof,compactProfileStraightProof,profileStandingProof} from '../src/games/fat-fighter/ProfileStraightCue';
 import {bodyFacingAway} from '../src/games/fat-fighter/BodyGestures';
@@ -792,3 +792,25 @@ for(let i=0;i<200;i++){
  assert(sparseRestCadence([t,t+100,t+200],false),'existing 10fps path preserved');
 }
 console.log('PHASE40: 200 exact 12FPS cadence boundaries and adversarial cases passed.');
+
+// Phase41: observed compact glove finishing a recovery after an occlusion.
+// At ~12fps the first reacquired glove can still be contracting. Both
+// subsequent real frames must be quiet and bent; no extrapolated motion.
+for(let i=0;i<200;i++){
+ const sign=i%2?1:-1,n=.003*Math.sin(i*2.31),g=80+i%16;
+ const a={elbow:89,reach:1.03+n,image:{x:-.13*sign,y:.16},metric:pos(.02*sign,.12,-1.02)};
+ const b={elbow:85,reach:.90+n,image:{x:-.05*sign,y:.34},metric:pos(.04*sign,.26,-.86)};
+ const c={elbow:86,reach:.86+n,image:{x:-.05*sign,y:.36},metric:pos(.03*sign,.24,-.83)};
+ const frames=[{at:1000,arm:a},{at:1000+g,arm:b},{at:1000+2*g,arm:c}],now=1000+2*g;
+ assert(sparseSettledReturn(frames,now),'real contracting fold plus settled compact pair');
+ assert(!sparseSettledReturn(frames.slice(1),now),'no two-sample shortcut');
+ assert(!sparseSettledReturn([frames[0],{at:1000+g},frames[2]],now),'missing arm cannot be guessed');
+ assert(!sparseSettledReturn(frames,now+1),'no stale return');
+ assert(!sparseSettledReturn(frames.map((f,j)=>j===1?{...f,at:1000}:f),now),'no duplicate timestamps');
+ assert(!sparseSettledReturn(frames.map((f,j)=>j===1?{...f,at:1000+40}:f),now),'no fast gap splice');
+ assert(!sparseSettledReturn(frames.map((f,j)=>j===2?{...f,arm:{...c,elbow:125,reach:1.25}}:f),now),'new extension cannot masquerade as rest');
+ assert(!sparseSettledReturn(frames.map((f,j)=>j===0?{...f,arm:{...a,reach:.88}}:f),now),'no measured contraction');
+ assert(!sparseSettledReturn(frames.map((f,j)=>j===0?{...f,arm:{...a,metric:pos(.02*sign,.12,-.75)}}:f),now),'forward motion is not recovery');
+ assert(!sparseSettledReturn(frames.map((f,j)=>j===2?{...f,arm:{...c,image:{x:.5*sign,y:.45}}}:f),now),'moving end glove not settled');
+}
+console.log('PHASE41: 200 sparse settled-return mirrored/jitter/adversarial groups passed.');
