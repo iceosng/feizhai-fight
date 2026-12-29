@@ -365,6 +365,32 @@ export function bilateralLowSpreadProof(frames:readonly LowSpreadSample[],sign:n
       Math.abs(c.image.y-a.image.y)<.30&&Math.abs(c.metric.y-a.metric.y)<.20;
   })&&frames.every(f=>Math.abs(f.left.image.y-f.right.image.y)<.45);
 }
+type CircleArm=Pick<Arm,'image'|'metric'|'elbowImage'|'elbow'|'screenSpan'>;
+type CircleFrame={at:number;left:CircleArm;right:CircleArm};
+/** Two extended lateral arms moving together in height may be doing
+ * conditioning circles with staggered elevations. Depth estimates alone
+ * do not turn a sustained side extension into a straight punch. Both
+ * observed elbows must remain out, with a stable shoulder reference. */
+export function staggeredLateralCircleProof(frames:readonly CircleFrame[],sign:number){
+  if(frames.length<4||Math.abs(sign)!==1)return false;
+  const first=frames[0],last=frames[frames.length-1],elapsed=last.at-first.at;
+  if(elapsed<180||elapsed>260||frames.some((f,i)=>!Number.isFinite(f.at)||i>0&&(f.at<=frames[i-1].at||f.at-frames[i-1].at>90)))return false;
+  const spans=frames.map(f=>f.left.screenSpan);
+  if(!spans.every(v=>Number.isFinite(v)&&v>=.055)||Math.max(...spans)>Math.min(...spans)*1.12)return false;
+  if(!frames.every(f=>Math.abs(f.left.image.y-f.right.image.y)>.60&&Math.abs(f.left.image.y-f.right.image.y)<1.10&&BODY_SIDES.every(side=>{
+    const a=f[side],s=side==='left'?1:-1;
+    return [...Object.values(a.image),...Object.values(a.metric),...Object.values(a.elbowImage),a.elbow].every(Number.isFinite)&&
+      a.image.x*s*sign>.97&&a.metric.x*s>.83&&a.elbowImage.x*s*sign>.45&&a.elbow>=115;
+  })))return false;
+  const dl=last.left.image.y-first.left.image.y,dr=last.right.image.y-first.right.image.y;
+  const ml=last.left.metric.y-first.left.metric.y,mr=last.right.metric.y-first.right.metric.y;
+  if(Math.abs(dl)<.23||Math.abs(dr)<.23||dl*dr<=0||Math.min(Math.abs(dl),Math.abs(dr))<.60*Math.max(Math.abs(dl),Math.abs(dr))||
+    dl*ml<=0||dr*mr<=0||Math.max(Math.abs(ml),Math.abs(mr))<.13)return false;
+  // The visible elbow and wrist remain lateral. A genuine independent
+  // forward opening from a folded guard is outside this measured geometry.
+  return BODY_SIDES.every(side=>frames.slice(1).every((f,i)=>Math.abs(f[side].image.x-frames[i][side].image.x)<.25));
+}
+
 /** Requires trusted bilateral hip, shoulder and wrist observations.
  * A real punch from a crouched stance still rises above the pelvis. */
 export function bentLowExercise(hips:readonly [Vec3,Vec3],shoulders:readonly [Vec3,Vec3],
@@ -605,6 +631,15 @@ export class ArmMotionEvidence {
         if(ly>.20&&ry>.20&&Math.abs(ly-ry)<.19)this.shieldUntil=now+180;
       }
     }
+    const circleHistory=[...this.history,{at:now,arms}];
+    const staggeredCircle=!this.closeMode&&!!arms.left&&!!arms.right&&
+      Math.abs(arms.left.image.y-arms.right.image.y)>.60&&Math.abs(arms.left.image.y-arms.right.image.y)<1.10&&
+      BODY_SIDES.every(side=>Math.abs(arms[side].image.x)>.97&&Math.abs(arms[side].metric.x)>.83&&arms[side].elbow>=115)&&
+      circleHistory.some((_,i)=>{
+      const suffix=circleHistory.slice(i);
+      return suffix.length>=4&&suffix.every(f=>!!f.arms.left&&!!f.arms.right)&&
+        staggeredLateralCircleProof(suffix.map(f=>({at:f.at,left:f.arms.left!,right:f.arms.right!})),Math.sign(ls.x-rs.x));
+    });
     for(const s of BODY_SIDES){
       const a=arms[s];if(!a){for(const h of this.history)delete h.arms[s];delete this.anchors[s];delete this.pending[s];continue;}
       const movement=(p:Arm,q:Arm)=>Math.hypot(
@@ -901,7 +936,7 @@ export class ArmMotionEvidence {
         const score=travel+projected+Math.max(0,extension)/80;
         if(!this.closeMode&&kind==='punch'&&(danglingStraightVeto(a,old)||trailingStraightVeto(a,old,recent)||foldedLowOutwardVeto(a,old,recent,imageOutward)||
           loweringCurlVeto(a,old,arms[s==='left'?'right':'left'],h.arms[s==='left'?'right':'left'],imageOutward)||
-          lateralPress&&a.elbow<112&&forward<.30&&extension<35||lowSpread)){
+          lateralPress&&a.elbow<112&&forward<.30&&extension<35||lowSpread||staggeredCircle)){
           if(!rejectedNonStrike||score>rejectedNonStrike.score)rejectedNonStrike={rest:old,score};
           continue;
         }

@@ -1,7 +1,7 @@
 import {UpperProfileStraight,upperProfileOpeningProof} from '../src/games/fat-fighter/UpperProfileStraight';
 import assert from 'node:assert/strict';
 import {BodyPosePipeline} from '../src/games/fat-fighter/BodyPosePipeline';
-import {partialBilateralLiftProof,ArmMotionEvidence,sparseSettledReturn,sparseRestCadence,midCadenceCompactRest,bilateralLowSpreadProof,foldedLowOutwardVeto,lowCompactReturnProof,highCadenceCompactReacquire,bilateralLateralPressProof,loweringCurlVeto,trailingStraightVeto,danglingStraightVeto,quickCompactReacquire,loweringGuardHookVeto,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto,edgeRiseProof,edgeStraightProof,lowReturnVeto,compactReturnProof,bodyOpeningProof,foldedReturnProof,bodyProjectionProof,passiveOppositeProof,edgeOtherReturned,raisedElbowExercise,bentLowExercise,sparseCompactReturnProof,sparseHighStraightProof,sparseBodyStraightProof,bilateralLowVerticalProof} from '../src/games/fat-fighter/ArmMotionEvidence';
+import {staggeredLateralCircleProof,partialBilateralLiftProof,ArmMotionEvidence,sparseSettledReturn,sparseRestCadence,midCadenceCompactRest,bilateralLowSpreadProof,foldedLowOutwardVeto,lowCompactReturnProof,highCadenceCompactReacquire,bilateralLateralPressProof,loweringCurlVeto,trailingStraightVeto,danglingStraightVeto,quickCompactReacquire,loweringGuardHookVeto,closeStrikeGeometry,nonCloseCoverVeto,heldCoverAfterOtherHit,foreshortenedStraightEvidence,foldedStrikeVeto,edgeRiseProof,edgeStraightProof,lowReturnVeto,compactReturnProof,bodyOpeningProof,foldedReturnProof,bodyProjectionProof,passiveOppositeProof,edgeOtherReturned,raisedElbowExercise,bentLowExercise,sparseCompactReturnProof,sparseHighStraightProof,sparseBodyStraightProof,bilateralLowVerticalProof} from '../src/games/fat-fighter/ArmMotionEvidence';
 import {decodeReplay,encodePoints,frameSample,syntheticReplay} from '../src/games/fat-fighter/PoseReplays';
 import {profileStraightProof,compactProfileStraightProof,profileStandingProof} from '../src/games/fat-fighter/ProfileStraightCue';
 import {bodyFacingAway} from '../src/games/fat-fighter/BodyGestures';
@@ -879,3 +879,31 @@ for(const side of sideList)for(let i=0;i<100;i++){
  assert.equal(partialBilateralLiftProof(variant((v,k)=>{v[other].elbowY=scale*.4;v[other].confidence=.90}),side),false);
 }
 console.log('Partial bilateral lift: 200 mirrored/cadence variants and 1600 non-lift or missing-sample checks passed');
+
+
+// Staggered lateral arm circles: both observed extended elbows and
+// wrists are sideways for a sustained synchronized vertical excursion.
+for(const sign of [-1,1])for(let i=0;i<100;i++){
+ const dt=32+i%9,span=.066+(i%9)*.006,dir=i%2?1:-1;
+ const series=Array.from({length:7},(_,k)=>{
+  const arm=(s:number)=>({image:{x:s*sign*(1.25+.02*k),y:(s===1?.24:-.48)+dir*.055*k},
+    metric:{x:s*(1.02+.01*k),y:(s===1?.16:-.12)+dir*.035*k,z:-.38+.02*k},
+    elbowImage:{x:s*sign*.59,y:.22},elbow:126+k*.5,screenSpan:span*(1+(k%2)*.02)});
+  return {at:1000+k*dt,left:arm(1),right:arm(-1)};
+ });
+ assert.equal(staggeredLateralCircleProof(series,sign),true);
+ const change=(f:(v:typeof series[number],k:number)=>void)=>series.map((v,k)=>{const c=structuredClone(v);f(c,k);return c});
+ // Independent straight with compact guard; a single moving arm; no
+ // world-height coherence; near elbow folds in; invalid clock/geometry.
+ assert.equal(staggeredLateralCircleProof(change(v=>{v.right.image.x=-sign*.2;v.right.metric.x=-.2}),sign),false);
+ assert.equal(staggeredLateralCircleProof(change((v,k)=>{v.right.image.y=-.48;v.right.metric.y=-.12}),sign),false);
+ assert.equal(staggeredLateralCircleProof(change((v,k)=>{v.left.metric.y=.16;v.right.metric.y=-.12}),sign),false);
+ assert.equal(staggeredLateralCircleProof(change((v,k)=>{if(k===3)v.left.elbow=92}),sign),false);
+ assert.equal(staggeredLateralCircleProof(change((v,k)=>{if(k===2)v.left.elbowImage.x=.12*sign}),sign),false);
+ assert.equal(staggeredLateralCircleProof(change((v,k)=>{if(k>=4)v.at+=150}),sign),false);
+ assert.equal(staggeredLateralCircleProof(change((v,k)=>{if(k===2)v.at=NaN}),sign),false);
+ assert.equal(staggeredLateralCircleProof(change((v,k)=>{if(k===2)v.left.metric.z=NaN}),sign),false);
+ assert.equal(staggeredLateralCircleProof(change((v,k)=>{if(k===2)v.left.screenSpan*=1.3}),sign),false);
+ assert.equal(staggeredLateralCircleProof(series.slice(-3),sign),false);
+}
+console.log('Staggered lateral circles: 200 varied cadence/mirror proofs, 2000 independent motion, gap and invalid-observation negatives passed');

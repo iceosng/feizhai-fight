@@ -1,0 +1,445 @@
+{
+  "provenance": "Frozen before first replay; selected actual source clips with visible conditioning gestures or kick balance, known/possibly same subjects developmental; no readiness cheating.",
+  "cases": [
+    {
+      "trace": "holfinger_flings-original-lite.json",
+      "group": "holfinger-circle-demonstrator",
+      "split": "development",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          8200
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning or balancing arms only; no desired arm attacks; legs allowed; group and crop not independent"
+    },
+    {
+      "trace": "holfinger_flings-original-lite.json",
+      "group": "holfinger-circle-demonstrator",
+      "split": "development",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          8200
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning or balancing arms only; no desired arm attacks; legs allowed; group and crop not independent"
+    },
+    {
+      "trace": "holfinger_slide-original-lite.json",
+      "group": "holfinger-slide-demonstrator",
+      "split": "development",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          8500
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning or balancing arms only; no desired arm attacks; legs allowed; group and crop not independent"
+    },
+    {
+      "trace": "holfinger_slide-original-lite.json",
+      "group": "holfinger-slide-demonstrator",
+      "split": "development",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          8500
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning or balancing arms only; no desired arm attacks; legs allowed; group and crop not independent"
+    },
+    {
+      "trace": "step_partner_wide-original-lite.json",
+      "group": "step-male-partner",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          7850
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning or balancing arms only; no desired arm attacks; legs allowed; group and crop not independent"
+    },
+    {
+      "trace": "step_partner_wide-original-lite.json",
+      "group": "step-male-partner",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          7850
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning or balancing arms only; no desired arm attacks; legs allowed; group and crop not independent"
+    },
+    {
+      "trace": "step_partner_close-original-lite.json",
+      "group": "step-male-partner",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          5800
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning or balancing arms only; no desired arm attacks; legs allowed; group and crop not independent"
+    },
+    {
+      "trace": "step_partner_close-original-lite.json",
+      "group": "step-male-partner",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          5800
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning or balancing arms only; no desired arm attacks; legs allowed; group and crop not independent"
+    },
+    {
+      "trace": "step_lisa_wide-original-lite.json",
+      "group": "lisa-lourey",
+      "split": "development",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          7850
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning or balancing arms only; no desired arm attacks; legs allowed; group and crop not independent"
+    },
+    {
+      "trace": "step_lisa_wide-original-lite.json",
+      "group": "lisa-lourey",
+      "split": "development",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          7850
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning or balancing arms only; no desired arm attacks; legs allowed; group and crop not independent"
+    },
+    {
+      "trace": "sandifer_clap-original-lite.json",
+      "group": "temeria-sandifer",
+      "split": "development",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          5100
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning or balancing arms only; no desired arm attacks; legs allowed; group and crop not independent"
+    },
+    {
+      "trace": "sandifer_clap-original-lite.json",
+      "group": "temeria-sandifer",
+      "split": "development",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          5100
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning or balancing arms only; no desired arm attacks; legs allowed; group and crop not independent"
+    },
+    {
+      "trace": "andrious_seated-original-lite.json",
+      "group": "andrious",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          6650
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning or balancing arms only; no desired arm attacks; legs allowed; group and crop not independent"
+    },
+    {
+      "trace": "andrious_seated-original-lite.json",
+      "group": "andrious",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          6650
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning or balancing arms only; no desired arm attacks; legs allowed; group and crop not independent"
+    },
+    {
+      "trace": "andrious_stretch-original-lite.json",
+      "group": "andrious",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          7850
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning or balancing arms only; no desired arm attacks; legs allowed; group and crop not independent"
+    },
+    {
+      "trace": "andrious_stretch-original-lite.json",
+      "group": "andrious",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          7850
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning or balancing arms only; no desired arm attacks; legs allowed; group and crop not independent"
+    },
+    {
+      "trace": "redmon_pad_wide-original-lite.json",
+      "group": "redmon-pad-kicker",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          2440
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning or balancing arms only; no desired arm attacks; legs allowed; group and crop not independent"
+    },
+    {
+      "trace": "redmon_pad_wide-original-lite.json",
+      "group": "redmon-pad-kicker",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          2440
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning or balancing arms only; no desired arm attacks; legs allowed; group and crop not independent"
+    },
+    {
+      "trace": "redmon_pad_wide_roi-original-lite.json",
+      "group": "redmon-pad-kicker",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          2440
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning or balancing arms only; no desired arm attacks; legs allowed; group and crop not independent"
+    },
+    {
+      "trace": "redmon_pad_wide_roi-original-lite.json",
+      "group": "redmon-pad-kicker",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          2440
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning or balancing arms only; no desired arm attacks; legs allowed; group and crop not independent"
+    },
+    {
+      "trace": "redmon_pad_close-original-lite.json",
+      "group": "redmon-pad-kicker",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          2080
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning or balancing arms only; no desired arm attacks; legs allowed; group and crop not independent"
+    },
+    {
+      "trace": "redmon_pad_close-original-lite.json",
+      "group": "redmon-pad-kicker",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          2080
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning or balancing arms only; no desired arm attacks; legs allowed; group and crop not independent"
+    }
+  ]
+}

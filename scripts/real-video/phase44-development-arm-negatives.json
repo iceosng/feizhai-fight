@@ -1,0 +1,365 @@
+{
+  "provenance": "Selected exercise segments visually reviewed before recognition replay. Only arm attack family counted; missing readiness not success, all angles/ROI of same person not independent. No formal accuracy. Phase44 circle demonstrator now development. Original Phase43 frozen windows retained.",
+  "cases": [
+    {
+      "trace": "cornish_arms_group-original-lite.json",
+      "group": "cornish-instructor",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          4900
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning, not intentional arm strikes; may cut or include multiple people"
+    },
+    {
+      "trace": "cornish_arms_group-original-lite.json",
+      "group": "cornish-instructor",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          4900
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning, not intentional arm strikes; may cut or include multiple people"
+    },
+    {
+      "trace": "cornish_arms_group_roi-original-lite.json",
+      "group": "cornish-instructor",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          4900
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning, not intentional arm strikes; may cut or include multiple people"
+    },
+    {
+      "trace": "cornish_arms_group_roi-original-lite.json",
+      "group": "cornish-instructor",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          4900
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning, not intentional arm strikes; may cut or include multiple people"
+    },
+    {
+      "trace": "cornish_knee_group-original-lite.json",
+      "group": "cornish-instructor",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          5800
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning, not intentional arm strikes; may cut or include multiple people"
+    },
+    {
+      "trace": "cornish_knee_group-original-lite.json",
+      "group": "cornish-instructor",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          5800
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning, not intentional arm strikes; may cut or include multiple people"
+    },
+    {
+      "trace": "cornish_side_knees-original-lite.json",
+      "group": "cornish-instructor",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          4350
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning, not intentional arm strikes; may cut or include multiple people"
+    },
+    {
+      "trace": "cornish_side_knees-original-lite.json",
+      "group": "cornish-instructor",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          4350
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning, not intentional arm strikes; may cut or include multiple people"
+    },
+    {
+      "trace": "cornish_red_aerobic-original-lite.json",
+      "group": "cornish-red-participant",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          4050
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning, not intentional arm strikes; may cut or include multiple people"
+    },
+    {
+      "trace": "cornish_red_aerobic-original-lite.json",
+      "group": "cornish-red-participant",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          4050
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning, not intentional arm strikes; may cut or include multiple people"
+    },
+    {
+      "trace": "skaggs_jacks_front-original-lite.json",
+      "group": "skaggs-instructor",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          5850
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning, not intentional arm strikes; may cut or include multiple people"
+    },
+    {
+      "trace": "skaggs_jacks_front-original-lite.json",
+      "group": "skaggs-instructor",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          5850
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning, not intentional arm strikes; may cut or include multiple people"
+    },
+    {
+      "trace": "skaggs_jacks_front_roi-original-lite.json",
+      "group": "skaggs-instructor",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          5850
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning, not intentional arm strikes; may cut or include multiple people"
+    },
+    {
+      "trace": "skaggs_jacks_front_roi-original-lite.json",
+      "group": "skaggs-instructor",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          5850
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning, not intentional arm strikes; may cut or include multiple people"
+    },
+    {
+      "trace": "skaggs_jacks_close-original-lite.json",
+      "group": "skaggs-participant",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          4800
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning, not intentional arm strikes; may cut or include multiple people"
+    },
+    {
+      "trace": "skaggs_jacks_close-original-lite.json",
+      "group": "skaggs-participant",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          4800
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning, not intentional arm strikes; may cut or include multiple people"
+    },
+    {
+      "trace": "holfinger_circles-original-lite.json",
+      "group": "holfinger-circle-demonstrator",
+      "split": "development",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          16800
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning, not intentional arm strikes; may cut or include multiple people"
+    },
+    {
+      "trace": "holfinger_circles-original-lite.json",
+      "group": "holfinger-circle-demonstrator",
+      "split": "development",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          16800
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "conditioning, not intentional arm strikes; may cut or include multiple people"
+    }
+  ]
+}

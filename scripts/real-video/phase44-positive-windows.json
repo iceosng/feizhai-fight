@@ -1,0 +1,221 @@
+{
+  "provenance": "Frozen before first replay; 10 fps visual selection of distinct visible sport strikes; not exhaustive, no guessing side. Mask, bag and pad occlusion, cut, framing stress; repeated angles not independent.",
+  "cases": [
+    {
+      "trace": "gulley_bag_wide-original-lite.json",
+      "group": "gulley",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "source_original",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 450,
+          "end_ms": 1000
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1650,
+          "end_ms": 2180
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2750,
+          "end_ms": 3250
+        }
+      ]
+    },
+    {
+      "trace": "gulley_bag_wide_roi-original-lite.json",
+      "group": "gulley",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "fixed_roi",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 450,
+          "end_ms": 1000
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1650,
+          "end_ms": 2180
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2750,
+          "end_ms": 3250
+        }
+      ]
+    },
+    {
+      "trace": "gulley_bag_wide-original-lite.json",
+      "group": "gulley",
+      "split": "validation",
+      "profile": "upper",
+      "cohort": "source_original",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 450,
+          "end_ms": 1000
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1650,
+          "end_ms": 2180
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2750,
+          "end_ms": 3250
+        }
+      ]
+    },
+    {
+      "trace": "gulley_bag_wide_roi-original-lite.json",
+      "group": "gulley",
+      "split": "validation",
+      "profile": "upper",
+      "cohort": "fixed_roi",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 450,
+          "end_ms": 1000
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1650,
+          "end_ms": 2180
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2750,
+          "end_ms": 3250
+        }
+      ]
+    },
+    {
+      "trace": "gulley_close_first-original-lite.json",
+      "group": "gulley",
+      "split": "validation",
+      "profile": "upper",
+      "cohort": "close_occlusion",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 3500,
+          "end_ms": 3900
+        }
+      ]
+    },
+    {
+      "trace": "gulley_close_second-original-lite.json",
+      "group": "gulley",
+      "split": "validation",
+      "profile": "upper",
+      "cohort": "close_occlusion",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 1120,
+          "end_ms": 1530
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2660,
+          "end_ms": 3070
+        }
+      ]
+    },
+    {
+      "trace": "redmon_pad_wide-original-lite.json",
+      "group": "redmon-pad-kicker",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "source_original",
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 200,
+          "end_ms": 560
+        },
+        {
+          "name": "kick",
+          "start_ms": 730,
+          "end_ms": 1090
+        },
+        {
+          "name": "kick",
+          "start_ms": 1300,
+          "end_ms": 1680
+        },
+        {
+          "name": "kick",
+          "start_ms": 1840,
+          "end_ms": 2270
+        }
+      ]
+    },
+    {
+      "trace": "redmon_pad_wide_roi-original-lite.json",
+      "group": "redmon-pad-kicker",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "fixed_roi",
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 200,
+          "end_ms": 560
+        },
+        {
+          "name": "kick",
+          "start_ms": 730,
+          "end_ms": 1090
+        },
+        {
+          "name": "kick",
+          "start_ms": 1300,
+          "end_ms": 1680
+        },
+        {
+          "name": "kick",
+          "start_ms": 1840,
+          "end_ms": 2270
+        }
+      ]
+    },
+    {
+      "trace": "redmon_pad_close-original-lite.json",
+      "group": "redmon-pad-kicker",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "cropped_support",
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 20,
+          "end_ms": 280
+        },
+        {
+          "name": "kick",
+          "start_ms": 460,
+          "end_ms": 800
+        },
+        {
+          "name": "kick",
+          "start_ms": 1000,
+          "end_ms": 1370
+        },
+        {
+          "name": "kick",
+          "start_ms": 1540,
+          "end_ms": 1900
+        }
+      ]
+    }
+  ]
+}
