@@ -1,0 +1,167 @@
+{
+  "source": "https://github.com/leonardosm14/boxe.ml/blob/96f3a7d0716040682381fb63f80afac96f74cfa6/videos/adam.mp4",
+  "labels_source": "https://github.com/leonardosm14/boxe.ml/blob/96f3a7d0716040682381fb63f80afac96f74cfa6/evaluation/adam_gt.csv",
+  "license": "MIT, Copyright 2026 Leonardo de Sousa Marques, João Pedro Tamburo Faroni, Pedro Henrique Gimenez, Tom Pereira Hunt; README explicitly calls this their own annotated video",
+  "description": "Single adult actor, side-to-back view, 30 native FPS. Source labels start at 1 and end at 483; use one-based inclusive source frames with no extra tolerance, orthodox left lead visually reviewed. No labels for rest of the clip after frame 483. Development difficulty diagnostic, not release cohort. Same actor in both crops. First frame already shows an extension, before game warmup.",
+  "fps": 30,
+  "events": [
+    {
+      "source_class": "Jab",
+      "start_frame": 1,
+      "end_frame": 39,
+      "name": "punch_left",
+      "start_ms": 0,
+      "end_ms": 1267
+    },
+    {
+      "source_class": "Cross",
+      "start_frame": 42,
+      "end_frame": 92,
+      "name": "punch_right",
+      "start_ms": 1367,
+      "end_ms": 3033
+    },
+    {
+      "source_class": "Lead Hook",
+      "start_frame": 93,
+      "end_frame": 139,
+      "name": "hook_left",
+      "start_ms": 3067,
+      "end_ms": 4600
+    },
+    {
+      "source_class": "Rear Hook",
+      "start_frame": 144,
+      "end_frame": 189,
+      "name": "hook_right",
+      "start_ms": 4767,
+      "end_ms": 6267
+    },
+    {
+      "source_class": "Lead Uppercut",
+      "start_frame": 192,
+      "end_frame": 240,
+      "name": "uppercut_left",
+      "start_ms": 6367,
+      "end_ms": 7967
+    },
+    {
+      "source_class": "Rear Uppercut",
+      "start_frame": 243,
+      "end_frame": 286,
+      "name": "uppercut_right",
+      "start_ms": 8067,
+      "end_ms": 9500
+    },
+    {
+      "source_class": "Jab",
+      "start_frame": 293,
+      "end_frame": 311,
+      "name": "punch_left",
+      "start_ms": 9733,
+      "end_ms": 10333
+    },
+    {
+      "source_class": "Cross",
+      "start_frame": 311,
+      "end_frame": 325,
+      "name": "punch_right",
+      "start_ms": 10333,
+      "end_ms": 10800
+    },
+    {
+      "source_class": "Lead Hook",
+      "start_frame": 327,
+      "end_frame": 348,
+      "name": "hook_left",
+      "start_ms": 10867,
+      "end_ms": 11567
+    },
+    {
+      "source_class": "Rear Hook",
+      "start_frame": 349,
+      "end_frame": 364,
+      "name": "hook_right",
+      "start_ms": 11600,
+      "end_ms": 12100
+    },
+    {
+      "source_class": "Lead Uppercut",
+      "start_frame": 368,
+      "end_frame": 388,
+      "name": "uppercut_left",
+      "start_ms": 12233,
+      "end_ms": 12900
+    },
+    {
+      "source_class": "Rear Uppercut",
+      "start_frame": 390,
+      "end_frame": 404,
+      "name": "uppercut_right",
+      "start_ms": 12967,
+      "end_ms": 13433
+    },
+    {
+      "source_class": "Jab",
+      "start_frame": 424,
+      "end_frame": 435,
+      "name": "punch_left",
+      "start_ms": 14100,
+      "end_ms": 14467
+    },
+    {
+      "source_class": "Cross",
+      "start_frame": 435,
+      "end_frame": 443,
+      "name": "punch_right",
+      "start_ms": 14467,
+      "end_ms": 14733
+    },
+    {
+      "source_class": "Lead Hook",
+      "start_frame": 443,
+      "end_frame": 453,
+      "name": "hook_left",
+      "start_ms": 14733,
+      "end_ms": 15067
+    },
+    {
+      "source_class": "Rear Hook",
+      "start_frame": 453,
+      "end_frame": 460,
+      "name": "hook_right",
+      "start_ms": 15067,
+      "end_ms": 15300
+    },
+    {
+      "source_class": "Lead Uppercut",
+      "start_frame": 462,
+      "end_frame": 473,
+      "name": "uppercut_left",
+      "start_ms": 15367,
+      "end_ms": 15733
+    },
+    {
+      "source_class": "Rear Uppercut",
+      "start_frame": 474,
+      "end_frame": 483,
+      "name": "uppercut_right",
+      "start_ms": 15767,
+      "end_ms": 16067
+    }
+  ],
+  "cases": [
+    {
+      "trace": "adam-full-original-lite.json",
+      "profile": "full"
+    },
+    {
+      "trace": "adam-full-original-lite.json",
+      "profile": "upper"
+    },
+    {
+      "trace": "adam-upper-original-lite.json",
+      "profile": "upper"
+    }
+  ]
+}

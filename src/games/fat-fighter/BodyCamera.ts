@@ -6,7 +6,8 @@ import type { CaptureControl } from './PoseFramePump';
 import { drawPoseSkeleton } from './PoseSkeleton';
 import type { PoseProfile } from './PoseProfile';
 import type { Game } from './Game';
-import { cameraFraming, type CameraFraming } from './CameraFraming';
+import { cameraFraming, withCaptureCadence, type CameraFraming } from './CameraFraming';
+import { CaptureCadence } from './CaptureCadence';
 
 export async function startBodyCamera(
   video: HTMLVideoElement, canvas: HTMLCanvasElement, game: Pick<Game,'setCameraWalk'|'observeBody'|'clearBodyCamera'|'onPlayerAttack'|'onPlayerDodge'|'onPlayerJump'>,
@@ -16,21 +17,25 @@ export async function startBodyCamera(
   const pipeline=new BodyPosePipeline(profile);
   const ctx=canvas.getContext('2d')!;
   let tracked=false,guarding=false,legStatus:BodyFrame['legs']|undefined,framingKey='';
-  let pendingDistanceAt:number|undefined;
+  const cadence=new CaptureCadence();
+  let pendingKey="",pendingAt=-Infinity;
   const setGuard=(active:boolean)=>{
     if(guarding!==active)onGuard(active);
     guarding=active;
   };
-  const stop=await openPoseCapture(video,({now,sample,width,height,interrupted})=>{
+  const stop=await openPoseCapture(video,({now,sample,width,height,interrupted,fresh})=>{
     if(!isActive())return;
     const output=interrupted?pipeline.interrupt(now):pipeline.step(sample,now);
     if(output.ready!==tracked){tracked=output.ready;onTracking(tracked);}
     if(onFraming){
-      const frame=cameraFraming(profile,sample,output,width/Math.max(1,height));
-      // Do not flash a distance warning during a brief shoulder turn.
-      if(frame.reason==='distance'||frame.reason==='side-view')pendingDistanceAt??=now;else pendingDistanceAt=undefined;
+      const frame=withCaptureCadence(cameraFraming(profile,sample,output,width/Math.max(1,height)),cadence.update(now,fresh,!!interrupted));
       const key=frame.reason+':'+frame.ready;
-      if(key!==framingKey&&(pendingDistanceAt===undefined||now-pendingDistanceAt>=350)){framingKey=key;onFraming(frame);}
+      // Preserve the brief shoulder-turn distance/side advisory debounce.
+      // Wrist/face loss and one-arm recovery report immediately so setup
+      // cannot continue on stale arm framing.
+      const advisory=frame.reason==='distance'||frame.reason==='side-view';
+      if(key!==pendingKey){pendingKey=key;pendingAt=now;}
+      if(key!==framingKey&&(!advisory||now-pendingAt>=350)){framingKey=key;onFraming(frame);}
     }
     setGuard(output.guard);
     game.setCameraWalk(output.walk);

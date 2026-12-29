@@ -323,3 +323,9 @@ python scripts/real-video/score.py manifest.json /path/to/results --release-gate
 
 - [depth-pose-boxing](https://github.com/donnabell-s/depth-pose-boxing)：公开README描述 YOLOv8-Pose + Depth Anything V2、相机内参反投影、归一化骨架与运动学双流、离线 Savitzky-Golay 和 IMU同步。**研究参考**，未见仓库明确代码许可或公开原始视频，不移植代码/数据，不把相对深度或模型估算说成真实拳力。该工作流推荐GPU，实时普通手机/PC需先测耗时；对本项目优先保留轻量 MediaPipe，参考单独深度流诊断而不是直接替换。
 - 低帧率真实来源见 docs/REAL-VIDEO-PHASE21.md。原生8.33/10FPS保留真实时间戳，明确记录低采样率与裁切。同源增强不是额外参与者。成功修复部分近邻和收拳漏检，但完全侧身仍不可用，不能外推95%。
+
+### 第22轮补充：第三方自录帧级标签与真实缺失压力
+
+- [boxe.ml](https://github.com/leonardosm14/boxe.ml)（MIT）：其自录Adam使用帧级标签、YOLOv8骨架轨迹分类和前后手分离，可参考手侧与拳法两阶段分类。测试录像和标注详见 REAL-VIDEO-PHASE22.md；不直接采用其依赖H100的训练流水线或权重。
+- [Aziz097/shadow-boxing](https://github.com/Aziz097/shadow-boxing)（MIT）：手部21点、姿态33点及面部信息并用，作者的正面真实游戏GIF中肘腕过度裁切、覆盖虚拟头盔。补灰边不能创造画外的真实手；身体识别成功不表示可出拳。
+- 真实出招观测率不是渲染率，低于15FPS持续提示，18FPS恢复后解除。视频帧原时间轴不重复或擅自变速，原生帧率/原裁切与外部作者标注留档。

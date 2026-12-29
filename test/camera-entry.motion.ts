@@ -164,3 +164,26 @@ let newContacts=0;
 for(let i=0;i<50;i++)newContacts+=Number(!!interruptedPlayer.update(.033,true));
 assert.equal(newContacts,1,'new strike still produces one contact');
 console.log('CAPTURE REWARM: 200 full/upper interruptions, stale sample rejected and pending real fighter attack canceled.');
+
+// Advisory cadence uses capture timestamps only, not render FPS or cloned
+// watchdog frames. It must not block a viable player or override arm/face tips.
+import {CaptureCadence} from '../src/games/fat-fighter/CaptureCadence';
+import {withCaptureCadence} from '../src/games/fat-fighter/CameraFraming';
+const rate=new CaptureCadence();
+let rateTime=1000,slow=false;
+for(let i=0;i<50;i++){
+ rateTime+=100;
+ slow=rate.update(rateTime,true);
+ for(let j=0;j<5;j++)assert.equal(rate.update(rateTime,false),slow);
+}
+assert(slow,'10Hz actual capture warrants a warning');
+const validFraming={ready:true,reason:'ready' as const,text:'ready'};
+assert.deepEqual(withCaptureCadence(validFraming,true).reason,'low-fps');
+assert(withCaptureCadence(validFraming,true).ready);
+const wristHint={ready:false,reason:'wrists' as const,text:'wrists'};
+assert.equal(withCaptureCadence(wristHint,true),wristHint);
+for(let i=0;i<50;i++){rateTime+=33;slow=rate.update(rateTime,true);}
+assert(!slow,'sustained normal capture clears warning');
+assert(!rate.update(rateTime+180,false,true),'hard interruption resets cadence');
+for(let i=0;i<5;i++)assert(!rate.update(rateTime+180+i*100,true),'warm-up insufficient to warn');
+console.log('CAPTURE CADENCE: actual low delivered rate warning, recovery, duplicate-watchdog exclusion, no gate change.');

@@ -1010,7 +1010,7 @@ async function startCamera(cameraMode: Exclude<Mode,'touch'>, stillActive = () =
           cameraStatus.textContent=framing.text;
           if(!inputReady)trackingWait.textContent='战斗暂停 · '+framing.text;
           if(practice&&!showingDemo)trainingBodyStatus.textContent=framing.text;
-        }else if(framing.reason==='distance'||framing.reason==='side-view'){
+        }else if(framing.reason!=='ready'){
           cameraStatus.textContent=framing.text;
           if(practice&&!showingDemo)trainingBodyStatus.textContent=framing.text;
         }else if(framing.ready&&inputReady){

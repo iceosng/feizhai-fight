@@ -5,7 +5,7 @@ import type { PoseProfile } from './PoseProfile';
 
 export interface CameraFraming {
   ready: boolean;
-  reason: 'unstable-subject'|'empty'|'shoulders'|'hips'|'face'|'wrists'|'one-arm'|'distance'|'side-view'|'steadiness'|'ready';
+  reason: 'unstable-subject'|'empty'|'shoulders'|'hips'|'face'|'wrists'|'one-arm'|'distance'|'side-view'|'steadiness'|'low-fps'|'ready';
   text: string;
 }
 
@@ -56,4 +56,12 @@ export function cameraFraming(profile:PoseProfile, sample:PoseSample|null, frame
   if(!frame.ready||!frame.visible)return result('steadiness','位置基本合适。正对镜头、保持不动，等识别稳定。');
   if(armCount===1)return result('one-arm',upper?'已看清一侧手肘和手腕。可以开打；想用双拳和格挡，把另一只手也放回画面。':'已看清一只手。可以开打；想用双拳和格挡，把另一只手腕也放回画面。',true);
   return result('ready',upper?'上半身已入镜：能看到脸、肩、手肘和手腕，可以开打。':'双肩、髋部和手腕已入镜，可以开打。',true);
+}
+
+/** A rate warning never overrides a more specific pose correction or prevents
+ * a player from starting. The game still enforces its ordinary frame gates. */
+export function withCaptureCadence(framing:CameraFraming,slow:boolean):CameraFraming{
+  return slow&&framing.reason==='ready'&&framing.ready
+    ?{reason:'low-fps',ready:true,text:'实际识别帧率偏低，快拳可能漏判。增加光线、关闭占用相机或高负载的程序；先用较慢动作。'}
+    :framing;
 }
