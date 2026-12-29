@@ -16,7 +16,7 @@ for(const [i,c] of batch.clips.entries()){
  const trace=group+'-'+(c.profile??'full')+'-'+contentId+'.json';
  const frames=c.frames.map((f,i)=>{
    const s=f.fresh&&!f.failed?frameSample(f,i,c.width/c.height):null;
-   return {t:Math.round(f.t),joints:s?.joints??null,world:s?.worldJoints??null,handIndex:s?.handIndex??null,metricExpected:s?.metricExpected??false,...(f.interrupted?{interrupted:true}:{})};
+   return {t:Math.round(f.t),joints:s?.joints??null,world:s?.worldJoints??null,handIndex:s?.handIndex??null,observationTime:s?.observationTime,observationTimeInvalid:s?.observationTimeInvalid,metricExpected:s?.metricExpected??false,...(f.interrupted?{interrupted:true}:{})};
  });
  if(frames.some((r,k)=>k>0&&r.t<=frames[k-1].t))throw Error('Rounded timestamps not strictly increasing: clip '+(i+1));
  const end=frames.at(-1)!.t;

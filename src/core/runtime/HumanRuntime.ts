@@ -17,6 +17,10 @@ import { clone, dist, ema, emaVec, mid, scale, sub, vec } from '../math';
 export interface PoseSample {
   source: string;
   timestamp: number;
+  /** Optional validated observation timeline (ms), separate from wall dispatch time. */
+  observationTime?: number;
+  /** Presented timing exists but is unreliable; do not bridge source evidence. */
+  observationTimeInvalid?: boolean;
   frame: number;
   joints: Record<JointName, { raw: Vec3; confidence: number }>;
   /** Optional model-estimated metric landmarks, independent of image-space depth. */

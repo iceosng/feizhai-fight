@@ -184,3 +184,10 @@ const interruptedCapture=decodeReplay(JSON.stringify({...demo,frames:demo.frames
 assert.equal(interruptedCapture.frames[25].interrupted,true);
 assert.throws(()=>decodeReplay(JSON.stringify({...demo,frames:demo.frames.map((f,i)=>i===25?{...f,interrupted:true}:f)})));
 console.log('REPLAY PARITY: explicit metric provider and hard capture interruption preserved; invalid interruption rejected.');
+
+const observedClip={...demo,kind:'camera' as const,frames:demo.frames.map((f,i)=>({...f,...(f.fresh&&f.points?{observationTime:500+i*33}: {})}))};
+const decoded=decodeReplay(JSON.stringify(observedClip));
+assert.equal(frameSample(decoded.frames[0],0)?.observationTime,500);
+assert.throws(()=>decodeReplay(JSON.stringify({...observedClip,frames:observedClip.frames.map((f,i)=>i===0?{...f,observationTimeInvalid:true}:f)})));
+assert.throws(()=>decodeReplay(JSON.stringify({...observedClip,frames:observedClip.frames.map((f,i)=>i===0?{...f,observationTime:-1}:f)})));
+console.log('POSE LAB: observation time provenance round-trip and invalid timing metadata rejection.');

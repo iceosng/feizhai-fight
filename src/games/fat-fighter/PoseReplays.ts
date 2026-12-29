@@ -22,6 +22,9 @@ export interface PoseFrame {
   /** Capture provider capability and explicit hard pause, recorded for exact replay. */
   metricExpected?:boolean;
   interrupted?:boolean;
+  /** Source time provenance for the narrow dual-clock leg proof. */
+  observationTime?:number;
+  observationTimeInvalid?:boolean;
   points:number[]|null;
   /** Optional metric landmark stream emitted by newer pose adapters. */
   worldPoints?:number[]|null;
@@ -79,7 +82,7 @@ export function frameSample(frame:PoseFrame,index:number,imageAspect?:number):Po
   const point=(i:number)=>({raw:{x:handPoints![i],y:handPoints![i+1],z:handPoints![i+2]},confidence:handPoints![i+3]});
   const handIndex=handPoints?{left:point(0),right:point(4)}:undefined;
   return {source:'compare-replay',timestamp:1000+frame.t,frame:index,joints:decode(frame.points),
-    worldJoints:frame.worldPoints?decode(frame.worldPoints):undefined,handIndex,metricExpected:frame.metricExpected??(frame.worldPoints!==undefined),imageAspect};
+    worldJoints:frame.worldPoints?decode(frame.worldPoints):undefined,handIndex,observationTime:frame.observationTime,observationTimeInvalid:frame.observationTimeInvalid,metricExpected:frame.metricExpected??(frame.worldPoints!==undefined),imageAspect};
 }
 export function decodeReplay(input:string):PoseReplay{
   if(input.length>MAX_REPLAY_BYTES)throw new Error('文件太大。');
@@ -99,11 +102,13 @@ export function decodeReplay(input:string):PoseReplay{
       (f.metricExpected!==undefined&&typeof f.metricExpected!=='boolean')||
       (f.interrupted!==undefined&&typeof f.interrupted!=='boolean')||
       (f.interrupted&&(f.points!==null||f.fresh))||
+      (f.observationTime!==undefined&&(!Number.isSafeInteger(f.observationTime)||f.observationTime<0||!f.points||!f.fresh||f.failed||f.interrupted||f.observationTimeInvalid))||
+      (f.observationTimeInvalid!==undefined&&(typeof f.observationTimeInvalid!=='boolean'||!f.points||!f.fresh||f.failed||f.interrupted))||
       (f.points!==null&&!validPoints(f.points))||
       (f.worldPoints!=null&&(!f.points||!validPoints(f.worldPoints)))||
       (f.handIndexPoints!=null&&(!f.points||!validPoints(f.handIndexPoints,8))))throw new Error('帧时间或骨架数据不合法。');
     prev=f.t;
-    return {t:f.t,ms:f.ms,fresh:f.fresh,failed:f.failed,points:f.points,...(f.metricExpected!==undefined?{metricExpected:f.metricExpected}:{}),...(f.interrupted!==undefined?{interrupted:f.interrupted}:{}),...(f.worldPoints!==undefined?{worldPoints:f.worldPoints}: {}),...(f.handIndexPoints!==undefined?{handIndexPoints:f.handIndexPoints}:{})};
+    return {t:f.t,ms:f.ms,fresh:f.fresh,failed:f.failed,points:f.points,...(f.metricExpected!==undefined?{metricExpected:f.metricExpected}:{}),...(f.interrupted!==undefined?{interrupted:f.interrupted}:{}),...(f.observationTime!==undefined?{observationTime:f.observationTime}:{}),...(f.observationTimeInvalid!==undefined?{observationTimeInvalid:f.observationTimeInvalid}:{}),...(f.worldPoints!==undefined?{worldPoints:f.worldPoints}: {}),...(f.handIndexPoints!==undefined?{handIndexPoints:f.handIndexPoints}:{})};
   });
   if(frames[0].t!==0)throw new Error('录像没有从第 0 帧开始。');
   if(r.reviewedAllEvents!==undefined&&typeof r.reviewedAllEvents!=='boolean')throw new Error('完整事件标记不合法。');

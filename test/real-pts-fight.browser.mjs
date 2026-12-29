@@ -9,9 +9,11 @@ import puppeteer from 'puppeteer-core';
 import {createServer} from 'vite';
 
 const input=process.env.PTS_TRACE;
+const browserReport=process.env.PTS_BROWSER_REPORT;
+const browserPresented=!!browserReport;
 const synthetic=process.env.PTS_SYNTHETIC_SLIP==='1';
-if(!input&&!synthetic)throw new Error('Set PTS_TRACE to a local source-PTS observation JSON file');
-assert(!synthetic||!input,'synthetic test is deliberately separate from a real source');
+if(!input&&!synthetic&&!browserPresented)throw new Error('Set PTS_TRACE to a local source-PTS observation JSON file');
+assert(Number(!!input)+Number(synthetic)+Number(browserPresented)===1,'synthetic test is deliberately separate from a real source');
 function syntheticSlipTrace(){
   const frames=[];
   const row=(t,nose)=>({t,joints:Object.fromEntries(Object.entries({
@@ -30,16 +32,40 @@ function syntheticSlipTrace(){
   frames.push(row(1640,.60),row(1690,.65),row(1740,.65));
   return {format:'feizhai-synthetic-pose-v1',name:'synthetic-held-slip-gap',frame_timing:'synthetic-test',width:960,height:540,frames};
 }
-const trace=synthetic?syntheticSlipTrace():JSON.parse(readFileSync(input,'utf8'));
+function presentedTrace(){
+  // Explicit delivery ablation, never native PTS/release evidence. Use the
+  // original numeric report, not arbitrary substituted or generated frames.
+  const raw=readFileSync(browserReport),report=JSON.parse(raw);
+  const index=Number(process.env.PTS_BROWSER_RUN);
+  assert(Number.isSafeInteger(index)&&index>=0&&index<report.results.length);
+  const r=report.results[index],modelHash=process.env.PTS_BROWSER_MODEL_SHA;
+  assert.equal(r.format,'feizhai-browser-actual-pixels-v1');
+  assert.equal(r.sourceFrameTiming,'presented-pts-subset');
+  assert(!r.error&&!r.interruptions.length&&r.records.length===r.deliveredFrames);
+  assert(['lite','full'].includes(r.actualQuality));
+  assert.equal(createHash('sha256').update(readFileSync('public/models/pose_landmarker_'+r.actualQuality+'.task')).digest('hex'),modelHash);
+  if(report.modelHashes)assert.equal(report.modelHashes[r.actualQuality],modelHash);
+  assert(report.files.some(f=>f.name===r.file&&f.sha256===r.sourceSha256));
+  assert(r.records.every((f,i)=>Number.isFinite(f.wall)&&Number.isFinite(f.pts)&&Number.isSafeInteger(f.presented)&&
+    (!i||f.wall>r.records[i-1].wall&&f.pts>r.records[i-1].pts&&f.presented>r.records[i-1].presented)));
+  return {format:'feizhai-video-pose-v1',name:r.file+'-browser-run'+index,frame_timing:'browser-presented-subset',
+    source_sha256:r.sourceSha256,model_sha256:modelHash,width:r.width,height:r.height,profile:r.profile,
+    browser_observations:{report_sha256:createHash('sha256').update(raw).digest('hex'),index,quality:r.actualQuality},
+    frames:r.records.map(f=>({t:f.wall-r.records[0].wall,sourceTime:f.pts,presented:f.presented,joints:f.joints,world:f.world,handIndex:f.handIndex}))};
+}
+const trace=synthetic?syntheticSlipTrace():browserPresented?presentedTrace():JSON.parse(readFileSync(input,'utf8'));
 const thinned=trace.frame_timing==='thinned-source-pts';
 const pixelSampled=trace.sampled_observations?.kind==='actual-pixel-selection-before-fresh-model-inference';
 const profile=process.env.PTS_PROFILE||'upper';
 assert(['upper','full'].includes(profile));
+if(browserPresented)assert.equal(profile,trace.profile);
 if(synthetic){
   assert.equal(trace.frame_timing,'synthetic-test');assert.equal(profile,'upper');
   assert(!process.env.PTS_PREFLIGHT_TRACE&&!process.env.PTS_CLASSIFIED,'synthetic fixture cannot use real-source oracle or preflight');
 }else{
-  if(thinned){
+  if(browserPresented){
+    assert(!process.env.PTS_THIN_SOURCE&&!process.env.PTS_PIXEL_STRESS&&!process.env.PTS_CLASSIFIED,'browser-delivered replay cannot use native oracle');
+  }else if(thinned){
     assert(process.env.PTS_THIN_SOURCE,'controlled delivery ablation needs its exact original observation file');
     const data=readFileSync(process.env.PTS_THIN_SOURCE),native=JSON.parse(data),m=trace.sampled_observations;
     assert.equal(native.frame_timing,'source-pts');
@@ -176,19 +202,19 @@ try{
         const hint=document.querySelector('#tracking-wait')?.textContent||'';
         if(window.ptsAudit.framing.at(-1)?.hint!==hint)window.ptsAudit.framing.push({at:now,hint});
       }};
-    const emit=(i,t,repeat=false)=>{
+    const emit=(i,t,repeat=false,sourcePresented)=>{
       window.sourceIndex=i;
-      if(!repeat)presented++;
+      if(!repeat)presented=sourcePresented===undefined?presented+1:1000+sourcePresented;
       const q=[...vfc.values()];vfc.clear();
       for(const fn of q)fn(now,{presentedFrames:presented,mediaTime:t/1000,expectedDisplayTime:now,presentationTime:now,width,height});
     };
     // A 120 Hz render loop is faster than real capture. Landmarks are still
     // delivered once per source PTS. Explicit duplicates exercise the pump.
-    window.advance=(delta,index,t,duplicate=false)=>{
+    window.advance=(delta,index,t,duplicate=false,sourcePresented)=>{
       const target=now+delta;
       while(now+8<target){now+=8;render()}
       now=target;
-      if(index!==null)emit(index,t,duplicate);
+      if(index!==null)emit(index,t,duplicate,sourcePresented);
       render();
     };
     const raw=window.setTimeout.bind(window);
@@ -215,12 +241,12 @@ try{
   assert.equal(await page.$eval('#game',e=>e.dataset.tracking),'waiting');
   const baseline=await page.evaluate(()=>{window.ptsPlaying=true;return {at:performance.now(),hp:document.querySelector('#npc-hp-value').textContent,clock:window.latestFightClock}});
   const horizon=process.env.PTS_STOP_AT?Number(process.env.PTS_STOP_AT):Infinity;
-  const timeline=trace.frames.map((f,i)=>({i,t:f.t,delta:i?f.t-trace.frames[i-1].t:0})).filter(r=>r.t<=horizon);
+  const timeline=trace.frames.map((f,i)=>({i,t:f.t,sourceTime:f.sourceTime??f.t,presented:f.presented,delta:i?f.t-trace.frames[i-1].t:0})).filter(r=>r.t<=horizon);
   await page.evaluate(({rows,interrupt})=>{
     for(const row of rows){
-      window.advance(row.delta,row.i,row.t);
+      window.advance(row.delta,row.i,row.sourceTime,false,row.presented);
       // Duplicate callback identity at the still-visible same source frame.
-      if(row.i%7===0)window.advance(0,row.i,row.t,true);
+      if(row.i%7===0)window.advance(0,row.i,row.sourceTime,true,row.presented);
     }
     // No fresh source observations: watchdog must clear residual attacks
     // rather than treating the final frame as continued incoming motion.
@@ -228,12 +254,26 @@ try{
     window.advance(300,null,0);
   },{rows:timeline,interrupt:process.env.PTS_INTERRUPT||'freeze'});
   const result=await page.evaluate(()=>window.ptsAudit);
-  const report={trace:trace.name,synthetic,thinned,pixelSampled,sampling:trace.sampled_observations,profile,sourceHash:trace.source_sha256,preflight:{name:calibration.name,sha256:calibration.source_sha256,frame:calibrationIndex,separate:true},frames:timeline.length,baseline,...result,errors};
+  // Map dispatch timestamps back to exact recorded source observations,
+  // never to the estimated time the animation eventually makes contact.
+  let sourceContacts;
+  if(browserPresented){
+    sourceContacts=result.damage.map(d=>{
+      const row=trace.frames.find(f=>Math.abs(f.t-(d.at-baseline.at))<1e-6);
+      assert(row,'damage does not refer to a delivered physical observation');
+      return {name:d.name,sourceTime:row.sourceTime,wallTime:row.t,damage:d.before-d.after};
+    });
+    if(process.env.PTS_EXPECT_SOURCE_DAMAGE){
+      const expected=JSON.parse(process.env.PTS_EXPECT_SOURCE_DAMAGE);
+      assert.deepEqual(sourceContacts.map(({wallTime,...rest})=>rest),expected,'source-time contact windows differ');
+    }
+  }
+  const report={sourceContacts,trace:trace.name,synthetic,thinned,pixelSampled,browserPresented,browserObservations:trace.browser_observations,sampling:trace.sampled_observations,profile,sourceHash:trace.source_sha256,preflight:{name:calibration.name,sha256:calibration.source_sha256,frame:calibrationIndex,separate:true},frames:timeline.length,baseline,...result,errors};
   console.log(JSON.stringify(report,null,2));
   assert.deepEqual(errors,[]);
   assert.equal(result.decoded.length,timeline.length,'capture missed a controlled source observation');
   assert.equal(new Set(result.decoded.map(x=>x.i)).size,result.decoded.length,'duplicate source frame inferred twice');
-  for(const d of result.decoded)assert.equal(d.at-baseline.at,trace.frames[d.i].t,'source observation PTS drift');
+  for(const d of result.decoded)assert(Math.abs(d.at-baseline.at-trace.frames[d.i].t)<1e-6,'observation delivery clock drift');
   if(process.env.PTS_CLASSIFIED){
     const oracle=JSON.parse(readFileSync(process.env.PTS_CLASSIFIED,'utf8'));
     assert.equal(oracle.source_sha256,trace.source_sha256,'oracle is not the same source');
@@ -293,5 +333,5 @@ try{
     assert(result.readiness.some(r=>r.state==='waiting'&&r.at-baseline.at>=650&&r.at-baseline.at<=670),'180ms watchdog must revoke readiness');
     console.log('SYNTHETIC HELD SLIP GAP PASS',events);
   }
-  console.log(synthetic?'SYNTHETIC GAME PASS':thinned?'THINNED PTS GAME PASS':pixelSampled?'PIXEL SUBSTREAM GAME PASS':'PTS GAME PASS',result.decoded.length,synthetic?'controlled synthetic frames;':thinned?'controlled delivered source subset; not native inference;':pixelSampled?'fresh inference from selected actual pixels; not native camera rate;':'source frames;',result.recognized.length,'recognitions;',result.contacts.length,'contacts;',result.damage.length,'damage resolutions');
+  console.log(synthetic?'SYNTHETIC GAME PASS':browserPresented?'BROWSER PRESENTED GAME PASS':thinned?'THINNED PTS GAME PASS':pixelSampled?'PIXEL SUBSTREAM GAME PASS':'PTS GAME PASS',result.decoded.length,synthetic?'controlled synthetic frames;':browserPresented?'actual presented observations, recorded wall and source clocks; not native inference;':thinned?'controlled delivered source subset; not native inference;':pixelSampled?'fresh inference from selected actual pixels; not native camera rate;':'source frames;',result.recognized.length,'recognitions;',result.contacts.length,'contacts;',result.damage.length,'damage resolutions');
 }finally{await browser.close();await app.close()}

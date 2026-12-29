@@ -148,6 +148,48 @@ export function trailingStraightVeto(a:Pick<Arm,'image'|'metric'|'elbow'|'screen
   const trailing=(p:typeof a)=>p.screenSpan>=.14&&p.image.y>.85&&p.metric.y>.85&&p.metric.z>.20&&p.elbow>=130;
   return trailing(a)&&trailing(old)&&trailing(recent)&&a.elbow-old.elbow<35;
 }
+/** Both low hands manipulating wraps or equipment can open an elbow
+ * while the actual wrist retracts in estimated depth, not extends.
+ * Require independent opposite-hand corroboration and no actual forward
+ * motion. This is only a non-close straight-candidate veto, not a
+ * prohibition on a low body punch or on one-armed motion. */
+export function lowBilateralRetractionVeto(a:Pick<Arm,'image'|'metric'|'elbow'|'reach'>,
+  old:Pick<Arm,'image'|'metric'|'elbow'|'reach'>,recent:Pick<Arm,'image'|'metric'|'elbow'>,
+  other:Pick<Arm,'image'|'metric'>|undefined,oldOther:Pick<Arm,'image'|'metric'>|undefined){
+  return !!other&&!!oldOther&&a.image.y>1.20&&old.image.y>1.20&&recent.image.y>1.15&&
+    a.metric.y>.65&&old.metric.y>.55&&recent.metric.y>.60&&
+    other.image.y>1.20&&oldOther.image.y>1.20&&other.metric.y>.65&&oldOther.metric.y>.65&&
+    old.elbow<115&&a.reach-old.reach<.20&&a.metric.z-old.metric.z>.18&&a.metric.y-old.metric.y>.16&&
+    (a.elbow<125&&a.metric.z-recent.metric.z>.025||
+      a.elbow<135&&a.metric.z-recent.metric.z>-.08&&other.metric.z-oldOther.metric.z>.20&&other.metric.y-oldOther.metric.y>.15);
+}
+
+type CompactGuardArm=Pick<Arm,'image'|'metric'|'elbow'|'projectedElbow'|'reach'|'headScreen'>;
+/** A folded guard bob can resemble depth extension on the monocular model.
+ * Both elbows remain compact in both streams, and the candidate glove
+ * mostly travels upward toward the head, without independent lateral
+ * or open-elbow extension evidence.
+ * Restrict this to non-close punch/hook labels: actual rising uppercut
+ * evidence is handled separately. */
+export function compactBilateralGuardVeto(a:CompactGuardArm,old:CompactGuardArm,recent:CompactGuardArm,
+  other:CompactGuardArm|undefined,oldOther:CompactGuardArm|undefined){
+  const compact=(p:CompactGuardArm)=>p.elbow<=83&&p.projectedElbow<=20&&p.reach<=.88;
+  return !!other&&!!oldOther&&[a,old,recent,other,oldOther].every(compact)&&
+    Math.abs(a.image.x)<.18&&Math.abs(a.image.x-old.image.x)<.24&&
+    a.image.y<-.12&&old.image.y-a.image.y>.34&&old.metric.y-a.metric.y>.17&&
+    old.headScreen-a.headScreen>.20&&a.headScreen<.88&&Math.abs(other.image.x)<.30;
+}
+
+/** Close-mode guard lift: a compact glove can move toward the forehead
+ * as the elbow lifts, fooling the projected straight-drive cue. Both views
+ * still show a deeply bent arm and little independent forward travel. */
+export function closeFoldedGuardVeto(peak:CompactGuardArm,rest:CompactGuardArm,other:CompactGuardArm|undefined){
+  const compact=(p:CompactGuardArm)=>p.elbow<=85&&p.projectedElbow<=20&&p.reach<=.90;
+  return !!other&&[peak,rest,other].every(compact)&&peak.headScreen<.82&&
+    Math.abs(peak.image.x-rest.image.x)<.20&&peak.image.y<-.15&&rest.image.y-peak.image.y>=.20&&
+    rest.metric.z-peak.metric.z<.20;
+}
+
 /** A low forearm moving outward during a rising/lunging exercise can
  * look like a straight in the metric estimate even as the image forearm
  * overlaps the upper arm. Require repeated low projected folding and
@@ -803,7 +845,8 @@ export class ArmMotionEvidence {
           const passiveOpposite=kind==='punch'&&otherPending&&otherArm&&
             passiveOppositeProof(pk,rest,otherArm,otherPending.rest);
           const loweredGuard=kind==='hook'&&loweringGuardHookVeto(pk,rest);
-          const ruleAllowed=!loweredGuard&&!passiveOpposite&&!weakReturnRise&&!foldedStrikeVeto(kind,pk.elbow,pk.projectedElbow,pk.headScreen,true)&&(kind!=='punch'||straightProof&&!nearFaceCover);
+          const compactClose=kind==='punch'&&closeFoldedGuardVeto(pk,rest,otherArm);
+          const ruleAllowed=!compactClose&&!loweredGuard&&!passiveOpposite&&!weakReturnRise&&!foldedStrikeVeto(kind,pk.elbow,pk.projectedElbow,pk.headScreen,true)&&(kind!=='punch'||straightProof&&!nearFaceCover);
           // Optional calibration only sees already tracked, confirmed excursions.
           // The default recognizer and bilateral/presence guards remain unchanged.
           const learned=this.teacher?.({side:s,at:now,peakAt:pending.at,rule:kind,ruleAllowed,features:[
@@ -818,7 +861,7 @@ export class ArmMotionEvidence {
             // the same glove to start a fresh candidate. No hit or game
             // cooldown is produced and the other arm remains independent.
             if(weakReturnRise)this.used[s]={at:now,rest,strike:pending.openDrive!.arm};
-            else if(passiveOpposite)this.used[s]={at:now,rest,strike:pk};
+            else if(passiveOpposite||compactClose)this.used[s]={at:now,rest,strike:pk};
             delete this.pending[s];continue;
           }
           if(learned!==undefined)kind=learned;
@@ -934,8 +977,14 @@ export class ArmMotionEvidence {
         if(kind==='punch'&&a.image.y>.57&&a.image.y>old.image.y+.07&&
           !(forward>.35&&a.elbow>=130&&extension>=18))continue;
         const score=travel+projected+Math.max(0,extension)/80;
+        if(!this.closeMode&&(kind==='punch'||kind==='hook')&&
+          compactBilateralGuardVeto(a,old,recent,arms[s==='left'?'right':'left'],h.arms[s==='left'?'right':'left'])){
+          if(!rejectedNonStrike||score>rejectedNonStrike.score)rejectedNonStrike={rest:old,score};
+          continue;
+        }
         if(!this.closeMode&&kind==='punch'&&(danglingStraightVeto(a,old)||trailingStraightVeto(a,old,recent)||foldedLowOutwardVeto(a,old,recent,imageOutward)||
           loweringCurlVeto(a,old,arms[s==='left'?'right':'left'],h.arms[s==='left'?'right':'left'],imageOutward)||
+          lowBilateralRetractionVeto(a,old,recent,arms[s==='left'?'right':'left'],h.arms[s==='left'?'right':'left'])||
           lateralPress&&a.elbow<112&&forward<.30&&extension<35||lowSpread||staggeredCircle)){
           if(!rejectedNonStrike||score>rejectedNonStrike.score)rejectedNonStrike={rest:old,score};
           continue;

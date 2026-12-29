@@ -4,6 +4,7 @@ import { runPoseFramePump, type CaptureControl, type CaptureInterruption } from 
 import {UpperCaptureRecovery} from './UpperCaptureRecovery';
 import type {PoseProfile} from './PoseProfile';
 import {defaultPoseDelegate} from './PoseDelegate';
+import {ObservationTimeline} from './ObservationTimeline';
 
 export interface CaptureFrame {
   now:number;
@@ -37,22 +38,29 @@ export async function openPoseCapture(video:HTMLVideoElement, observe:(frame:Cap
   }
   const getProfile=typeof profile==='function'?profile:()=>profile;
   let currentProfile=getProfile(),recovery=new UpperCaptureRecovery(currentProfile==='upper');
-  const stopPump=runPoseFramePump(video,(now,fresh,interrupted,interruptionReason)=>{
+  const timeline=new ObservationTimeline();
+  const stopPump=runPoseFramePump(video,(now,fresh,interrupted,interruptionReason,metadata)=>{
     let sample:PoseSample|null=null,failed=false;
     const start=performance.now();
-    if(interrupted)recovery.interrupt();
+    if(interrupted){recovery.interrupt();timeline.reset();}
     const aspect=video.videoWidth/Math.max(1,video.videoHeight);
     const nextProfile=getProfile();
     if(nextProfile!==currentProfile){
-      currentProfile=nextProfile;recovery=new UpperCaptureRecovery(currentProfile==='upper');interrupted=true;interruptionReason=undefined;
+      currentProfile=nextProfile;recovery=new UpperCaptureRecovery(currentProfile==='upper');timeline.reset();interrupted=true;interruptionReason=undefined;
     }
-    if(recovery.beforeFrame(aspect)){interrupted=true;interruptionReason=undefined;}
+    if(recovery.beforeFrame(aspect)){timeline.reset();interrupted=true;interruptionReason=undefined;}
+    const observed=fresh&&!interrupted?timeline.observe(now,metadata):{};
+    if(observed.discontinuity){
+      recovery.interrupt();timeline.reset();interrupted=true;interruptionReason='source';
+    }
     if(fresh&&!interrupted){
-      try{sample=detector.detect(video,now,recovery.padded);}
+      try{sample=detector.detect(video,now,recovery.padded);
+        if(sample&&observed.at!==undefined)sample={...sample,observationTime:observed.at};
+        else if(sample&&observed.invalid)sample={...sample,observationTimeInvalid:true};}
       catch(error){failed=true;console.warn('Body camera frame unavailable',error);}
     }
     if(fresh&&!interrupted&&!failed&&recovery.observe(now,!!sample,aspect)){
-      sample=null;interrupted=true;interruptionReason=undefined;
+      sample=null;timeline.reset();interrupted=true;interruptionReason=undefined;
     }
     observe({now,sample,fresh,interrupted,interruptionReason,ms:fresh?performance.now()-start:0,width:video.videoWidth,height:video.videoHeight,failed});
   });

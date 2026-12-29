@@ -921,6 +921,12 @@ for(const side of sideList)for(let i=0;i<100;i++){
  const series=active.map((v,k)=>({at:1000+dt*k,torso,profile:.43,feet:{[side]:{x:.50,y:.55},[other]:{x:.61+.001*k,y:.77+.001*k}},
   legs:{[side]:v,[other]:{...support}},supportVisible:{[side]:true,[other]:true}})) as Parameters<typeof fastSideKickProof>[0];
  assert.equal(fastSideKickProof(series,side),true);
+ const dual=series.map((f,k)=>({...f,fromSource:true,wallAt:10000+k*dt+(k===2?17:0)}));
+ assert.equal(fastSideKickProof(dual,side),true,'source cadence proof survives callback jitter');
+ assert.equal(fastSideKickProof(dual.map((f,k)=>({...f,wallAt:f.wallAt+(k>=2?180:0)})),side),false,'cannot bridge wall stall');
+ assert.equal(fastSideKickProof(dual.map((f,k)=>({...f,at:f.at+(k>=2?66:0)})),side),false,'dropped source sample cannot be filled by close callbacks');
+ assert.equal(fastSideKickProof(dual.map((f,k)=>({...f,fromSource:k!==2})),side),false,'cannot mix clock epochs');
+ assert.equal(fastSideKickProof(dual.map((f,k)=>({...f,wallAt:10000+k*(dt+22)})),side),false,'accumulated wall lag must not compress evidence');
  const variant=(f:(v:typeof series[number],k:number)=>void)=>series.map((v,k)=>{const c=structuredClone(v);f(c,k);return c});
  assert.equal(fastSideKickProof(series.slice(0,-1),side),false); // no second return
  assert.equal(fastSideKickProof(variant((v,k)=>{if(k===0)v.legs[side].bend=140}),side),false);
@@ -937,3 +943,54 @@ for(const side of sideList)for(let i=0;i<100;i++){
  assert.equal(fastSideKickProof(variant((v,k)=>{if(k===2)v.profile=.95}),side),false); // frontal ambiguous
 }
 console.log('Fast measured side-kick: 200 mirrored/cadence proofs, 2600 rejected isolated apex, non-kick or missing-observation cases passed');
+
+// Two low wrists manipulating sporty hand wraps may retract in model depth
+// while the elbow opens. The low body punch must remain independently viable.
+import {lowBilateralRetractionVeto} from '../src/games/fat-fighter/ArmMotionEvidence';
+for(let i=0;i<200;i++){
+ const offset=(i%11-5)*.002;
+ const arm=(y:number,z:number,e:number,re:number)=>({image:{x:.50,y:1.6+offset},metric:{x:.3,y,z},elbow:e,reach:re});
+ const rest=arm(.80,-.47,102,.94),current=arm(1.04,-.17,128,1.06),recent=arm(1.01,-.12,126,1.03);
+ const other=arm(1.05,-.32,120,1.22),otherRest=arm(.70,-.65,94,1.05);
+ assert(lowBilateralRetractionVeto(current,rest,recent,other,otherRest));
+ assert(!lowBilateralRetractionVeto({...current,metric:{...current.metric,z:-.80}},rest,recent,other,otherRest),'actual forward body punch stays eligible');
+ assert(!lowBilateralRetractionVeto(current,rest,recent,undefined,otherRest),'missing other hand cannot veto');
+ assert(!lowBilateralRetractionVeto(current,rest,recent,{...other,image:{...other.image,y:.2}},otherRest),'guard-height opposite hand not low manipulation');
+ assert(!lowBilateralRetractionVeto({...current,reach:1.40},rest,recent,other,otherRest),'drive beyond compact reach not vetoed');
+ assert(!lowBilateralRetractionVeto(current,rest,{...recent,metric:{...recent.metric,z:.1}},other,otherRest),'recent independent forward drive not vetoed');
+ assert(!lowBilateralRetractionVeto(current,rest,recent,other,{...otherRest,metric:{...otherRest.metric,z:-.31}},),'no bilateral retraction corroboration');
+}
+console.log('Hand-wrap guard: 200 observed-geometry variants and 1200 forward drive, missing opposite hand and non-wrap counterexamples passed.');
+
+import {compactBilateralGuardVeto} from '../src/games/fat-fighter/ArmMotionEvidence';
+for(let i=0;i<200;i++){
+ const j=(i%9-4)*.002;
+ const a={image:{x:-.06+j,y:-.17+j},metric:{x:-.22,y:-.01,z:-.79},elbow:71,projectedElbow:2.1,reach:.827,headScreen:.789};
+ const old={image:{x:.10+j,y:.39},metric:{x:.09,y:.209,z:-.463},elbow:56,projectedElbow:1,reach:.516,headScreen:1.295};
+ const recent={image:{x:.06+j,y:.022},metric:{x:.02,y:-.002,z:-.584},elbow:56,projectedElbow:3.7,reach:.585,headScreen:.90};
+ const other={image:{x:.104,y:-.11},metric:{x:.04,y:-.108,z:-.729},elbow:76,projectedElbow:2.3,reach:.738,headScreen:.756};
+ const otherOld={image:{x:-.068,y:.199},metric:{x:-.01,y:.029,z:-.652},elbow:67,projectedElbow:1.5,reach:.653,headScreen:1.104};
+ assert(compactBilateralGuardVeto(a,old,recent,other,otherOld));
+ assert(!compactBilateralGuardVeto({...a,elbow:125},old,recent,other,otherOld),'open elbow is independent evidence');
+ assert(!compactBilateralGuardVeto({...a,projectedElbow:50},old,recent,other,otherOld),'open projected hook remains');
+ assert(!compactBilateralGuardVeto({...a,image:{x:-.50,y:-.17}},old,recent,other,otherOld),'real lateral excursion remains');
+ assert(!compactBilateralGuardVeto(a,old,recent,undefined,otherOld),'no inferred opposite glove');
+ assert(!compactBilateralGuardVeto(a,old,recent,{...other,projectedElbow:45},otherOld),'opposite glove not corroborating compact guard');
+ assert(!compactBilateralGuardVeto({...a,headScreen:1.1},old,recent,other,otherOld),'glove travels away from head');
+}
+console.log('Compact bilateral guard: 200 variants, 1200 independently open, lateral, missing or non-approaching counterexamples passed.');
+
+import {closeFoldedGuardVeto} from '../src/games/fat-fighter/ArmMotionEvidence';
+for(let i=0;i<200;i++){
+ const d=(i%9-4)*.002;
+ const peak={image:{x:.097+d,y:-.33},metric:{x:-.071,y:-.303,z:-.682},elbow:71.6,projectedElbow:14.4,reach:.75,headScreen:.666};
+ const rest={image:{x:.029,y:-.029},metric:{x:.118,y:-.166,z:-.533},elbow:53.9,projectedElbow:.24,reach:.570,headScreen:.723};
+ const other={image:{x:.159,y:.121},metric:{x:-.007,y:.011,z:-.736},elbow:71.3,projectedElbow:11.5,reach:.736,headScreen:1.2};
+ assert(closeFoldedGuardVeto(peak,rest,other));
+ assert(!closeFoldedGuardVeto({...peak,metric:{...peak.metric,z:-.90}},rest,other),'strong independent forward evidence is not vetoed');
+ assert(!closeFoldedGuardVeto({...peak,elbow:110},rest,other),'open elbow not vetoed');
+ assert(!closeFoldedGuardVeto({...peak,projectedElbow:45},rest,other),'open projected geometry retained');
+ assert(!closeFoldedGuardVeto(peak,rest,undefined),'no guessed opposite glove');
+ assert(!closeFoldedGuardVeto({...peak,image:{x:.40,y:-.33}},rest,other),'lateral drive remains available');
+}
+console.log('Close folded guard: 200 variants and 1000 independent-drive/missing-opposite negatives passed.');

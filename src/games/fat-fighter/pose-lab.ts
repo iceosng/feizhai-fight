@@ -399,7 +399,7 @@ function onFrame(f:CaptureFrame){
   if(recording&&f.width>0&&f.height>0){
     const p=Math.max(0,f.now-recordedAt);
     if(p<=MAX_REPLAY_MS && (!recording.frames.length || p>recording.frames[recording.frames.length-1].t)){
-      recording.frames.push({t:p,ms:Math.min(20000,f.ms),fresh:f.fresh,failed:f.failed,metricExpected:f.sample?.metricExpected??(f.sample?.worldJoints!==undefined),...(f.interrupted?{interrupted:true}:{}),points:encodePoints(f.sample),worldPoints:encodePoints(f.sample,true),handIndexPoints:encodeHandIndex(f.sample)});
+      recording.frames.push({t:p,ms:Math.min(20000,f.ms),fresh:f.fresh&&!f.interrupted,failed:f.failed,...(f.sample?.observationTime!==undefined?{observationTime:f.sample.observationTime}:{}),...(f.sample?.observationTimeInvalid?{observationTimeInvalid:true}:{}),metricExpected:f.sample?.metricExpected??(f.sample?.worldJoints!==undefined),...(f.interrupted?{interrupted:true}:{}),points:encodePoints(f.sample),worldPoints:encodePoints(f.sample,true),handIndexPoints:encodeHandIndex(f.sample)});
     }
     if(guided){
       const cue=guidedCue(p);

@@ -1,0 +1,125 @@
+{
+  "provenance": "Selected native visual non-attack windows reviewed prior to classification. Not complete event labels; target region ambiguity documented.",
+  "cases": [
+    {
+      "trace": "mkab_wrap-original-lite.json",
+      "group": "mkab-woman",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          2680
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "Hand wrapping/held extension/standing guard; no new intentional arm attack in selected visually reviewed interval. Other person occlusion and missing readiness are not credited."
+    },
+    {
+      "trace": "mkab_wrap-original-lite.json",
+      "group": "mkab-woman",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          2680
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "Hand wrapping/held extension/standing guard; no new intentional arm attack in selected visually reviewed interval. Other person occlusion and missing readiness are not credited."
+    },
+    {
+      "trace": "mkab_held_extension-original-lite.json",
+      "group": "mkab-trainer",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          1740
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "Hand wrapping/held extension/standing guard; no new intentional arm attack in selected visually reviewed interval. Other person occlusion and missing readiness are not credited."
+    },
+    {
+      "trace": "mkab_held_extension-original-lite.json",
+      "group": "mkab-trainer",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          1740
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "Hand wrapping/held extension/standing guard; no new intentional arm attack in selected visually reviewed interval. Other person occlusion and missing readiness are not credited."
+    },
+    {
+      "trace": "mkab_bag_blond-original-lite.json",
+      "group": "mkab-blond",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          2300,
+          5200
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "Hand wrapping/held extension/standing guard; no new intentional arm attack in selected visually reviewed interval. Other person occlusion and missing readiness are not credited."
+    },
+    {
+      "trace": "mkab_bag_blond-original-lite.json",
+      "group": "mkab-blond",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          2300,
+          5200
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "Hand wrapping/held extension/standing guard; no new intentional arm attack in selected visually reviewed interval. Other person occlusion and missing readiness are not credited."
+    }
+  ]
+}

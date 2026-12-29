@@ -27,7 +27,7 @@ export function foreshortenedKickProof(a:{bend:number;projected:number;knee:numb
     flexFootY-a.ankle>.45&&ankleScreen<-.10*torso&&kneeScreen<-.22*torso;
 }
 type FastSideLeg={bend:number;projected:number;knee:number;ankle:number;screenKnee:number;screenAnkle:number;lateral:number;trusted:boolean};
-type FastSideFrame={at:number;torso:number;profile:number;feet:Record<Side,{x:number;y:number}>;
+type FastSideFrame={at:number;wallAt?:number;fromSource?:boolean;torso:number;profile:number;feet:Record<Side,{x:number;y:number}>;
   legs:Record<Side,FastSideLeg>;supportVisible:Record<Side,boolean>};
 /** A single high measured extension may lie between two folded-return
  * observations. Confirm after the return, not from the isolated apex:
@@ -40,6 +40,14 @@ export function fastSideKickProof(frames:readonly FastSideFrame[],side:Side){
   const other=side==='left'?'right':'left',a=peak.legs[side],p=peak.feet[other];
   if(a.bend<120||a.projected<114||a.knee>.05||a.ankle>.50||a.screenKnee>.05||a.screenAnkle>.50||Math.abs(a.lateral)<.75)return false;
   if(end.at-peak.at<50||end.at-peak.at>100||frames.some((f,i)=>!Number.isFinite(f.at)||i>0&&(f.at<=frames[i-1].at||f.at-frames[i-1].at>55)))return false;
+  if(frames.some(f=>!!f.fromSource!==!!end.fromSource))return false;
+  if(end.fromSource){
+    if(frames.some((f,i)=>!f.fromSource||!Number.isFinite(f.wallAt)||
+      i>0&&(f.wallAt!<=frames[i-1].wallAt!||f.wallAt!-frames[i-1].wallAt!>90)))return false;
+    const duration=(end.wallAt??end.at)-(frames[0].wallAt??frames[0].at);
+    const sourceDuration=end.at-frames[0].at;
+    if(duration<=0||duration>320||Math.abs(duration-sourceDuration)>75)return false;
+  }
   if(!frames.every(f=>Number.isFinite(f.torso)&&f.torso>=.095&&f.profile>=.16&&f.profile<=.60&&
     f.legs[side].trusted&&f.legs[other].trusted&&f.supportVisible[other]&&
     [f.feet[other].x,f.feet[other].y,f.legs[side].bend,f.legs[side].projected,f.legs[side].knee,f.legs[side].ankle,f.legs[side].screenKnee,f.legs[side].screenAnkle,f.legs[side].lateral].every(Number.isFinite)&&
@@ -128,16 +136,19 @@ class MetricLegCue {
     };
     const body={left:data('left'),right:data('right')};
     const aspect=sample.imageAspect;
-    if(aspect&&Number.isFinite(aspect)){
+    if(aspect&&Number.isFinite(aspect)&&!sample.observationTimeInvalid){
+      const fromSource=typeof sample.observationTime==='number'&&Number.isFinite(sample.observationTime);
+      const observationAt=fromSource?sample.observationTime!:now;
       const prior=this.fastHistory[this.fastHistory.length-1];
-      if(prior&&(now<=prior.at||now-prior.at>55))this.fastHistory=[];
+      if(prior&&(prior.fromSource!==fromSource||observationAt<=prior.at||observationAt-prior.at>55||
+        now-(prior.wallAt??prior.at)>90))this.fastHistory=[];
       const profile=Math.hypot((j.left_shoulder.raw.x-j.right_shoulder.raw.x)*aspect,j.left_shoulder.raw.y-j.right_shoulder.raw.y)/torso;
       const leg=(s:Side):FastSideLeg=>({...body[s],screenKnee:(j[`${s}_knee`].raw.y-hipY)/torso,
         screenAnkle:(feet[s].y-hipY)/torso,lateral:(feet[s].x-j[`${s}_hip`].raw.x)*aspect/torso,
         trusted:bodyPointVisible(j[`${s}_knee`],.62)&&bodyPointVisible(j[`${s}_ankle`],.65)&&
           bodyPointVisible(j[`${s}_hip`],.70)&&bodyPointVisible(j[`${s}_shoulder`],.70)});
-      this.fastHistory=this.fastHistory.filter(f=>now-f.at<=250);
-      this.fastHistory.push({at:now,torso,profile,feet,legs:{left:leg('left'),right:leg('right')},
+      this.fastHistory=this.fastHistory.filter(f=>observationAt-f.at<=250);
+      this.fastHistory.push({at:observationAt,wallAt:now,fromSource,torso,profile,feet,legs:{left:leg('left'),right:leg('right')},
         supportVisible:{left:bodyPointVisible(j.left_heel,.60)&&bodyPointVisible(j.left_foot,.60),
           right:bodyPointVisible(j.right_heel,.60)&&bodyPointVisible(j.right_foot,.60)}});
       if(now>=this.next){
@@ -148,9 +159,9 @@ class MetricLegCue {
           // This contact has its own measured recovery; consume only after
           // the actual apex+return proof, with the ordinary leg cooldown.
           this.next=now+360;
-          this.phase={side,measuredSide:side,at:peak.at,minAngle:a.bend,minProjected:a.projected,
+          this.phase={side,measuredSide:side,at:peak.wallAt??peak.at,minAngle:a.bend,minProjected:a.projected,
             dualExtensionSamples:0,flexFootY:a.ankle,samples:3,fired:true,support:{...feet[other]},before:[],
-            kicked:{at:peak.at,bend:a.bend,projected:a.projected,ankle:a.ankle,screenY:peak.feet[side].y}};
+            kicked:{at:peak.wallAt??peak.at,bend:a.bend,projected:a.projected,ankle:a.ankle,screenY:peak.feet[side].y}};
           this.fastHistory=[];this.history.push({at:now,feet});
           return {active:true,side,kind:'kick',fast:true};
         }

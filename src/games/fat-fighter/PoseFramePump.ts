@@ -20,11 +20,11 @@ const browserVisibility:Visibility|undefined=typeof document==='undefined'?undef
 };
 const browserClock:Clock={request:cb=>requestAnimationFrame(cb),cancel:id=>cancelAnimationFrame(id)};
 
-export type CaptureInterruption='stale'|'hidden';
+export type CaptureInterruption='stale'|'hidden'|'source';
 export type CaptureControl=(()=>void)&{check:()=>void};
 
 export function runPoseFramePump(
-  video:VideoLike, observe:(now:number,fresh:boolean,interrupted:boolean,reason?:CaptureInterruption)=>void, clock:Clock=browserClock, watchdogMs=CAPTURE_WATCHDOG_MS, stalePollMs=watchdogMs, visibility=browserVisibility
+  video:VideoLike, observe:(now:number,fresh:boolean,interrupted:boolean,reason?:CaptureInterruption,metadata?:VideoFrameCallbackMetadata)=>void, clock:Clock=browserClock, watchdogMs=CAPTURE_WATCHDOG_MS, stalePollMs=watchdogMs, visibility=browserVisibility
 ):CaptureControl {
   let stopped=false,raf=0,vfc=0,lastPoll=-Infinity,lastFrame=-Infinity,videoTime=-Infinity;
   const usesVideoFrames=typeof video.requestVideoFrameCallback==='function'&&typeof video.cancelVideoFrameCallback==='function';
@@ -46,7 +46,7 @@ export function runPoseFramePump(
     else videoTime=video.currentTime; // legacy path waits for a new frame
   };
   const unsubscribe=visibility?.subscribe(syncVisibility);
-  const emit=(now:number,fresh:boolean)=>{
+  const emit=(now:number,fresh:boolean,metadata?:VideoFrameCallbackMetadata)=>{
     if(stopped||hidden||!Number.isFinite(now)||now<lastPoll)return;
     if(fresh){
       // MediaPipe VIDEO mode requires strictly increasing timestamps.
@@ -58,7 +58,7 @@ export function runPoseFramePump(
       if(stopped)return;
       lastFrame=now;discontinuous=false;interruption=undefined;
     }else if(!discontinuous){interrupt(now);return;}
-    lastPoll=now;observe(now,fresh,false);
+    lastPoll=now;observe(now,fresh,false,undefined,metadata);
   };
   const presented:VideoFrameRequestCallback=(now,metadata)=>{
     if(stopped)return;
@@ -66,7 +66,7 @@ export function runPoseFramePump(
     // mediaTime alone is not a reliable frame sequence; presentedFrames is.
     if(video.readyState>=2&&metadata.presentedFrames!==lastPresented){
       lastPresented=metadata.presentedFrames;
-      emit(now,true);
+      emit(now,true,metadata);
     }
     if(!stopped)vfc=video.requestVideoFrameCallback(presented);
   };

@@ -53,7 +53,7 @@ async function run(options:RunOptions){
      events:output.events.map(e=>({name:e.name,type:e.type,side:e.payload.side??null})),
      // Numeric output only. Browser timestamps may drop frames; these are
      // explicitly presented observations, not complete source PTS traces.
-     joints:sample?.joints??null,world:sample?.worldJoints??null,handIndex:sample?.handIndex??null});
+     observationTime:sample?.observationTime??null,observationTimeInvalid:sample?.observationTimeInvalid??false,joints:sample?.joints??null,world:sample?.worldJoints??null,handIndex:sample?.handIndex??null});
  },options.profile,{quality:options.quality,delegate:options.delegate==='auto'?undefined:options.delegate} satisfies PoseCaptureOptions);
  const initMs=performance.now()-t0;let elapsed=0,warmupMs=0;
  try{

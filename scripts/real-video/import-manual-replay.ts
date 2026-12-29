@@ -18,7 +18,7 @@ if(new Set(annotations.map(a=>a.action+':'+a.at)).size!==annotations.length)thro
 const end=clip.frames[clip.frames.length-1].t;
 const frames=clip.frames.map((f,i)=>{
  const pose=f.fresh&&!f.failed?frameSample(f,i,clip.width/clip.height):null;
- return {t:Math.round(f.t),joints:pose?.joints??null,world:pose?.worldJoints??null,handIndex:pose?.handIndex??null};
+ return {t:Math.round(f.t),joints:pose?.joints??null,world:pose?.worldJoints??null,handIndex:pose?.handIndex??null,observationTime:pose?.observationTime,observationTimeInvalid:pose?.observationTimeInvalid,metricExpected:pose?.metricExpected??false,...(f.interrupted?{interrupted:true}:{})};
 });
 if(frames.some((f,i)=>i>0&&f.t<=frames[i-1].t))throw Error('Invalid frame times after rounding');
 const trace=basename(input,'.json')+'-manual.json';

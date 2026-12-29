@@ -23,7 +23,7 @@ const files=readdirSync(root).filter(n=>['.mp4','.webm'].includes(extname(n))&&(
 if(!files.length)throw new Error('No local authorized silent videos');
 const modelHashes=Object.fromEntries(['lite','full'].map(q=>[q,createHash('sha256').update(readFileSync(resolve('public/models/pose_landmarker_'+q+'.task'))).digest('hex')]));
 const port=Number(process.env.POSE_BENCH_PORT??5210);
-const server=await createServer({server:{host:'127.0.0.1',port,strictPort:true},plugins:[{name:'local-pose-bench',configureServer(s){
+const server=await createServer({server:{host:'127.0.0.1',port,strictPort:true,hmr:false},plugins:[{name:'local-pose-bench',configureServer(s){
  s.middlewares.use((req,res,next)=>{
   if(req.url==='/__pose_bench'){res.setHeader('Content-Type','text/html');res.end('<!doctype html><meta charset="utf-8"><title>Local pose pixel benchmark</title><script type="module" src="/scripts/real-video/browser-pose-bench.ts"></script>');return;}
   const match=/^\/__pose_bench_clip\/(\d+)$/.exec(req.url??'');if(!match)return next();

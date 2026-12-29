@@ -140,3 +140,25 @@ for(const legacy of [false,true]){
   release();
 }
 console.log('HARD UPGRADE: visibility after stale cancellation clears reservation in both pump paths.');
+
+import {ObservationTimeline} from '../src/games/fat-fighter/ObservationTimeline';
+const media=new ObservationTimeline();
+const source=(wall:number,ms:number,n:number)=>media.observe(wall,{mediaTime:ms/1000,presentedFrames:n});
+check(source(1000,0,1).at===0,'zero media time is valid');
+check(source(1050,33,2).at===33,'display jitter preserves source observation time');
+check(source(1100,100,4).at===100,'actual source interval includes skipped frame');
+check(source(1133,100,5).invalid===true,'same source time is never new proof');
+check(source(1166,133,6).at===133,'valid source returns after duplicate');
+check(source(1199,10,7).discontinuity===true,'source seek cannot bridge old recognition');
+media.reset();
+check(source(1200,10,8).at===10,'hard reset establishes fresh epoch');
+check(source(1233,220,9).discontinuity===true,'long source gap resets despite timely callback');
+media.reset();
+check(source(1240,220,10).at===220,'fresh epoch');
+check(source(1440,253,11).discontinuity===true,'wall stall always invalid');
+media.reset();
+check(source(1500,NaN,12).invalid===true,'missing source timing not guessed');
+check(media.observe(1550).at===undefined,'legacy fallback does not invent source timestamp');
+check(source(1600,300,13).at===300,'new source starts fresh');
+check(source(1610,410,14).invalid===true,'implausible timing mismatch cannot prove leg');
+console.log('OBSERVATION TIMELINE: actual gaps, media seek, duplicate, wall stall, drift, and legacy verified.');
