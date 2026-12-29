@@ -13,7 +13,42 @@ export function bodyPointVisible(joint: PoseSample['joints'][JointName], min: nu
 type Foot = { y: number; x: number; z: number; ky: number; kz: number };
 type Pose = Record<Side, Foot> & { hipY: number; sy: number };
 type Phase = { at: number; samples: number; fired: boolean };
-type JumpFrame={at:number;hip:number;feet:[number,number];spread:number;knees:[number,number];legReach:number};
+type JumpFoot={toe:{x:number;y:number};heel:{x:number;y:number}};
+type JumpFrame={at:number;hip:number;feet:[number,number];spread:number;knees:[number,number];legReach:number;sourceAt?:number;sourceInvalid?:boolean;contacts?:[JumpFoot,JumpFoot]};
+/** Both ankles can appear to rise as the stance pivots and the landmark
+ * left/right assignment changes. A foot is still in contact if the
+ * actual visible toe/heel pair stays near the prior floor location
+ * while the other foot sweeps in and the stance width collapses.
+ * This only vetoes a jump; it cannot award a kick or infer a foot. */
+export function plantedPivotJumpVeto(frame:JumpFrame,history:readonly JumpFrame[],scale:number){
+  if(!frame.contacts||frame.sourceInvalid||!Number.isFinite(scale)||scale<=0)return false;
+  const match=(a:JumpFoot,b:JumpFoot)=>
+    Math.abs(a.toe.x-b.toe.x)<=.09*scale&&Math.abs(a.heel.x-b.heel.x)<=.13*scale&&
+    Math.abs(a.toe.y-b.toe.y)<=.12*scale&&Math.abs(a.heel.y-b.heel.y)<=.125*scale;
+  for(let i=0;i<history.length-1;i++){
+    const p=history[i],mid=history[i+1];
+    const dt=frame.at-p.at,adj=mid.at-p.at;
+    if(!p.contacts||!mid.contacts||p.sourceInvalid||mid.sourceInvalid||dt<65||dt>160||adj<15||adj>70||frame.at-mid.at<15||
+      p.spread-frame.spread<.55||frame.spread>p.spread*.70)continue;
+    const has=frame.sourceAt!==undefined;
+    if((p.sourceAt!==undefined)!==has||(mid.sourceAt!==undefined)!==has)continue;
+    if(has){
+      const sourceSpan=frame.sourceAt!-p.sourceAt!,sourceAdj=mid.sourceAt!-p.sourceAt!;
+      if(!Number.isFinite(sourceSpan)||!Number.isFinite(sourceAdj)||sourceSpan<65||sourceSpan>160||
+        sourceAdj<20||sourceAdj>65||sourceSpan-sourceAdj<20||
+        Math.abs(sourceSpan-dt)>35||Math.abs(sourceAdj-adj)>35)continue;
+    }
+    const startSpan=Math.abs(p.contacts[0].toe.x-p.contacts[1].toe.x),
+      endSpan=Math.abs(frame.contacts[0].toe.x-frame.contacts[1].toe.x);
+    if(startSpan-endSpan<.30*scale||endSpan>startSpan*.60||endSpan>.42*scale)continue;
+    for(let a=0;a<2;a++)for(let b=0;b<2;b++){
+      if(!match(p.contacts[a],frame.contacts[b])||
+        !mid.contacts.some(m=>match(m,frame.contacts![b])))continue;
+      if(Math.abs(p.contacts[1-a].toe.x-frame.contacts[1-b].toe.x)>=.35*scale)return true;
+    }
+  }
+  return false;
+}
 
 
 type MetricLift = {side:Side; measuredSide:Side; at:number; minAngle:number; minProjected:number; dualExtensionSamples:number; flexFootY:number; samples:number; fired:boolean; highSince?:number; support:{x:number;y:number};before:MetricFootFrame[]; kicked?:{at:number;bend:number;projected:number;ankle:number;screenY:number}; rechamber?:{at:number;lastAt:number;samples:number;minAngle:number;minProjected:number;flexFootY:number}; repeatOnly?:boolean};
@@ -477,9 +512,16 @@ export class BodyLegs {
         };
         const knees:[number,number]=[angle('left'),angle('right')];
         if(width>.12&&width<.8&&knees.every(Number.isFinite)){
+          const contact=(s:Side):JumpFoot|undefined=>{
+            const toe=j[`${s}_foot`],heel=j[`${s}_heel`];
+            if(!bodyPointVisible(toe,.75)||!bodyPointVisible(heel,.75))return;
+            return {toe:{x:toe.raw.x,y:toe.raw.y},heel:{x:heel.raw.x,y:heel.raw.y}};
+          };
+          const lc=contact('left'),rc=contact('right');
           const frame:JumpFrame={at:now,hip:hipY,feet:[curr.left.y,curr.right.y],
             spread:d(q('left_ankle'),q('right_ankle'))/width,knees,
-            legReach:(d(q('left_ankle'),q('left_hip'))+d(q('right_ankle'),q('right_hip')))/(2*width)};
+            legReach:(d(q('left_ankle'),q('left_hip'))+d(q('right_ankle'),q('right_hip')))/(2*width),
+            sourceAt:sample.observationTime,sourceInvalid:sample.observationTimeInvalid,contacts:lc&&rc?[lc,rc]:undefined};
           this.jumps=this.jumps.filter(x=>now-x.at<=200);
           const ascending=this.jumps.some(p=>{
             const dt=now-p.at;if(dt<65||dt>160)return false;
@@ -489,10 +531,11 @@ export class BodyLegs {
               Math.abs(frame.legReach-p.legReach)>.10;
             return up>.09&&foot.every(x=>x>.055)&&Math.abs(foot[0]-foot[1])<.14&&moving;
           });
+          const pivotPlanted=plantedPivotJumpVeto(frame,this.jumps,scale);
           this.jumps.push(frame);
           const symmetricLegs=Math.abs(knees[0]-knees[1])<30&&
             Math.abs(q('left_ankle').y-q('right_ankle').y)<.40*width;
-          const smallJump=level&&rises.every(r=>r>.07)&&hipRise>.14&&ascending&&symmetricLegs;
+          const smallJump=level&&rises.every(r=>r>.07)&&hipRise>.14&&ascending&&symmetricLegs&&!pivotPlanted;
           if(smallJump&&now>=this.nextAt&&!this.jumped){
             this.jumped=true;this.nextAt=now+350;this.landingUntil=now+300;this.phases={};
             return {status:'ready',event:send('jump'),active:true};

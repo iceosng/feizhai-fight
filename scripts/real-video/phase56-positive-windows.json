@@ -1,0 +1,230 @@
+{
+  "provenance": "PRE-INFERENCE. Only visibly clear partial sports motion windows, exact clips/PTS, broad families. Javar same adult in shadowboxing and cropped pad footage (coach partly visible); old documentary camera possibly edited, no release score. Mae clips conservative group and age unknown; edited keage_b has cut, c kicks crop/foot limitation. No ambiguous transition counted as positive.",
+  "cases": [
+    {
+      "trace": "javar_shadow_front-original-lite.json",
+      "group": "javar-jones-single-athlete",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase56-reviewed-real-sport",
+      "target_box": [
+        0.1,
+        0.03,
+        0.98,
+        0.98
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 750,
+          "end_ms": 1050
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1350,
+          "end_ms": 1590
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1940,
+          "end_ms": 2150
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2340,
+          "end_ms": 2610
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2900,
+          "end_ms": 3190
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3380,
+          "end_ms": 3680
+        }
+      ]
+    },
+    {
+      "trace": "javar_pad_side-original-lite.json",
+      "group": "javar-jones-single-athlete",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase56-reviewed-real-sport",
+      "target_box": [
+        0,
+        0.0,
+        0.8,
+        0.98
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 165,
+          "end_ms": 315
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 410,
+          "end_ms": 580
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 660,
+          "end_ms": 835
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 980,
+          "end_ms": 1170
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1230,
+          "end_ms": 1430
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1480,
+          "end_ms": 1665
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1740,
+          "end_ms": 1915
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1990,
+          "end_ms": 2260
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2310,
+          "end_ms": 2515
+        }
+      ]
+    },
+    {
+      "trace": "mae_keage_a-original-lite.json",
+      "group": "sdcsabac-kata-group-age-unverified",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase56-reviewed-real-sport",
+      "target_box": [
+        0.15,
+        0.12,
+        0.95,
+        0.95
+      ],
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 550,
+          "end_ms": 1220
+        }
+      ]
+    },
+    {
+      "trace": "mae_keage_b-original-lite.json",
+      "group": "sdcsabac-kata-group-age-unverified",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase56-reviewed-real-sport",
+      "target_box": [
+        0.01,
+        0.07,
+        0.9,
+        0.98
+      ],
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 590,
+          "end_ms": 1140
+        }
+      ]
+    },
+    {
+      "trace": "mae_keage_c-original-lite.json",
+      "group": "sdcsabac-kata-group-age-unverified",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase56-reviewed-real-sport",
+      "target_box": [
+        0,
+        0.06,
+        0.85,
+        0.98
+      ],
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 570,
+          "end_ms": 1100
+        }
+      ]
+    },
+    {
+      "trace": "mae_kekomi_a-original-lite.json",
+      "group": "sdcsabac-kata-group-age-unverified",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase56-reviewed-real-sport",
+      "target_box": [
+        0.12,
+        0.07,
+        0.95,
+        0.98
+      ],
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 510,
+          "end_ms": 1080
+        }
+      ]
+    },
+    {
+      "trace": "mae_kekomi_b-original-lite.json",
+      "group": "sdcsabac-kata-group-age-unverified",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase56-reviewed-real-sport",
+      "target_box": [
+        0.01,
+        0.07,
+        0.9,
+        0.98
+      ],
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 560,
+          "end_ms": 1050
+        }
+      ]
+    },
+    {
+      "trace": "mae_kekomi_c-original-lite.json",
+      "group": "sdcsabac-kata-group-age-unverified",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase56-reviewed-real-sport",
+      "target_box": [
+        0,
+        0.06,
+        0.85,
+        0.98
+      ],
+      "windows": [
+        {
+          "name": "kick",
+          "start_ms": 520,
+          "end_ms": 900
+        }
+      ]
+    }
+  ]
+}

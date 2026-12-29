@@ -1,0 +1,229 @@
+{
+  "provenance": "PRE-INFERENCE. Interview and non-punch arm intervals of sport practice; arm-only negatives, readiness separate. No independent release score.",
+  "cases": [
+    {
+      "trace": "caroline_interview-original-lite.json",
+      "group": "caroline-barry-interview",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase56-reviewed-non-strike",
+      "windows": [
+        [
+          0,
+          7900
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "naomi_interview-original-lite.json",
+      "group": "naomi-graham-interview",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase56-reviewed-non-strike",
+      "windows": [
+        [
+          0,
+          4300
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "lisa_interview_a-original-lite.json",
+      "group": "lisa-greer-interview",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase56-reviewed-non-strike",
+      "windows": [
+        [
+          0,
+          6900
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "lisa_interview_b-original-lite.json",
+      "group": "lisa-greer-interview",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase56-reviewed-non-strike",
+      "windows": [
+        [
+          0,
+          6900
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "mae_keage_a-original-lite.json",
+      "group": "sdcsabac-kata-group-age-unverified",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase56-reviewed-non-strike",
+      "windows": [
+        [
+          0,
+          400
+        ],
+        [
+          540,
+          1220
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "mae_keage_b-original-lite.json",
+      "group": "sdcsabac-kata-group-age-unverified",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase56-reviewed-non-strike",
+      "windows": [
+        [
+          0,
+          300
+        ],
+        [
+          600,
+          1100
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "mae_keage_c-original-lite.json",
+      "group": "sdcsabac-kata-group-age-unverified",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase56-reviewed-non-strike",
+      "windows": [
+        [
+          0,
+          320
+        ],
+        [
+          560,
+          1100
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "mae_kekomi_a-original-lite.json",
+      "group": "sdcsabac-kata-group-age-unverified",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase56-reviewed-non-strike",
+      "windows": [
+        [
+          0,
+          390
+        ],
+        [
+          520,
+          1080
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "mae_kekomi_b-original-lite.json",
+      "group": "sdcsabac-kata-group-age-unverified",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase56-reviewed-non-strike",
+      "windows": [
+        [
+          0,
+          260
+        ],
+        [
+          560,
+          1050
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "mae_kekomi_c-original-lite.json",
+      "group": "sdcsabac-kata-group-age-unverified",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase56-reviewed-non-strike",
+      "windows": [
+        [
+          0,
+          320
+        ],
+        [
+          530,
+          880
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    }
+  ]
+}

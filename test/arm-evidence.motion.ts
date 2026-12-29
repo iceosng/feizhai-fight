@@ -1851,3 +1851,55 @@ import {longFoldedGuardRearmProof} from '../src/games/fat-fighter/ArmMotionEvide
  }
  console.log('Stale bent guard rearm: 1000 observed-shape perturbations, 8000 rejected counterexamples.');
 }
+
+// Phase56: measured early opening before a second fast punch (five actual
+// observations). Geometry fixtures are perturbed numerically; they are not
+// extra captured frames or independent validation participants.
+{
+ const m=(elbow:number,projectedElbow:number,reach:number,rx:number,ry:number,
+  x:number,y:number,z:number,screenSpan:number)=>({
+  elbow,projectedElbow,reach,image:{x:rx/screenSpan,y:ry/screenSpan},metric:{x,y,z},elbowImage:{x:0,y:.8},
+  headScreen:1,borderY:.5,screenSpan,rearmQuality:false,segments:{upper:.72,fore:.69,confidence:.97}
+ });
+ const hit=m(125.99008,114.23644,1.34231,-.44596,.02175,-.53711,.14675,-1.22138,.23014);
+ const own=[
+ m(73.41361,49.53445,.91048,-.28528,.10652,-.34354,.39921,-.74269,.25866),
+ m(64.57074,41.95832,.80286,-.25081,.11925,-.29679,.31336,-.67699,.25998),
+ m(68.40645,44.76001,.82421,-.25755,.12835,-.45103,.34401,-.59795,.24194),
+ m(87.56696,82.58409,1.02130,-.38910,.13303,-.40750,.32253,-.87918,.21772),
+ m(137.35351,141.70333,1.41400,-.58581,.13866,-.38477,.31676,-1.32326,.16839)
+ ];
+ const other=[
+ m(85.24211,35.61255,.96988,-.17163,.07417,.30653,.32057,-.86253,.25866),
+ m(85.99923,31.03473,.95715,-.15172,.07529,.34859,.30633,-.83713,.25998),
+ m(84.76960,34.94460,.92941,-.15429,.10203,.43862,.33095,-.74958,.24194),
+ m(76.89129,47.41975,.74238,-.16333,.12095,.19587,.34434,-.62784,.21772),
+ m(123.67387,101.01107,.82708,-.23507,.13023,-.22786,.36577,-.70595,.16839)
+ ];
+ let seed=56312;const n=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296-.5);
+ for(let i=0;i<1000;i++){
+  const s=i%2?'left':'right',o=s==='left'?'right':'left',used=1000,src=3000;
+  const perturb=(a:ReturnType<typeof m>)=>({...a,elbow:a.elbow+n()*.20,reach:a.reach+n()*.0008,projectedElbow:a.projectedElbow+n()*.15});
+  const frames=own.map((a,k)=>({at:used+([33,67,100,150,167][k])+Math.round(n()*2),sourceAt:src+Math.round((k+1)*33.36),arms:{[s]:perturb(a),[o]:perturb(other[k])}}));
+  assert(fastCloseRepeatProof(hit,used,src,frames,s),'measured early-deep opening repeat');
+  for(let k=0;k<9;k++){
+   const f=structuredClone(frames),p=f[4].arms[s]!,open=f[3].arms[s]!,r=f[2].arms[s]!;
+   if(k===0)p.projectedElbow=139.9;
+   if(k===1)p.reach=r.reach+.57;
+   if(k===2)p.metric.z=r.metric.z-.69;
+   if(k===3)p.image.x=(r.image.x*r.screenSpan-1.29*r.screenSpan)/p.screenSpan;
+   if(k===4)open.metric.z=r.metric.z-.22;
+   if(k===5)open.reach=p.reach-.37;
+   if(k===6)f[3].sourceAt=f[2].sourceAt;
+   if(k===7)delete f[1].arms[s];
+   if(k===8)f.splice(0,1);
+   assert(!fastCloseRepeatProof(hit,used,src,f,s),'unsafe early-opening repeat '+k);
+  }
+ }
+ console.log('Early-deep opening repeat: 1000 measured-geometry perturbations and 9000 rejected counterexamples.');
+}
+
+import {runPhase56ArmGuards} from './phase56-arm-guards';
+runPhase56ArmGuards(assert);
+import {runPhase56PivotJump} from './phase56-arm-guards';
+runPhase56PivotJump(assert);
