@@ -16,6 +16,91 @@ type Phase = { at: number; samples: number; fired: boolean };
 type JumpFrame={at:number;hip:number;feet:[number,number];spread:number;knees:[number,number];legReach:number};
 
 
+type MetricLift = {side:Side; measuredSide:Side; at:number; minAngle:number; flexFootY:number; samples:number; fired:boolean; support:{x:number;y:number}};
+type MetricFootFrame = {at:number; feet:Record<Side,{x:number;y:number}>};
+/** A lifted leg must be supported by the other visible planted foot. The
+ * bend -> extension transition is measured in metric pose geometry rather
+ * than relying on monocular screen Z, which changes dramatically at the
+ * top of a real kick. The raw-floor path remains compatible with old traces. */
+class MetricLegCue {
+  private history:MetricFootFrame[]=[];
+  private phase?:MetricLift;
+  private next=-Infinity;
+  reset(){this.history=[];this.phase=undefined;this.next=-Infinity;}
+  update(sample:PoseSample,now:number):{active:boolean;side?:Side;kind?:'kick'|'knee'}{
+    const w=sample.worldJoints,j=sample.joints;
+    if(!w){this.reset();return {active:false};}
+    const keys=['left_shoulder','right_shoulder','left_hip','right_hip','left_knee','right_knee','left_ankle','right_ankle'] as const;
+    if(!keys.every(n=>w[n]&&w[n].confidence>=.45&&Object.values(w[n].raw).every(Number.isFinite))
+      ||!BODY_SIDES.every(s=>bodyPointVisible(j[`${s}_ankle`],.51)&&bodyPointVisible(j[`${s}_knee`],.48))){
+      this.history=[];this.phase=undefined;return {active:false};
+    }
+    const dist=(a:{x:number;y:number;z:number},b:{x:number;y:number;z:number})=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
+    const span=dist(w.left_shoulder.raw,w.right_shoulder.raw);
+    if(span<.12||span>.8){
+      // A single foreshortened shoulder frame must not erase an already
+      // observed chamber; no event may originate from that invalid frame.
+      return {active:!!this.phase&&!this.phase.fired&&now-this.phase.at<550};
+    }
+    const hipY=(j.left_hip.raw.y+j.right_hip.raw.y)*.5;
+    const torso=Math.max(.065,hipY-(j.left_shoulder.raw.y+j.right_shoulder.raw.y)*.5);
+    const feet={left:{x:j.left_ankle.raw.x,y:j.left_ankle.raw.y},right:{x:j.right_ankle.raw.x,y:j.right_ankle.raw.y}};
+    if(this.history.length&&now-this.history[this.history.length-1].at>180){this.history=[];this.phase=undefined;}
+    this.history=this.history.filter(f=>now-f.at<=220);
+    const data=(s:Side)=>{
+      const h=w[`${s}_hip`].raw,k=w[`${s}_knee`].raw,a=w[`${s}_ankle`].raw;
+      const u={x:h.x-k.x,y:h.y-k.y,z:h.z-k.z},v={x:a.x-k.x,y:a.y-k.y,z:a.z-k.z};
+      const den=Math.hypot(u.x,u.y,u.z)*Math.hypot(v.x,v.y,v.z);
+      const bend=den<.0001?NaN:Math.acos(Math.max(-1,Math.min(1,(u.x*v.x+u.y*v.y+u.z*v.z)/den)))*180/Math.PI;
+      return {knee:(k.y-h.y)/span,ankle:(a.y-h.y)/span,bend};
+    };
+    const body={left:data('left'),right:data('right')};
+    const candidates=BODY_SIDES.filter(s=>{
+      const o=s==='left'?'right':'left',a=body[s],b=body[o];
+      const supportVisible=(['heel','foot'] as const).some(part=>bodyPointVisible(j[`${o}_${part}`],.43));
+      // During foreshortening the pose model may swap left/right legs.
+      // A stable support location remains useful regardless of the name
+      // assigned to that foot in the earlier frame.
+      const supportStable=this.history.some(f=>now-f.at>=90&&now-f.at<=185&&BODY_SIDES.some(old=>
+        Math.abs(f.feet[old].y-feet[o].y)<.13*torso&&Math.abs(f.feet[old].x-feet[o].x)<.18*torso));
+      return supportVisible&&supportStable&&b.bend>112&&b.knee>.55&&b.ankle>1.15
+        &&a.knee<.55&&a.ankle<1.60&&Number.isFinite(a.bend)
+        &&feet[o].y-hipY>.67*torso&&(feet[o].y-feet[s].y)>.23*torso
+        &&j[`${o}_knee`].raw.y-j[`${s}_knee`].raw.y>.19*torso;
+    });
+    this.history.push({at:now,feet});
+    if(candidates.length!==1){
+      // Brief pose noise during extension must not relabel another leg.
+      if(this.phase&&!this.phase.fired&&now-this.phase.at<550)return {active:true};
+      if(this.phase&&body[this.phase.side].knee>.68)this.phase=undefined;
+      return {active:false};
+    }
+    const side=candidates[0],a=body[side],other=side==='left'?'right':'left';
+    const previous=this.phase;
+    const samePhysicalSupport=previous&&now-previous.at<650&&
+      Math.hypot(feet[other].x-previous.support.x,feet[other].y-previous.support.y)<.30*torso;
+    // Keep the anatomical side decided in the chamber while the same
+    // support foot stays planted, even if the detector's labels swap.
+    if(!previous||(!samePhysicalSupport&&previous.measuredSide!==side)){
+      if(a.bend>125)return {active:false};
+      this.phase={side,measuredSide:side,at:now,minAngle:a.bend,flexFootY:a.ankle,samples:1,fired:false,support:{...feet[other]}};
+      return {active:true};
+    }
+    const p=this.phase!;p.measuredSide=side;p.samples++;
+    if(p.fired)return {active:true};
+    if(a.bend<p.minAngle){p.minAngle=a.bend;p.flexFootY=a.ankle;}
+    if(now-p.at>950){this.phase=undefined;return {active:false};}
+    const extend=a.bend>=115&&a.bend-p.minAngle>=27&&p.flexFootY-a.ankle>.24;
+    if(now>=this.next&&p.samples>=2&&extend){
+      p.fired=true;this.next=now+360;return {active:true,side:p.side,kind:'kick'};
+    }
+    if(now>=this.next&&p.samples>=4&&now-p.at>=320&&a.bend<100&&a.knee<.20){
+      p.fired=true;this.next=now+360;return {active:true,side:p.side,kind:'knee'};
+    }
+    return {active:true};
+  }
+}
+
 export class BodyLegs {
   private floor?: Pose;
   private standingSince = -Infinity;
@@ -26,6 +111,7 @@ export class BodyLegs {
   private jumped = false;
   private jumps:JumpFrame[]=[];
   private landingUntil=-Infinity;
+  private metricLeg=new MetricLegCue();
   private support: Record<Side, { from: number; y: number; x: number; z: number } | undefined> = { left: undefined, right: undefined };
 
   reset(): void {
@@ -35,12 +121,20 @@ export class BodyLegs {
     this.observed = false;
     this.newFloor = undefined;
     this.jumped = false;
-    this.jumps=[];this.landingUntil=-Infinity;
+    this.jumps=[];this.landingUntil=-Infinity;this.metricLeg.reset();
     this.support = { left: undefined, right: undefined };
   }
 
   update(sample: PoseSample, now: number): { status: 'feet' | 'stand' | 'ready'; event?: GameEvent; active?: boolean } {
     const j = sample.joints;
+    if(sample.metricExpected&&!sample.worldJoints){this.reset();return {status:'stand'};}
+    const metricCue=now>=this.landingUntil?this.metricLeg.update(sample,now):{active:false};
+    if(metricCue.side&&metricCue.kind&&now>=this.nextAt){
+      this.nextAt=now+360;this.phases={};
+      return {status:'ready',active:true,event:{type:'attack',name:metricCue.kind+'_'+metricCue.side,
+        timestamp:now,humanId:'human-0',confidence:.85,payload:{side:metricCue.side,subtype:metricCue.kind}}};
+    }
+    if(metricCue.active)return {status:'ready',active:true};
     if (!BODY_SIDES.every(side => bodyPointVisible(j[`${side}_knee`], .48)
       && bodyPointVisible(j[`${side}_ankle`], .51)
       && (['heel', 'foot'] as const).some(part => bodyPointVisible(j[`${side}_${part}`], .43)))) {
@@ -111,7 +205,9 @@ export class BodyLegs {
             return up>.09&&foot.every(x=>x>.055)&&Math.abs(foot[0]-foot[1])<.14&&moving;
           });
           this.jumps.push(frame);
-          const smallJump=level&&rises.every(r=>r>.07)&&hipRise>.14&&ascending;
+          const symmetricLegs=Math.abs(knees[0]-knees[1])<30&&
+            Math.abs(q('left_ankle').y-q('right_ankle').y)<.40*width;
+          const smallJump=level&&rises.every(r=>r>.07)&&hipRise>.14&&ascending&&symmetricLegs;
           if(smallJump&&now>=this.nextAt&&!this.jumped){
             this.jumped=true;this.nextAt=now+350;this.landingUntil=now+300;this.phases={};
             return {status:'ready',event:send('jump'),active:true};
@@ -125,7 +221,7 @@ export class BodyLegs {
 
 
     // Both feet and the hips need to rise. Standing up or bobbing the head is not a jump.
-    if (rises.every(r => r > .205) && hipRise > .18 && level) {
+    if (!metric && rises.every(r => r > .205) && hipRise > .18 && level) {
       this.phases = {};
       if (!this.jumped && now >= this.nextAt) {
         this.jumped = true;

@@ -1,0 +1,326 @@
+{
+  "source": "https://doi.org/10.17632/bjy7vr4xkt.1",
+  "description": "Manually reviewed candidate high kicks with visible supporting foot and forward/side camera view. Candidate windows proposed from source 2D coordinates, not game outputs. Same performer; no independent-person claim. Side labels not scored. Other windows are unlabeled, not negatives.",
+  "windows": [
+    {
+      "form": "1st",
+      "group": 1,
+      "video": "1st_Lateral",
+      "start": 15.633,
+      "end": 16.333,
+      "split": "dev"
+    },
+    {
+      "form": "1st",
+      "group": 2,
+      "video": "1st_Frontal",
+      "start": 19.0,
+      "end": 19.833,
+      "split": "dev"
+    },
+    {
+      "form": "2nd",
+      "group": 1,
+      "video": "2nd_Frontal",
+      "start": 9.567,
+      "end": 10.267,
+      "split": "dev"
+    },
+    {
+      "form": "2nd",
+      "group": 1,
+      "video": "2nd_Lateral",
+      "start": 9.567,
+      "end": 10.267,
+      "split": "dev"
+    },
+    {
+      "form": "2nd",
+      "group": 3,
+      "video": "2nd_Frontal",
+      "start": 12.867,
+      "end": 13.7,
+      "split": "dev"
+    },
+    {
+      "form": "2nd",
+      "group": 4,
+      "video": "2nd_Lateral",
+      "start": 21.167,
+      "end": 22.067,
+      "split": "dev"
+    },
+    {
+      "form": "2nd",
+      "group": 5,
+      "video": "2nd_Lateral",
+      "start": 23.1,
+      "end": 23.933,
+      "split": "dev"
+    },
+    {
+      "form": "2nd",
+      "group": 6,
+      "video": "2nd_Lateral",
+      "start": 24.967,
+      "end": 25.767,
+      "split": "dev"
+    },
+    {
+      "form": "3rd",
+      "group": 1,
+      "video": "3rd_Frontal",
+      "start": 3.433,
+      "end": 4.1,
+      "split": "dev"
+    },
+    {
+      "form": "3rd",
+      "group": 1,
+      "video": "3rd_Lateral",
+      "start": 3.433,
+      "end": 4.1,
+      "split": "dev"
+    },
+    {
+      "form": "3rd",
+      "group": 2,
+      "video": "3rd_Frontal",
+      "start": 6.733,
+      "end": 7.467,
+      "split": "dev"
+    },
+    {
+      "form": "3rd",
+      "group": 5,
+      "video": "3rd_Lateral",
+      "start": 23.033,
+      "end": 23.767,
+      "split": "dev"
+    },
+    {
+      "form": "3rd",
+      "group": 6,
+      "video": "3rd_Lateral",
+      "start": 28.4,
+      "end": 29.167,
+      "split": "dev"
+    },
+    {
+      "form": "3rd",
+      "group": 7,
+      "video": "3rd_Lateral",
+      "start": 30.4,
+      "end": 31.2,
+      "split": "dev"
+    },
+    {
+      "form": "4th",
+      "group": 1,
+      "video": "4th_Frontal",
+      "start": 8.033,
+      "end": 8.733,
+      "split": "dev"
+    },
+    {
+      "form": "4th",
+      "group": 1,
+      "video": "4th_Lateral",
+      "start": 8.033,
+      "end": 8.733,
+      "split": "dev"
+    },
+    {
+      "form": "4th",
+      "group": 7,
+      "video": "4th_Lateral",
+      "start": 18.8,
+      "end": 19.633,
+      "split": "dev"
+    },
+    {
+      "form": "4th",
+      "group": 9,
+      "video": "4th_Lateral",
+      "start": 22.033,
+      "end": 22.933,
+      "split": "dev"
+    },
+    {
+      "form": "5th",
+      "group": 1,
+      "video": "5th_Frontal",
+      "start": 6.5,
+      "end": 7.233,
+      "split": "dev"
+    },
+    {
+      "form": "5th",
+      "group": 1,
+      "video": "5th_Lateral",
+      "start": 6.5,
+      "end": 7.233,
+      "split": "dev"
+    },
+    {
+      "form": "5th",
+      "group": 2,
+      "video": "5th_Frontal",
+      "start": 8.6,
+      "end": 9.2,
+      "split": "dev"
+    },
+    {
+      "form": "5th",
+      "group": 2,
+      "video": "5th_Lateral",
+      "start": 8.6,
+      "end": 9.2,
+      "split": "dev"
+    },
+    {
+      "form": "5th",
+      "group": 3,
+      "video": "5th_Lateral",
+      "start": 17.833,
+      "end": 18.6,
+      "split": "dev"
+    },
+    {
+      "form": "5th",
+      "group": 11,
+      "video": "5th_Lateral",
+      "start": 29.967,
+      "end": 30.933,
+      "split": "dev"
+    },
+    {
+      "form": "6th",
+      "group": 1,
+      "video": "6th_Frontal",
+      "start": 2.367,
+      "end": 3.267,
+      "split": "same-actor-check"
+    },
+    {
+      "form": "6th",
+      "group": 1,
+      "video": "6th_Lateral",
+      "start": 2.367,
+      "end": 3.267,
+      "split": "same-actor-check"
+    },
+    {
+      "form": "6th",
+      "group": 2,
+      "video": "6th_Frontal",
+      "start": 5.167,
+      "end": 6.1,
+      "split": "same-actor-check"
+    },
+    {
+      "form": "6th",
+      "group": 4,
+      "video": "6th_Frontal",
+      "start": 11.0,
+      "end": 11.767,
+      "split": "same-actor-check"
+    },
+    {
+      "form": "6th",
+      "group": 4,
+      "video": "6th_Lateral",
+      "start": 11.0,
+      "end": 11.767,
+      "split": "same-actor-check"
+    },
+    {
+      "form": "6th",
+      "group": 5,
+      "video": "6th_Frontal",
+      "start": 14.567,
+      "end": 15.4,
+      "split": "same-actor-check"
+    },
+    {
+      "form": "6th",
+      "group": 7,
+      "video": "6th_Lateral",
+      "start": 25.233,
+      "end": 26.1,
+      "split": "same-actor-check"
+    },
+    {
+      "form": "7th",
+      "group": 1,
+      "video": "7th_Frontal",
+      "start": 2.433,
+      "end": 3.067,
+      "split": "same-actor-check"
+    },
+    {
+      "form": "7th",
+      "group": 1,
+      "video": "7th_Lateral",
+      "start": 2.433,
+      "end": 3.067,
+      "split": "same-actor-check"
+    },
+    {
+      "form": "7th",
+      "group": 2,
+      "video": "7th_Frontal",
+      "start": 5.433,
+      "end": 6.133,
+      "split": "same-actor-check"
+    },
+    {
+      "form": "7th",
+      "group": 5,
+      "video": "7th_Lateral",
+      "start": 30.033,
+      "end": 30.7,
+      "split": "same-actor-check"
+    },
+    {
+      "form": "7th",
+      "group": 6,
+      "video": "7th_Lateral",
+      "start": 32.5,
+      "end": 33.133,
+      "split": "same-actor-check"
+    },
+    {
+      "form": "8th",
+      "group": 3,
+      "video": "8th_Lateral",
+      "start": 23.9,
+      "end": 24.833,
+      "split": "same-actor-check"
+    },
+    {
+      "form": "8th",
+      "group": 4,
+      "video": "8th_Frontal",
+      "start": 27.333,
+      "end": 27.967,
+      "split": "same-actor-check"
+    },
+    {
+      "form": "8th",
+      "group": 4,
+      "video": "8th_Lateral",
+      "start": 27.333,
+      "end": 27.967,
+      "split": "same-actor-check"
+    },
+    {
+      "form": "8th",
+      "group": 5,
+      "video": "8th_Frontal",
+      "start": 31.267,
+      "end": 32.233,
+      "split": "same-actor-check"
+    }
+  ]
+}

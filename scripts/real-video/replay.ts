@@ -4,6 +4,8 @@ import {type PoseSample} from '../../src/core/runtime/HumanRuntime';
 const directory=process.env.VIDEO_EVAL_DIR??'video-replay-results';
 for (const name of readdirSync(directory).filter(n=>n.endsWith('.json')&&!n.endsWith('.classified.json')&&!n.endsWith('.baseline.json')).sort()) {
  const data=JSON.parse(readFileSync(directory+'/'+name,'utf8'));
+ // Results directories may contain manifests and manual review metadata.
+ if(data.format!=='feizhai-video-pose-v1'||!Array.isArray(data.frames))continue;
  const full=new BodyPosePipeline('full'),upper=new BodyPosePipeline('upper');
  const result=data.frames.map((r:any,i:number)=>{
    const t=r.t+1000;

@@ -50,3 +50,52 @@ for(const profile of ['full','upper'] as const){
  assert.equal(actions.filter(x=>x==='jump').length,prior,profile+' planted squat is not jump');
 }
 console.log('METRIC LEGS: small bilateral jumps, landing veto, upper mode no jump, planted squats passed.');
+
+// Real kick evidence: a high chamber followed by knee extension. The
+// camera can see both ankles and the other planted foot, with no dependence
+// on a single screen-Z value. Losing the support foot cannot fire a kick.
+for(const profile of ['full','upper'] as const){
+ for(const side of ['left','right'] as const){
+  for(const scenario of ['normal','hidden','swap'] as const){
+   const hiddenSupport=scenario==='hidden';
+   const pipe=new BodyPosePipeline(profile);let i=0,t=1000;const events:string[]=[];
+   const opposite=side==='left'?'right':'left';
+   function feed(chamber=false,extension=false){
+    t+=33;const sample=make(i++,t);
+    if(chamber||extension){
+     const signed=side==='left'?-1:1;
+     const hip=metric[`${side}_hip`]!;
+     sample.joints[`${side}_knee`].raw=v(raw[`${side}_hip`].raw.x,.49,-.08);
+     sample.joints[`${side}_ankle`].raw=v(raw[`${side}_hip`].raw.x,.64,-.13);
+     sample.joints[`${side}_heel`].raw=v(raw[`${side}_hip`].raw.x,.65,-.13);
+     sample.joints[`${side}_foot`].raw=v(raw[`${side}_hip`].raw.x,.65,-.15);
+     const knee=v(hip.x,.08,-.35);
+     sample.worldJoints![`${side}_knee`].raw=knee;
+     sample.worldJoints![`${side}_ankle`].raw=v(hip.x,.36,-.27);
+     if(extension){
+      sample.joints[`${side}_ankle`].raw=v(raw[`${side}_hip`].raw.x+signed*.07,.41,-.34);
+      sample.joints[`${side}_heel`].raw=v(raw[`${side}_hip`].raw.x+signed*.07,.42,-.34);
+      sample.joints[`${side}_foot`].raw=v(raw[`${side}_hip`].raw.x+signed*.07,.42,-.36);
+      sample.worldJoints![`${side}_ankle`].raw=v(hip.x,-.04,-.73);
+     }
+     if(hiddenSupport)for(const part of ['ankle','heel','foot'] as const)sample.joints[`${opposite}_${part}`].confidence=.05;
+     if(scenario==='swap'&&extension){
+      for(const part of ['hip','knee','ankle','heel','foot'] as const){
+       const a=`left_${part}` as JointName,b=`right_${part}` as JointName;
+       [sample.joints[a],sample.joints[b]]=[sample.joints[b],sample.joints[a]];
+       [sample.worldJoints![a],sample.worldJoints![b]]=[sample.worldJoints![b],sample.worldJoints![a]];
+      }
+     }
+    }
+    events.push(...pipe.step(sample,t).events.filter(x=>x.type==='attack').map(x=>x.name));
+   }
+   for(let j=0;j<25;j++)feed();
+   for(let j=0;j<4;j++)feed(true,false);
+   for(let j=0;j<4;j++)feed(false,true);
+   for(let j=0;j<24;j++)feed();
+   const expected=profile==='full'&&!hiddenSupport?['kick_'+side]:[];
+   assert.deepEqual(events,expected,profile+' '+side+' scenario='+scenario);
+  }
+ }
+}
+console.log('METRIC KICKS: both high kicks use flex→extend; hidden support and upper mode never trigger legs.');
