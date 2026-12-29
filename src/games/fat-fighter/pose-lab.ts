@@ -5,6 +5,7 @@ import { Arena } from './Arena';
 import type { PoseProfile } from './PoseProfile';
 import { BodyPosePipeline } from './BodyPosePipeline';
 import { ProjectedArmTracker } from './ProjectedArmTracker';
+import { PersonalCalibrationSession, PERSONAL_ACTIONS, type Metrics } from './PersonalCalibrationSession';
 import { drawPoseSkeleton } from './PoseSkeleton';
 import { openPoseCapture, type CaptureFrame } from './PoseCapture';
 import {
@@ -45,7 +46,59 @@ const trajectoryToggle=el<HTMLInputElement>('trajectory-test');
 const trajectory=new ProjectedArmTracker();
 let trajectoryCount=0;
 const markAction=el<HTMLSelectElement>('mark-action'),markButton=el<HTMLButtonElement>('mark-action-peak'),markUndo=el<HTMLButtonElement>('mark-undo'),markNegative=el<HTMLInputElement>('mark-negative');
+const markComplete=el<HTMLInputElement>('mark-complete');
 const attackLabel=(action:string)=>/^(punch_|hook_|uppercut_|slash_|kick_|knee_|stab$)/.test(action);
+let personalSession=new PersonalCalibrationSession();
+const personalTrain=el<HTMLButtonElement>('personal-train'),personalTest=el<HTMLButtonElement>('personal-test'),
+  personalReset=el<HTMLButtonElement>('personal-reset'),personalExport=el<HTMLButtonElement>('personal-export'),personalStatus=el('personal-status');
+const formatRate=(n:number|null)=>n===null?'—':(n*100).toFixed(1)+'%';
+const formatMetrics=(m:Metrics)=>`正确 ${m.tp} / 误触发 ${m.fp} / 漏招 ${m.fn} · 精确率 ${formatRate(m.precision)} · 召回率 ${formatRate(m.recall)} · F1 ${formatRate(m.f1)}`;
+function personalUI(){
+  el('personal-calibration').hidden=profile!=='upper';
+  if(profile!=='upper')return;
+  const s=personalSession.summary,r=personalSession.report();
+  const ready=active==='replay'&&!playing&&clip?.kind==='camera'&&clip.profile==='upper'&&!!(clip.reviewedNoAttack||clip.reviewedAllAttacks);
+  personalTrain.disabled=!ready||s.locked;
+  personalTest.disabled=!ready||!s.ready;
+  personalReset.disabled=!s.trainingClips&&!r.clips;
+  personalExport.disabled=!s.trainingClips;
+  el('personal-guide').textContent=s.locked?'模型已冻结。只接受未使用过的新录像；重新学习需清空本轮。':
+    `已学习 ${s.trainingClips} 段 · 未匹配标记 ${s.missedTrainingMarks} 次 · 左/右负例 ${s.negativeCandidates.left}/${s.negativeCandidates.right} · ${s.ready?'可开始测试（未训练的动作仍可能漏招）':'双手各至少两种动作，每种至少2个候选。'}`;
+  const card=(title:string,detail:string)=>{
+    const d=document.createElement('div'),b=document.createElement('strong'),p=document.createElement('p');
+    b.textContent=title;p.textContent=detail;d.append(b,p);return d;
+  };
+  el('personal-coverage').replaceChildren(...PERSONAL_ACTIONS.map(a=>card(EXPECTED[a],`已学习 ${s.trained[a]} 个候选`)));
+  const result=el('personal-result');result.replaceChildren();
+  if(r.clips){
+    result.append(card(`独立录像 ${r.clips} 段 · 标注动作 ${r.expected} 次`,
+      `可用姿态帧 ${r.usableFrames}/${r.freshFrames} · 轨迹覆盖 ${r.candidateCoverage}/${r.expected} · 不确定而弃权 ${r.abstained} 次 · 无攻击片段通过：实验 ${r.negativePassed}/${r.negativeClips}，游戏 ${r.baselineNegativePassed}/${r.negativeClips}（低质量负例 ${r.negativeLowQuality} 段不算通过）`),
+      card('当前游戏判招',formatMetrics(r.baseline)),card('个人学习实验',formatMetrics(r.model)));
+    const grid=document.createElement('div');grid.className='personal-grid';
+    grid.append(...PERSONAL_ACTIONS.map(a=>card(EXPECTED[a],`目标 ${r.perAction[a].expected} 次 · 游戏 F1 ${formatRate(r.perAction[a].baseline.f1)} / 个人 F1 ${formatRate(r.perAction[a].model.f1)}`)));
+    result.append(grid);
+  }
+}
+function usePersonal(train:boolean){
+  if(!clip||active!=='replay'||playing||profile!=='upper')return;
+  try{
+    if(train){
+      const result=personalSession.train(clip);
+      personalStatus.textContent=`本段加入学习：${result.learned} 个动作、${result.negative} 个负例；${result.missed} 个标记没有匹配到轨迹。另录一段再测试。`;
+    }else{
+      personalSession.evaluate(clip);
+      personalStatus.textContent='独立录像已测试。模型已冻结，结果是同一玩家的实验对照。';
+    }
+  }catch(e){personalStatus.textContent=e instanceof Error?e.message:'本段录像无法用于实验。';}
+  personalUI();
+}
+personalTrain.addEventListener('click',()=>usePersonal(true));
+personalTest.addEventListener('click',()=>usePersonal(false));
+personalReset.addEventListener('click',()=>{personalSession=new PersonalCalibrationSession();personalStatus.textContent='本次模型、样本指纹和统计已清空。请重新录制和标注。';personalUI();});
+personalExport.addEventListener('click',()=>{
+  const blob=new Blob([JSON.stringify({format:'feizhai-personal-attack-study-v1',scope:'upper-only, same-person separate clips, experimental',training:personalSession.summary,test:personalSession.report()},null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='肥宅格斗-个人学习实验统计.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
 const getEnd=()=>clip?.frames[clip.frames.length-1]?.t??0;
 const timeStamp=(index:number)=>clip?.frames[index]?.t??0;
 
@@ -179,8 +232,11 @@ function ui(){
   markUndo.disabled=!reviewing||!clip?.annotations?.length||playing;
   markNegative.disabled=!reviewing||playing||!!clip?.annotations?.some(a=>attackLabel(a.action));
   markNegative.checked=!!clip?.reviewedNoAttack;
+  markComplete.checked=!!clip?.reviewedAllAttacks;
+  markComplete.disabled=!reviewing||playing||!clip?.annotations?.some(a=>attackLabel(a.action));
   if(reviewing&&clip?.annotations?.some(a=>a.at===timeStamp(frameIndex)&&a.action===markAction.value))markButton.disabled=true;
   el('mark-list').textContent=clip?.annotations?.map(a=>`${cut(a.at)}s ${EXPECTED[a.action]}`).join(' · ')||'没有手工标注。';
+  personalUI();
 }
 function finishRecord(quiet=false){
   if(!recording)return;
@@ -454,10 +510,11 @@ markButton.addEventListener('click',()=>{
   if(!Object.prototype.hasOwnProperty.call(EXPECTED,action)||String(action)==='none')return;
   const marks=clip.annotations??(clip.annotations=[]);
   if(marks.length>=200||marks.some(m=>m.at===at&&m.action===action))return;
-  marks.push({action,at});if(attackLabel(action))clip.reviewedNoAttack=false;
+  marks.push({action,at});clip.reviewedAllAttacks=false;if(attackLabel(action))clip.reviewedNoAttack=false;
   ui();
 });
-markUndo.addEventListener('click',()=>{if(clip&&active==='replay'&&!playing){clip.annotations?.pop();ui();}});
+markUndo.addEventListener('click',()=>{if(clip&&active==='replay'&&!playing){clip.annotations?.pop();clip.reviewedAllAttacks=false;ui();}});
+markComplete.addEventListener('change',()=>{if(clip&&active==='replay'&&!playing&&clip.annotations?.some(a=>attackLabel(a.action))){clip.reviewedAllAttacks=markComplete.checked;ui();}});
 markNegative.addEventListener('change',()=>{if(clip&&active==='replay'&&!playing&&!clip.annotations?.some(a=>attackLabel(a.action))){clip.reviewedNoAttack=markNegative.checked;ui();}});
 el<HTMLSelectElement>('speed').addEventListener('change',e=>{speed=Number((e.target as HTMLSelectElement).value);});
 window.addEventListener('pagehide',closeCamera);

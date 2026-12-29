@@ -37,6 +37,8 @@ export interface PoseReplay {
   /** Manually reviewed action peak times, never generated from predictions. */
   annotations?:ActionAnnotation[];
   reviewedNoAttack?:boolean;
+  /** All attacks in this clip were manually checked, not just selected labels. */
+  reviewedAllAttacks?:boolean;
 }
 
 const bounded=(n:unknown,lo:number,hi:number):n is number=>typeof n==='number'&&Number.isFinite(n)&&n>=lo&&n<=hi;
@@ -89,12 +91,14 @@ export function decodeReplay(input:string):PoseReplay{
     return {t:f.t,ms:f.ms,fresh:f.fresh,failed:f.failed,points:f.points,...(f.worldPoints!==undefined?{worldPoints:f.worldPoints}: {}),...(f.handIndexPoints!==undefined?{handIndexPoints:f.handIndexPoints}:{})};
   });
   if(frames[0].t!==0)throw new Error('录像没有从第 0 帧开始。');
+  if(r.reviewedAllAttacks!==undefined&&typeof r.reviewedAllAttacks!=='boolean')throw new Error('完整攻击标记不合法。');
   if(r.reviewedNoAttack!==undefined&&typeof r.reviewedNoAttack!=='boolean')throw new Error('无攻击标记不合法。');
   if(r.annotations!==undefined&&(!Array.isArray(r.annotations)||r.annotations.length>200||r.annotations.some(a=>
     !a||typeof a.action!=='string'||String(a.action)==='none'||!Object.prototype.hasOwnProperty.call(EXPECTED,a.action)||!bounded(a.at,0,prev))))throw new Error('动作标注不合法。');
   if(r.reviewedNoAttack&&r.annotations?.some(a=>/^(punch_|hook_|uppercut_|slash_|kick_|knee_|stab$)/.test(a.action)))throw new Error('无攻击标记与攻击标注冲突。');
+  if(r.reviewedAllAttacks&&!r.reviewedNoAttack&&!r.annotations?.some(a=>/^(punch_|hook_|uppercut_|slash_|kick_|knee_|stab$)/.test(a.action)))throw new Error('完整标注必须包含攻击或确认无攻击。');
   return {format:r.format,version:r.version,kind:r.kind,profile:r.profile??'full',width:r.width,height:r.height,expected:r.expected,frames,
-    ...(r.annotations!==undefined?{annotations:r.annotations}:{}),...(r.reviewedNoAttack!==undefined?{reviewedNoAttack:r.reviewedNoAttack}:{})};
+    ...(r.annotations!==undefined?{annotations:r.annotations}:{}),...(r.reviewedNoAttack!==undefined?{reviewedNoAttack:r.reviewedNoAttack}:{}),...(r.reviewedAllAttacks!==undefined?{reviewedAllAttacks:r.reviewedAllAttacks}:{})};
 }
 
 const v=(x:number,y:number,z=0):Vec3=>({x,y,z});

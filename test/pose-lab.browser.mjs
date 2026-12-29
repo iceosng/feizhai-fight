@@ -69,6 +69,7 @@ try {
   await p.goto(entry);
   await p.waitForSelector('#example');
   await p.click('#example');
+  assert(await p.$eval('#personal-calibration',e=>e.hidden));
   assert.match(await p.$eval('#status',e=>e.textContent),/模拟样例/);
   await p.click('#play');
   await p.evaluate(()=>window.step(300,true));
@@ -104,6 +105,9 @@ try {
   await p.select('#profile','upper');
   await p.click('#example');
   assert.equal(await p.$('#expected option[value="kick_left"]'),null);
+  assert.equal(await p.$eval('#personal-calibration',e=>e.hidden),false);
+  assert(await p.$eval('#personal-train',e=>e.disabled));
+  assert(await p.$eval('#personal-test',e=>e.disabled));
   await p.click('#play');await p.evaluate(()=>window.step(300,true));
   assert.deepEqual((await readEvents()).map(s=>s.split(' · ').at(-1)),['左直拳','右直拳','双手格挡']);
   assert.match(await p.$eval('#joint-meta',e=>e.textContent),/腿脚不参与/);
@@ -154,6 +158,17 @@ try {
     await p.click('#view-record');await p.click('#play');await p.evaluate(()=>window.step(170,true));
     assert.deepEqual((await readEvents()).map(s=>s.split(' · ').at(-1)),['左直拳','右直拳','双手格挡']);
     assert.equal(await p.$eval('#video',v=>v.srcObject),null);
+    assert.equal(await p.$eval('#review-actions',e=>e.hidden),false);
+    await p.click('#events li:first-child button');
+    await p.select('#mark-action','punch_left');await p.click('#mark-action-peak');
+    assert(await p.$eval('#personal-train',e=>e.disabled));
+    await p.click('#mark-complete');
+    assert.equal(await p.$eval('#personal-train',e=>e.disabled),false);
+    await p.click('#export');assert.equal(JSON.parse(await p.evaluate(()=>window.labExport)).reviewedAllAttacks,true);
+    await p.click('#mark-undo');
+    assert.equal(await p.$eval('#mark-complete',e=>e.checked),false);
+    assert(await p.$eval('#personal-train',e=>e.disabled));
+    assert(await p.$eval('#personal-test',e=>e.disabled));
   }
   assert.deepEqual(errors,[]);
   console.log('POSE LAB BROWSER: entry, five synthetic actions, exact seek, export, import, invalid JSON, mobile, and unchanged save.'+

@@ -35,4 +35,8 @@ assert.throws(()=>decodeReplay(JSON.stringify({...labelled,annotations:[{action:
 assert.throws(()=>decodeReplay(JSON.stringify({...labelled,annotations:[{action:['punch_left'],at:800}]})));
 assert.throws(()=>decodeReplay(JSON.stringify({...labelled,frames:[{...clip.frames[0],handIndexPoints:[1,2,3]},...clip.frames.slice(1)]})));
 assert.equal(decodeReplay(JSON.stringify({...labelled,annotations:[],reviewedNoAttack:true})).reviewedNoAttack,true);
+assert.equal(decodeReplay(JSON.stringify({...labelled,reviewedAllAttacks:true})).reviewedAllAttacks,true);
+assert.throws(()=>decodeReplay(JSON.stringify({...labelled,reviewedAllAttacks:'true'})));
+assert.throws(()=>decodeReplay(JSON.stringify({...labelled,annotations:[],reviewedAllAttacks:true})));
+assert.equal(decodeReplay(JSON.stringify({...labelled,reviewedAllAttacks:false})).reviewedAllAttacks,false);
 console.log('PERSONAL MOTION: explicit examples, per-hand isolation, insufficient/ambiguous/out-of-distribution rejection, manual annotation and index points round trip; invalid data rejected.');

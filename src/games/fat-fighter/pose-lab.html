@@ -54,11 +54,12 @@
 <section class="calibration" id="review-actions" hidden aria-labelledby="review-title">
   <div class="eyebrow">手工真值 · 不读取识别结果</div>
   <h2 id="review-title">标注实际动作</h2>
-  <p>回放自己的关键点，暂停在真实动作最明显的一帧，选择动作，逐次标记。不要按系统刚识别出的结果标记。确认整段无攻击才勾选无攻击。标注随 JSON 本地导出，不上传。</p>
+  <p>回放自己的关键点，暂停在真实动作最明显的一帧，选择动作，逐次标记。不要按系统刚识别出的结果标记。全部攻击标完才勾选完整标注；确认整段无攻击才勾选无攻击。标注随 JSON 本地导出，不上传。</p>
   <div class="cal-actions">
     <label>真实动作 <select id="mark-action"></select></label>
     <button id="mark-action-peak" type="button">标记当前帧</button>
     <button id="mark-undo" type="button">撤销上一条</button>
+    <label><input id="mark-complete" type="checkbox"> 已核对：整段攻击都已标注</label>
     <label><input id="mark-negative" type="checkbox"> 已核对：整段无攻击</label>
   </div>
   <p id="mark-list" aria-live="polite">没有手工标注。</p>
@@ -83,6 +84,22 @@
   <p>需要脸、肩、手肘和手腕清楚入镜。只检测一次手部运动从起点到回转点的候选轨迹，不参与游戏判招、伤害或存档。</p>
   <label><input type="checkbox" id="trajectory-test"> 打开轨迹诊断</label>
   <p id="trajectory-result" aria-live="polite">尚未观察到完整候选轨迹。</p>
+</section>
+<section class="calibration" id="personal-calibration" hidden aria-labelledby="personal-title">
+  <div class="eyebrow">半身 · 本机实验 · 与游戏隔离</div>
+  <h2 id="personal-title">个人动作学习与对比测试</h2>
+  <p>同一位玩家，每段录制 3–5 次同一种动作（出拳后收回，留出停顿）；左右直拳、摆拳、上勾拳分别录制，也可练斜挥。另录拳架、放下手等无攻击片段。每段回放手工标注全部攻击，然后加入学习。测试必须重新录制，不能重用训练录像。</p>
+  <p id="personal-guide">双手各至少两种动作，每种至少2个成功匹配的候选。建议六种动作都录满。</p>
+  <div class="cal-actions">
+    <button id="personal-train" type="button" disabled>用当前标注录像学习</button>
+    <button id="personal-test" class="primary" type="button" disabled>用新录像测试（冻结模型）</button>
+    <button id="personal-reset" type="button" disabled>清空本次实验</button>
+    <button id="personal-export" type="button" disabled>导出统计 JSON</button>
+  </div>
+  <p id="personal-status" role="status">尚未添加学习录像。实验不自动触发游戏动作。</p>
+  <div id="personal-coverage" class="personal-grid"></div>
+  <div id="personal-result" aria-live="polite"></div>
+  <small>仅在此页面内存保存模型与统计，刷新即清空。不上传、不改游戏、不保存视频。该测试是同一玩家的独立录像对照，不代表其他玩家或全身模式的准确率。</small>
 </section>
 <section class="detail">
   <div><h2>判招结果</h2><p id="analysis">先做一次动作。骨架点飘、角色没跟上、判招没触发，分别看三块画面。</p></div>
