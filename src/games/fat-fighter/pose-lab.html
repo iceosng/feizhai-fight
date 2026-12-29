@@ -18,6 +18,7 @@
   <label class="expected">识别模式 <select id="profile" aria-label="识别模式"><option value="full">全身</option><option value="upper">上半身</option></select></label>
   <button id="camera" class="primary" type="button">开启摄像头</button>
   <button id="record" type="button" disabled>录制关键点</button>
+  <button id="guided-record" type="button" disabled>按提示录3次</button>
   <button id="example" type="button">加载模拟样例</button>
   <button id="open-file" type="button">打开关键点回放</button>
   <button id="export" type="button" disabled>导出 JSON</button>
@@ -32,6 +33,7 @@
   <input id="file" type="file" accept=".json,application/json" hidden>
 </section>
 <p id="status" role="status">开启摄像头，或先播放内置模拟样例。录制只保存骨架坐标和时间，不保存视频、照片或声音。</p>
+<p id="guided-cue" role="status" hidden></p>
 <section class="views" aria-label="三路动作对照">
   <article><h2><b>01</b> 摄像头原画</h2><div class="pane" id="camera-pane">
     <video id="video" muted playsinline hidden></video><p id="video-empty">还没开启摄像头</p>
@@ -60,9 +62,24 @@
     <button id="mark-action-peak" type="button">标记当前帧</button>
     <button id="mark-undo" type="button">撤销上一条</button>
     <label><input id="mark-complete" type="checkbox"> 已核对：整段攻击都已标注</label>
+    <label><input id="mark-all-events" type="checkbox"> 已核对：整段攻击、格挡和闪避等事件全部标注（无动作也可确认）</label>
+    <button id="cue-seek" type="button" hidden>跳到下一次录制提示</button>
     <label><input id="mark-negative" type="checkbox"> 已核对：整段无攻击</label>
   </div>
   <p id="mark-list" aria-live="polite">没有手工标注。</p>
+</section>
+<section class="calibration" aria-labelledby="study-title">
+  <div class="eyebrow">真人验收 · 两套模式 · 本地采集</div>
+  <h2 id="study-title">批量采集真人测试样本</h2>
+  <p>选择上方预期动作，开启摄像头，点击「按提示录3次」。结束后回放、逐次标注实际动作（提示时间不是实际发生时间），确认全部事件后加入批次。自由动作用于采集拳架、调整座位或休息等非攻击片段。全身模式另外采集腿招、跳跃和闪避。走动属于连续量，单独验证。</p>
+  <p id="study-status" role="status">尚未加入录像。</p>
+  <div class="cal-actions">
+    <button id="study-add" type="button" disabled>加入当前已核对录像</button>
+    <button id="study-export" type="button" disabled>导出本批全部关键点</button>
+    <button id="study-reset" type="button" disabled>清空本批</button>
+  </div>
+  <div id="study-progress" class="personal-grid"></div>
+  <small>每位成年参与者单独一批，同意后才分享。保持安全距离，轻轻做动作，不要勉强。导出只有关键点、时间和手工标记，没有照片、声音或姓名；页面刷新后批次清空。</small>
 </section>
 <section class="calibration" aria-labelledby="cal-title">
   <div class="eyebrow">本地诊断 · 可选</div>

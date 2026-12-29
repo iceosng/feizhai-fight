@@ -5,6 +5,7 @@ import { Arena } from './Arena';
 import type { PoseProfile } from './PoseProfile';
 import { BodyPosePipeline } from './BodyPosePipeline';
 import { ProjectedArmTracker } from './ProjectedArmTracker';
+import { ValidationCollection,GUIDED_CUES,GUIDED_END,guidedCue } from './ValidationCollection';
 import { PersonalCalibrationSession, PERSONAL_ACTIONS, type Metrics } from './PersonalCalibrationSession';
 import { drawPoseSkeleton } from './PoseSkeleton';
 import { openPoseCapture, type CaptureFrame } from './PoseCapture';
@@ -46,7 +47,41 @@ const trajectoryToggle=el<HTMLInputElement>('trajectory-test');
 const trajectory=new ProjectedArmTracker();
 let trajectoryCount=0;
 const markAction=el<HTMLSelectElement>('mark-action'),markButton=el<HTMLButtonElement>('mark-action-peak'),markUndo=el<HTMLButtonElement>('mark-undo'),markNegative=el<HTMLInputElement>('mark-negative');
-const markComplete=el<HTMLInputElement>('mark-complete');
+const markComplete=el<HTMLInputElement>('mark-complete'),markAll=el<HTMLInputElement>('mark-all-events');
+const guidedStart=el<HTMLButtonElement>('guided-record'),guidedText=el('guided-cue'),cueSeek=el<HTMLButtonElement>('cue-seek');
+const studyAdd=el<HTMLButtonElement>('study-add'),studyExport=el<HTMLButtonElement>('study-export'),studyReset=el<HTMLButtonElement>('study-reset'),studyStatus=el('study-status');
+let study=new ValidationCollection(),guided=false;
+function studyUI(){
+  studyAdd.disabled=active!=='replay'||playing||clip?.kind!=='camera'||!clip.reviewedAllEvents||profile!==(clip.profile??'full');
+  studyExport.disabled=studyReset.disabled=study.size===0;
+  const cards=[];
+  for(const p of ['upper','full'] as const){
+    const d=document.createElement('div'),head=document.createElement('strong'),data=study.summary(p);
+    head.textContent=`${p==='upper'?'上半身':'全身'}：${data.clips} 段`;
+    d.append(head);
+    const details=document.createElement('p');
+    details.textContent=Object.entries(data.counts).map(([a,n])=>`${a==='none'?'无攻击片段':EXPECTED[a as Expected]} ${n}`).join(' · ');
+    d.append(details);cards.push(d);
+  }
+  el('study-progress').replaceChildren(...cards);
+}
+studyAdd.addEventListener('click',()=>{
+  if(!clip||active!=='replay'||playing||profile!==(clip.profile??'full'))return;
+  try{study.add(clip);studyStatus.textContent=`已加入本批，共 ${study.size} 段。请重新录制下一段。`;}
+  catch(e){studyStatus.textContent=e instanceof Error?e.message:'加入失败。';}
+  studyUI();
+});
+studyExport.addEventListener('click',()=>{
+  if(!study.size)return;
+  const blob=new Blob([JSON.stringify(study.export())],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='肥宅格斗-真人验收批次-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  studyStatus.textContent='已请求下载本批关键点。确认文件已保存后可清空，再采下一位。';
+});
+studyReset.addEventListener('click',()=>{study=new ValidationCollection();studyStatus.textContent='本批已清空。请确认上一批已保存。';studyUI();});
+cueSeek.addEventListener('click',()=>{
+  if(!clip||active!=='replay'||!clip.cueMs?.length)return;
+  const next=clip.cueMs.find(t=>t>desired+50)??clip.cueMs[0];jumpTo(next);
+});
 const attackLabel=(action:string)=>/^(punch_|hook_|uppercut_|slash_|kick_|knee_|stab$)/.test(action);
 let personalSession=new PersonalCalibrationSession();
 const personalTrain=el<HTMLButtonElement>('personal-train'),personalTest=el<HTMLButtonElement>('personal-test'),
@@ -216,6 +251,7 @@ function ui(){
   selectProfile.disabled=!!recording||!!calPhase||active==='loading';
   camera.textContent=active==='loading'?'取消连接':active==='live'?'关闭摄像头':'开启摄像头';
   record.disabled=active!=='live'||!!calPhase;
+  guidedStart.disabled=active!=='live'||!!calPhase||!!recording;
   record.textContent=recording?'结束录制':'录制关键点';
   expected.disabled=!!recording||active==='replay';
   save.disabled=!!recording||!clip;
@@ -233,19 +269,24 @@ function ui(){
   markNegative.disabled=!reviewing||playing||!!clip?.annotations?.some(a=>attackLabel(a.action));
   markNegative.checked=!!clip?.reviewedNoAttack;
   markComplete.checked=!!clip?.reviewedAllAttacks;
+  markAll.checked=!!clip?.reviewedAllEvents;
+  markAll.disabled=!reviewing||playing;
+  cueSeek.hidden=!reviewing||!clip?.cueMs?.length;
+  cueSeek.disabled=playing;
   markComplete.disabled=!reviewing||playing||!clip?.annotations?.some(a=>attackLabel(a.action));
   if(reviewing&&clip?.annotations?.some(a=>a.at===timeStamp(frameIndex)&&a.action===markAction.value))markButton.disabled=true;
   el('mark-list').textContent=clip?.annotations?.map(a=>`${cut(a.at)}s ${EXPECTED[a.action]}`).join(' · ')||'没有手工标注。';
-  personalUI();
+  personalUI();studyUI();
 }
 function finishRecord(quiet=false){
   if(!recording)return;
   if(recording.frames.length>=2){
     clip=recording;
+    if(clip.cueMs)clip.cueMs=clip.cueMs.filter(t=>t<=getEnd());
     if(!quiet)setStatus(`录制完成：${clip.frames.length} 帧、${cut(getEnd())} 秒。可导出 JSON 或直接回放。`);
     el('view-record').hidden=false;
   }else if(!quiet)setStatus('录制太短，没有保存。请重试。');
-  recording=undefined;
+  recording=undefined;guided=false;guidedText.hidden=true;
   ui();
 }
 function closeCamera(){
@@ -354,10 +395,16 @@ function onFrame(f:CaptureFrame){
     if(p<=MAX_REPLAY_MS && (!recording.frames.length || p>recording.frames[recording.frames.length-1].t)){
       recording.frames.push({t:p,ms:Math.min(20000,f.ms),fresh:f.fresh,failed:f.failed,points:encodePoints(f.sample),worldPoints:encodePoints(f.sample,true),handIndexPoints:encodeHandIndex(f.sample)});
     }
-    if(p>=MAX_REPLAY_MS||recording.frames.length>=MAX_REPLAY_FRAMES)finishRecord();
+    if(guided){
+      const cue=guidedCue(p);
+      guidedText.textContent=recording.expected==='none'?`非攻击测试 · ${cue.number}/3：保持自然拳架、调整姿势，不出拳。`:
+        `${cue.number}/3 · ${EXPECTED[recording.expected]} · ${cue.text}`;
+      guidedText.dataset.active=String(cue.active);
+    }
+    if(p>=(guided?GUIDED_END:MAX_REPLAY_MS)||recording.frames.length>=MAX_REPLAY_FRAMES)finishRecord();
     else if(f.now-lastRendered>250){
       lastRendered=f.now;
-      setStatus(`录制关键点：${cut(p)} / 20 秒 · ${recording.frames.length} 帧 · 不保存视频。`);
+      setStatus(`录制关键点：${cut(p)} / ${guided?11:20} 秒 · ${recording.frames.length} 帧 · 不保存视频。`);
     }
   }
 }
@@ -466,17 +513,19 @@ mappedPreview.addEventListener('change',()=>{
   else {fighter?.reset();mappedAction='';}
 });
 camera.addEventListener('click',()=>void cameraClick());
-record.addEventListener('click',()=>{
-  if(recording){finishRecord();return;}
-  if(active!=='live'||calPhase)return;
+function startRecording(withGuide:boolean){
+  if(recording||active!=='live'||calPhase)return;
+  guided=withGuide;guidedText.hidden=!withGuide;
   if(calIndex!==3)calReset('关键点录制开始，未完成的检测已取消。');
   resetRun();
   recording={format:'feizhai-body-compare',version:1,kind:'camera',profile,width:video.videoWidth||640,height:video.videoHeight||480,
-    expected:expected.value as Expected,frames:[]};
+    expected:expected.value as Expected,frames:[],...(guided?{cueMs:[...GUIDED_CUES]}:{})};
   recordedAt=performance.now();lastRendered=0;
   setStatus('正在录制关键点。先站稳一拍，再做选中的动作。');
   ui();
-});
+}
+record.addEventListener('click',()=>{if(recording)finishRecord();else startRecording(false);});
+guidedStart.addEventListener('click',()=>startRecording(true));
 el('view-record').addEventListener('click',()=>{if(clip)playbackStart(clip);});
 el('example').addEventListener('click',()=>playbackStart(syntheticReplay(profile)));
 el('open-file').addEventListener('click',()=>{file.value='';file.click();});
@@ -510,12 +559,21 @@ markButton.addEventListener('click',()=>{
   if(!Object.prototype.hasOwnProperty.call(EXPECTED,action)||String(action)==='none')return;
   const marks=clip.annotations??(clip.annotations=[]);
   if(marks.length>=200||marks.some(m=>m.at===at&&m.action===action))return;
-  marks.push({action,at});clip.reviewedAllAttacks=false;if(attackLabel(action))clip.reviewedNoAttack=false;
+  marks.push({action,at});clip.reviewedAllAttacks=false;clip.reviewedAllEvents=false;if(attackLabel(action))clip.reviewedNoAttack=false;
   ui();
 });
-markUndo.addEventListener('click',()=>{if(clip&&active==='replay'&&!playing){clip.annotations?.pop();clip.reviewedAllAttacks=false;ui();}});
-markComplete.addEventListener('change',()=>{if(clip&&active==='replay'&&!playing&&clip.annotations?.some(a=>attackLabel(a.action))){clip.reviewedAllAttacks=markComplete.checked;ui();}});
-markNegative.addEventListener('change',()=>{if(clip&&active==='replay'&&!playing&&!clip.annotations?.some(a=>attackLabel(a.action))){clip.reviewedNoAttack=markNegative.checked;ui();}});
+markUndo.addEventListener('click',()=>{if(clip&&active==='replay'&&!playing){clip.annotations?.pop();clip.reviewedAllAttacks=false;clip.reviewedAllEvents=false;ui();}});
+markComplete.addEventListener('change',()=>{if(clip&&active==='replay'&&!playing&&clip.annotations?.some(a=>attackLabel(a.action))){clip.reviewedAllAttacks=markComplete.checked;if(!markComplete.checked)clip.reviewedAllEvents=false;ui();}});
+markNegative.addEventListener('change',()=>{if(clip&&active==='replay'&&!playing&&!clip.annotations?.some(a=>attackLabel(a.action))){clip.reviewedNoAttack=markNegative.checked;if(!markNegative.checked)clip.reviewedAllEvents=false;ui();}});
+markAll.addEventListener('change',()=>{
+  if(!clip||active!=='replay'||playing||clip.kind!=='camera'||profile!==(clip.profile??'full'))return;
+  clip.reviewedAllEvents=markAll.checked;
+  if(markAll.checked){
+    if(clip.annotations?.some(a=>attackLabel(a.action)))clip.reviewedAllAttacks=true;
+    else clip.reviewedNoAttack=true;
+  }
+  ui();
+});
 el<HTMLSelectElement>('speed').addEventListener('change',e=>{speed=Number((e.target as HTMLSelectElement).value);});
 window.addEventListener('pagehide',closeCamera);
 document.addEventListener('visibilitychange',()=>{

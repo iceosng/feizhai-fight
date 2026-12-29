@@ -39,6 +39,10 @@ export interface PoseReplay {
   reviewedNoAttack?:boolean;
   /** All attacks in this clip were manually checked, not just selected labels. */
   reviewedAllAttacks?:boolean;
+  /** User reviewed all attack and defense events, including empty recordings. */
+  reviewedAllEvents?:boolean;
+  /** Recording prompts only, never ground-truth event labels. */
+  cueMs?:number[];
 }
 
 const bounded=(n:unknown,lo:number,hi:number):n is number=>typeof n==='number'&&Number.isFinite(n)&&n>=lo&&n<=hi;
@@ -91,14 +95,17 @@ export function decodeReplay(input:string):PoseReplay{
     return {t:f.t,ms:f.ms,fresh:f.fresh,failed:f.failed,points:f.points,...(f.worldPoints!==undefined?{worldPoints:f.worldPoints}: {}),...(f.handIndexPoints!==undefined?{handIndexPoints:f.handIndexPoints}:{})};
   });
   if(frames[0].t!==0)throw new Error('录像没有从第 0 帧开始。');
+  if(r.reviewedAllEvents!==undefined&&typeof r.reviewedAllEvents!=='boolean')throw new Error('完整事件标记不合法。');
+  if(r.cueMs!==undefined&&(!Array.isArray(r.cueMs)||r.cueMs.length>12||r.cueMs.some((x,i)=>!bounded(x,0,prev)||i>0&&x<=r.cueMs![i-1])))throw new Error('录制提示时间不合法。');
   if(r.reviewedAllAttacks!==undefined&&typeof r.reviewedAllAttacks!=='boolean')throw new Error('完整攻击标记不合法。');
   if(r.reviewedNoAttack!==undefined&&typeof r.reviewedNoAttack!=='boolean')throw new Error('无攻击标记不合法。');
   if(r.annotations!==undefined&&(!Array.isArray(r.annotations)||r.annotations.length>200||r.annotations.some(a=>
     !a||typeof a.action!=='string'||String(a.action)==='none'||!Object.prototype.hasOwnProperty.call(EXPECTED,a.action)||!bounded(a.at,0,prev))))throw new Error('动作标注不合法。');
   if(r.reviewedNoAttack&&r.annotations?.some(a=>/^(punch_|hook_|uppercut_|slash_|kick_|knee_|stab$)/.test(a.action)))throw new Error('无攻击标记与攻击标注冲突。');
   if(r.reviewedAllAttacks&&!r.reviewedNoAttack&&!r.annotations?.some(a=>/^(punch_|hook_|uppercut_|slash_|kick_|knee_|stab$)/.test(a.action)))throw new Error('完整标注必须包含攻击或确认无攻击。');
+  if(r.reviewedAllEvents&&!r.reviewedNoAttack&&!r.reviewedAllAttacks)throw new Error('完整事件标注需核对全部攻击。');
   return {format:r.format,version:r.version,kind:r.kind,profile:r.profile??'full',width:r.width,height:r.height,expected:r.expected,frames,
-    ...(r.annotations!==undefined?{annotations:r.annotations}:{}),...(r.reviewedNoAttack!==undefined?{reviewedNoAttack:r.reviewedNoAttack}:{}),...(r.reviewedAllAttacks!==undefined?{reviewedAllAttacks:r.reviewedAllAttacks}:{})};
+    ...(r.annotations!==undefined?{annotations:r.annotations}:{}),...(r.reviewedNoAttack!==undefined?{reviewedNoAttack:r.reviewedNoAttack}:{}),...(r.reviewedAllAttacks!==undefined?{reviewedAllAttacks:r.reviewedAllAttacks}:{}),...(r.reviewedAllEvents!==undefined?{reviewedAllEvents:r.reviewedAllEvents}:{}),...(r.cueMs!==undefined?{cueMs:r.cueMs}:{})};
 }
 
 const v=(x:number,y:number,z=0):Vec3=>({x,y,z});

@@ -119,3 +119,26 @@ for(const aspect of [4/3,16/9]){
  }
 }
 console.log('METRIC CLOSE: two aspect ratios, 12 deliberate strikes and pushes, correct repeat counts.');
+
+// Returning a flexed forearm downward without forward drive is an exercise
+// movement, not a jab. Joint streams agree on lowering; noisy raw Z alone
+// must not promote it into a punch.
+for(const profile of ['full','upper'] as const){
+ for(const s of sideList){
+  const pipe=new BodyPosePipeline(profile),hits:string[]=[];let t=1000,i=0;
+  const sign=s==='left'?1:-1;
+  function feed(k:number){
+   const raw:Patch={[s+'_wrist']:pos(base.joints[s+'_wrist'].raw.x,.32+.060*k,-.2-.18*k)};
+   const world:Patch={[s+'_elbow']:pos(sign*.22,-.26,-.015),[s+'_wrist']:pos(sign*.14,-.44+.23*k,-.18-.012*k)};
+   const f=frame(i++,t+=33,raw,world);
+   hits.push(...pipe.step(f,t).events.filter(e=>e.type==='attack').map(e=>e.name));
+  }
+  for(let j=0;j<25;j++)feed(0);
+  for(let n=0;n<4;n++){
+   for(let j=1;j<=7;j++)feed(j/7);for(let j=0;j<10;j++)feed(1);
+   for(let j=6;j>=0;j--)feed(j/7);for(let j=0;j<22;j++)feed(0);
+  }
+  assert.deepEqual(hits,[],profile+' '+s+' non-attack curl return');
+ }
+}
+console.log('CURL RETURN: 16 deliberate non-attack lowering repetitions, no false strikes in either mode.');

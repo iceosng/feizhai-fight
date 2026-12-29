@@ -36,10 +36,34 @@ def metrics(tp,fp,fn):
             'recall':tp/(tp+fn) if tp+fn else None,
             'f1':2*tp/(2*tp+fp+fn) if 2*tp+fp+fn else None}
 
+UPPER_ACTIONS=('punch_left','punch_right','hook_left','hook_right','uppercut_left','uppercut_right','slash_left','slash_right','stab','block','dodge_left','dodge_right','dodge_down')
+FULL_ACTIONS=UPPER_ACTIONS+('kick_left','kick_right','knee_left','knee_right','jump')
+
+def release_gate(report):
+    # Event-level gate, not device/latency or continuous footwork certification.
+    result={}
+    for profile,actions in (('upper',UPPER_ACTIONS),('full',FULL_ACTIONS)):
+        row=next((r for r in report if r['split']=='validation' and r['profile']==profile and r['scope']=='all'),None)
+        issues=[]
+        if row is None:issues.append('No disjoint all-event validation cohort')
+        else:
+            if row['groups']<5:issues.append('Fewer than 5 validation participants')
+            if row['negative_clips']<20 or (row['negative_pass_rate'] or 0)<.95:issues.append('Need >=20 negative clips and >=95% negative pass')
+            if row.get('raw_video_clips',0)!=row['clips']:issues.append('Landmark-only traces are not raw-video inference')
+            for action in actions:
+                m=row['by_action'].get(action)
+                if not m or m['tp']+m['fn']<100:issues.append(action+': fewer than 100 ground-truth events')
+                elif any((m[k] or 0)<.95 for k in ('precision','recall','f1')):issues.append(action+': precision/recall/F1 below 95%')
+            if any((row['micro'][k] or 0)<.95 for k in ('precision','recall','f1')) or (row['macro_f1'] or 0)<.95:issues.append('Aggregate event metrics below 95%')
+        result[profile]={'passed':not issues,'issues':issues}
+    return {'event_gate_passed':all(r['passed'] for r in result.values()),'profiles':result,
+            'separate_checks_required':['continuous walking','actual Windows/webcam latency and usability']}
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('manifest',type=Path)
     p.add_argument('results',type=Path)
+    p.add_argument('--release-gate',action='store_true',help='exit 2 unless both raw-video event gates pass')
     p.add_argument('--baseline',action='store_true')
     p.add_argument('--tolerance-ms',type=int,default=100)
     args=p.parse_args()
@@ -50,7 +74,7 @@ def main():
     validation={c['group'] for c in cases if c['split']=='validation'}
     if development&validation:raise ValueError('group leakage between development and validation')
     suffix='.baseline.json' if args.baseline else '.classified.json'
-    totals=collections.defaultdict(lambda:{'counts':collections.defaultdict(lambda:[0,0,0]),'strict':0,'cases':0,'negative':0,'negative_correct':0,'groups':set()})
+    totals=collections.defaultdict(lambda:{'counts':collections.defaultdict(lambda:[0,0,0]),'strict':0,'cases':0,'negative':0,'negative_correct':0,'groups':set(),'raw_video_clips':0})
     details=[]
     for c in cases:
         if c['profile'] not in ('full','upper') or c['split'] not in ('development','validation'):raise ValueError('invalid case')
@@ -69,6 +93,7 @@ def main():
         elif scope!='all':raise ValueError('invalid scope')
         counts,tp,fp,fn=score(expected,actual,args.tolerance_ms)
         key=(c['split'],c['profile'],scope);v=totals[key]
+        v['raw_video_clips']+=int(bool(trace.get('model_sha256')) and trace.get('variant') in ('original','upper-crop'))
         v['cases']+=1;v['strict']+=int(fp==0 and fn==0);v['groups'].add(c['group'])
         if not expected:v['negative']+=1;v['negative_correct']+=int(fp==0)
         for n,values in counts.items():
@@ -80,8 +105,13 @@ def main():
         micro=metrics(*(sum(x[i] for x in v['counts'].values()) for i in range(3)))
         macro=[x['f1'] for x in per.values() if x['f1'] is not None]
         report.append({'split':split,'profile':profile,'scope':scope,'groups':len(v['groups']),
-            'clips':v['cases'],'strict_clip_rate':v['strict']/v['cases'],
+            'clips':v['cases'],'raw_video_clips':v['raw_video_clips'],'strict_clip_rate':v['strict']/v['cases'],
             'negative_clips':v['negative'],'negative_pass_rate':v['negative_correct']/v['negative'] if v['negative'] else None,
             'macro_f1':sum(macro)/len(macro) if macro else None,'micro':micro,'by_action':per})
-    print(json.dumps({'cohorts':report,'cases':details,'note':'A 95% release decision requires disjoint validation subjects and all required action labels, not development/attack-only cohorts.'},indent=2,ensure_ascii=False))
+    gate=release_gate(report)
+    if args.tolerance_ms!=0:
+        gate['event_gate_passed']=False
+        gate['scoring_issue']='Formal event gate requires --tolerance-ms 0; manual windows already encode tolerance.'
+    print(json.dumps({'cohorts':report,'cases':details,'release_gate':gate,'note':'A 95% release decision requires disjoint validation subjects and all required action labels, not development/attack-only cohorts.'},indent=2,ensure_ascii=False))
+    if args.release_gate and (args.tolerance_ms!=0 or not gate['event_gate_passed']):raise SystemExit(2)
 if __name__=='__main__':main()

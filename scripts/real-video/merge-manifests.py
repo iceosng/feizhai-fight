@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 def merge(paths):
-    cases=[];keys=set();groups={}
+    cases=[];keys=set();groups={};recordings={}
     for path in paths:
         data=json.loads(path.read_text(encoding='utf-8'))
         for case in data['cases']:
@@ -14,6 +14,11 @@ def merge(paths):
             if group in groups and groups[group]!=split:
                 raise ValueError(f'Participant appears in both splits: {group}')
             groups[group]=split
+            recording=case.get('recording_id')
+            if recording is not None:
+                if not isinstance(recording,str) or not recording:raise ValueError('Invalid recording ID')
+                if recording in recordings:raise ValueError(f'Duplicate recording content: {recording}')
+                recordings[recording]=(group,split)
             key=(case['trace'],case['profile'],case.get('scope','all'))
             if key in keys:raise ValueError(f'Duplicate trace/profile/scope: {key}')
             keys.add(key);cases.append(case)

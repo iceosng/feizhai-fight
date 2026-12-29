@@ -50,3 +50,5 @@ article footer{min-height:48px;font-size:12px;color:#c6e3df}
 #personal-result>div:not(.personal-grid){margin-top:7px}
 .personal-grid strong,#personal-result strong{color:#a5ebd7}
 .personal-grid p,#personal-result p{font-size:13px}
+#guided-cue{font-size:clamp(16px,3vw,22px);font-weight:850;text-align:center;border-radius:8px;border:1px solid #8db0b9;background:#253b4d;color:#e0faf5;padding:10px}
+#guided-cue[data-active="true"]{background:#286047;color:#fff;border-color:#a5ebc4}

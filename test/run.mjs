@@ -8,7 +8,7 @@ const suites = {
   motion: ['hand-landmarks.motion', 'recognition.motion', 'animation.motion', 'boxer-bones.motion', 'avatar-rig.motion', 'fight-effects.motion', 'extended.motion', 'body-combat.motion', 'body-diverse.motion', 'live-retarget.motion'],
   'hero-pose': ['hero-pose.motion'],
   'arm-evidence': ['arm-evidence.motion','metric-leg.motion'],
-  'pose-lab': ['pose-lab.motion','pose-calibration.motion','pose-frame-pump.motion','personal-motion.motion','projected-motion.motion'],
+  'pose-lab': ['pose-lab.motion','pose-calibration.motion','pose-frame-pump.motion','personal-motion.motion','projected-motion.motion','validation-collection.motion'],
   'pose-continuous': ['pose-continuous.motion'],
   'npc-pose': ['npc-pose.motion'],
   'beta-save': ['beta-save.motion', 'daily-habit.motion'],

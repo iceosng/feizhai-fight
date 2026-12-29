@@ -226,6 +226,10 @@ export class ArmMotionEvidence {
         const kind=diagonal?'slash':rising?'uppercut':horizontal&&a.elbow<145?'hook':'punch';
         // Lowering both hands into a resting stance is not a straight
         // punch. Keep real forward extension and upward/diagonal moves.
+        // Lowering a bent forearm below its shoulder (e.g. returning from
+        // a biceps curl) is not a frontal jab unless there is forward drive.
+        // Both the projected and metric streams must agree on downward motion.
+        if(!this.closeMode&&kind==='punch'&&a.image.y>.10&&dyImage>.10&&d.y>.17&&forward<.18&&Math.abs(dxImage)<.18)continue;
         if(kind==='punch'&&a.image.y>.57&&a.image.y>old.image.y+.07&&
           !(forward>.35&&a.elbow>=130&&extension>=18))continue;
         const score=travel+projected+Math.max(0,extension)/80;

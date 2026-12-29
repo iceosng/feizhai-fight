@@ -1,0 +1,215 @@
+{
+  "description": "Development exercise clips, no intentional punches/kicks. Same CDC demonstrators repeated; cropped and edited inputs. Not independent release validation. Body movements resembling defense are outside attack-only scope.",
+  "sources": [
+    {
+      "clip": "cdc-seated-curl.mp4",
+      "source": "https://commons.wikimedia.org/wiki/File:Muscle_Strengthening_at_the_Gym_-_Bicep_Machine.webm",
+      "author": "CDC",
+      "license": "US public domain",
+      "start_s": 15,
+      "duration_s": 14,
+      "filter": "fps=25",
+      "group": "cdc-gym-woman"
+    },
+    {
+      "clip": "cdc-seated-extension.mp4",
+      "source": "https://commons.wikimedia.org/wiki/File:Muscle_Strengthening_at_the_Gym_-_Arm_Extension.webm",
+      "author": "CDC",
+      "license": "US public domain",
+      "start_s": 12,
+      "duration_s": 17,
+      "filter": "fps=25",
+      "group": "cdc-gym-woman"
+    },
+    {
+      "clip": "cdc-home-curl-right.mp4",
+      "source": "https://commons.wikimedia.org/wiki/File:Muscle_Strengthening_at_Home_-_Bicep_Curls.webm",
+      "author": "CDC",
+      "license": "US public domain",
+      "start_s": 45,
+      "duration_s": 18,
+      "filter": "fps=25,crop=160:240:160:0",
+      "group": "cdc-home-woman"
+    },
+    {
+      "clip": "kettlebell-high-swing.mp4",
+      "source": "https://commons.wikimedia.org/wiki/File:Single_Arm_Kettlebell_High_Swing.webm",
+      "author": "Taco fleur",
+      "license": "CC BY-SA 4.0",
+      "start_s": 1,
+      "duration_s": 34,
+      "filter": "fps=25",
+      "group": "cavemantraining-adult"
+    },
+    {
+      "clip": "cdc-chest-press.mp4",
+      "source": "https://commons.wikimedia.org/wiki/File:Muscle_Strengthening_at_the_Gym_-_Chest_Press.webm",
+      "author": "CDC",
+      "license": "US public domain",
+      "start_s": 17,
+      "duration_s": 17,
+      "filter": "fps=25",
+      "group": "cdc-gym-woman"
+    },
+    {
+      "clip": "cdc-overhead-press.mp4",
+      "source": "https://commons.wikimedia.org/wiki/File:Muscle_Strengthening_at_Home_-_Overhead_Press.webm",
+      "author": "CDC",
+      "license": "US public domain",
+      "start_s": 12,
+      "duration_s": 20,
+      "filter": "fps=25",
+      "group": "cdc-home-woman"
+    },
+    {
+      "clip": "cdc-leg-press.mp4",
+      "source": "https://commons.wikimedia.org/wiki/File:Muscle_Strengthening_at_the_Gym_-_Seated_Leg_Press.webm",
+      "author": "CDC",
+      "license": "US public domain",
+      "start_s": 23,
+      "duration_s": 16,
+      "filter": "fps=25",
+      "group": "cdc-gym-woman"
+    },
+    {
+      "clip": "cdc-chair-stand.mp4",
+      "source": "https://commons.wikimedia.org/wiki/File:30-Second_Chair_Stand_Test.webm",
+      "author": "CDC",
+      "license": "US public domain",
+      "start_s": 32,
+      "duration_s": 29,
+      "filter": "fps=25,crop=iw*0.48:ih:iw*0.17:0,scale=480:-2",
+      "group": "cdc-chair-demo"
+    }
+  ],
+  "cases": [
+    {
+      "trace": "cdc-seated-curl-original-lite.json",
+      "group": "cdc-gym-woman",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "cdc-seated-curl-original-lite.json",
+      "group": "cdc-gym-woman",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "cdc-seated-extension-original-lite.json",
+      "group": "cdc-gym-woman",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "cdc-seated-extension-original-lite.json",
+      "group": "cdc-gym-woman",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "cdc-home-curl-right-original-lite.json",
+      "group": "cdc-home-woman",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "cdc-home-curl-right-original-lite.json",
+      "group": "cdc-home-woman",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "kettlebell-high-swing-original-lite.json",
+      "group": "cavemantraining-adult",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "kettlebell-high-swing-original-lite.json",
+      "group": "cavemantraining-adult",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "cdc-chest-press-original-lite.json",
+      "group": "cdc-gym-woman",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "cdc-chest-press-original-lite.json",
+      "group": "cdc-gym-woman",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "cdc-overhead-press-original-lite.json",
+      "group": "cdc-home-woman",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "cdc-overhead-press-original-lite.json",
+      "group": "cdc-home-woman",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "cdc-leg-press-original-lite.json",
+      "group": "cdc-gym-woman",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "cdc-leg-press-original-lite.json",
+      "group": "cdc-gym-woman",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "cdc-chair-stand-original-lite.json",
+      "group": "cdc-chair-demo",
+      "split": "development",
+      "profile": "full",
+      "scope": "attack-only",
+      "events": []
+    },
+    {
+      "trace": "cdc-chair-stand-original-lite.json",
+      "group": "cdc-chair-demo",
+      "split": "development",
+      "profile": "upper",
+      "scope": "attack-only",
+      "events": []
+    }
+  ]
+}
