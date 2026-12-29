@@ -247,7 +247,7 @@ export class BodyRecognition {
       // that may only surface in the next video frame.
       accepted.add(push);
       this.pushLatched = !this.evidence.available;
-      for (const side of SIDES) {this.nextArmAt[side] = now + 205;this.evidence.consume(side,now);}
+      for (const side of SIDES) {this.nextArmAt[side] = now + 205;this.evidence.consume(side,now,false);}
     } else {
       for (const event of arms) {
         if (event.name === 'stab') continue;
@@ -267,6 +267,17 @@ export class BodyRecognition {
         return [event];
       })
     };
+  }
+
+  /** Read-only diagnostics for offline parity and missed-action analysis. */
+  diagnosticSnapshot(now:number){
+    return {warmed:this.frames>=4&&now-this.since>=WARMUP_MS,
+      croppedHighRecovery:now<this.croppedHighRecoveryUntil,
+      arms:Object.fromEntries(SIDES.map(side=>[side,{
+        tracking:this.wristFrames[side]>=4&&now-this.wristSince[side]>=WARMUP_MS,
+        returnRequired:this.armReturn[side],legReturnRequired:this.legArmReturn[side],
+        cooldown:now<this.nextArmAt[side],observations:this.wristFrames[side]
+      }])),evidence:this.evidence.diagnosticSnapshot(now)};
   }
 
   private resetObservation(shortGap:boolean): void {

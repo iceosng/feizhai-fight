@@ -1,0 +1,25 @@
+{
+  "trace": "cardio_doris_next-original-lite.json",
+  "source_sha256": "de125f09d0dd7bb5e7b14d8fa91826c6d507337e12165f3a0ddd3f1cae773cc0",
+  "model_sha256": "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a",
+  "reconstructed_review_excerpt_sha256": "d0742afdfb86425a5ba17fc8d1a989aecbeb5ceb5e8bc7cd83c4bc8d245b7545",
+  "source": "https://www.dvidshub.net/video/154376/fit-duty-kickboxing-workout",
+  "source_seek_s": 115,
+  "reviewed_window_ms": [
+    3000,
+    3480
+  ],
+  "tracked_target_box": [
+    0.16,
+    0.05,
+    0.42,
+    0.48
+  ],
+  "legacy_intended_target_box": [
+    0.57,
+    0.02,
+    0.89,
+    0.48
+  ],
+  "verified": "Tracked same left-in-image woman opens her anatomical right arm at 3.0\u20133.267s. The original wide trace tracks the woman, not the intended right-front man. New right punch at 3000 is actual movement of the tracked athlete, not a hit attributable to the old male annotation. Keep separate from independent release score; frames and group/ROI not new actors."
+}

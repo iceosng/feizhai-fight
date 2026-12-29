@@ -1,0 +1,405 @@
+{
+  "provenance": "Phase47 frozen windows, reused only to inspect Phase48 changes. All mkab-woman cases are now development because the full return proof was tuned on her pad clip. Unchanged windows and fixed target boxes, no independent accuracy claim.",
+  "cases": [
+    {
+      "trace": "mkab_bag_woman-original-lite.json",
+      "group": "mkab-woman",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "new-sport-camera-stress",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 1050,
+          "end_ms": 1480
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1490,
+          "end_ms": 1900
+        }
+      ],
+      "target_box": [
+        0.15,
+        0.02,
+        0.6,
+        0.65
+      ]
+    },
+    {
+      "trace": "mkab_bag_woman-original-lite.json",
+      "group": "mkab-woman",
+      "split": "development",
+      "profile": "full",
+      "cohort": "new-sport-camera-stress",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 1050,
+          "end_ms": 1480
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1490,
+          "end_ms": 1900
+        }
+      ],
+      "target_box": [
+        0.15,
+        0.02,
+        0.6,
+        0.65
+      ]
+    },
+    {
+      "trace": "mkab_bag_blond-original-lite.json",
+      "group": "mkab-blond",
+      "split": "validation",
+      "profile": "upper",
+      "cohort": "new-sport-camera-stress",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 1510,
+          "end_ms": 2130
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 5350,
+          "end_ms": 5980
+        }
+      ],
+      "target_box": [
+        0.02,
+        0.03,
+        0.63,
+        0.72
+      ]
+    },
+    {
+      "trace": "mkab_bag_blond-original-lite.json",
+      "group": "mkab-blond",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "new-sport-camera-stress",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 1510,
+          "end_ms": 2130
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 5350,
+          "end_ms": 5980
+        }
+      ],
+      "target_box": [
+        0.02,
+        0.03,
+        0.63,
+        0.72
+      ]
+    },
+    {
+      "trace": "mkab_bag_man-original-lite.json",
+      "group": "mkab-blackshirt",
+      "split": "validation",
+      "profile": "upper",
+      "cohort": "new-sport-camera-stress",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 650,
+          "end_ms": 1260
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1730,
+          "end_ms": 2180
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3270,
+          "end_ms": 3740
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 4750,
+          "end_ms": 5320
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 6210,
+          "end_ms": 6760
+        }
+      ],
+      "target_box": [
+        0.45,
+        0.02,
+        0.98,
+        0.68
+      ]
+    },
+    {
+      "trace": "mkab_bag_man-original-lite.json",
+      "group": "mkab-blackshirt",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "new-sport-camera-stress",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 650,
+          "end_ms": 1260
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1730,
+          "end_ms": 2180
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3270,
+          "end_ms": 3740
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 4750,
+          "end_ms": 5320
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 6210,
+          "end_ms": 6760
+        }
+      ],
+      "target_box": [
+        0.45,
+        0.02,
+        0.98,
+        0.68
+      ]
+    },
+    {
+      "trace": "mkab_pad_red-original-lite.json",
+      "group": "mkab-redshirt",
+      "split": "validation",
+      "profile": "upper",
+      "cohort": "new-sport-camera-stress",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 120,
+          "end_ms": 610
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1600,
+          "end_ms": 2060
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2070,
+          "end_ms": 2530
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2790,
+          "end_ms": 3330
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 4210,
+          "end_ms": 4810
+        }
+      ],
+      "target_box": [
+        0.53,
+        0.02,
+        0.98,
+        0.75
+      ]
+    },
+    {
+      "trace": "mkab_pad_red-original-lite.json",
+      "group": "mkab-redshirt",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "new-sport-camera-stress",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 120,
+          "end_ms": 610
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1600,
+          "end_ms": 2060
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2070,
+          "end_ms": 2530
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2790,
+          "end_ms": 3330
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 4210,
+          "end_ms": 4810
+        }
+      ],
+      "target_box": [
+        0.53,
+        0.02,
+        0.98,
+        0.75
+      ]
+    },
+    {
+      "trace": "mkab_pad_woman-original-lite.json",
+      "group": "mkab-woman",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "new-sport-camera-stress",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 250,
+          "end_ms": 720
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1290,
+          "end_ms": 1840
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2460,
+          "end_ms": 2970
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3490,
+          "end_ms": 4090
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 4700,
+          "end_ms": 5100
+        }
+      ],
+      "target_box": [
+        0.05,
+        0.05,
+        0.63,
+        0.73
+      ]
+    },
+    {
+      "trace": "mkab_pad_woman-original-lite.json",
+      "group": "mkab-woman",
+      "split": "development",
+      "profile": "full",
+      "cohort": "new-sport-camera-stress",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 250,
+          "end_ms": 720
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1290,
+          "end_ms": 1840
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2460,
+          "end_ms": 2970
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3490,
+          "end_ms": 4090
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 4700,
+          "end_ms": 5100
+        }
+      ],
+      "target_box": [
+        0.05,
+        0.05,
+        0.63,
+        0.73
+      ]
+    },
+    {
+      "trace": "mkab_pad_woman_alt-original-lite.json",
+      "group": "mkab-woman",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "new-sport-camera-stress",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 310,
+          "end_ms": 730
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3440,
+          "end_ms": 3880
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 5040,
+          "end_ms": 5600
+        }
+      ],
+      "target_box": [
+        0.03,
+        0.01,
+        0.69,
+        0.68
+      ]
+    },
+    {
+      "trace": "mkab_pad_woman_alt-original-lite.json",
+      "group": "mkab-woman",
+      "split": "development",
+      "profile": "full",
+      "cohort": "new-sport-camera-stress",
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 310,
+          "end_ms": 730
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3440,
+          "end_ms": 3880
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 5040,
+          "end_ms": 5600
+        }
+      ],
+      "target_box": [
+        0.03,
+        0.01,
+        0.69,
+        0.68
+      ]
+    }
+  ]
+}

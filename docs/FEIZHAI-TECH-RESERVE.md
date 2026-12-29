@@ -442,3 +442,19 @@ Identical captured landmarks: callback clock replay exactly reproduces all48; ac
 ### Phase47: validated dual observation/wall clocks and real guard false positives
 Only fast-side-kick evidence consumes validated video observation time; all event timestamps, cooldowns, watchdog, combat and HP remain wall clock. No invented samples: actual source gap >55ms breaks the five-frame geometry proof even if callbacks arrive closely; a >90ms wall delivery gap, mixed/invalid clock or >75ms cumulative disagreement rejects; source seek/long gap or watchdog resets. On 48 exact prior browser observation histories, only one correction: Redmon Full experiment third contact source1701 (late outside frozen window) →2102 (fourth real window), game contacts all retained at 16HP, selected-window recall 2/4→3/4, not independent accuracy. Naive all-PTS changes 13/48 and may regress; derivative-only and upper compact-rest experiments did not prove improvement, reverted. Lab recordings preserve source provenance.
 New actual MKAB sports clips 8 / 2044 native PTS, 2039 pose. Two low hands wrapping equipment, bounded retraction in both views and compact reach, never a straight, real game phantom 16HP→0 in each mode. Deeply folded bilateral guard bob, non-close arm-only logic, upper real native game 22HP phantom→0 while true selected arm remains. Fresh browser 821/2100 delivered (~20FPS) still had close-mode guard phantom: same 148 actual delivered observations, correct compact close guard veto removed 8HP at3080 with two real reviewed hits preserved. Native 4→0 prohibited-arm partial-window events, readiness unchanged, old 281 and 144 thinned identical. One browser full wrap misattack420 remains. Upper red pad 0/5 partial windows (trainer overlap), woman pad full2/5 despite 340/345 ready; next investigate camera/framing and actual stroke histories. Source clips/actors/models/ repeated rates not independent. See REAL-VIDEO-PHASE47.md.
+
+### Phase48: independent arm-slot recovery and worker compatibility
+- `observedCompactReturn` / `mediumObservedCompactReturn`: actual accepted
+  strike peak, actual folded guard on dual streams and valid source/wall
+  intervals, no fabricated attack or shortened game cooldown. Does not
+  require returning to one exact wrist coordinate. Protect invalid/occluded
+  evidence and bilateral/leg reservations. See REAL-VIDEO-PHASE48.md.
+- Classic-worker MediaPipe CPU can accept transferred VideoFrame/ImageBitmap
+  in installed 0.10.35 library. One latest pending frame (never unbounded
+  backlog) improved standalone actual media delivery while RAF p95 halved.
+  Full game end-to-end, device compatibility, epochs/cancel/stale and
+  response latency remain to validate before default deployment.
+- Identity audit: multiple-person sports groups cannot be scored without
+  verifying actual nose and both shoulders in the visually annotated target
+  region. Old wide Doris trace was tracking the other athlete; never
+  conflate one athlete's hit with another's positive label.

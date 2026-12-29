@@ -1,0 +1,215 @@
+{
+  "provenance": "Manually visually reviewed before running candidate classifications; only clear selected arm strike windows of target athletes (left hooded player and dark shirt opponent). Static target boxes approximate and do not guarantee identity; ROI repeats are not new subjects. Native PTS of edited sports montage; no other intervals labeled, feet frequently cropped. Not formal accuracy.",
+  "cases": [
+    {
+      "trace": "minot_hood_pad-original-lite.json",
+      "group": "minot-all-athletes",
+      "split": "validation",
+      "profile": "upper",
+      "cohort": "multi-person-cropped-sports-stress",
+      "target_box": [
+        0.05,
+        0.03,
+        0.77,
+        0.95
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 2670,
+          "end_ms": 3200
+        }
+      ]
+    },
+    {
+      "trace": "minot_hood_pad-original-lite.json",
+      "group": "minot-all-athletes",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "multi-person-cropped-sports-stress",
+      "target_box": [
+        0.05,
+        0.03,
+        0.77,
+        0.95
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 2670,
+          "end_ms": 3200
+        }
+      ]
+    },
+    {
+      "trace": "minot_hood_pad_roi-original-lite.json",
+      "group": "minot-all-athletes",
+      "split": "validation",
+      "profile": "upper",
+      "cohort": "multi-person-cropped-sports-stress",
+      "target_box": [
+        0.04,
+        0.03,
+        0.96,
+        0.95
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 2670,
+          "end_ms": 3200
+        }
+      ]
+    },
+    {
+      "trace": "minot_hood_pad_roi-original-lite.json",
+      "group": "minot-all-athletes",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "multi-person-cropped-sports-stress",
+      "target_box": [
+        0.04,
+        0.03,
+        0.96,
+        0.95
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 2670,
+          "end_ms": 3200
+        }
+      ]
+    },
+    {
+      "trace": "minot_dark_pad-original-lite.json",
+      "group": "minot-all-athletes",
+      "split": "validation",
+      "profile": "upper",
+      "cohort": "multi-person-cropped-sports-stress",
+      "target_box": [
+        0.4,
+        0.02,
+        0.99,
+        0.98
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 1550,
+          "end_ms": 2119
+        }
+      ]
+    },
+    {
+      "trace": "minot_dark_pad-original-lite.json",
+      "group": "minot-all-athletes",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "multi-person-cropped-sports-stress",
+      "target_box": [
+        0.4,
+        0.02,
+        0.99,
+        0.98
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 1550,
+          "end_ms": 2119
+        }
+      ]
+    },
+    {
+      "trace": "minot_dark_pad_roi-original-lite.json",
+      "group": "minot-all-athletes",
+      "split": "validation",
+      "profile": "upper",
+      "cohort": "multi-person-cropped-sports-stress",
+      "target_box": [
+        0.2,
+        0.02,
+        0.99,
+        0.98
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 1550,
+          "end_ms": 2119
+        }
+      ]
+    },
+    {
+      "trace": "minot_dark_pad_roi-original-lite.json",
+      "group": "minot-all-athletes",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "multi-person-cropped-sports-stress",
+      "target_box": [
+        0.2,
+        0.02,
+        0.99,
+        0.98
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 1550,
+          "end_ms": 2119
+        }
+      ]
+    },
+    {
+      "trace": "minot_hood_pair-original-lite.json",
+      "group": "minot-all-athletes",
+      "split": "validation",
+      "profile": "upper",
+      "cohort": "multi-person-cropped-sports-stress",
+      "target_box": [
+        0.01,
+        0.02,
+        0.54,
+        0.99
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 2260,
+          "end_ms": 2720
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2930,
+          "end_ms": 3370
+        }
+      ]
+    },
+    {
+      "trace": "minot_hood_pair-original-lite.json",
+      "group": "minot-all-athletes",
+      "split": "validation",
+      "profile": "full",
+      "cohort": "multi-person-cropped-sports-stress",
+      "target_box": [
+        0.01,
+        0.02,
+        0.54,
+        0.99
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 2260,
+          "end_ms": 2720
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2930,
+          "end_ms": 3370
+        }
+      ]
+    }
+  ]
+}

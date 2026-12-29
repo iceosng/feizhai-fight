@@ -273,7 +273,7 @@ export class UpperBodyRecognition {
     const push=events.find(e=>e.name==='stab');
     if(push&&SIDES.every(side=>now>=this.arms[side].next)){
       accepted.push(push);this.pushLatched=!this.evidence.available;
-      for(const side of SIDES){this.arms[side].next=now+205;this.evidence.consume(side,now);}
+      for(const side of SIDES){this.arms[side].next=now+205;this.evidence.consume(side,now,false);}
     }else for(const side of SIDES){
       if(now<this.arms[side].next)continue;
       const priority=(e:GameEvent)=>/^(uppercut|hook|slash)_/.test(e.name)?1:0;

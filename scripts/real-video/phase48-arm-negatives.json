@@ -1,0 +1,125 @@
+{
+  "provenance": "Visually reviewed sports warm-up/adjustment windows before candidate classification; negative arm-only, not whole game event labels. Missing readiness is not success.",
+  "cases": [
+    {
+      "trace": "bavaria_rope-original-lite.json",
+      "group": "bavaria-all-athletes",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          4980
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "Jump rope with arms bent/down, no new arm strike."
+    },
+    {
+      "trace": "bavaria_rope-original-lite.json",
+      "group": "bavaria-all-athletes",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          4980
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "Jump rope with arms bent/down, no new arm strike."
+    },
+    {
+      "trace": "bavaria_headgear-original-lite.json",
+      "group": "bavaria-all-athletes",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          3480
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "Coach adjusting headgear; both people not punching."
+    },
+    {
+      "trace": "bavaria_headgear-original-lite.json",
+      "group": "bavaria-all-athletes",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          3480
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "Coach adjusting headgear; both people not punching."
+    },
+    {
+      "trace": "minot_hood_bag-original-lite.json",
+      "group": "minot-all-athletes",
+      "split": "validation",
+      "profile": "full",
+      "windows": [
+        [
+          0,
+          4700
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "Rope skipping with very close cropped hooded athlete, no visible arm strike; possible background tracking, not independent release data."
+    },
+    {
+      "trace": "minot_hood_bag-original-lite.json",
+      "group": "minot-all-athletes",
+      "split": "validation",
+      "profile": "upper",
+      "windows": [
+        [
+          0,
+          4700
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "uppercut",
+        "hook",
+        "slash",
+        "stab"
+      ],
+      "note": "Rope skipping with very close cropped hooded athlete, no visible arm strike; possible background tracking, not independent release data."
+    }
+  ]
+}

@@ -34,7 +34,7 @@ for (const name of readdirSync(directory).filter(n=>n.endsWith('.json')&&!n.ends
    const brief=(profile:'full'|'upper',x:ReturnType<BodyPosePipeline['step']>)=>({visible:x.visible,ready:x.ready,discontinuity:x.discontinuity,framing:cameraFraming(profile,sample,x,data.width/Math.max(1,data.height)).reason,guard:x.guard,legs:x.legs,walk:x.walk,events:x.events.map(e=>({name:e.name,type:e.type,direction:e.payload.direction,side:e.payload.side}))});
    const f=brief('full',r.interrupted?full.interrupt(t):full.step(sample,t));
    const u=brief('upper',r.interrupted?upper.interrupt(t):upper.step(sample,t));
-   return {t:r.t,full:f,upper:u,...(process.env.VIDEO_DIAGNOSTICS==='1'?{upperDiagnostic:upper.upperDiagnosticSnapshot(t)}:{})};
+   return {t:r.t,full:f,upper:u,...(process.env.VIDEO_DIAGNOSTICS==='1'?{fullDiagnostic:full.fullDiagnosticSnapshot(t),upperDiagnostic:upper.upperDiagnosticSnapshot(t)}:{})};
  });
  writeFileSync(directory+'/'+name+(process.env.VIDEO_EVIDENCE==='0'?'.baseline.json':'.classified.json'),JSON.stringify({...data,frames:undefined,records:result,...(preflight?{replaySetup:{kind:'held-observed-preflight-watchdog',source_sha256:preflight.source_sha256,model_sha256:preflight.model_sha256,frame:preflightFrame,heldFrames:24,watchdogAt:976,traceStart:1002}}:{})}));
  console.log(name,data.frames.length,'pose',data.frames.filter((r:any)=>r.joints).length,...(['full','upper'] as const).map(m=>m+' visible '+result.filter((x:any)=>x[m].visible).length+' ready '+result.filter((x:any)=>x[m].ready&&x[m].visible).length+' events '+JSON.stringify(result.flatMap((x:any)=>x[m].events.map((e:any)=>[x.t,e.name,e.direction])))));

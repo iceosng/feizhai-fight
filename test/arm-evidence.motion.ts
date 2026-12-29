@@ -994,3 +994,64 @@ for(let i=0;i<200;i++){
  assert(!closeFoldedGuardVeto({...peak,image:{x:.40,y:-.33}},rest,other),'lateral drive remains available');
 }
 console.log('Close folded guard: 200 variants and 1000 independent-drive/missing-opposite negatives passed.');
+
+// Phase 48: a new guard is not necessarily at the original wrist coordinate.
+// Only an observed open peak and 100–160ms compact dual-stream rest earn a
+// new arm slot. These are geometry fixtures, not real-camera accuracy data.
+import {observedCompactReturn} from '../src/games/fat-fighter/ArmMotionEvidence';
+for(let trial=0;trial<200;trial++){
+  const sign=trial%2?1:-1, dt=20+trial%16, count=Math.ceil(100/dt)+1;
+  const peak={elbow:136+trial%12,projectedElbow:140,reach:1.42,
+    image:{x:sign*1.36,y:-.10},metric:{x:sign*.77,y:.10,z:-.92},screenSpan:.16};
+  const frames=Array.from({length:count},(_,i)=>({at:1000+i*dt,
+    arm:{elbow:79+trial%12,projectedElbow:28+trial%10,reach:.86+trial%7*.012,
+      image:{x:sign*(.30+i*.012),y:.32-i*.008},metric:{x:sign*(.16+i*.008),y:.28,z:-.75},screenSpan:.158}}));
+  const at=frames.at(-1)!.at;
+  assert(observedCompactReturn(peak,frames,at),'visible compact rearm');
+  const change=(patch:Partial<typeof peak>)=>frames.map(f=>({...f,arm:{...f.arm,...patch}}));
+  assert(!observedCompactReturn({...peak,elbow:116},frames,at),'not an open metric peak');
+  assert(!observedCompactReturn({...peak,projectedElbow:85},frames,at),'not an open image peak');
+  assert(!observedCompactReturn(peak,change({elbow:119}),at),'still extended');
+  assert(!observedCompactReturn(peak,change({projectedElbow:76}),at),'image not returning');
+  assert(!observedCompactReturn(peak,change({reach:1.38}),at),'no contraction');
+  assert(!observedCompactReturn(peak,change({image:peak.image}),at),'hand stays at strike radius');
+  assert(!observedCompactReturn(peak,change({screenSpan:.28}),at),'camera scale change');
+  const missing=frames.map((f,i)=>({...f,arm:i===1?undefined:f.arm}));
+  assert(!observedCompactReturn(peak,missing,at),'missing observation cannot prove return');
+  const drift=frames.map((f,i)=>({...f,arm:{...f.arm,metric:{...f.arm.metric,x:f.arm.metric.x+i*.13}}}));
+  assert(!observedCompactReturn(peak,drift,at),'unstable glove');
+  const gap=frames.map((f,i)=>({...f,at:i?f.at+50:f.at}));
+  assert(!observedCompactReturn(peak,gap,gap.at(-1)!.at),'unseen interval');
+  assert(!observedCompactReturn(peak,frames,at+1),'non-current rest');
+}
+console.log('Phase48 observed compact-return: 200 variants and 2,200 non-return/gap/scale counterexamples passed.');
+
+import {mediumObservedCompactReturn} from '../src/games/fat-fighter/ArmMotionEvidence';
+for(let trial=0;trial<200;trial++){
+  const sign=trial%2?1:-1, dt=48+trial%22;
+  const peak={elbow:134+trial%15,projectedElbow:145,reach:1.40,
+    image:{x:sign*1.65,y:-.10},metric:{x:sign*.80,y:.08,z:-.98},screenSpan:.16};
+  const count=dt<49?5:4;
+  const frames=Array.from({length:count},(_,i)=>({at:2000+i*dt,
+    arm:{elbow:80+trial%10,projectedElbow:32+trial%9,reach:.91+trial%7*.012,
+      image:{x:sign*(.33+i*.014),y:.33-i*.008},metric:{x:sign*(.17+i*.008),y:.30,z:-.78},screenSpan:.158}}));
+  const at=frames.at(-1)!.at;
+  assert(mediumObservedCompactReturn(peak,frames,at),'medium-rate measured compact return');
+  const change=(patch:Partial<typeof peak>)=>frames.map(f=>({...f,arm:{...f.arm,...patch}}));
+  assert(!mediumObservedCompactReturn({...peak,elbow:125},frames,at),'peak not fully measured');
+  assert(!mediumObservedCompactReturn({...peak,projectedElbow:110},frames,at),'peak image still folded');
+  assert(!mediumObservedCompactReturn({...peak,reach:1.18},frames,at),'peak reach too small');
+  assert(!mediumObservedCompactReturn(peak,change({elbow:104}),at),'not folded enough');
+  assert(!mediumObservedCompactReturn(peak,change({projectedElbow:54}),at),'projected return absent');
+  assert(!mediumObservedCompactReturn(peak,change({reach:1.24}),at),'no substantial shortening');
+  assert(!mediumObservedCompactReturn(peak,change({image:peak.image}),at),'still extended');
+  assert(!mediumObservedCompactReturn(peak,change({screenSpan:.28}),at),'scale discontinuity');
+  assert(!mediumObservedCompactReturn(peak,frames.slice(-2),at),'two samples insufficient');
+  const missing=frames.map((f,i)=>({...f,arm:i===1?undefined:f.arm}));
+  assert(!mediumObservedCompactReturn(peak,missing,at),'missing intermediate sample');
+  const gap=frames.map((f,i)=>({...f,at:i?f.at+48:f.at}));
+  assert(!mediumObservedCompactReturn(peak,gap,gap.at(-1)!.at),'observation gap');
+  const drift=frames.map((f,i)=>({...f,arm:{...f.arm,metric:{...f.arm.metric,x:f.arm.metric.x+i*.13}}}));
+  assert(!mediumObservedCompactReturn(peak,drift,at),'moving guard');
+}
+console.log('Phase48 medium observed compact-return: 200 variants and 2,400 counterexamples passed.');
