@@ -1,0 +1,18 @@
+{
+  "source": "https://github.com/ACM40960/Boxing/tree/c9d94ffa0ae24b8065c6c40f5f9f8dc453619676",
+  "license": "MIT",
+  "authors": "Jayaganeshan Thanga Kumar, Kabilesh Sekar",
+  "group": "boxing-demo-same-performer",
+  "split": "development",
+  "description": "Data-collection demos in app/static/video, four separate actions per horizontal GIF. One visible performer; similar guard clips may overlap. CFR30 with original duration preserved, independent vertical panel crops, upper crop y=0:344. No claim of independent people, exact synchronized camera views, or release accuracy. The two truncated/ambiguous uppercuts are stress-only.",
+  "events": {
+    "orthodoxpunch-1": {"name":"punch_left","start_ms":500,"end_ms":1000},
+    "orthodoxpunch-2": {"name":"punch_right","start_ms":450,"end_ms":950},
+    "orthodoxpunch-3": {"name":"hook_left","start_ms":500,"end_ms":1167},
+    "southpawpunch-1": {"name":"punch_right","start_ms":400,"end_ms":950},
+    "southpawpunch-2": {"name":"punch_left","start_ms":650,"end_ms":1033},
+    "southpawpunch-3": {"name":"hook_left","start_ms":650,"end_ms":1033}
+  },
+  "negative": ["orthodoxblock-1","orthodoxblock-2","orthodoxblock-3","orthodoxblock-4","southpawblock-1","southpawblock-2","southpawblock-3","southpawblock-4"],
+  "stress_only": ["orthodoxpunch-4","southpawpunch-4"]
+}

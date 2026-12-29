@@ -432,7 +432,7 @@ async function cameraClick(){
     await video.play();
     if(id!==generation)return;
     setStatus('正在加载本地姿态模型…');
-    const stop=await openPoseCapture(video,onFrame);
+    const stop=await openPoseCapture(video,onFrame,()=>profile);
     if(id!==generation){stop();return;}
     closeCapture=stop;resetRun();liveOrigin=0;active='live';
     session.getVideoTracks().forEach(track=>track.addEventListener('ended',()=>{

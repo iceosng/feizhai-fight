@@ -43,7 +43,7 @@ export async function startBodyCamera(
       if(event.name==='dodge')game.onPlayerDodge(event);
       if(event.name==='jump')game.onPlayerJump(event.timestamp);
     }
-  });
+  },profile);
   return Object.assign(()=>{
     stop();
     if(isActive()){

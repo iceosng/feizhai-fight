@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {BodyPosePipeline} from '../src/games/fat-fighter/BodyPosePipeline';
-import {ArmMotionEvidence,closeStrikeGeometry} from '../src/games/fat-fighter/ArmMotionEvidence';
+import {ArmMotionEvidence,closeStrikeGeometry,nonCloseCoverVeto} from '../src/games/fat-fighter/ArmMotionEvidence';
 import {decodeReplay,encodePoints,frameSample,syntheticReplay} from '../src/games/fat-fighter/PoseReplays';
 import type {PoseSample} from '../src/core/runtime/HumanRuntime';
 import {JOINT_NAMES,type Vec3,type JointName} from '../src/core/types';
@@ -202,3 +202,17 @@ for(let seed=0;seed<100;seed++){
  }
 }
 console.log('CLOSE STRIKE GEOMETRY: 200 mirrored perturbation groups, body straight vs hook and near-face cover vs forward drive passed.');
+
+// Actual cover shape: a bent glove crosses the face, or comes back toward
+// it without forward drive. Preserve a committed hook away from the face,
+// and a straight with genuine extension/forward drive.
+for(let seed=0;seed<100;seed++){
+ const j=Math.sin(seed)*.015;
+ assert(nonCloseCoverVeto('hook',89, .08+j,.61, .8,.13+j));
+ assert(nonCloseCoverVeto('punch',74,.51+j,.81,.29,.19+j));
+ assert(nonCloseCoverVeto('punch',73,.62+j,.51,.16,.25));
+ assert(!nonCloseCoverVeto('hook',118,.79,.62,1.0,.05));
+ assert(!nonCloseCoverVeto('punch',128,.50,.90,.5,.41));
+ assert(!nonCloseCoverVeto('uppercut',80,.08,.81,.5,.1));
+}
+console.log('COVER VETO: 100 perturbations of face-crossing protection vs committed attacks passed.');

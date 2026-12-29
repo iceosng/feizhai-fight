@@ -26,6 +26,14 @@ export function closeStrikeGeometry(peak:Pick<Arm,'elbow'|'reach'|'image'|'metri
   return {bodyStraight,nearFaceCover};
 }
 
+/** A protecting glove can approach/cover a face as the shoulders turn.
+ * The veto is deliberately only for bent, weakly driven non-close candidates. */
+export function nonCloseCoverVeto(kind:Evidence['kind'],elbow:number,head:number,oldHead:number,projected:number,forward:number){
+  return kind==='hook'&&elbow<105&&head<.18&&forward<.22||
+    kind==='punch'&&(elbow<80&&projected<.23&&head<.72||
+      elbow<85&&head<.65&&oldHead-head>.18&&forward<.22);
+}
+
 /** Monocular depth can move both wrists while the actual picture stays still.
  * Use model-estimated metric arm geometry and shoulder-relative projected motion
  * as a second opinion. Metric landmarks are estimates, not a depth sensor.
@@ -277,6 +285,7 @@ export class ArmMotionEvidence {
         // Both the projected and metric streams must agree on downward motion.
         if(!this.closeMode&&kind==='punch'&&a.image.y>.10&&dyImage>.10&&d.y>.17&&Math.abs(dxImage)<.18&&
           (forward<.18||a.elbow<115&&dyImage>.14&&!(forward>.35&&extension>=18&&reach>.18)))continue;
+        if(!this.closeMode&&nonCloseCoverVeto(kind,a.elbow,a.headScreen,old.headScreen,projected,forward))continue;
         if(!this.closeMode&&kind==='punch'&&a.elbow<105&&d.y>.10&&dyImage>.12&&Math.abs(dxImage)<.27&&forward<.35)continue;
         if(kind==='punch'&&a.image.y>.57&&a.image.y>old.image.y+.07&&
           !(forward>.35&&a.elbow>=130&&extension>=18))continue;

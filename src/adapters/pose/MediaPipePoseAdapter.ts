@@ -11,6 +11,7 @@ import type { JointName, Vec3 } from '../../core/types';
 import { JOINT_NAMES } from '../../core/types';
 import type { PoseSample } from '../../core/runtime/HumanRuntime';
 import { resolveVisionFiles } from './visionFiles';
+import {poseMarginHeight,remapPoseMargin} from './PoseInputMargin';
 
 // GIE joint name → MediaPipe BlazePose landmark index.
 const LM: Record<JointName, number> = {
@@ -45,6 +46,7 @@ export class MediaPipePoseAdapter {
   readonly source = 'mediapipe';
   private landmarker: PoseLandmarker | null = null;
   private frame = 0;
+  private marginCanvas?:HTMLCanvasElement;
   private opts: MediaPipeAdapterOptions & { modelPath: string; delegate: 'GPU' | 'CPU' };
 
   constructor(options: MediaPipeAdapterOptions = {}) {
@@ -64,9 +66,21 @@ export class MediaPipePoseAdapter {
   }
 
   /** Run detection on the current video frame. Returns null when no person is found. */
-  detect(video: HTMLVideoElement, timestampMs: number): PoseSample | null {
+  detect(video: HTMLVideoElement, timestampMs: number, padded=false): PoseSample | null {
     if (!this.landmarker) throw new Error('MediaPipePoseAdapter.init() must be awaited first');
-    const result = this.landmarker.detectForVideo(video, timestampMs);
+    let input:HTMLVideoElement|HTMLCanvasElement=video, scaleY=1;
+    if(padded&&video.videoWidth>0&&video.videoHeight>0){
+      const canvas=this.marginCanvas??=document.createElement('canvas');
+      const w=video.videoWidth,h=video.videoHeight,extended=poseMarginHeight(h);
+      if(canvas.width!==w||canvas.height!==extended){canvas.width=w;canvas.height=extended;}
+      const ctx=canvas.getContext('2d');
+      if(ctx){
+        ctx.fillStyle='#777';ctx.fillRect(0,h,w,extended-h);
+        ctx.drawImage(video,0,0,w,h);
+        input=canvas;scaleY=extended/h;
+      }
+    }
+    const result = this.landmarker.detectForVideo(input, timestampMs);
     const pose = result.landmarks?.[0];
     if (!pose || pose.length < 33) return null;
 
@@ -75,7 +89,7 @@ export class MediaPipePoseAdapter {
       const lm = pose[LM[name]];
       const raw: Vec3 = { x: lm.x, y: lm.y, z: lm.z ?? 0 };
       const confidence = Number.isFinite(lm.visibility) ? Math.max(0, Math.min(1, lm.visibility)) : 0;
-      joints[name] = { raw, confidence };
+      joints[name] = remapPoseMargin(raw,confidence,scaleY);
     }
 
     const metric = result.worldLandmarks?.[0];
@@ -85,10 +99,10 @@ export class MediaPipePoseAdapter {
       for (const name of JOINT_NAMES) {
         const lm = metric[LM[name]];
         worldJoints[name] = { raw: { x: lm.x, y: lm.y, z: lm.z },
-          confidence: Number.isFinite(lm.visibility) ? Math.max(0, Math.min(1, lm.visibility)) : 0 };
+          confidence: scaleY!==1&&(joints[name].raw.y<0||joints[name].raw.y>1)?0:Number.isFinite(lm.visibility) ? Math.max(0, Math.min(1, lm.visibility)) : 0 };
       }
     }
-    const indexPoint=(i:number)=>{const lm=pose[i];return {raw:{x:lm.x,y:lm.y,z:lm.z??0},confidence:Number.isFinite(lm.visibility)?Math.max(0,Math.min(1,lm.visibility)):0};};
+    const indexPoint=(i:number)=>{const lm=pose[i];return remapPoseMargin({x:lm.x,y:lm.y,z:lm.z??0},Number.isFinite(lm.visibility)?Math.max(0,Math.min(1,lm.visibility)):0,scaleY);};
     const handIndex={left:indexPoint(19),right:indexPoint(20)};
     return { source: this.source, timestamp: timestampMs, frame: this.frame++, joints, worldJoints, handIndex, metricExpected: true, imageAspect: video.videoWidth / Math.max(1,video.videoHeight) };
   }
@@ -96,5 +110,6 @@ export class MediaPipePoseAdapter {
   dispose(): void {
     this.landmarker?.close();
     this.landmarker = null;
+    this.marginCanvas=undefined;
   }
 }
