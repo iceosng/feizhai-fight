@@ -1,0 +1,9 @@
+# Phase 88 source attribution
+Visual-only QA and derived numeric observations; no original audio, music, videos, or screen captures are redistributed.
+- [Yoga Series](https://commons.wikimedia.org/wiki/File:Yoga_Series.webm), Susanagu, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Numeric fixture of observed landmarks used in test/fixtures/measured-close-horizontal-admission.json, licensed under same CC BY-SA 3.0; extracted numeric features from frozen shoe-only clip (7.30–10.65s); scale/mirror controls are synthetic, not independent.
+- [Forward lunge training](https://commons.wikimedia.org/wiki/File:Forward_lunge_training.webm), Skhulile Mthiyane, CC BY-SA 4.0.
+- [Aerobic Exercises](https://commons.wikimedia.org/wiki/File:Aerobic_Exercises.webm), Samson Ssemakadde, CC0 1.0.
+- [Boxing training](https://commons.wikimedia.org/wiki/File:Boxing_training.webm), Evworo, CC BY-SA 3.0. On source PTS matched frames, derived background block motion numbers, no pixel data stored. Fixed full and foreground crop.
+- [Muscle Strengthening at Home - Push-ups](https://commons.wikimedia.org/wiki/File:Muscle_Strengthening_at_Home_-_Push-ups.webm), Centers for Disease Control and Prevention, US government public domain. Adult presenter/wall/floor exercise; no health claims.
+- [Hand-Release Push-Up (HRP)](https://commons.wikimedia.org/wiki/File:Army_Combat_Fitness_Test-_Hand-Release_Push-Up_(HRP)_(Event_3).webm), US Army official public domain visual exercise QA only. Crops and resize have no temporal interpolation, no endorsement implied. No operational military material.
+- Official [DVIDS956411](https://www.dvidshub.net/video/956411/saint-patricks-day-boxing-invitational-b-roll-package) reviewed, excluded from novel independent test source: previously used in phase50, multi-person sporting ring and ceremonial footage.

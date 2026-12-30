@@ -49,3 +49,61 @@ export function unsupportedInvertedTorso(sample:PoseSample):boolean{
   };
   return sides.every(side=>absent(`${side}_wrist`,.50)&&(['ankle','heel','foot'] as const).every(part=>absent(`${side}_${part}`)));
 }
+
+/** Close, near-horizontal phantom torso: both coordinate streams report
+ * a strongly foreshortened body axis, the face and shoulder widths are
+ * too collapsed relative to the projected torso, and an arm and shoe
+ * are independently unreliable. All evidence is from the actual sample.
+ * A cropped ankle or side-profile alone is never sufficient. */
+export function unsupportedCloseHorizontalTorso(sample:PoseSample,continuation=false):boolean{
+  const j=sample.joints,w=sample.worldJoints,a=sample.imageAspect;
+  if(!sample.metricExpected||!w||!a||!Number.isFinite(a)||a<.4||a>3)return false;
+  const trusted=(n:JointName)=>{
+    const x=j[n],y=w[n];return !!x&&!!y&&Number.isFinite(x.confidence)&&Number.isFinite(y.confidence)&&
+      x.confidence>=.70&&y.confidence>=.70&&finite(x.raw)&&finite(y.raw)&&
+      x.raw.x>.015&&x.raw.x<.985&&x.raw.y>.015&&x.raw.y<.985;
+  };
+  if(![...torso,'nose','left_eye','right_eye'].every(n=>trusted(n as JointName)))return false;
+  const s=midpoint(j.left_shoulder.raw,j.right_shoulder.raw),h=midpoint(j.left_hip.raw,j.right_hip.raw);
+  const sm=midpoint(w.left_shoulder.raw,w.right_shoulder.raw),hm=midpoint(w.left_hip.raw,w.right_hip.raw);
+  const t=Math.hypot((h.x-s.x)*a,h.y-s.y),tm=Math.hypot(hm.x-sm.x,hm.y-sm.y,hm.z-sm.z);
+  if(t<(continuation?.38:.35)||t>.80||tm<.27||tm>.72||
+    Math.abs(h.y-s.y)>(continuation?.38:.37)*t||Math.abs(hm.y-sm.y)>(continuation?.38:.36)*tm)return false;
+  const dist=(p:Vec3,q:Vec3)=>Math.hypot((p.x-q.x)*a,p.y-q.y);
+  const sh=dist(j.left_shoulder.raw,j.right_shoulder.raw);
+  const eye=dist(j.left_eye.raw,j.right_eye.raw);
+  const sl=w.left_shoulder.raw,sr=w.right_shoulder.raw;
+  const sw=Math.hypot(sl.x-sr.x,sl.y-sr.y,sl.z-sr.z);
+
+  const low=(n:JointName,limit:number)=>{
+    const x=j[n],y=w[n];return !!x&&!!y&&Number.isFinite(x.confidence)&&Number.isFinite(y.confidence)&&
+      x.confidence<=limit&&y.confidence<=limit;
+  };
+  // This particular close-up failure still has one reasonably measured
+  // shoe. Two uniformly absent shoes occur in other legitimate crops
+  // and cannot establish this proof.
+  const shoeObserved=sides.some(side=>(['ankle','heel','foot'] as const).some(part=>{
+    const n=`${side}_${part}` as JointName,x=j[n],y=w[n];
+    return !!x&&!!y&&Number.isFinite(x.confidence)&&Number.isFinite(y.confidence)&&x.confidence>=.34&&y.confidence>=.34&&finite(x.raw)&&finite(y.raw);
+  }));
+  if(!shoeObserved)return false;
+  const weakElbow=sides.some(side=>low(`${side}_elbow`,.30));
+  const forwardSlant=h.y-s.y>=.12*t&&hm.y-sm.y>=.10*tm;
+  // Distinguish nearly flat/inverted geometry from a real close arm
+  // adjustment: require a weak elbow and tighter facial projection.
+  const flatEvidence=weakElbow&&eye<=(continuation?.105:.045)*t;
+  if(!forwardSlant&&!flatEvidence)return false;
+  const weakShoe=(limit:number)=>sides.some(side=>(['ankle','heel','foot'] as const).every(part=>low(`${side}_${part}`,limit)));
+  // A particularly unreliable wrist, tiny face and narrow image shoulders
+  // can prove the same invalid view even before the world shoulders collapse.
+  const weakFarArm=sides.some(side=>low(`${side}_wrist`,.20));
+  const early=sh<=.23*t&&eye<=.04*t&&sw<=.57*tm&&weakFarArm&&weakShoe(.48)&&h.y-s.y>.20*t&&hm.y-sm.y>.20*tm;
+  // During the roll the direction tips below horizontal. Both wrists are
+  // now unreliable and facial projection remains extremely small: this
+  // is stronger evidence than a single cropped supporting foot.
+  const tipped=t>=.38&&h.y<s.y&&hm.y<sm.y&&sh<=.47*t&&eye<=.05*t&&sw<=.58*tm&&
+    weakElbow&&sides.every(side=>low(`${side}_wrist`,.50))&&weakShoe(.50);
+  const narrow=sh<=(continuation?.47:.23)*t&&eye<=(continuation?.105:.055)*t&&sw<=(continuation?.58:.45)*tm&&
+    sides.some(side=>low(`${side}_wrist`,.50))&&weakShoe(continuation?.55:.48);
+  return early||tipped||narrow;
+}

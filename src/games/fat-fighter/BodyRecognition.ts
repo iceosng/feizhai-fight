@@ -1,4 +1,4 @@
-import {unsupportedInvertedTorso} from './FullGeometryAdmission';
+import {unsupportedInvertedTorso,unsupportedCloseHorizontalTorso} from './FullGeometryAdmission';
 import {SplitLandingArmEvidence} from './SplitLandingArmEvidence';
 import {RearwardPairedArmEvidence} from './RearwardPairedArmEvidence';
 import {PairedGuardEvidence} from './PairedGuardEvidence';
@@ -46,6 +46,7 @@ export class BodyRecognition {
   private readonly rearwardPair=new RearwardPairedArmEvidence();
   private readonly pairedGuard=new PairedGuardEvidence();
   private readonly supportedHorizontal=new SupportedHorizontalStance();
+  private closeHorizontalAt=-Infinity;
   private runtime = new HumanRuntime('human-0');
   private motion = new MotionAnalyzer();
   private legs = new BodyLegs();
@@ -86,6 +87,7 @@ export class BodyRecognition {
 
   interrupt():void {
     this.supportedHorizontal.reset();
+    this.closeHorizontalAt=-Infinity;
     this.announced=false;
     this.lastGood=-Infinity;
     this.resetObservation(false);
@@ -95,17 +97,22 @@ export class BodyRecognition {
     if (now - this.lastGood >= PAUSE_GAP_MS) this.announced = false;
     if (!sample || !TORSO.every(name => visible(sample.joints[name], 0.36)) || bodyFacingAway(sample.joints)) {
       this.supportedHorizontal.reset();
+      this.closeHorizontalAt=-Infinity;
       this.resetObservation(now-this.lastGood<PAUSE_GAP_MS);
       return { visible: false, ready: this.announced, guard: false, legs: 'feet', events: [] };
     }
 
-    if(unsupportedInvertedTorso(sample)){
+    const closeHorizontal=unsupportedCloseHorizontalTorso(sample)||
+      (now>this.closeHorizontalAt&&now-this.closeHorizontalAt<=120&&unsupportedCloseHorizontalTorso(sample,true));
+    if(unsupportedInvertedTorso(sample)||closeHorizontal){
       // Revoke warm readiness immediately. Unlike a fleeting missing wrist,
       // this contradictory full-body pose must not inherit a previously
       // released camera admission or continue emitting motions.
       this.interrupt();
+      if(closeHorizontal)this.closeHorizontalAt=now;
       return {visible:false,ready:false,guard:false,legs:'feet',events:[],invalidFullGeometry:true};
     }
+    this.closeHorizontalAt=-Infinity;
     if(this.supportedHorizontal.update(sample,now)){
       this.announced=false;
       this.resetObservation(false);
