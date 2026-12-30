@@ -1,3 +1,4 @@
+import {ProneReleaseArm} from './ProneReleaseArm';
 import {FastProneArm} from './FastProneArm';
 import {LowAngleProneArm} from './LowAngleProneArm';
 import type {PoseSample} from '../../core/runtime/HumanRuntime';
@@ -76,12 +77,13 @@ export function observedProneArmTransport(h:readonly Observation[]):boolean{
 }
 export class ProneArmTransport{
   private readonly fastProne=new FastProneArm();
+  private readonly release=new ProneReleaseArm();
   private readonly lowAngle=new LowAngleProneArm();
   private histories:Record<Side,Observation[]>={left:[],right:[]};
   private continuing:Record<Side,boolean>={left:false,right:false};
-  reset(){this.fastProne.reset();this.lowAngle.reset();this.histories={left:[],right:[]};this.continuing={left:false,right:false};}
+  reset(){this.fastProne.reset();this.lowAngle.reset();this.release.reset();this.histories={left:[],right:[]};this.continuing={left:false,right:false};}
   update(sample:PoseSample|null,now:number){
-    this.fastProne.update(sample,now);this.lowAngle.update(sample,now);
+    this.fastProne.update(sample,now);this.lowAngle.update(sample,now);this.release.update(sample,now);
     for(const side of SIDES){
       const h=this.histories[side],last=h[h.length-1],active=this.continuing[side];
       const f=sample?proneArmObservation(sample,side,now,active):undefined;
@@ -106,8 +108,8 @@ export class ProneArmTransport{
       }
     }
   }
-  blocksLowAngle(side:Side):boolean{return this.lowAngle.blocks(side)||this.fastProne.blocks(side);}
+  blocksLowAngle(side:Side):boolean{return this.lowAngle.blocks(side)||this.fastProne.blocks(side)||this.release.blocks(side);}
   blocks(side:Side):boolean{
-    return this.continuing[side]||this.lowAngle.blocks(side)||this.fastProne.blocks(side);
+    return this.continuing[side]||this.lowAngle.blocks(side)||this.fastProne.blocks(side)||this.release.blocks(side);
   }
 }
