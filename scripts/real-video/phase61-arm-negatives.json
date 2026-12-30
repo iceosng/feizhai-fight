@@ -1,0 +1,305 @@
+{
+  "provenance": "PRE INFERENCE: visually reviewed silent adult sport/exercise clips and fixed target regions. Six broadly labelled alternating horizontal arm swings by the same instructor (two clips, two recognition profiles); no exact subtype or independent validation. Negative windows prohibit arm strike only; exercise leg raises/jumps are not adjudicated here. Tenkaichi interview starts after shot change at 0.35s, frozen window excludes initial sport shot. Other clips stress only.",
+  "cases": [
+    {
+      "trace": "interval_guard_front-original-lite.json",
+      "group": "missy-cornish-interval-training",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase61-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          2500
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "interval_guard_front-original-lite.json",
+      "group": "missy-cornish-interval-training",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase61-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          2500
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "interval_guard_side-original-lite.json",
+      "group": "missy-cornish-interval-training",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase61-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          3400
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "interval_waist_turn-original-lite.json",
+      "group": "missy-cornish-interval-training",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase61-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          3450
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "interval_open_gesture-original-lite.json",
+      "group": "missy-cornish-interval-training",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase61-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          4100
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "interval_guard_steady-original-lite.json",
+      "group": "missy-cornish-interval-training",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase61-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          3500
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "interval_guard_steady-original-lite.json",
+      "group": "missy-cornish-interval-training",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase61-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          3500
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "holiday_intro-original-lite.json",
+      "group": "quinn-hurt-home-workout",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase61-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          5400
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "holiday_burpee-original-lite.json",
+      "group": "quinn-hurt-home-workout",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase61-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          7700
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "holiday_balance-original-lite.json",
+      "group": "quinn-hurt-home-workout",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase61-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          3600
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "holiday_seated_twist-original-lite.json",
+      "group": "quinn-hurt-home-workout",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase61-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          4000
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "holiday_plank-original-lite.json",
+      "group": "quinn-hurt-home-workout",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase61-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          3100
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "holiday_lunge-original-lite.json",
+      "group": "quinn-hurt-home-workout",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase61-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          4600
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "bavaria_interview_a-original-lite.json",
+      "group": "bavaria-2021-boxing-sports",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase61-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          1900
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "tenkaichi_interview-original-lite.json",
+      "group": "tenkaichi-2025-sport-interview",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase61-reviewed-arm-negative",
+      "windows": [
+        [
+          450,
+          2900
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    }
+  ]
+}

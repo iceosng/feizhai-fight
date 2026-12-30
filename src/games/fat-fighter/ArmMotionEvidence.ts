@@ -458,6 +458,149 @@ export function risingBounceLowUnfoldVeto(frames:readonly Observation[],side:Sid
     q.metric.z-b.metric.z>=-.04&&q.reach<=b.reach-.04;
 }
 
+/** The torso can translate vertically during a guarded exercise bounce.
+ * Independently measured hips and shoulders must move together, and the
+ * active glove must remain folded and attached to its own shoulder.
+ * The opposite arm is not reserved: genuine independent travel remains free.
+ * Use only observed samples, including a single skipped source frame. */
+export function torsoTranslatedGuardVeto(frames:readonly Observation[],side:Side,kind:'punch'|'uppercut'){
+  if(frames.length<4||frames.length>6||frames.some((f,i)=>f.sourceInvalid||i>0&&
+    (f.at-frames[i-1].at<12||f.at-frames[i-1].at>120)))return false;
+  const elapsed=frames[frames.length-1].at-frames[0].at;if(elapsed<90||elapsed>230)return false;
+  const src=frames.map(f=>f.sourceAt);
+  const gaps=src.slice(1).map((t,i)=>t===undefined||src[i]===undefined?Infinity:t-src[i]!);
+  const sparse=src.some(t=>t!==undefined)&&gaps.some(g=>g>69);
+  if(src.some(t=>t!==undefined)&&(src.some(t=>t===undefined)||gaps.some(g=>g<28||g>105)||sparse&&(frames.length<5||gaps.filter(g=>g>69).length!==1||gaps.some(g=>g>69&&g<95))))return false;
+  const other=side==='left'?'right':'left',v=frames.map(f=>f.arms[side]),o=frames.map(f=>f.arms[other]);
+  const measured=(x:Arm|undefined):x is Arm=>measuredArmGeometry(x)&&!!x.hipImage&&Number.isFinite(x.hipImage.y)&&
+    x.segments!.confidence>=.72&&x.screenSpan>=.135&&x.screenSpan<=.21;
+  if(v.some(x=>!measured(x)||x.elbow>110||x.projectedElbow>66||x.image.y<-.10||x.image.y>.90)||
+    o.some(x=>!measured(x)))return false;
+  const a=v[0]!,p=v[v.length-1]!,b=o[0]!,q=o[o.length-1]!,span=a.screenSpan;
+  const outward=Math.sign(p.rawShoulder!.x-q.rawShoulder!.x);
+  if(!outward||p.image.x*outward<.04||a.image.x*outward<-.12)return false;
+  const wy=(x:Arm,y:Arm)=>(y.rawWrist!.y-x.rawWrist!.y)/span,sy=(x:Arm,y:Arm)=>(y.rawShoulder!.y-x.rawShoulder!.y)/span;
+  const wx=(x:Arm,y:Arm)=>(y.rawWrist!.x-x.rawWrist!.x)/span,sx=(x:Arm,y:Arm)=>(y.rawShoulder!.x-x.rawShoulder!.x)/span;
+  const hy=(x:Arm)=>x.rawWrist!.y-x.hipImage!.y*x.screenSpan;
+  const h1=(hy(p)-hy(a))/span,h2=(hy(q)-hy(b))/span,s1=sy(a,p),s2=sy(b,q),d=Math.sign(s1);
+  if(!d||s1*d<.32||s2*d<.30||h1*d<.19||h2*d<.19||
+    Math.abs(s1-s2)>.22||Math.abs(h1-h2)>.12||
+    Math.abs(s1-h1)>.32||Math.abs(s2-h2)>.32||
+    Math.abs(wx(a,p)-sx(a,p))>.22||Math.abs(wy(a,p)-s1)>.36||
+    wy(a,p)*d<.18)return false;
+  // Actual shoulder and hip steps remain directionally consistent.
+  // A turn, crouch reversal or independently thrown arm is not this proof.
+  if(v.some((x,i)=>i>0&&((x!.rawShoulder!.y-v[i-1]!.rawShoulder!.y)*d<-.07*span||
+    (hy(x!)-hy(v[i-1]!))*d<-.07*span))||
+    o.some((x,i)=>i>0&&((x!.rawShoulder!.y-o[i-1]!.rawShoulder!.y)*d<-.07*span||
+    (hy(x!)-hy(o[i-1]!))*d<-.07*span)))return false;
+  if(sparse&&(!o.every(x=>x!.elbow<=105&&x!.projectedElbow<=55)||v.some(x=>x!.image.y<.02)))return false;
+  if(d<0)return p.metric.y>=-.08&&p.reach-a.reach<=.15&&a.metric.z-p.metric.z<=.19&&
+    Math.abs(p.projectedElbow-a.projectedElbow)<=25&&p.elbow-a.elbow<=30;
+  return kind==='punch'&&v.every(x=>x!.image.y>=.02)&&p.elbow<=102&&p.projectedElbow<=48&&p.metric.y-a.metric.y>=-.15&&
+    wy(b,q)>=.18&&
+    (o.every(x=>x!.projectedElbow<=60&&x!.elbow<=110)||q.metric.z-b.metric.z>=-.03)&&
+    Math.abs(p.projectedElbow-a.projectedElbow)<=18;
+}
+
+/** During low guard bouncing/turning, an elbow association can flip from
+ * folded to a long, outward line and back in a single measured sequence.
+ * Reject the purported straight only if the real excursion is away from
+ * the midline and below the shoulder, with no independent forward proof.
+ * Require the other arm to remain recognizably folded. */
+export function lowGuardOutwardAssociationVeto(frames:readonly Observation[],side:Side){
+  if(frames.length<4||frames.length>6||frames.some((f,i)=>f.sourceInvalid||i>0&&
+    (f.at-frames[i-1].at<12||f.at-frames[i-1].at>120)))return false;
+  const elapsed=frames[frames.length-1].at-frames[0].at;if(elapsed<85||elapsed>230)return false;
+  const src=frames.map(f=>f.sourceAt),gaps=src.slice(1).map((t,i)=>t===undefined||src[i]===undefined?Infinity:t-src[i]!);
+  if(src.some(t=>t!==undefined)&&(src.some(t=>t===undefined)||gaps.some(g=>g<28||g>105)||
+    gaps.filter(g=>g>69).length>1||gaps.some(g=>g>69&&g<95)))return false;
+  const other=side==='left'?'right':'left',v=frames.map(f=>f.arms[side]),o=frames.map(f=>f.arms[other]);
+  if(v.some(x=>!measuredArmGeometry(x)||!x.hipImage||x.segments!.confidence<.94||x.screenSpan<.135||x.screenSpan>.21)||
+    o.some(x=>!measuredArmGeometry(x)||!x.hipImage||x.segments!.confidence<.72||x.segments!.confidence>.91||
+      x.elbow>110||x.projectedElbow>66||x.image.y<-.15||x.image.y>.64||Math.abs(x.image.x)>.68))return false;
+  const p=v[v.length-1]!,q=o[o.length-1]!,sign=Math.sign(p.rawShoulder!.x-q.rawShoulder!.x);
+  if(!sign||p.image.y<.45||p.metric.y<.32)return false;
+  for(let i=0;i<v.length-1;i++){
+    const a=v[i]!,b=o[i]!;
+    if(a.projectedElbow>65||a.elbow>112||a.image.y<.18||a.image.y>.95||
+      Math.abs(q.image.x-b.image.x)>.15||p.metric.z-a.metric.z<-.055)continue;
+    const out=(p.image.x-a.image.x)*sign;
+    // A low, outward extension while depth retreats, including a
+    // visibly low return from a more extreme earlier peak.
+    const peak=v.slice(i+1).find(x=>x!.projectedElbow>=100&&x!.elbow>=115&&
+      x!.metric.z-a.metric.z>=.08&&x!.image.y>=.58&&x!.metric.y-a.metric.y>=.14&&
+      (x!.image.x-a.image.x)*sign>=.20);
+    if(peak&&p.image.x*sign>=.20&&out>=.08&&
+      (p.metric.z-a.metric.z>=.08||p.reach-a.reach<=.12)&&
+      (p.projectedElbow>=100||p.projectedElbow<=55))return true;
+    // Smaller opening pulse: the wrist remains low and goes outwards
+    // without increasing reach; the apparent extension is not a punch.
+    if(p.projectedElbow>=100&&p.elbow>=115&&p.image.x*sign>=.50&&out>=.16&&
+      p.reach-a.reach<=.12&&p.metric.z-a.metric.z>=-.035&&
+      p.image.y>=.50&&p.metric.y-a.metric.y>=-.10)return true;
+    if(p.projectedElbow<=30&&p.elbow>=110&&out>=.30&&p.image.y>=.50&&p.metric.y-a.metric.y>=.20&&
+      p.metric.z-a.metric.z>=.19&&p.reach-a.reach<=.30)return true;
+  }
+  return false;
+}
+
+/** At genuine 15 FPS, hands resting beside the waist can appear to
+ * reach when the shoulder reference turns. Normalize the two actual
+ * wrist-to-hip offsets by reconstructed observed torso height, rather
+ * than the rapidly changing projected shoulder width. */
+export function observedWaistTorsoTurnVeto(frames:readonly Observation[],side:Side){
+  if(frames.length!==4||frames.some((f,i)=>f.sourceInvalid||i>0&&
+    (f.at-frames[i-1].at<35||f.at-frames[i-1].at>95)))return false;
+  const src=frames.map(f=>f.sourceAt);
+  if(src.some(t=>t!==undefined)&&src.some((t,i)=>t===undefined||i>0&&(t-src[i-1]!<60||t-src[i-1]!>72)))return false;
+  if(!src.some(t=>t!==undefined)&&frames.some((f,i)=>i>0&&(f.at-frames[i-1].at<55||f.at-frames[i-1].at>80)))return false;
+  const other=side==='left'?'right':'left',v=frames.map(f=>f.arms[side]),o=frames.map(f=>f.arms[other]);
+  const offset=(a:Arm)=>({x:a.hipImage!.x*a.screenSpan,y:a.hipImage!.y*a.screenSpan});
+  const torso=(a:Arm)=>a.rawWrist!.y-offset(a).y-a.rawShoulder!.y;
+  const valid=(a:Arm|undefined,own:boolean):a is Arm=>measuredArmGeometry(a)&&!!a.hipImage&&
+    Number.isFinite(a.hipImage.x)&&Number.isFinite(a.hipImage.y)&&a.segments!.confidence>=(own?.87:.60)&&
+    a.screenSpan>=.075&&a.screenSpan<=.24&&torso(a)>=.15&&torso(a)<=.27&&
+    Math.abs(offset(a).x)<=.55*torso(a)&&offset(a).y<=-.15*torso(a)&&offset(a).y>=-.49*torso(a)&&a.image.y>=.55;
+  if(v.some(a=>!valid(a,true))||o.some(a=>!valid(a,false)))return false;
+  const [a,,,p]=v as Arm[],u=torso(a);
+  if(p.metric.y<.65||Math.abs(p.rawShoulder!.x-a.rawShoulder!.x)<.20*u)return false;
+  const bounded=(xs:Arm[])=>xs.every((x,i)=>i===0||
+      Math.abs(offset(x).x-offset(xs[i-1]).x)<=.17*torso(xs[0])&&
+      Math.abs(offset(x).y-offset(xs[i-1]).y)<=.16*torso(xs[0]))&&
+    Math.abs(offset(xs[3]).x-offset(xs[0]).x)<=.28*torso(xs[0])&&
+    Math.abs(offset(xs[3]).y-offset(xs[0]).y)<=.20*torso(xs[0]);
+  return bounded(v as Arm[])&&bounded(o as Arm[])&&
+    Math.abs(p.rawWrist!.x-a.rawWrist!.x)>=.15*u&&
+    (p.rawWrist!.x-a.rawWrist!.x)*(p.rawShoulder!.x-a.rawShoulder!.x)>0&&
+    Math.abs((p.rawWrist!.x-a.rawWrist!.x)-(p.rawShoulder!.x-a.rawShoulder!.x))<=.28*u;
+}
+
+/** Oblique high guard: a narrow projected shoulder width grows as a
+ * torso turns. In the actual picture the glove remains high and compact
+ * relative to the observed shoulder/hip, even as world reach surges. */
+export function narrowHighGuardScalePulseVeto(frames:readonly Observation[],side:Side){
+  if(frames.length!==4||frames.some((f,i)=>f.sourceInvalid||i>0&&
+    (f.at-frames[i-1].at<35||f.at-frames[i-1].at>95)))return false;
+  const src=frames.map(f=>f.sourceAt);
+  if(src.some(t=>t!==undefined)&&src.some((t,i)=>t===undefined||i>0&&(t-src[i-1]!<60||t-src[i-1]!>72)))return false;
+  if(!src.some(t=>t!==undefined)&&frames.some((f,i)=>i>0&&(f.at-frames[i-1].at<55||f.at-frames[i-1].at>80)))return false;
+  const other=side==='left'?'right':'left',v=frames.map(f=>f.arms[side]),o=frames.map(f=>f.arms[other]);
+  const offset=(x:Arm)=>({x:x.hipImage!.x*x.screenSpan,y:x.hipImage!.y*x.screenSpan});
+  const torso=(x:Arm)=>x.rawWrist!.y-offset(x).y-x.rawShoulder!.y;
+  const valid=(x:Arm|undefined):x is Arm=>measuredArmGeometry(x)&&!!x.hipImage&&
+    Number.isFinite(x.hipImage.x)&&Number.isFinite(x.hipImage.y)&&x.segments!.confidence>=.78&&
+    x.screenSpan>=.065&&x.screenSpan<=.155&&torso(x)>=.17&&torso(x)<=.25;
+  if(v.some(x=>!valid(x)||x.projectedElbow>47||x.elbow>124||x.image.y>.10||
+      offset(x).y>-.90*torso(x))||o.some(x=>!valid(x)||offset(x).y>-.72*torso(x)))return false;
+  const [a,,,p]=v as Arm[],[b,,,q]=o as Arm[],u=torso(a),min=Math.min(...(v as Arm[]).map(x=>x.screenSpan));
+  const rel=(x:Arm,k:'x'|'y')=>x.rawWrist![k]-x.rawShoulder![k];
+  return p.screenSpan>=1.25*min&&a.metric.z-p.metric.z>=.23&&p.reach-a.reach>=.25&&
+    p.image.y<-.03&&Math.abs(rel(p,'x')-rel(a,'x'))<=.14*u&&Math.abs(rel(p,'y')-rel(a,'y'))<=.21*u&&
+    Math.abs(offset(p).x-offset(a).x)<=.14*u&&Math.abs(offset(p).y-offset(a).y)<=.20*u&&
+    Math.abs(torso(p)-u)<=.035&&Math.abs(torso(q)-torso(b))<=.035;
+}
+
 /** In a close frontal exchange one glove may be returning downward
  * while the other independently moves across its own shoulder into a
  * new excursion. The retracting glove is not itself a hook. Two real
@@ -477,6 +620,57 @@ export function reciprocalRetractingHookVeto(peak:Arm,rest:Arm,otherPeak:Arm|und
     otherPeak.reach-otherRest.reach>=.09&&otherPeak.elbow>=100&&
     (otherPeak.metric.x-otherRest.metric.x)*(opp==='left'?-1:1)>=.22&&
     otherPeak.metric.z-otherRest.metric.z<=.10;
+}
+
+/** A returned glove can complete its pending sweep before the other
+ * observed hand has reached its own candidate peak. A real independent
+ * opposite-wrist excursion can disprove that returning sweep, but cannot
+ * create an attack. Inspect the actual recent sequence, not a future frame. */
+export function observedReciprocalRetractionVeto(peak:Arm,rest:Arm,frames:readonly Observation[],side:Side){
+  if(!measuredArmGeometry(peak)||!measuredArmGeometry(rest)||frames.length<4||frames.length>7||
+    frames.some((f,i)=>f.sourceInvalid||i>0&&(f.at-frames[i-1].at<12||f.at-frames[i-1].at>80)))return false;
+  const elapsed=frames[frames.length-1].at-frames[0].at;if(elapsed<95||elapsed>240)return false;
+  const src=frames.map(f=>f.sourceAt);
+  if(src.some(t=>t!==undefined)&&src.some((t,i)=>t===undefined||i>0&&(t-src[i-1]!<28||t-src[i-1]!>69)))return false;
+  const other=side==='left'?'right':'left',v=frames.map(f=>f.arms[other]);
+  if(v.some(a=>!measuredArmGeometry(a)||a.segments!.confidence<.86))return false;
+  const b=v[0]!,q=v[v.length-1]!,span=rest.screenSpan,sign=Math.sign(rest.rawShoulder!.x-b.rawShoulder!.x);
+  if(!sign||span<.31||span>.52||[peak,rest].some(a=>a.segments!.confidence<.90)||
+    rest.image.y<.25||peak.image.y<.68||peak.metric.y-rest.metric.y<.24||
+    peak.reach-rest.reach>.12||(peak.rawWrist!.x-rest.rawWrist!.x)*sign>-.28*span||
+    q.elbow<105||b.image.y<.55||q.image.y<.50||
+    (q.rawWrist!.x-b.rawWrist!.x)*sign<.30*span||
+    Math.abs(q.rawShoulder!.x-b.rawShoulder!.x)>.11*span||
+    Math.abs(q.rawWrist!.y-b.rawWrist!.y)>.24*span||
+    q.metric.y-b.metric.y>.17||q.metric.z-b.metric.z>.06)return false;
+  const forward=b.metric.z-q.metric.z,gain=q.reach-b.reach,lower=(peak.rawWrist!.y-rest.rawWrist!.y)/span,retreat=peak.metric.z-rest.metric.z;
+  return retreat>=.28&&lower>=.31&&(forward>=.12||gain>=.14)||
+    retreat>=.12&&lower>=.16&&gain>=.10&&(q.rawWrist!.x-b.rawWrist!.x)*sign>=.34*span;
+}
+
+/** A foreshortened body straight can be independently confirmed by
+ * an actual folded-to-opening trajectory when a simultaneous opposite
+ * return has already been disproved. The four tracked points themselves
+ * must show coherent extension and a physical wrist crossing; the opposite
+ * return alone is never an attack. */
+export function independentlyOpeningBodyStraight(frames:readonly Observation[],side:Side){
+  if(frames.length!==4||frames.some((f,i)=>f.sourceInvalid||i>0&&
+    (f.at-frames[i-1].at<15||f.at-frames[i-1].at>60)))return false;
+  const src=frames.map(f=>f.sourceAt);
+  if(src.some(t=>t!==undefined)&&src.some((t,i)=>t===undefined||i>0&&(t-src[i-1]!<30||t-src[i-1]!>36)))return false;
+  const other=side==='left'?'right':'left',v=frames.map(f=>f.arms[side]),o=frames.map(f=>f.arms[other]);
+  if([...v,...o].some(a=>!measuredArmGeometry(a)||a.segments!.confidence<.90))return false;
+  const [a,b,c,p]=v as Arm[],q=o[0]!,span=a.screenSpan,sign=Math.sign(a.rawShoulder!.x-q.rawShoulder!.x);
+  if(!sign||span<.31||span>.52||a.elbow>100||b.elbow>100||a.projectedElbow>62||b.projectedElbow>62||
+    a.reach>1.0||b.reach>1.04||a.image.y<.40||a.image.y>.68||p.projectedElbow<85||p.elbow<112||
+    c.elbow<108||c.projectedElbow<75||p.reach-a.reach<.21||c.reach-a.reach<.12||p.reach-c.reach<.035||
+    p.elbow-a.elbow<18||p.projectedElbow-a.projectedElbow<32||
+    p.metric.z-a.metric.z>.045||p.image.y<.72||p.image.y>1.04||p.metric.y-a.metric.y<.22)return false;
+  const wx=(p.rawWrist!.x-a.rawWrist!.x)*sign/span,wy=(p.rawWrist!.y-a.rawWrist!.y)/span;
+  return wx<=-.25&&wy>=.20&&wy<=.50&&Math.abs(p.rawShoulder!.x-a.rawShoulder!.x)<=.11*span&&
+    Math.abs(p.rawShoulder!.y-a.rawShoulder!.y)<=.13*span&&a.image.x*sign>=.04&&p.image.x*sign<=-.10&&
+    b.image.x*sign<=-.10&&c.image.x*sign<=-.10&&
+    b.reach<=c.reach&&c.reach<=p.reach;
 }
 
 /** Clasped hands held in front during a stand-up: the shoulders
@@ -1946,7 +2140,7 @@ export function partialBilateralLiftProof(frames:readonly PartialLiftFrame[],sid
 export class ArmMotionEvidence {
   private history:Observation[]=[];
   private readonly profileStraight=new ProfileStraightCue();
-  private used: Partial<Record<Side,{at:number;rest:Arm;strike?:Arm;quietSince?:number;returnPeak?:Arm;returnPeakLast?:number;returnPeakSourceLast?:number;mediumReturn?:boolean;fastClose?:true;fastCloseSourceAt?:number;pairedParry?:true}>>={};
+  private used: Partial<Record<Side,{at:number;rest:Arm;strike?:Arm;quietSince?:number;returnPeak?:Arm;returnPeakLast?:number;returnPeakSourceLast?:number;mediumReturn?:boolean;fastClose?:true;fastCloseSourceAt?:number;pairedParry?:true;observedReciprocal?:true}>>={};
   private start=-Infinity;
   private lastHit?:{side:Side;at:number;score:number};
   private shieldUntil=-Infinity;
@@ -2287,6 +2481,16 @@ export class ArmMotionEvidence {
       const pending=this.pending[s];
       const recentObservation=this.history[this.history.length-1];
       const otherSideForSparse=s==='left'?'right':'left';
+      const otherReturn=this.used[otherSideForSparse];
+      if(this.closeMode&&!this.teacher&&!this.currentSourceInvalid&&!pending&&otherReturn?.observedReciprocal&&
+        now-otherReturn.at>=0&&now-otherReturn.at<=65){
+        const observed=[...this.history.slice(-3),{at:now,sourceAt:this.currentSourceAt,arms}];
+        if(independentlyOpeningBodyStraight(observed,s)){
+          const rest=observed[0].arms[s]!;
+          this.arms[s]={eligible:true,forward:false,depth:0,score:movement(a,rest),kind:'punch',straightConfirmed:true};
+          this.references[s]=rest;this.strikePeaks[s]=a;delete this.pending[s];delete otherReturn.observedReciprocal;continue;
+        }
+      }
       if(this.closeMode&&!this.teacher&&recentObservation&&recentObservation.arms[s]&&
         (sparseHighStraightProof(a,anchor,arms[otherSideForSparse],recentObservation.arms[otherSideForSparse],now-recentObservation.at)||
           sparseBodyStraightProof(a,anchor,recentObservation.arms[s],arms[otherSideForSparse],recentObservation.arms[otherSideForSparse],now-recentObservation.at))){
@@ -2389,9 +2593,10 @@ export class ArmMotionEvidence {
           const otherSide=s==='left'?'right':'left',otherPending=this.pending[otherSide],otherArm=arms[otherSide];
           const passiveOpposite=kind==='punch'&&otherPending&&otherArm&&
             passiveOppositeProof(pk,rest,otherArm,otherPending.rest);
-          const reciprocalReturn=kind==='hook'&&!this.currentSourceInvalid&&!!otherPending&&
-            Math.abs(pending.at-otherPending.at)<=145&&
-            reciprocalRetractingHookVeto(pk,rest,otherPending.arm,otherPending.rest,s);
+          const observedReturn=kind==='hook'&&!this.currentSourceInvalid&&[4,5,6,7].some(n=>observedReciprocalRetractionVeto(pk,rest,
+              [...this.history.slice(-(n-1)),{at:now,sourceAt:this.currentSourceAt,arms}],s));
+          const reciprocalReturn=observedReturn||kind==='hook'&&!this.currentSourceInvalid&&!!otherPending&&
+            Math.abs(pending.at-otherPending.at)<=145&&reciprocalRetractingHookVeto(pk,rest,otherPending.arm,otherPending.rest,s);
           const loweredGuard=kind==='hook'&&loweringGuardHookVeto(pk,rest);
           const collapsedGuard=kind==='hook'&&!this.currentSourceInvalid&&collapsedGuardHookVeto(pk,rest,
             [...this.history.slice(-3),{at:now,sourceAt:this.currentSourceAt,arms}],s);
@@ -2418,7 +2623,7 @@ export class ArmMotionEvidence {
             // the same glove to start a fresh candidate. No hit or game
             // cooldown is produced and the other arm remains independent.
             if(weakReturnRise)this.used[s]={at:now,rest,strike:pending.openDrive!.arm};
-            else if(passiveOpposite||compactClose||turnedRise||ropeReturn||collapsedGuard||scaleReturn||reciprocalReturn)this.used[s]={at:now,rest,strike:pk};
+            else if(passiveOpposite||compactClose||turnedRise||ropeReturn||collapsedGuard||scaleReturn||reciprocalReturn)this.used[s]={at:now,rest,strike:pk,observedReciprocal:observedReturn?true:undefined};
             delete this.pending[s];continue;
           }
           if(learned!==undefined)kind=learned;
@@ -2480,9 +2685,16 @@ export class ArmMotionEvidence {
       const bilateralLongLowering=!this.closeMode&&!this.currentSourceInvalid&&(
         bilateralLongLoweringVeto([...this.history.slice(-3),{at:now,sourceAt:this.currentSourceAt,arms}])||
         continuedBilateralLoweringVeto(sideStepWindow,{at:now,sourceAt:this.currentSourceAt,arms}));
-      const bouncedUpper=!this.closeMode&&!this.currentSourceInvalid&&guardedBilateralBounceVeto(
+      const translatedGuard=(kind:'punch'|'uppercut')=>!this.closeMode&&!this.currentSourceInvalid&&[4,5,6].some(n=>torsoTranslatedGuardVeto(
+        [...this.history.slice(-(n-1)),{at:now,sourceAt:this.currentSourceAt,arms}],s,kind));
+      const bouncedUpper=translatedGuard('uppercut')||!this.closeMode&&!this.currentSourceInvalid&&guardedBilateralBounceVeto(
         [...this.history.slice(-3),{at:now,sourceAt:this.currentSourceAt,arms}],s,'uppercut');
-      const bouncedStraight=!this.closeMode&&!this.currentSourceInvalid&&(guardedBilateralBounceVeto(
+      const associationLow=!this.closeMode&&!this.currentSourceInvalid&&[4,5,6].some(n=>lowGuardOutwardAssociationVeto(
+        [...this.history.slice(-(n-1)),{at:now,sourceAt:this.currentSourceAt,arms}],s));
+      const intervalTorso=!this.closeMode&&!this.currentSourceInvalid&&(observedWaistTorsoTurnVeto(
+        [...this.history.slice(-3),{at:now,sourceAt:this.currentSourceAt,arms}],s)||narrowHighGuardScalePulseVeto(
+        [...this.history.slice(-3),{at:now,sourceAt:this.currentSourceAt,arms}],s));
+      const bouncedStraight=intervalTorso||associationLow||translatedGuard('punch')||!this.closeMode&&!this.currentSourceInvalid&&(guardedBilateralBounceVeto(
         [...this.history.slice(-3),{at:now,sourceAt:this.currentSourceAt,arms}],s,'punch')||risingBounceLowUnfoldVeto(
         [...this.history.slice(-3),{at:now,sourceAt:this.currentSourceAt,arms}],s));
       const highGuardTurn=!this.closeMode&&!this.currentSourceInvalid&&highGuardTurnStraightVeto(
