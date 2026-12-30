@@ -1,3 +1,4 @@
+import {ReclinedStillArm} from './ReclinedStillArm';
 import {ProneArmTransport} from './ProneArmTransport';
 import {unsupportedInvertedTorso,unsupportedCloseHorizontalTorso} from './FullGeometryAdmission';
 import {SplitLandingArmEvidence} from './SplitLandingArmEvidence';
@@ -44,6 +45,7 @@ export interface BodyFrame {
 /** Fighter-only observation gate; GIE's public SDK and other demos remain unchanged. */
 export class BodyRecognition {
   private readonly proneArm=new ProneArmTransport();
+  private readonly reclinedArm=new ReclinedStillArm();
   private readonly splitLanding=new SplitLandingArmEvidence();
   private readonly rearwardPair=new RearwardPairedArmEvidence();
   private readonly pairedGuard=new PairedGuardEvidence();
@@ -122,7 +124,7 @@ export class BodyRecognition {
       return {visible:true,ready:false,guard:false,legs:'stand',events:[],supportedHorizontal:true};
     }
     if (now - this.lastGood >= MAX_CAPTURE_GAP_MS) this.resetObservation(now-this.lastGood<PAUSE_GAP_MS);
-    this.proneArm.update(sample,now);
+    this.proneArm.update(sample,now);this.reclinedArm.update(sample,now);
     if (!this.frames) this.since = now;
     this.foundTrack=true;
     this.frames++;
@@ -289,7 +291,7 @@ export class BodyRecognition {
     const isArm = (event: GameEvent) => event.type === 'attack';
     const armPriority = (event: GameEvent) => event.name.startsWith('uppercut_') ? 3
       : event.name.startsWith('hook_') ? 2 : event.name.startsWith('slash_') ? 1 : 0;
-    const arms = events.filter(e=>isArm(e)&&!splitLanding&&!((e.payload.side==='left'||e.payload.side==='right')&&e.name.startsWith('uppercut_')&&rearwardPair[e.payload.side])&&!(pairedGuard&&e.name.startsWith('hook_'))&&!lowRhythm&&!(e.name.startsWith('punch_')&&(e.payload.side==='left'||e.payload.side==='right')&&hanging[e.payload.side])&&!(e.name.startsWith('punch_')&&(e.payload.side==='left'||e.payload.side==='right')&&this.proneArm.blocks(e.payload.side))).sort((a, b) => armPriority(b) - armPriority(a) || b.confidence - a.confidence);
+    const arms = events.filter(e=>isArm(e)&&!splitLanding&&!((e.payload.side==='left'||e.payload.side==='right')&&e.name.startsWith('uppercut_')&&rearwardPair[e.payload.side])&&!(pairedGuard&&e.name.startsWith('hook_'))&&!lowRhythm&&!(e.name.startsWith('punch_')&&(e.payload.side==='left'||e.payload.side==='right')&&hanging[e.payload.side])&&!(e.name.startsWith('punch_')&&(e.payload.side==='left'||e.payload.side==='right')&&(this.proneArm.blocks(e.payload.side)||this.reclinedArm.blocks(e.payload.side)))).sort((a, b) => armPriority(b) - armPriority(a) || b.confidence - a.confidence);
     const accepted = new Set<GameEvent>();
     const push = arms.find(event => event.name === 'stab');
     if (push && SIDES.every(side => now >= this.nextArmAt[side])) {
@@ -339,7 +341,7 @@ export class BodyRecognition {
     this.rearwardPair.reset();
     this.lowArmRhythm.reset();
     this.lowArmTranslation.reset();
-    this.proneArm.reset();
+    this.proneArm.reset();this.reclinedArm.reset();
     if (!this.frames) return;
     this.frames = 0;
     if(this.foundTrack) this.armReturn={left:true,right:true};
