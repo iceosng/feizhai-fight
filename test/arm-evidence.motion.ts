@@ -1,3 +1,4 @@
+import { runPhase68ProjectedReciprocal } from './phase68-projected-reciprocal-proof';
 import {collapsedGuardHookVeto,turningLowGuardReturnVeto,closeRetreatingSegmentVeto,occludedSideStepStraightVeto} from "../src/games/fat-fighter/ArmMotionEvidence";
 import {lowRopeHookVeto,lowGuardReentryVeto} from "../src/games/fat-fighter/ArmMotionEvidence";
 import {repeatRecoveryContinuous,repeatRecoveryObservation} from "../src/games/fat-fighter/UpperBodyRecognition";
@@ -1949,3 +1950,16 @@ runPhase67ImageReturn(assert);
 
 import {runPhase67Proof} from './phase67-proof';
 runPhase67Proof(assert);
+
+import {runPhase68GapReserve} from './phase68-gap-reserve-proof';
+runPhase68GapReserve(assert);
+runPhase68ProjectedReciprocal(assert);
+
+import {runPhase68V14} from './phase68-v14-proof';
+runPhase68V14(assert);
+
+import {runPhase68V15} from './phase68-v15-veto-proof';
+runPhase68V15(assert);
+
+import {runPhase68V16} from './phase68-v16-veto-proof';
+runPhase68V16(assert);

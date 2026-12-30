@@ -320,8 +320,14 @@ export class UpperBodyRecognition {
           if(this.evidence.fastRepeatOf(side)!==undefined||!this.evidence.canHit(side)||e.name.startsWith('hook_')&&this.evidence.confirmsStraight(side)||sparseKind&&e.name!==`${sparseKind}_${side}`)events.splice(i,1);
         }
       }
-      if((!adjustingGuard||this.evidence.hasObservedFrontalPush())&&!events.some(e=>e.name==='stab')){
-        for(const e of this.evidence.fallback(now,ready)){
+      const observedPush=this.evidence.hasObservedFrontalPush();
+      // A rapid rise of both wrists alone is not guard adjustment if
+      // one remains a long, low arm and a distinct frontal straight is
+      // measured. Only that arm may bypass this particular veto.
+      const separated=adjustingGuard&&!observedPush?{left:ready.left&&this.evidence.hasObservedSeparatedGuardLift('left'),
+        right:ready.right&&this.evidence.hasObservedSeparatedGuardLift('right')}:ready;
+      if((!adjustingGuard||observedPush||separated.left||separated.right)&&!events.some(e=>e.name==='stab')){
+        for(const e of this.evidence.fallback(now,separated)){
           if(e.name==='stab'||!events.some(x=>x.type==='attack'&&x.payload.side===e.payload.side))events.push(e);
         }
       }
