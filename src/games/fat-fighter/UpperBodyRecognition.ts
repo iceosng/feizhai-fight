@@ -271,7 +271,10 @@ export class UpperBodyRecognition {
           else if(!this.evidence.usesCloseRest&&wrist.z-shoulder.z>-.11*ref.unit&&wrist.y>shoulder.y-ref.unit*.10)a.returnRequired=false;
         }
         tracking[side]=a.count>=3&&now-a.since>=WARM;
-        ready[side]=tracking[side]&&(!a.returnRequired||this.evidence.recoveredStraight(side));
+        // Only a measured compact three-observation pulse may admit a first
+        // visible strike before ordinary warm-up; this is not general per-arm readiness.
+        const shortPulse=a.count>=3&&now-a.since>=45&&this.evidence.confirmsShortVisiblePulse(side);
+        ready[side]=(tracking[side]&&(!a.returnRequired||this.evidence.recoveredStraight(side)))||shortPulse;
       }else{
         if(a.count>=3)a.returnRequired=true;
         a.count=0;
@@ -375,7 +378,7 @@ export class UpperBodyRecognition {
           const obs=repeatRecoveryObservation(sample,now,ref.unit);
           if(obs)this.repeatRecovery={start:obs,previous:obs,unit:ref.unit,turned:false};
         }
-        if(this.evidence.recoveredStraight(side))this.arms[side].returnRequired=false;
+        if(this.evidence.recoveredStraight(side)||this.evidence.confirmsShortVisiblePulse(side))this.arms[side].returnRequired=false;
         accepted.push(strike);this.arms[side].next=now+205;this.evidence.consume(side,now);
       }
     }

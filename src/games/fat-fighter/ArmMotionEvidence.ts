@@ -7,7 +7,7 @@ import {ProfileStraightCue} from './ProfileStraightCue';
 type Side = typeof BODY_SIDES[number];
 type Arm = {metric:Vec3; image:{x:number;y:number}; elbowImage:{x:number;y:number}; headScreen:number; borderY:number; elbow:number; projectedElbow:number; reach:number; screenSpan:number; rearmQuality:boolean; segments?:{upper:number;fore:number;confidence:number}; hipImage?:{x:number;y:number}; rawWrist?:{x:number;y:number}; rawShoulder?:{x:number;y:number}; seatedThigh?:true};
 type Observation = {at:number; sourceAt?:number; sourceInvalid?:boolean; arms: Partial<Record<Side,Arm>>};
-type Evidence = { observedFrontal?:true; recoveredFrontal?:true; eligible:boolean; forward:boolean; depth:number; score:number; straightConfirmed?:boolean; sparseKindConfirmed?:boolean; fastRepeatOf?:number; kind:'punch'|'hook'|'uppercut'|'slash' };
+type Evidence = { observedFrontal?:true; recoveredFrontal?:true; shortVisiblePulse?:true; eligible:boolean; forward:boolean; depth:number; score:number; straightConfirmed?:boolean; sparseKindConfirmed?:boolean; fastRepeatOf?:number; kind:'punch'|'hook'|'uppercut'|'slash' };
 const empty=():Evidence=>({eligible:false,forward:false,depth:0,score:0,kind:'punch'});
 const dist=(a:Vec3,b:Vec3)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
 const sub=(a:Vec3,b:Vec3,unit=1):Vec3=>({x:(a.x-b.x)/unit,y:(a.y-b.y)/unit,z:(a.z-b.z)/unit});
@@ -3305,6 +3305,37 @@ function measuredCloseGeometryOnly(frames:readonly Observation[],confidence:numb
  * the other separately observed compact glove remains in its own guard.
  * This proof is used only for the tracking-return reservation, never as
  * an ordinary broad sensitivity change or a release from accepted use. */
+/** A very near-camera short observed opening pulse before the normal
+ * per-arm warm-up completes. The middle observation supplies an actual
+ * large opening; the third only confirms a still-observed open arm,
+ * not a fabricated additional movement. Other glove stays compact in
+ * projection even if both monocular depth estimates change. No unseen wrist or accepted-use reservation qualifies. A tracking-return
+ * reservation may be removed only after the actual proved hit is accepted. */
+export function observedCloseShortVisiblePulse(frames:readonly Observation[],side:Side){
+ if(frames.length!==3||frames.some(f=>f.sourceInvalid||f.sourceAt===undefined||!Number.isFinite(f.sourceAt)||!Number.isFinite(f.at)))return;
+ const dt=frames.slice(1).map((f,i)=>f.sourceAt!-frames[i].sourceAt!),wall=frames.slice(1).map((f,i)=>f.at-frames[i].at);
+ if(dt.some(t=>t<28||t>40)||wall.some(t=>t<14||t>55)||Math.abs(wall[0]+wall[1]-dt[0]-dt[1])>24)return;
+ if(!frames.every(f=>BODY_SIDES.every(s=>{const a=f.arms[s];return measuredArmGeometry(a)&&a.segments!.confidence>=.73&&Number.isFinite(a.headScreen)&&a.screenSpan>=.57&&a.screenSpan<=.70;})))return;
+ const other=side==='left'?'right':'left',a=frames[0].arms[side]!,b=frames[1].arms[side]!,p=frames[2].arms[side]!,q=frames[0].arms[other]!,v=frames[1].arms[other]!,w=frames[2].arms[other]!,d=frontalTravel(a,b,q),end=frontalTravel(a,p,q),o=frontalTravel(q,v,a),oe=frontalTravel(q,w,a),sign=side==='left'?1:-1;
+ if(!d.sign||a.elbow<62||a.elbow>77||a.projectedElbow>16||a.reach<.67||a.reach>.80||a.headScreen<.52||a.headScreen>.67||
+    a.image.y<-.055||a.image.y>.04||a.image.x*d.sign>-.14||a.image.x*d.sign<-.27||
+    a.metric.x*sign>-.13||a.metric.x*sign<-.29||a.metric.z>-.66||a.metric.z<-.80||
+    b.elbow<90||b.elbow>120||b.projectedElbow<36||b.projectedElbow>88||b.reach<.84||b.reach>1.10||
+    b.image.y<.34||b.image.y>.69||b.metric.y<.30||b.metric.y>.68||b.headScreen<.96||b.headScreen>1.35||
+    b.metric.z>-.74||b.metric.z<-.90||d.e<21||d.r<.095||d.z<.045||
+    d.x>-.045||d.x<-.25||d.y>-.32||d.y<-.73||d.sh>.13||
+    p.elbow<80||p.elbow>105||p.projectedElbow<30||p.projectedElbow>60||p.reach<.72||p.reach>1.00||
+    p.headScreen<.78||p.image.y<.21||p.image.y>.47||p.metric.z>-.65||p.metric.z<-.87||
+    end.y>-.19||end.y<-.49||end.sh>.14||
+    q.projectedElbow>17||v.projectedElbow>23||w.projectedElbow>18||
+    q.image.y<.22||q.image.y>.39||v.image.y<.24||v.image.y>.45||w.image.y<.15||w.image.y>.36||
+    q.headScreen<.90||v.headScreen<.82||w.headScreen<.75||
+    Math.abs(o.x)>.13||Math.abs(o.y)>.14||Math.abs(oe.x)>.17||Math.abs(oe.y)>.19||o.sh>.12||oe.sh>.13||
+    b.screenSpan/a.screenSpan<.90||b.screenSpan/a.screenSpan>1.06||p.screenSpan/a.screenSpan<.88||p.screenSpan/a.screenSpan>1.08||
+    Math.abs(b.segments!.upper-a.segments!.upper)>.15||Math.abs(b.segments!.fore-a.segments!.fore)>.19||
+    Math.abs(p.segments!.upper-a.segments!.upper)>.13||Math.abs(p.segments!.fore-a.segments!.fore)>.19)return;
+ return {rest:a,peak:b,score:Math.hypot(d.x,d.y,d.r,d.z)};
+}
 export function observedCloseReacquiredOutwardPunch(frames:readonly Observation[],side:Side){
  if(frames.length!==3||frames.some(f=>f.sourceAt===undefined)||!sourceTimedFrontalWindow(frames)||
     !frames.every(f=>BODY_SIDES.every(s=>{
@@ -4484,7 +4515,8 @@ export class ArmMotionEvidence {
         now-this.start>=250&&now>=(this.partialLiftUntil[s]??-Infinity)&&now>=this.shieldUntil&&
         now>=this.lowExerciseUntil&&!this.isBilateralExercise(now)){
         const recovered=this.closeMode&&trackingReturn?.[s]?observedCloseReacquiredOutwardPunch(frontalFrames.slice(-3),s):undefined;
-        const proof=recovered??observedFrontalStraightProof(frontalFrames,s)??observedFrontalStraightProof(frontalFrames.slice(-3),s)??
+        const shortPulse=this.closeMode&&this.closeCandidate&&trackingReturn?.[s]!==undefined?observedCloseShortVisiblePulse(frontalFrames.slice(-3),s):undefined;
+        const proof=shortPulse??recovered??observedFrontalStraightProof(frontalFrames,s)??observedFrontalStraightProof(frontalFrames.slice(-3),s)??
           observedReciprocalFrontalStraight(frontalFrames,s)??observedReciprocalFrontalStraight(frontalFrames.slice(-3),s)??
           observedFrontalOpeningWithGuardLift(frontalFrames,s)??observedFrontalOpeningWithGuardLift(frontalFrames.slice(-3),s)??
           observedFrontalLineOpening(frontalFrames,s)??observedFrontalLineOpening(frontalFrames.slice(-3),s)??
@@ -4500,8 +4532,8 @@ export class ArmMotionEvidence {
             observedCloseOutwardLineOpening(frontalFrames,s)):undefined);
         if(proof){
           if(this.closeMode&&observedCloseEarlyFoldReserve(proof.rest,a)){delete this.pending[s];continue;}
-          this.arms[s]={eligible:true,forward:false,depth:0,score:proof.score,kind:'punch',straightConfirmed:true,sparseKindConfirmed:true,observedFrontal:true,...(recovered?{recoveredFrontal:true as const}:{})};
-          this.references[s]=proof.rest;this.strikePeaks[s]=a;delete this.pending[s];continue;
+          this.arms[s]={eligible:true,forward:false,depth:0,score:proof.score,kind:'punch',straightConfirmed:true,sparseKindConfirmed:true,observedFrontal:true,...(recovered?{recoveredFrontal:true as const}:{}),...(shortPulse?{shortVisiblePulse:true as const}:{})};
+          this.references[s]=proof.rest;this.strikePeaks[s]=shortPulse?.peak??a;delete this.pending[s];continue;
         }
       }
       // A real side wave or crossed-arm cover/release is not a strike,
@@ -5065,6 +5097,7 @@ export class ArmMotionEvidence {
   }
   fastRepeatOf(side:Side){return this.canHit(side)?this.arms[side].fastRepeatOf:undefined;}
   recoveredStraight(side:Side){return this.arms[side].recoveredFrontal===true&&this.canHit(side);}
+  confirmsShortVisiblePulse(side:Side){return this.arms[side].shortVisiblePulse===true&&this.canHit(side);}
   confirmsStraight(side:Side){return this.arms[side].straightConfirmed===true&&this.canHit(side);}
   confirmedSparseKind(side:Side){return this.arms[side].sparseKindConfirmed===true&&this.canHit(side)?this.arms[side].kind:undefined;}
   hasObservedFrontalPush(){return this.observedPush&&this.canPush();}
