@@ -1,3 +1,4 @@
+import {unsupportedInvertedTorso} from './FullGeometryAdmission';
 import {SplitLandingArmEvidence} from './SplitLandingArmEvidence';
 import {RearwardPairedArmEvidence} from './RearwardPairedArmEvidence';
 import {PairedGuardEvidence} from './PairedGuardEvidence';
@@ -31,6 +32,8 @@ export interface BodyFrame {
   guard: boolean;
   /** Full mode only: observed horizontal support pose, not combat stance. */
   supportedHorizontal?: boolean;
+  /** Hard full-camera admission failure, not an ordinary dropped observation. */
+  invalidFullGeometry?: boolean;
   /** Optional advisory for upper mode; never controls battle readiness. */
   upperArms?: Record<'left'|'right',{tracking:boolean;returnRequired:boolean}>;
   legs: 'feet' | 'stand' | 'ready' | 'disabled';
@@ -96,6 +99,13 @@ export class BodyRecognition {
       return { visible: false, ready: this.announced, guard: false, legs: 'feet', events: [] };
     }
 
+    if(unsupportedInvertedTorso(sample)){
+      // Revoke warm readiness immediately. Unlike a fleeting missing wrist,
+      // this contradictory full-body pose must not inherit a previously
+      // released camera admission or continue emitting motions.
+      this.interrupt();
+      return {visible:false,ready:false,guard:false,legs:'feet',events:[],invalidFullGeometry:true};
+    }
     if(this.supportedHorizontal.update(sample,now)){
       this.announced=false;
       this.resetObservation(false);

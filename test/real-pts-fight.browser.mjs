@@ -365,8 +365,9 @@ try{
     assert.equal(result.avatar.length,0,'unaccepted subject drove the player rig');
     assert.equal(result.state.clock,baseline.clock,'combat time advanced while waiting');
     assert.equal(result.contacts.length,0);assert.equal(result.damage.length,0);
-    assert(result.framing.some(x=>x.hint.includes('镜中倒影')),'missing actionable live framing hint');
+    assert(result.framing.some(x=>x.hint.includes(process.env.PTS_WAITING_HINT||'镜中倒影')),'missing actionable live framing hint');
   }
+  if(process.env.PTS_NO_DODGE==='1')assert.equal(result.dodges.length,0,'non-viable subject emitted dodge');
   assert(result.contacts.length<=result.admission.filter(x=>x.accepted).length,'phantom contact');
   assert.equal(new Set(result.contacts.map(x=>x.name+':'+x.at)).size,result.contacts.length,'duplicate contact');
   const admitted=new Set(result.admission.filter(x=>x.accepted).map(x=>x.name+':'+x.at));

@@ -26,7 +26,7 @@ export async function startBodyCamera(
   const stop=await openPoseCapture(video,({now,sample,width,height,interrupted,interruptionReason,fresh})=>{
     if(!isActive())return;
     const output=interrupted?pipeline.interrupt(now,interruptionReason==='stale'):pipeline.step(sample,now);
-    if(interrupted||output.discontinuity){
+    if(interrupted||output.discontinuity||output.invalidFullGeometry){
       // A subject cut or watchdog must not carry the initial framing release
       // over to a different/reflected person. Clear before any new callbacks.
       onHardReset?.();
