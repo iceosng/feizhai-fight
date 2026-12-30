@@ -291,7 +291,7 @@ export class BodyRecognition {
     const isArm = (event: GameEvent) => event.type === 'attack';
     const armPriority = (event: GameEvent) => event.name.startsWith('uppercut_') ? 3
       : event.name.startsWith('hook_') ? 2 : event.name.startsWith('slash_') ? 1 : 0;
-    const arms = events.filter(e=>isArm(e)&&!splitLanding&&!((e.payload.side==='left'||e.payload.side==='right')&&e.name.startsWith('uppercut_')&&rearwardPair[e.payload.side])&&!(pairedGuard&&e.name.startsWith('hook_'))&&!lowRhythm&&!(e.name.startsWith('punch_')&&(e.payload.side==='left'||e.payload.side==='right')&&hanging[e.payload.side])&&!(e.name.startsWith('punch_')&&(e.payload.side==='left'||e.payload.side==='right')&&(this.proneArm.blocks(e.payload.side)||this.reclinedArm.blocks(e.payload.side)))).sort((a, b) => armPriority(b) - armPriority(a) || b.confidence - a.confidence);
+    const arms = events.filter(e=>isArm(e)&&!((e.payload.side==='left'||e.payload.side==='right')&&this.proneArm.blocksLowAngle(e.payload.side))&&!splitLanding&&!((e.payload.side==='left'||e.payload.side==='right')&&e.name.startsWith('uppercut_')&&rearwardPair[e.payload.side])&&!(pairedGuard&&e.name.startsWith('hook_'))&&!lowRhythm&&!(e.name.startsWith('punch_')&&(e.payload.side==='left'||e.payload.side==='right')&&hanging[e.payload.side])&&!(e.name.startsWith('punch_')&&(e.payload.side==='left'||e.payload.side==='right')&&(this.proneArm.blocks(e.payload.side)||this.reclinedArm.blocks(e.payload.side)))).sort((a, b) => armPriority(b) - armPriority(a) || b.confidence - a.confidence);
     const accepted = new Set<GameEvent>();
     const push = arms.find(event => event.name === 'stab');
     if (push && SIDES.every(side => now >= this.nextArmAt[side])) {

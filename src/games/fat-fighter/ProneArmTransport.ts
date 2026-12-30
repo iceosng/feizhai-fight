@@ -1,3 +1,4 @@
+import {LowAngleProneArm} from './LowAngleProneArm';
 import type {PoseSample} from '../../core/runtime/HumanRuntime';
 import type {JointName,Vec3} from '../../core/types';
 import {BODY_SIDES as SIDES,bodyPointVisible as visible} from './BodyLegs';
@@ -73,10 +74,12 @@ export function observedProneArmTransport(h:readonly Observation[]):boolean{
     h.filter((f,i)=>i>0&&f.wristAlong-h[i-1].wristAlong<-.08).length<=1;
 }
 export class ProneArmTransport{
+  private readonly lowAngle=new LowAngleProneArm();
   private histories:Record<Side,Observation[]>={left:[],right:[]};
   private continuing:Record<Side,boolean>={left:false,right:false};
-  reset(){this.histories={left:[],right:[]};this.continuing={left:false,right:false};}
+  reset(){this.lowAngle.reset();this.histories={left:[],right:[]};this.continuing={left:false,right:false};}
   update(sample:PoseSample|null,now:number){
+    this.lowAngle.update(sample,now);
     for(const side of SIDES){
       const h=this.histories[side],last=h[h.length-1],active=this.continuing[side];
       const f=sample?proneArmObservation(sample,side,now,active):undefined;
@@ -101,7 +104,8 @@ export class ProneArmTransport{
       }
     }
   }
+  blocksLowAngle(side:Side):boolean{return this.lowAngle.blocks(side);}
   blocks(side:Side):boolean{
-    return this.continuing[side];
+    return this.continuing[side]||this.lowAngle.blocks(side);
   }
 }
