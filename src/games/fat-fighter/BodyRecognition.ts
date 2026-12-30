@@ -1,3 +1,4 @@
+import {SplitLandingArmEvidence} from './SplitLandingArmEvidence';
 import {RearwardPairedArmEvidence} from './RearwardPairedArmEvidence';
 import {PairedGuardEvidence} from './PairedGuardEvidence';
 import {SupportedHorizontalStance} from './SupportedHorizontalStance';
@@ -38,6 +39,7 @@ export interface BodyFrame {
 
 /** Fighter-only observation gate; GIE's public SDK and other demos remain unchanged. */
 export class BodyRecognition {
+  private readonly splitLanding=new SplitLandingArmEvidence();
   private readonly rearwardPair=new RearwardPairedArmEvidence();
   private readonly pairedGuard=new PairedGuardEvidence();
   private readonly supportedHorizontal=new SupportedHorizontalStance();
@@ -110,6 +112,7 @@ export class BodyRecognition {
     const lowRhythm=this.lowArmRhythm.update(sample,now);
     const hanging=this.lowArmTranslation.update(sample,now);
     const legs = this.legs.update(sample, now);
+    const splitLanding=this.splitLanding.update(sample,now);
     // Once an actual high leg has been observed with a cropped support,
     // don't let the next out-of-frame lower-body swing become a punch.
     // A fully measured floor/quiet stance ends this extra uncertainty.
@@ -266,7 +269,7 @@ export class BodyRecognition {
     const isArm = (event: GameEvent) => event.type === 'attack';
     const armPriority = (event: GameEvent) => event.name.startsWith('uppercut_') ? 3
       : event.name.startsWith('hook_') ? 2 : event.name.startsWith('slash_') ? 1 : 0;
-    const arms = events.filter(e=>isArm(e)&&!((e.payload.side==='left'||e.payload.side==='right')&&e.name.startsWith('uppercut_')&&rearwardPair[e.payload.side])&&!(pairedGuard&&e.name.startsWith('hook_'))&&!lowRhythm&&!(e.name.startsWith('punch_')&&(e.payload.side==='left'||e.payload.side==='right')&&hanging[e.payload.side])).sort((a, b) => armPriority(b) - armPriority(a) || b.confidence - a.confidence);
+    const arms = events.filter(e=>isArm(e)&&!splitLanding&&!((e.payload.side==='left'||e.payload.side==='right')&&e.name.startsWith('uppercut_')&&rearwardPair[e.payload.side])&&!(pairedGuard&&e.name.startsWith('hook_'))&&!lowRhythm&&!(e.name.startsWith('punch_')&&(e.payload.side==='left'||e.payload.side==='right')&&hanging[e.payload.side])).sort((a, b) => armPriority(b) - armPriority(a) || b.confidence - a.confidence);
     const accepted = new Set<GameEvent>();
     const push = arms.find(event => event.name === 'stab');
     if (push && SIDES.every(side => now >= this.nextArmAt[side])) {
@@ -312,6 +315,7 @@ export class BodyRecognition {
     // when one slow camera interval interrupted tracking.
     if(shortGap)this.dodge.interrupt();else this.dodge.reset();
     this.pairedGuard.reset();
+    this.splitLanding.reset();
     this.rearwardPair.reset();
     this.lowArmRhythm.reset();
     this.lowArmTranslation.reset();
