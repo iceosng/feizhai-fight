@@ -1,3 +1,4 @@
+import {BilateralTuckEvidence} from './BilateralTuckEvidence';
 import {CrescentSweepEvidence} from './CrescentSweepEvidence';
 import {AirborneLaunchEvidence} from './AirborneLaunchEvidence';
 import type { PoseSample } from '../../core/runtime/HumanRuntime';
@@ -679,6 +680,7 @@ export class BodyLegs {
   private croppedHighPrevious=-Infinity;
   private metricLeg=new MetricLegCue();
   private readonly launch=new AirborneLaunchEvidence();
+  private readonly tuck=new BilateralTuckEvidence();
   private readonly crescent=new CrescentSweepEvidence();
   private support: Record<Side, { from: number; y: number; x: number; z: number } | undefined> = { left: undefined, right: undefined };
 
@@ -689,7 +691,7 @@ export class BodyLegs {
     this.observed = false;
     this.newFloor = undefined;
     this.jumped = false;
-    this.launch.reset();this.crescent.reset();this.jumps=[];this.landingUntil=-Infinity;this.highLegUntil=-Infinity;this.metricLeg.reset();
+    this.launch.reset();this.tuck.reset();this.crescent.reset();this.jumps=[];this.landingUntil=-Infinity;this.highLegUntil=-Infinity;this.metricLeg.reset();
     this.croppedHighUntil=this.croppedHighPrevious=-Infinity;
     this.support = { left: undefined, right: undefined };
   }
@@ -698,17 +700,18 @@ export class BodyLegs {
     const j = sample.joints;
     if(sample.metricExpected&&!sample.worldJoints){this.reset();return {status:'stand'};}
     const launch=this.launch.update(sample,now);
+    const tuck=this.tuck.update(sample,now);
     const crescent=this.crescent.update(sample,now);
     // An actual staggered takeoff can keep a high-leg reservation active.
     // Prove both shoes airborne before that reservation returns early.
     // Still use the shared jump/leg cooldown, and clear any stale chamber.
-    if(launch&&now>=this.nextAt&&now>=this.landingUntil&&!this.jumped){
+    if((launch||tuck)&&now>=this.nextAt&&now>=this.landingUntil&&!this.jumped){
       this.jumped=true;this.nextAt=now+350;this.landingUntil=now+300;
-      this.phases={};this.metricLeg.reset();this.launch.reset();this.crescent.reset();this.jumps=[];
+      this.phases={};this.metricLeg.reset();this.launch.reset();this.tuck.reset();this.crescent.reset();this.jumps=[];
       return {status:'ready',active:true,event:{type:'jump',name:'jump',timestamp:now,humanId:'human-0',confidence:.85,payload:{}}};
     }
     if(crescent&&now>=this.nextAt&&now>=this.landingUntil){
-      this.nextAt=now+360;this.highLegUntil=now+160;this.phases={};this.metricLeg.reset();this.crescent.reset();this.launch.reset();
+      this.nextAt=now+360;this.highLegUntil=now+160;this.phases={};this.metricLeg.reset();this.crescent.reset();this.launch.reset();this.tuck.reset();
       return {status:'ready',active:true,fastSide:true,reserveReturn:true,event:{type:'attack',name:'kick_'+crescent,
         timestamp:now,humanId:'human-0',confidence:.85,payload:{side:crescent,subtype:'kick'}}};
     }
