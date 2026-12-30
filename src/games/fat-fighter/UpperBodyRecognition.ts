@@ -1,3 +1,4 @@
+import {ProneArmTransport} from './ProneArmTransport';
 import { UpperRearwardArmEvidence } from './UpperRearwardArmEvidence';
 import {UpperLateralTransport} from './UpperLateralTransport';
 import {UpperStaticPalmCorrection} from './UpperStaticPalmCorrection';
@@ -151,6 +152,7 @@ export class UpperBodyRecognition {
   private readonly lateralTransport=new UpperLateralTransport();
   private readonly pinnedHand=new UpperPinnedHandTransport();
   private readonly staticPalm=new UpperStaticPalmCorrection();
+  private readonly proneArm=new ProneArmTransport();
   private readonly slip=new UpperSlip();
   private readonly guard=new BlockRecognizer({raise:.035,speed:1.65,settleMs:115});
   private readonly push=new StabRecognizer();
@@ -231,7 +233,7 @@ export class UpperBodyRecognition {
       return frame();
     }
     const {joints:raw}=sample;
-    this.pinnedHand.update(sample,now);this.staticPalm.update(sample,now);
+    this.pinnedHand.update(sample,now);this.staticPalm.update(sample,now);this.proneArm.update(sample,now);
     if(heldGap&&visible(raw.nose,.55))this.slip.resumeHeld(heldGap,raw.nose.raw,ref,now);
     this.evidence.update(sample,now);
     const rearwardSwing=this.rearwardSwing.update(sample,now);
@@ -364,7 +366,7 @@ export class UpperBodyRecognition {
         (!/^(punch|hook)_/.test(e.name)||!this.evidence.lowReciprocalTransport(side))&&
         (!e.name.startsWith('hook_')||!this.evidence.lowPairedHookRetreat(side))&&
         (!e.name.startsWith('uppercut_')||!rearwardSwing)&&
-        (!e.name.startsWith('punch_')||!this.evidence.lowPinnedWristTransport(side)&&!this.pinnedHand.blocks(side)&&!this.staticPalm.blocks(side)))
+        (!e.name.startsWith('punch_')||!this.evidence.lowPinnedWristTransport(side)&&!this.pinnedHand.blocks(side)&&!this.staticPalm.blocks(side)&&!this.proneArm.blocks(side)))
         .sort((a,b)=>priority(b)-priority(a)||b.confidence-a.confidence)[0];
       if(strike){
         if(typeof strike.payload.fastRepeatOf==='number'&&strike.payload.fastRepeatOf===repeatOf){
@@ -404,7 +406,7 @@ export class UpperBodyRecognition {
   }
 
   private reset(preserveRepeat=false){
-    this.lateralTransport.reset();this.rearwardSwing.reset();this.pinnedHand.reset();this.staticPalm.reset();
+    this.lateralTransport.reset();this.rearwardSwing.reset();this.pinnedHand.reset();this.staticPalm.reset();this.proneArm.reset();
     if(!preserveRepeat)this.repeatRecovery=undefined;
     if(!this.count)return;
     this.count=0;this.faceFrames=0;this.previous=undefined;this.reference=undefined;
