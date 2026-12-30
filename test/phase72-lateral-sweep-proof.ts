@@ -1,0 +1,35 @@
+// Geometry of the public-domain solitary video, source PTS 626-792ms; no source images.
+import {lateralSweepKickProof} from '../src/games/fat-fighter/BodyLegs';
+type F=Parameters<typeof lateralSweepKickProof>[0][number];
+const fixture:F[]=[{"at":626,"wallAt":626,"fromSource":true,"torso":0.21418236196041107,"profile":0.6499210028110898,"feet":{"left":{"x":0.5791417360305786,"y":0.5705471634864807},"right":{"x":0.41668471693992615,"y":0.8148930072784424}},"legs":{"left":{"bend":71.51973341869764,"projected":90.68341390657203,"knee":-0.0056422290592030465,"ankle":0.8890639140629786,"screenKnee":-0.06951365826152021,"screenAnkle":0.5359655088327263,"lateral":0.4356388598907644,"trusted":true},"right":{"bend":157.60180054930416,"projected":176.02332842988153,"knee":1.1595739716303743,"ankle":2.3603499128135295,"screenKnee":0.8560459900782932,"screenAnkle":1.6767963482887125,"lateral":0.0025053451824250546,"trusted":true}},"supportVisible":{"left":true,"right":true},"supportPoints":{"left":{"heel":{"x":0.5610942840576172,"y":0.5913510918617249},"toe":{"x":0.6372588872909546,"y":0.6201558709144592}},"right":{"heel":{"x":0.41621461510658264,"y":0.8345720171928406},"toe":{"x":0.4264780580997467,"y":0.874945878982544}}}},{"at":667,"wallAt":667,"fromSource":true,"torso":0.20143136382102966,"profile":0.6860689188626572,"feet":{"left":{"x":0.6562356948852539,"y":0.5365017056465149},"right":{"x":0.4168258309364319,"y":0.8148516416549683}},"legs":{"left":{"bend":67.54635442609442,"projected":88.86212101070257,"knee":-0.3457742322179705,"ankle":0.6069321879880344,"screenKnee":-0.34197337886332346,"screenAnkle":0.44804587718590927,"lateral":0.8725424125025985,"trusted":true},"right":{"bend":164.2982485757326,"projected":175.69052398630254,"knee":1.2053958593313654,"ankle":2.350682871522304,"screenKnee":0.9496698804467877,"screenAnkle":1.8299058354780315,"lateral":-0.0033853165288609812,"trusted":true}},"supportVisible":{"left":true,"right":true},"supportPoints":{"left":{"heel":{"x":0.6493693590164185,"y":0.5617992281913757},"toe":{"x":0.7201512455940247,"y":0.5536098480224609}},"right":{"heel":{"x":0.4165523052215576,"y":0.8345509767532349},"toe":{"x":0.4235481321811676,"y":0.8739063739776611}}}},{"at":709,"wallAt":709,"fromSource":true,"torso":0.20535149425268173,"profile":0.6533394006435306,"feet":{"left":{"x":0.7246078848838806,"y":0.5087354779243469},"right":{"x":0.41699156165122986,"y":0.8185537457466125}},"legs":{"left":{"bend":99.09989825547346,"projected":130.9868430328513,"knee":-0.19738831051084,"ankle":0.4681167753202016,"screenKnee":-0.2095527757591836,"screenAnkle":0.26673189218226623,"lateral":1.2102146601808326,"trusted":true},"right":{"bend":162.71110942028872,"projected":177.43829644147883,"knee":1.2425648049337148,"ankle":2.476021420984818,"screenKnee":0.9364121247330228,"screenAnkle":1.7754536521566018,"lateral":-0.028022696573409698,"trusted":true}},"supportVisible":{"left":true,"right":true},"supportPoints":{"left":{"heel":{"x":0.7330682873725891,"y":0.5365132689476013},"toe":{"x":0.8029650449752808,"y":0.5133512616157532}},"right":{"heel":{"x":0.41835635900497437,"y":0.8409496545791626},"toe":{"x":0.421201229095459,"y":0.874886155128479}}}},{"at":751,"wallAt":751,"fromSource":true,"torso":0.20276347547769547,"profile":0.7073431473888219,"feet":{"left":{"x":0.785954475402832,"y":0.5217899680137634},"right":{"x":0.4179758131504059,"y":0.8187001943588257}},"legs":{"left":{"bend":133.14524526716178,"projected":162.16768491543704,"knee":0.09273012968366416,"ankle":0.656892852496269,"screenKnee":-0.012517686833536577,"screenAnkle":0.338744342941598,"lateral":1.5192805577732291,"trusted":true},"right":{"bend":158.40242832533517,"projected":179.44313461063393,"knee":1.289751597919653,"ankle":2.579758271617118,"screenKnee":0.955611564193482,"screenAnkle":1.8030624389180263,"lateral":-0.04773322469498106,"trusted":true}},"supportVisible":{"left":true,"right":true},"supportPoints":{"left":{"heel":{"x":0.7925809621810913,"y":0.54462069272995},"toe":{"x":0.8493230938911438,"y":0.5250934362411499}},"right":{"heel":{"x":0.4214950501918793,"y":0.8404207825660706},"toe":{"x":0.4177101254463196,"y":0.8771013617515564}}}},{"at":792,"wallAt":792,"fromSource":true,"torso":0.20461257547140121,"profile":0.7177446670853064,"feet":{"left":{"x":0.8131147623062134,"y":0.5207368731498718},"right":{"x":0.41820263862609863,"y":0.8196694850921631}},"legs":{"left":{"bend":149.4028836080334,"projected":174.2242899322075,"knee":0.1816388196323376,"ankle":0.6579095304798969,"screenKnee":0.047122499352301776,"screenAnkle":0.3124993650463621,"lateral":1.6221201983470754,"trusted":true},"right":{"bend":155.96361628354595,"projected":175.31674885594256,"knee":1.2414454355814273,"ankle":2.4961947595175276,"screenKnee":0.943084740411836,"screenAnkle":1.7734682778983153,"lateral":-0.052240056352931954,"trusted":true}},"supportVisible":{"left":true,"right":true},"supportPoints":{"left":{"heel":{"x":0.8135854005813599,"y":0.5408574938774109},"toe":{"x":0.8700164556503296,"y":0.5185461044311523}},"right":{"heel":{"x":0.4245055317878723,"y":0.840069591999054},"toe":{"x":0.4154265522956848,"y":0.8800711035728455}}}}];
+export function runPhase72Sweep(assert:(v:unknown,m:string)=>void){
+  assert(lateralSweepKickProof(fixture,'left'),'measured lateral game gesture');
+  let seed=72117;const rng=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296-.5);
+  for(let i=0;i<1200;i++){
+    const f=structuredClone(fixture);const side=i%2?'right':'left',other=side==='left'?'right':'left';
+    if(i%2)for(const x of f){
+      [x.feet.left,x.feet.right]=[x.feet.right,x.feet.left];
+      [x.legs.left,x.legs.right]=[x.legs.right,x.legs.left];
+      [x.supportVisible.left,x.supportVisible.right]=[x.supportVisible.right,x.supportVisible.left];
+      [x.supportPoints!.left,x.supportPoints!.right]=[x.supportPoints!.right,x.supportPoints!.left];
+      for(const s of ['left','right'] as const){x.feet[s].x=1-x.feet[s].x;x.legs[s].lateral*=-1;x.supportPoints![s].heel.x=1-x.supportPoints![s].heel.x;x.supportPoints![s].toe.x=1-x.supportPoints![s].toe.x;}
+    }
+    for(const x of f){x.at+=rng()*.25;x.wallAt!+=rng()*.25;for(const s of ['left','right'] as const){x.legs[s].bend+=rng()*.4;x.legs[s].projected+=rng()*.6;x.legs[s].lateral+=rng()*.006;}}
+    assert(lateralSweepKickProof(f,side),'measured perturbation '+i);
+    for(let k=0;k<10;k++){
+      const q=structuredClone(f),end=q[q.length-1],peak=q[q.length-2],ch=q[0];
+      if(k===0)end.at=peak.at;
+      if(k===1)end.supportVisible[other]=false;
+      if(k===2)delete end.supportPoints;
+      if(k===3)end.legs[side].trusted=false;
+      if(k===4)peak.legs[side].projected=90;
+      if(k===5)peak.legs[other].bend=100;
+      if(k===6)end.feet[other].x+=.15;
+      if(k===7)end.supportPoints![other].toe.y+=.2;
+      if(k===8)ch.legs[side].bend=130;
+      if(k===9)end.legs[side].lateral*=-1;
+      assert(!lateralSweepKickProof(q,side),'unsafe '+i+' '+k);
+    }
+  }
+  console.log('phase72 lateral sweep: one measured window, 1200 perturbations, 12000 negative counterexamples');
+}

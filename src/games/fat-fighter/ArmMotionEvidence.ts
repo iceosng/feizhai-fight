@@ -3398,7 +3398,11 @@ export function observedUnstableForegroundArm(frames:readonly Observation[],side
    p.screenSpan/c.screenSpan>=1.26&&p.screenSpan/a.screenSpan>=1.39&&p.metric.z-c.metric.z<=-.53&&p.reach-c.reach>=.40&&p.projectedElbow>=170&&Math.abs(p.image.x)>=.99&&p.headScreen>=1.85;
  const crossBody=regular&&opp.every(x=>measuredArmGeometry(x)&&x!.segments!.confidence<=.55)&&track.every(x=>x!.segments!.confidence<=.68)&&
    a.elbow<=57&&b.elbow>=85&&c.reach<=.78&&p.reach>=1.44&&p.reach-c.reach>=.72&&p.metric.z<=c.metric.z-.50&&p.elbow>=124&&p.image.x*q!.image.x>0&&q!.projectedElbow>=164;
- return sustained||stretching||denominatorJump||vanishing||crossBody;
+ const spectator=small&&track.every(x=>x!.segments!.confidence<=.71&&x!.screenSpan>=.30&&x!.screenSpan<=.35)&&
+  opp.every(x=>measuredArmGeometry(x)&&x.segments!.confidence<=.59&&x.projectedElbow<=37)&&
+  p.image.x*q!.image.x>0&&Math.abs(p.image.x)>=1.04&&Math.abs(p.image.x)-Math.abs(a.image.x)>=.30&&
+  p.image.y>=.82&&p.metric.z>=a.metric.z-.025&&p.reach-a.reach<=.19&&p.projectedElbow<=115&&p.elbow<=130&&q!.reach<=u!.reach+.04;
+ return sustained||stretching||denominatorJump||vanishing||crossBody||spectator;
 }
 
 /** A sparse source interval can reveal an implausible weak-limb
@@ -3530,11 +3534,18 @@ export function observedOrdinaryClosePlateau(frames:readonly Observation[],side:
  const [a,,,p]=track as Arm[];
  const stable=track.every(x=>x!.screenSpan/p.screenSpan>=.94&&x!.screenSpan/p.screenSpan<=1.08);
  const heldFace=regular&&(kind==='punch'||kind==='uppercut')&&opp.every(x=>!x)&&stable&&track.every(x=>x!.screenSpan>=.40&&x!.segments!.confidence>=.94&&x!.image.y<=-.52&&x!.headScreen<=.83&&x!.projectedElbow<=73&&x!.reach<=1.07)&&
-  Math.abs(a.image.x-p.image.x)<=.08&&Math.abs(a.image.y-p.image.y)<=.135&&Math.abs(a.metric.z-p.metric.z)<=.055&&
+  Math.abs(a.image.x-p.image.x)<=.08&&Math.abs(a.image.y-p.image.y)<=.135&&(Math.abs(a.metric.z-p.metric.z)<=.055||kind==='uppercut'&&Math.abs(a.metric.z-p.metric.z)<=.085&&a.reach-p.reach>=.095&&a.elbow-p.elbow>=10)&&
   peak.image.y<=-.55&&peak.headScreen<=.82&&
   (rest.headScreen<=1.30||kind==='uppercut'&&rest.headScreen<=1.42&&rest.image.y>=.78&&peak.projectedElbow<=rest.projectedElbow&&rest.metric.z-peak.metric.z<=.10)&&rest.metric.z-peak.metric.z<=.17&&
   (kind==='punch'&&rest.image.y<=-.12||kind==='uppercut'&&rest.image.y>=.54);
  if(heldFace)return true;
+ const lastOpp=opp[3],prevOpp=opp[2],priorActive=track[2]!;
+ const intermittentWrap=regular&&kind==='punch'&&!opp[0]&&!opp[1]&&measuredArmGeometry(prevOpp)&&measuredArmGeometry(lastOpp)&&
+   stable&&rest.screenSpan>=.60&&peak.screenSpan>=.60&&p.screenSpan>=.58&&
+   track.every(x=>x!.segments!.confidence>=.96&&x!.image.y>=.58&&x!.headScreen<=.98&&x!.projectedElbow>=94&&x!.elbow<=104)&&
+   [prevOpp,lastOpp].every(x=>x.segments!.confidence>=.92&&x.image.y>=.84&&x.projectedElbow<=90)&&
+   p.metric.z>=peak.metric.z+.17&&p.reach<=peak.reach-.075&&p.metric.z>=priorActive.metric.z+.16&&Math.abs(peak.image.x-rest.image.x)<=.28;
+ if(intermittentWrap)return true;
  if(opp.some(x=>!measuredArmGeometry(x)))return false;
  const [u,v,w,q]=opp as Arm[],sign=Math.sign(p.rawShoulder!.x-q.rawShoulder!.x);
  const wristDist=(x:Arm,y:Arm)=>Math.hypot(x.rawWrist!.x-y.rawWrist!.x,x.rawWrist!.y-y.rawWrist!.y)/x.screenSpan;
@@ -3551,7 +3562,11 @@ export function observedOrdinaryClosePlateau(frames:readonly Observation[],side:
   rest.image.y>=.70&&peak.image.y>=.93&&p.image.y>=.79&&peak.image.x*sign<=-.41&&
   peak.metric.z>=rest.metric.z+.10&&p.metric.z>=rest.metric.z+.055&&peak.reach-rest.reach<=.20&&
   q.projectedElbow<=45&&u.projectedElbow>=96&&q.projectedElbow-u.projectedElbow<=-53&&wristDist(p,q)<=.74;
- return wrapPush||wrapHook||conversationalFold;
+ const highHandReturn=regular&&kind==='punch'&&stable&&rest.image.y<=-.47&&rest.headScreen<=.74&&rest.projectedElbow<=60&&
+  peak.image.y>=.52&&peak.elbow<=84&&peak.projectedElbow<=31&&peak.reach-rest.reach<=.07&&rest.metric.z-peak.metric.z<=.20&&
+  track.every(x=>x!.screenSpan>=.42&&x!.segments!.confidence>=.98&&x!.image.y>=.45&&x!.projectedElbow<=32&&x!.elbow<=87)&&
+  opp.every(x=>x!.segments!.confidence>=.89&&x!.image.y>=.58&&x!.projectedElbow<=63)&&p.reach<=peak.reach+.04;
+ return wrapPush||wrapHook||conversationalFold||highHandReturn;
 }
 
 /** A pending close excursion can be corrupted by a changed person

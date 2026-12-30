@@ -152,6 +152,42 @@ export function plantedPivotKickProof(frames:readonly FastSideFrame[],side:Side)
     Math.abs(a.lateral-b.lateral)<.30;
 }
 
+/** A short lateral game gesture can be measured as a near-horizontal
+ * sweep: metric ankle height may flatten while projected knee opening and
+ * lateral displacement agree. Require two distinct extension observations
+ * and a compact earlier observation with a visibly stable opposite shoe. */
+export function lateralSweepKickProof(frames:readonly FastSideFrame[],side:Side){
+  if(frames.length<4||frames.length>6)return false;
+  const other=side==='left'?'right':'left',end=frames[frames.length-1],peak=frames[frames.length-2],c=frames[0],torso=Math.min(...frames.map(f=>f.torso));
+  if(!Number.isFinite(torso)||torso<.10||Math.max(...frames.map(f=>f.torso))>torso*1.15||
+    frames.some((f,i)=>!Number.isFinite(f.at)||!!f.fromSource!==!!end.fromSource||
+      i>0&&(f.at-frames[i-1].at<25||f.at-frames[i-1].at>55)))return false;
+  if(end.fromSource&&(frames.some((f,i)=>!Number.isFinite(f.wallAt)||i>0&&
+    (f.wallAt!-frames[i-1].wallAt!<10||f.wallAt!-frames[i-1].wallAt!>75||
+     Math.abs(f.wallAt!-frames[i-1].wallAt!-(f.at-frames[i-1].at))>30))||
+    Math.abs(end.wallAt!-c.wallAt!-(end.at-c.at))>55))return false;
+  if(!frames.every(f=>f.legs[side].trusted&&f.legs[other].trusted&&f.supportVisible[other]&&
+    f.legs[other].bend>=145&&f.legs[other].knee>=1.0&&f.legs[other].ankle>=2.0&&
+    f.legs[other].screenAnkle>=1.15&&f.supportPoints?.[other]))return false;
+  const support=frames.map(f=>f.feet[other]);
+  if(support.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y))||
+    Math.max(...support.map(p=>p.y))-Math.min(...support.map(p=>p.y))>.085*torso||
+    Math.max(...support.map(p=>p.x))-Math.min(...support.map(p=>p.x))>.09*torso)return false;
+  // Check BOTH independently visible support shoe points; an ankle that
+  // stays in place only due to inferred tracking cannot serve as support.
+  const shoe=frames[0].supportPoints![other];
+  if(!frames.every(f=>{const q=f.supportPoints![other];return [q.heel,q.toe].every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y))&&
+      Math.abs(q.heel.y-shoe.heel.y)<=.12*torso&&Math.abs(q.toe.y-shoe.toe.y)<=.12*torso&&
+      Math.abs(q.heel.x-shoe.heel.x)<=.18*torso&&Math.abs(q.toe.x-shoe.toe.x)<=.18*torso;}))return false;
+  const a=end.legs[side],b=peak.legs[side],ch=c.legs[side],sign=Math.sign(a.lateral);
+  const high=(x:FastSideLeg)=>x.bend>=118&&x.projected>=155&&x.knee<=.30&&
+    x.ankle<=.85&&x.screenKnee<=.14&&x.screenAnkle<=.45&&Math.abs(x.lateral)>=1.45;
+  return ch.bend<=92&&ch.projected<=115&&ch.screenKnee<=.25&&ch.screenAnkle>=.50&&
+    Math.abs(ch.lateral)<=.65&&high(a)&&a.bend>=140&&high(b)&&sign===Math.sign(b.lateral)&&
+    (a.lateral-ch.lateral)*sign>=.95&&a.bend-ch.bend>=50&&a.projected-ch.projected>=45&&
+    ch.screenAnkle-a.screenAnkle>=.18&&Math.abs(a.lateral-b.lateral)<=.28;
+}
+
 /** A sustained deeply folded knee can finish just as the camera pans
  * vertically. Absolute ankle Y alone is not plant evidence. Require
  * six actual visible observations of the same support shoe: heel, toe
@@ -388,7 +424,9 @@ class MetricLegCue {
       j[`${side}_ankle`].raw.y-hipY,j[`${side}_knee`].raw.y-hipY,torso);
     p.dualExtensionSamples=dual?p.dualExtensionSamples+1:0;
     const observedPivot=extend&&p.minAngle<=65&&p.minProjected<=65&&plantedPivotKickProof(this.fastHistory.slice(-5),side);
-    if(now>=this.next&&p.samples>=2&&(extend||p.dualExtensionSamples>=2)&&(stableSupport[side]||observedPivot)){
+    const observedLateral=stableSupport[side]&&p.samples>=3&&sameMeasuredSide&&p.measuredSide===p.side&&
+      this.fastHistory.some((_,i)=>lateralSweepKickProof(this.fastHistory.slice(i),side));
+    if(now>=this.next&&p.samples>=2&&((extend||p.dualExtensionSamples>=2)&&(stableSupport[side]||observedPivot)||observedLateral)){
       p.fired=true;p.kicked={at:now,bend:a.bend,projected:a.projected,ankle:a.ankle,screenY:feet[side].y};this.next=now+360;return {active:true,side:this.strikeSide(p,side,feet[other],torso),kind:'kick'};
     }
     // Time the actual high bent knee, not the first small lifting frame.
