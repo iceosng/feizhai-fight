@@ -210,6 +210,8 @@ export class BodyRecognition {
       this.wristFrames[side] >= 4 && now - this.wristSince[side] >= WARMUP_MS;
     const bothWrists = SIDES.every(wristReady);
     const armReady=(side:typeof SIDES[number])=>wristReady(side)&&!this.armReturn[side]&&!this.legArmReturn[side];
+    const returnPulse=(side:typeof SIDES[number])=>wristReady(side)&&this.armReturn[side]&&
+      !this.legArmReturn[side]&&!this.pushLatched&&!legs.active&&legs.status==='ready'&&this.evidence.confirmsFullTrackingReturnPulse(side);
     const noseReady = this.noseFrames >= 4 && now - this.noseSince >= WARMUP_MS;
     // Let normal duck/slip work with unready gloves; only suppress the
     // downward bob of a cropped-side recovery while both observed feet
@@ -279,7 +281,7 @@ export class BodyRecognition {
         }
       }
       if((!adjustingGuard||this.evidence.hasObservedFrontalPush())&&!legs.active&&!events.some(e=>e.name==='stab')){
-        for(const e of this.evidence.fallback(now,{left:armReady('left'),right:armReady('right')})){
+        for(const e of this.evidence.fallback(now,{left:armReady('left')||returnPulse('left'),right:armReady('right')||returnPulse('right')})){
           if(e.name==='stab'||!events.some(x=>x.type==='attack'&&x.payload.side===e.payload.side))events.push(e);
         }
       }
@@ -307,6 +309,7 @@ export class BodyRecognition {
         if (side === 'left' || side === 'right') {
           if (now < this.nextArmAt[side]) continue;
           this.nextArmAt[side] = now + 205;
+          if(returnPulse(side)&&event.name===`punch_${side}`)this.armReturn[side]=false;
           this.evidence.consume(side,now);
         }
         accepted.add(event);

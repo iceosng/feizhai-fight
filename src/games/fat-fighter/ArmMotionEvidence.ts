@@ -23,6 +23,36 @@ function measuredArmGeometry(a:Arm|undefined):a is Arm {
       a.rawWrist.x,a.rawWrist.y,a.rawShoulder.x,a.rawShoulder.y,
       a.segments.upper,a.segments.fore,a.segments.confidence].every(Number.isFinite);
 }
+/** An already-warmed distant full-camera guard can survive a camera
+ * watchdog with raw wrist depth permanently forward of both shoulders.
+ * Admit only an actual independent, outward, folded-to-extended pulse:
+ * three consecutive measured frames, a clearly folded opposite glove,
+ * and projected as well as metric opening. The current frame must
+ * already satisfy the normal full-mode strike classifier. */
+export function observedFullTrackingReturnPulse(frames:readonly Observation[],side:Side):boolean{
+  if(frames.length!==3)return false;
+  const other=side==='left'?'right':'left',sign=side==='left'?1:-1;
+  if(frames.some((f,i)=>f.sourceInvalid||!Number.isFinite(f.sourceAt)||!Number.isFinite(f.at)||
+    i>0&&(f.sourceAt!-frames[i-1].sourceAt!<28||f.sourceAt!-frames[i-1].sourceAt!>40||
+      f.at-frames[i-1].at<14||f.at-frames[i-1].at>62||
+      Math.abs(f.at-frames[i-1].at-(f.sourceAt!-frames[i-1].sourceAt!))>29)))return false;
+  const a=frames.map(f=>f.arms[side]),b=frames.map(f=>f.arms[other]);
+  if(a.some(x=>!measuredArmGeometry(x)||x.segments!.confidence<.85||x.screenSpan<.05||x.screenSpan>.12)||
+    b.some(x=>!measuredArmGeometry(x)||x.segments!.confidence<.85))return false;
+  const [p,m,e]=a as Arm[],[q,,o]=b as Arm[];
+  if(Math.max(...a.map(x=>x!.screenSpan))>1.12*Math.min(...a.map(x=>x!.screenSpan)))return false;
+  return p.elbow>=75&&p.elbow<=110&&p.projectedElbow<=45&&
+    m.elbow>=p.elbow+12&&m.projectedElbow<=80&&e.elbow>=130&&e.elbow>=m.elbow+8&&
+    e.projectedElbow>=150&&e.projectedElbow-p.projectedElbow>=105&&
+    (m.image.x-p.image.x)*sign>=.06&&(e.image.x-m.image.x)*sign>=.22&&
+    (e.image.x-p.image.x)*sign>=.32&&(e.metric.x-p.metric.x)*sign>=.29&&
+    e.reach-p.reach>=.15&&e.image.y>=.15&&e.image.y<=.75&&
+    (e.rawWrist!.x-p.rawWrist!.x)*sign>=.35*p.screenSpan&&
+    b.every(x=>x!.elbow<=125&&x!.projectedElbow<=80)&&
+    Math.abs(o.reach-q.reach)<=.13&&(o.image.x-q.image.x)*sign<=.09&&
+    (o.metric.x-q.metric.x)*sign<=.09;
+}
+
 /** A slow paired low lateral exchange can generate a delayed hook or
  * straight candidate after both arms have moved in the same side of the
  * image. Require two actually observed arms, reciprocal lateral travel
@@ -5097,6 +5127,11 @@ export class ArmMotionEvidence {
   }
   fastRepeatOf(side:Side){return this.canHit(side)?this.arms[side].fastRepeatOf:undefined;}
   recoveredStraight(side:Side){return this.arms[side].recoveredFrontal===true&&this.canHit(side);}
+  confirmsFullTrackingReturnPulse(side:Side){
+    return !this.closeCandidate&&!this.teacher&&!this.currentSourceInvalid&&!this.used[side]&&
+      this.arms[side].kind==='punch'&&!this.canPush()&&this.canHit(side)&&
+      observedFullTrackingReturnPulse(this.history.slice(-3),side);
+  }
   confirmsShortVisiblePulse(side:Side){return this.arms[side].shortVisiblePulse===true&&this.canHit(side);}
   confirmsStraight(side:Side){return this.arms[side].straightConfirmed===true&&this.canHit(side);}
   confirmedSparseKind(side:Side){return this.arms[side].sparseKindConfirmed===true&&this.canHit(side)?this.arms[side].kind:undefined;}
