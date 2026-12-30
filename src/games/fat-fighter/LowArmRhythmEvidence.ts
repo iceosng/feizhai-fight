@@ -26,17 +26,17 @@ function reversals(v:readonly number[],threshold:number){
  * recognises a non-striking observed motion pattern, never a single low pose.
  * A steady/one-off bounce, camera translation alone, a raised or crossing
  * glove, and missing/mis-timed source observations cannot prove the veto. */
-export function observedLowArmRhythm(frames:readonly LowRhythmFrame[]):boolean{
+function proveLowArmRhythm(frames:readonly LowRhythmFrame[],sparse:boolean):boolean{
  if(frames.length<12||frames.length>65)return false;
  const f=frames[0],last=frames[frames.length-1];
- if(last.sourceAt-f.sourceAt<650||last.sourceAt-f.sourceAt>940||frames.some((p,i)=>{
+ if(last.sourceAt-f.sourceAt<(sparse?1000:650)||last.sourceAt-f.sourceAt>(sparse?1380:940)||frames.some((p,i)=>{
   if(![p.at,p.sourceAt,p.torso,p.shoulderY,p.hipY,p.shoulderX,p.hipX,...Object.values(p.left),...Object.values(p.right)].every(Number.isFinite)||p.torso<.12)return true;
-  if(i===0)return false;const q=frames[i-1],dt=p.sourceAt-q.sourceAt,dw=p.at-q.at;return dt<15||dt>105||dw<8||dw>150||Math.abs(dt-dw)>68;
+  if(i===0)return false;const q=frames[i-1],dt=p.sourceAt-q.sourceAt,dw=p.at-q.at;return dt<(sparse?80:15)||dt>105||dw<8||dw>150||Math.abs(dt-dw)>68;
  }))return false;
  const torso=frames.map(p=>p.torso),sorted=[...torso].sort((a,b)=>a-b),scale=sorted[Math.floor(sorted.length/2)];
  if(Math.max(...torso)>Math.min(...torso)*1.30||range(frames.map(p=>p.shoulderX))>.24*scale||range(frames.map(p=>p.hipX))>.24*scale)return false;
  const sy=frames.map(p=>p.shoulderY),hy=frames.map(p=>p.hipY);
- if(range(sy)<.13*scale||range(hy)<.13*scale||corr(sy,hy)<.77||reversals(sy,.085*scale)<3||reversals(hy,.075*scale)<3)return false;
+ if(range(sy)<.13*scale||range(hy)<.13*scale||corr(sy,hy)<(sparse?.85:.77)||reversals(sy,.085*scale)<(sparse?4:3)||reversals(hy,.075*scale)<(sparse?4:3))return false;
  for(const side of sides){
   // Unreliable corroborating observations do not become arm evidence. A
   // visible departure from low geometry, even on the opposite arm, ends proof.
@@ -45,10 +45,16 @@ export function observedLowArmRhythm(frames:readonly LowRhythmFrame[]):boolean{
   const xs=valid.map(p=>p[side].x),ys=valid.map(p=>p[side].y),es=valid.map(p=>p[side].elbowY);
   // The hands keep the same side of their own shoulder; inward sweeps or
   // independent rises cannot be misinterpreted as the shared bobbing pattern.
-  if(range(xs)>.69||Math.min(...xs)<-.18&&Math.max(...xs)>.18||range(es)>.21||range(ys)<.13||corr(valid.map(p=>p.shoulderY),ys)>-.71)return false;
+  if(range(xs)>.69||Math.min(...xs)<-.18&&Math.max(...xs)>.18||range(es)>.21||range(ys)<.13||corr(valid.map(p=>p.shoulderY),ys)>(sparse?-.82:-.71))return false;
  }
  return true;
 }
+export function observedLowArmRhythm(frames:readonly LowRhythmFrame[]):boolean{return proveLowArmRhythm(frames,false);}
+/** At stable 10–12 FPS a 900 ms window cannot deliver twelve real
+ * observations. Extend only the sparse source-clock window, never infer
+ * missing frames or relax the required sample count. Demand an additional
+ * alternating cycle and stronger bilateral correlation. */
+export function observedSparseLowArmRhythm(frames:readonly LowRhythmFrame[]):boolean{return proveLowArmRhythm(frames,true);}
 export class LowArmRhythmEvidence {
  private history:LowRhythmFrame[]=[];
  reset(){this.history=[];}
@@ -66,6 +72,9 @@ export class LowArmRhythmEvidence {
   };
   const prev=this.history[this.history.length-1];if(prev&&(sourceAt<=prev.sourceAt||sourceAt-prev.sourceAt>105||at<=prev.at||at-prev.at>150||Math.abs(sourceAt-prev.sourceAt-(at-prev.at))>68))this.reset();
   const frame={at,sourceAt,shoulderY,hipY,torso,shoulderX:(ls.x+rs.x)*.5*aspect,hipX:(lh.x+rh.x)*.5*aspect,left:hand('left'),right:hand('right')};
-  this.history=this.history.filter(p=>sourceAt-p.sourceAt<=900);this.history.push(frame);return observedLowArmRhythm(this.history);
+  this.history=this.history.filter(p=>sourceAt-p.sourceAt<=1380);this.history.push(frame);
+  const normal=this.history.filter(p=>sourceAt-p.sourceAt<=900);
+  if(observedLowArmRhythm(normal))return true;
+  return observedSparseLowArmRhythm(this.history);
  }
 }
