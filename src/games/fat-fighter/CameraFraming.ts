@@ -5,7 +5,7 @@ import type { PoseProfile } from './PoseProfile';
 
 export interface CameraFraming {
   ready: boolean;
-  reason: 'unstable-subject'|'empty'|'shoulders'|'hips'|'face'|'wrists'|'one-arm'|'arm-return'|'arm-warm'|'distance'|'side-view'|'steadiness'|'low-fps'|'ready';
+  reason: 'unstable-subject'|'horizontal-stance'|'empty'|'shoulders'|'hips'|'face'|'wrists'|'one-arm'|'arm-return'|'arm-warm'|'distance'|'side-view'|'steadiness'|'low-fps'|'ready';
   text: string;
 }
 
@@ -15,6 +15,7 @@ export function cameraFraming(profile:PoseProfile, sample:PoseSample|null, frame
   const upper=profile==='upper';
   if(frame.discontinuity)return result('unstable-subject',frame.discontinuity==='peripheral'?'识别到了画面边缘的小幅人体。请让玩家回到中央，避免旁人干扰。':'追踪位置突然变化。请保持画面中只有一位玩家，站稳或坐稳，识别稳定后继续。');
   if(!sample)return result('empty',upper?'没看到人。坐稳或站稳，把脸和双肩移到画面中央。':'没看到人。正对镜头站稳，把身体移到画面中央。');
+  if(!upper&&frame.supportedHorizontal)return result('horizontal-stance','检测到身体横向支撑姿势。请站起来，双脚着地、双手抬到胸前，再继续全身格斗。');
   const j=sample.joints;
   if(!BODY_SIDES.every(side=>bodyPointVisible(j[`${side}_shoulder`],upper ? .50 : .36))){
     return result('shoulders','双肩没拍全。把身体移到中央，或把镜头拉远一点。');

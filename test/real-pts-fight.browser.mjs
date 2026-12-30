@@ -259,6 +259,35 @@ try{
   await page.click(`button[data-mode="${profile==='upper'?'upper':'body'}"]`);
   await page.waitForFunction(()=>document.querySelector('#camera-check')?.open&&document.querySelector('#webcam')?.readyState>=2,{timeout:15000,polling:50});
   await page.waitForFunction(()=>window.ptsPending()>0,{timeout:15000,polling:50});
+  const setupOnly=process.env.PTS_SETUP_ONLY;
+  if(setupOnly){
+    assert(browserPresented&&!synthetic&&['blocked','ready'].includes(setupOnly),'setup-only needs genuine delivered browser observations');
+    const baseline=await page.evaluate(()=>{window.ptsPlaying=true;return performance.now()});
+    const rows=trace.frames.map((f,i)=>({i,t:f.t,sourceTime:f.sourceTime??f.t,presented:f.presented,delta:i?f.t-trace.frames[i-1].t:0}));
+    const result=await page.evaluate(rows=>{
+      const setup=[];
+      for(const row of rows){
+        window.advance(row.delta,row.i,row.sourceTime,false,row.presented);
+        setup.push({sourceTime:row.sourceTime,state:document.querySelector('#camera-check')?.dataset.state,
+          enabled:!document.querySelector('#camera-check-go')?.disabled,
+          status:document.querySelector('#camera-check-status')?.textContent});
+      }
+      return {setup,audit:window.ptsAudit};
+    },rows);
+    const ready=result.setup.filter(q=>q.state==='ready'&&q.enabled).length;
+    const corrected=result.setup.filter(q=>q.status?.includes('横向支撑姿势')).length;
+    assert.equal(result.audit.decoded.length,rows.length);
+    assert(result.audit.decoded.every((q,i)=>q.i===i&&Math.abs(q.at-baseline-rows[i].t)<1e-6));
+    assert.deepEqual(errors,[]);
+    if(setupOnly==='blocked'){
+      assert.equal(ready,0,'horizontal pose incorrectly enabled start');
+      assert(corrected>0,'missing specific correction in the real setup UI');
+      assert.equal(result.audit.recognized.length,0);
+      assert.equal(result.audit.dodges.length,0);
+    }else assert(ready>0,'baseline did not reproduce wrong setup admission');
+    console.log(JSON.stringify({mode:setupOnly,trace:trace.name,frames:rows.length,ready,corrected,...result,errors},null,2));
+    console.log('ACTUAL PRESENTED SETUP PASS',setupOnly,ready,'ready',corrected,'specific correction frames');
+  }else{
   // Hold a single actual initial pose for synthetic preflight only. Then
   // force the watchdog to clear all state before replaying real observations.
   await page.evaluate(()=>{for(let i=0;i<24;i++)window.advance(33,0,i*33)});
@@ -370,4 +399,5 @@ try{
     console.log('SYNTHETIC HELD SLIP GAP PASS',events);
   }
   console.log(controlledDropAt!==null?'CONTROLLED POSE-LOSS GAME PASS':synthetic?'SYNTHETIC GAME PASS':browserPresented?'BROWSER PRESENTED GAME PASS':thinned?'THINNED PTS GAME PASS':pixelSampled?'PIXEL SUBSTREAM GAME PASS':'PTS GAME PASS',result.decoded.length,controlledDropAt!==null?'one deliberately removed observed pose; not native accuracy;':synthetic?'controlled synthetic frames;':browserPresented?'actual presented observations, recorded wall and source clocks; not native inference;':thinned?'controlled delivered source subset; not native inference;':pixelSampled?'fresh inference from selected actual pixels; not native camera rate;':'source frames;',result.recognized.length,'recognitions;',result.contacts.length,'contacts;',result.damage.length,'damage resolutions');
+  }
 }finally{await browser.close();await app.close()}

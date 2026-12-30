@@ -56,6 +56,103 @@ export function observedCloseLowReciprocalTransport(frames:readonly Observation[
     span(a.slice(-3).map(x=>x.image.x))<=.065&&span(a.slice(-3).map(x=>x.metric.x))<=.09;
 }
 
+/** Low paired non-strike exchanges that finish with a hook-shaped twitch.
+ * The supported observations cover either a nearly motionless low wrist
+ * with a late metric correction, or an actual retreat toward the torso
+ * while the other low wrist moves out. Hook-only proof: an axial punch
+ * could have little projected travel and is deliberately not vetoed. */
+export function observedCloseLowPairedHookRetreat(frames:readonly Observation[],side:Side){
+  if(frames.length<7||frames.length>9)return false;
+  const first=frames[0],last=frames[frames.length-1],other=side==='left'?'right':'left';
+  const span=(v:readonly number[])=>Math.max(...v)-Math.min(...v);
+  if(first.sourceAt===undefined||last.sourceAt===undefined||last.sourceAt-first.sourceAt<195||
+    last.sourceAt-first.sourceAt>270||frames.some((f,i)=>f.sourceInvalid||!Number.isFinite(f.at)||!Number.isFinite(f.sourceAt)||
+      i>0&&(f.sourceAt!-frames[i-1].sourceAt!<23||f.sourceAt!-frames[i-1].sourceAt!>46||
+      f.at-frames[i-1].at<12||f.at-frames[i-1].at>65||
+      Math.abs(f.at-frames[i-1].at-(f.sourceAt!-frames[i-1].sourceAt!))>32)))return false;
+  const p=first.arms[side],q=first.arms[other];if(!p||!q)return false;
+  const sign=Math.sign(p.image.x);if(!sign)return false;
+  for(const s of BODY_SIDES){
+    const ar=frames.map(f=>f.arms[s]);
+    if(ar.some(x=>!measuredArmGeometry(x)||x.segments!.confidence<.70||x.screenSpan<.19||
+      x.image.x*sign<.66||x.metric.x*sign<.42||x.image.y<.64||x.image.y>1.10||
+      x.metric.y<.60||x.metric.y>1.00||x.elbow<95||x.elbow>139||x.projectedElbow<88||x.projectedElbow>147))return false;
+    const a=ar as Arm[],v=a[0];
+    if(Math.max(...a.map(x=>x.screenSpan))>Math.min(...a.map(x=>x.screenSpan))*1.12||
+      a.some(x=>Math.hypot(x.rawShoulder!.x-v.rawShoulder!.x,x.rawShoulder!.y-v.rawShoulder!.y)>.095*v.screenSpan))return false;
+  }
+  const a=frames.map(f=>f.arms[side]!),b=frames.map(f=>f.arms[other]!);
+  const end=a[a.length-1],oe=b[b.length-1],prev=a[a.length-2],pre2=a[a.length-3],otherPre=b[b.length-3];
+  const rawRange=(xs:Arm[],key:'x'|'y')=>span(xs.map(x=>x.rawWrist![key]))/xs[0].screenSpan;
+  // The current active wrist is still low and nearly stationary; only the
+  // other wrist makes a real outward motion while the metric active wrist
+  // corrects inward. No geometric transverse swing or elbow reconfiguration.
+  const staticCorrection=a.every(x=>x.image.y>=.87&&x.metric.y>=.82&&x.reach>=1.30)&&
+    b.every(x=>x.image.y>=.78&&x.metric.y>=.80)&&
+    rawRange(a,'x')<=.14&&rawRange(a,'y')<=.10&&span(a.map(x=>x.projectedElbow))<=6&&span(a.map(x=>x.elbow))<=7&&
+    span(a.map(x=>x.metric.z))<=.23&&span(b.map(x=>x.metric.z))<=.13&&
+    (pre2.metric.x-end.metric.x)*sign>=.14&&(pre2.rawWrist!.x-end.rawWrist!.x)*sign>=.055*p.screenSpan&&
+    (oe.rawWrist!.x-otherPre.rawWrist!.x)*sign>=.095*q.screenSpan&&
+    (oe.image.x-otherPre.image.x)*sign>=.085;
+  // Both hands remain low. The active hand has actually travelled INWARD
+  // and BACKWARD, dropping toward a low rest, whereas its paired hand
+  // slowly travels outward. The final wrist reversal alone is not a hook.
+  const retreat=(p.image.x-end.image.x)*sign>=.36&&(p.metric.x-end.metric.x)*sign>=.26&&
+    end.metric.z-p.metric.z>=.18&&end.image.y-p.image.y>=.17&&end.metric.y-p.metric.y>=.18&&
+    (oe.image.x-q.image.x)*sign>=.15&&(oe.metric.x-q.metric.x)*sign>=.21&&
+    (p.rawWrist!.x-end.rawWrist!.x)*sign>=.30*p.screenSpan&&
+    (oe.rawWrist!.x-q.rawWrist!.x)*sign>=.12*q.screenSpan&&
+    span(b.map(x=>x.rawWrist!.y))<=.09*q.screenSpan&&
+    end.reach<=p.reach-.08&&end.metric.z>=prev.metric.z-.09&&
+    (end.rawWrist!.x-prev.rawWrist!.x)*sign>=.07*p.screenSpan&&
+    (end.image.x-prev.image.x)*sign>=.055;
+  return staticCorrection||retreat;
+}
+
+/** A paired low lateral exchange can finish a little later than the
+ * standard 260ms attack window. A measured settled hook endpoint has
+ * no transverse motion left; both elbows maintain shape, with the other
+ * wrist retreating. The extra observations are only a veto, never used
+ * to award a strike. One late callback is allowed on a verified 30Hz
+ * source if the total wall and source spans still agree. */
+export function observedCloseLowSettledHookExchange(frames:readonly Observation[],side:Side){
+  if(frames.length<8||frames.length>10)return false;
+  const first=frames[0],last=frames[frames.length-1],other=side==='left'?'right':'left';
+  const span=(v:readonly number[])=>Math.max(...v)-Math.min(...v);
+  const dt=last.sourceAt!-first.sourceAt!;
+  if(!Number.isFinite(dt)||dt<230||dt>310||Math.abs(last.at-first.at-dt)>36||
+    frames.some((f,i)=>f.sourceInvalid||!Number.isFinite(f.at)||!Number.isFinite(f.sourceAt)||
+      i>0&&(f.sourceAt!-frames[i-1].sourceAt!<29||f.sourceAt!-frames[i-1].sourceAt!>39||
+      f.at-frames[i-1].at<12||f.at-frames[i-1].at>74||
+      Math.abs(f.at-frames[i-1].at-(f.sourceAt!-frames[i-1].sourceAt!))>42))||
+    frames.filter((f,i)=>i>0&&f.at-frames[i-1].at>62).length>1)return false;
+  const p=first.arms[side],q=first.arms[other];if(!p||!q)return false;
+  const sign=Math.sign(p.image.x);if(!sign)return false;
+  for(const s of BODY_SIDES){
+    const ar=frames.map(f=>f.arms[s]);
+    if(ar.some(x=>!measuredArmGeometry(x)||x.segments!.confidence<.78||x.screenSpan<.19||
+      x.image.x*sign<.83||x.metric.x*sign<.44||x.image.y<.64||x.image.y>1.10||
+      x.metric.y<.60||x.metric.y>1.02||x.elbow<99||x.elbow>132||x.projectedElbow<98||x.projectedElbow>143))return false;
+    const a=ar as Arm[],v=a[0];
+    if(Math.max(...a.map(x=>x.screenSpan))>Math.min(...a.map(x=>x.screenSpan))*1.08||
+      span(a.map(x=>x.elbow))>10||span(a.map(x=>x.projectedElbow))>(s===side?10:12)||
+      span(a.map(x=>x.metric.z))>.17||
+      a.some(x=>Math.hypot(x.rawShoulder!.x-v.rawShoulder!.x,x.rawShoulder!.y-v.rawShoulder!.y)>.087*v.screenSpan))return false;
+  }
+  const a=frames.map(f=>f.arms[side]!),b=frames.map(f=>f.arms[other]!);
+  const e=a[a.length-1],o=b[b.length-1],tail=a.slice(-3);
+  return (e.image.x-p.image.x)*sign>=.19&&(q.image.x-o.image.x)*sign>=.15&&
+    (e.metric.x-p.metric.x)*sign>=.28&&(q.metric.x-o.metric.x)*sign>=.12&&
+    (e.rawWrist!.x-p.rawWrist!.x)*sign>=.18*p.screenSpan&&
+    (q.rawWrist!.x-o.rawWrist!.x)*sign>=.15*q.screenSpan&&
+    e.metric.z-p.metric.z>=-.045&&o.metric.z-q.metric.z>=.035&&
+    e.image.y>=.88&&e.metric.y>=.84&&p.image.y>=.96&&
+    span(a.map(x=>x.image.y))<=.17&&span(b.map(x=>x.image.y))<=.23&&
+    span(tail.map(x=>x.image.x))<=.045&&span(tail.map(x=>x.metric.x))<=.075&&
+    span(tail.map(x=>x.rawWrist!.x))<=.045*p.screenSpan&&
+    span(tail.map(x=>x.rawWrist!.y))<=.055*p.screenSpan;
+}
+
 /** A crossed, held shoulder stretch can make the pose model track
  * both wrist names on the same visible hand. Require a measured two-wrist
  * overlap, folded active elbow, opposite wrist across the torso and still
@@ -4744,6 +4841,11 @@ export class ArmMotionEvidence {
   lowReciprocalTransport(side:Side){
     if(!this.closeCandidate||!this.closeMode||this.teacher||this.currentSourceInvalid)return false;
     return [7,8,9].some(n=>observedCloseLowReciprocalTransport(this.transportHistory.slice(-n),side));
+  }
+  lowPairedHookRetreat(side:Side){
+    if(!this.closeCandidate||!this.closeMode||this.teacher||this.currentSourceInvalid)return false;
+    return [7,8,9].some(n=>observedCloseLowPairedHookRetreat(this.transportHistory.slice(-n),side))||
+      [8,9,10].some(n=>observedCloseLowSettledHookExchange(this.transportHistory.slice(-n),side));
   }
   canHit(side:Side){
     const a=this.arms[side],other=this.arms[side==='left'?'right':'left'];

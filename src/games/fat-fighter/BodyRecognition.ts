@@ -1,3 +1,4 @@
+import {SupportedHorizontalStance} from './SupportedHorizontalStance';
 import {LowArmTranslationEvidence} from './LowArmTranslationEvidence';
 import {LowArmRhythmEvidence} from './LowArmRhythmEvidence';
 import { Arbiter } from '../../core/interaction/Arbiter';
@@ -25,6 +26,8 @@ export interface BodyFrame {
   discontinuity?: import('./PoseContinuity').PoseDiscontinuity;
   ready: boolean;
   guard: boolean;
+  /** Full mode only: observed horizontal support pose, not combat stance. */
+  supportedHorizontal?: boolean;
   /** Optional advisory for upper mode; never controls battle readiness. */
   upperArms?: Record<'left'|'right',{tracking:boolean;returnRequired:boolean}>;
   legs: 'feet' | 'stand' | 'ready' | 'disabled';
@@ -33,6 +36,7 @@ export interface BodyFrame {
 
 /** Fighter-only observation gate; GIE's public SDK and other demos remain unchanged. */
 export class BodyRecognition {
+  private readonly supportedHorizontal=new SupportedHorizontalStance();
   private runtime = new HumanRuntime('human-0');
   private motion = new MotionAnalyzer();
   private legs = new BodyLegs();
@@ -72,6 +76,7 @@ export class BodyRecognition {
   }
 
   interrupt():void {
+    this.supportedHorizontal.reset();
     this.announced=false;
     this.lastGood=-Infinity;
     this.resetObservation(false);
@@ -80,10 +85,17 @@ export class BodyRecognition {
   update(sample: PoseSample | null, now: number): BodyFrame {
     if (now - this.lastGood >= PAUSE_GAP_MS) this.announced = false;
     if (!sample || !TORSO.every(name => visible(sample.joints[name], 0.36)) || bodyFacingAway(sample.joints)) {
+      this.supportedHorizontal.reset();
       this.resetObservation(now-this.lastGood<PAUSE_GAP_MS);
       return { visible: false, ready: this.announced, guard: false, legs: 'feet', events: [] };
     }
 
+    if(this.supportedHorizontal.update(sample,now)){
+      this.announced=false;
+      this.resetObservation(false);
+      this.lastGood=now;
+      return {visible:true,ready:false,guard:false,legs:'stand',events:[],supportedHorizontal:true};
+    }
     if (now - this.lastGood >= MAX_CAPTURE_GAP_MS) this.resetObservation(now-this.lastGood<PAUSE_GAP_MS);
     if (!this.frames) this.since = now;
     this.foundTrack=true;
