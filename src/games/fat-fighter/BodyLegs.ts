@@ -199,6 +199,97 @@ export function lateralSweepKickProof(frames:readonly FastSideFrame[],side:Side,
     ch.screenAnkle-a.screenAnkle>=.18&&Math.abs(a.lateral-b.lateral)<=.28;
 }
 
+/** Sustained sparse camera samples can span a full lateral gesture in
+ * four measured observations. This path requires an actual source clock,
+ * a steadily sampled compact-to-lateral progression and two distinct
+ * opening observations; it never reconstructs a missing frame. */
+export function cadenceSweepProof(frames:readonly FastSideFrame[],side:Side){
+  if(frames.length!==4||!frames.every(f=>f.fromSource))return false;
+  const other=side==='left'?'right':'left',first=frames[0],mid=frames[1],peak=frames[2],end=frames[3];
+  const torso=Math.min(...frames.map(f=>f.torso));
+  if(!Number.isFinite(torso)||torso<.10||Math.max(...frames.map(f=>f.torso))>torso*1.16||
+    frames.some((f,i)=>!Number.isFinite(f.at)||!Number.isFinite(f.wallAt)||i>0&&
+      (f.at-frames[i-1].at<70||f.at-frames[i-1].at>106||
+      f.wallAt!-frames[i-1].wallAt!<45||f.wallAt!-frames[i-1].wallAt!>125||
+      Math.abs(f.wallAt!-frames[i-1].wallAt!-(f.at-frames[i-1].at))>30))||
+    Math.abs(end.wallAt!-first.wallAt!-(end.at-first.at))>45)return false;
+  if(!frames.every(f=>f.legs[side].trusted&&f.legs[other].trusted&&f.supportVisible[other]&&
+    f.legs[other].bend>=145&&f.legs[other].projected>=145&&f.legs[other].knee>=1.0&&f.legs[other].ankle>=2.0&&
+    f.legs[other].screenAnkle>=1.15&&f.supportPoints?.[other]))return false;
+  const support=frames.map(f=>f.feet[other]);
+  if(support.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y))||
+    Math.max(...support.map(p=>p.y))-Math.min(...support.map(p=>p.y))>.085*torso||
+    Math.max(...support.map(p=>p.x))-Math.min(...support.map(p=>p.x))>.09*torso)return false;
+  const shoe=first.supportPoints![other];
+  if(!frames.every(f=>{const q=f.supportPoints![other];return [q.heel,q.toe].every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y))&&
+    Math.abs(q.heel.y-shoe.heel.y)<=.12*torso&&Math.abs(q.toe.y-shoe.toe.y)<=.12*torso&&
+    Math.abs(q.heel.x-shoe.heel.x)<=.18*torso&&Math.abs(q.toe.x-shoe.toe.x)<=.18*torso;}))return false;
+  const c=first.legs[side],m=mid.legs[side],b=peak.legs[side],a=end.legs[side],sign=Math.sign(a.lateral);
+  const high=(x:FastSideLeg)=>x.bend>=130&&x.projected>=158&&x.knee<=.29&&x.ankle<=.97&&
+    x.screenKnee<=.13&&x.screenAnkle<=.55&&Math.abs(x.lateral)>=1.45;
+  return c.bend<=88&&c.projected<=108&&c.screenKnee<=.25&&c.screenAnkle>=.42&&c.screenAnkle<=.72&&
+    Math.abs(c.lateral)<=.60&&m.bend<=114&&m.knee<=.12&&m.screenKnee<=.05&&
+    (m.lateral-c.lateral)*sign>=.40&&high(b)&&high(a)&&
+    Math.sign(b.lateral)===sign&&(b.lateral-m.lateral)*sign>=.30&&
+    (a.lateral-c.lateral)*sign>=1.0&&a.bend-c.bend>=50&&a.projected-c.projected>=55&&
+    Math.abs(a.lateral-b.lateral)<=.25||
+    // A very deeply observed intervening fold can be more informative
+    // than the first projected sample. Require stronger dual openings.
+    c.bend<=78&&c.projected<=120&&c.knee<=.45&&c.screenKnee<=.30&&c.screenAnkle>=.55&&c.screenAnkle<=.76&&Math.abs(c.lateral)<=.50&&
+    m.bend<=80&&m.projected<=96&&m.knee<=-.22&&m.screenKnee<=-.25&&(m.lateral-c.lateral)*sign>=.35&&
+    [b,a].every(q=>q.bend>=140&&q.projected>=160&&q.knee<=.40&&q.ankle<=.97&&q.screenKnee<=.18&&
+      q.screenAnkle<=.52&&Math.abs(q.lateral)>=1.55)&&Math.sign(b.lateral)===sign&&
+    (b.lateral-m.lateral)*sign>=.60&&(a.lateral-c.lateral)*sign>=1.10&&
+    a.bend-c.bend>=65&&a.projected-c.projected>=60&&Math.abs(a.lateral-b.lateral)<=.25;
+}
+
+/** A 10 Hz delivery can observe just one fully opened lateral pose.
+ * Accept it only after the subsequent observed partial return corroborates
+ * the aperture and lateral displacement; the earlier lift and compact
+ * pose must both be observed. This is intentionally a separate proof. */
+export function cadenceReturnSweepProof(frames:readonly FastSideFrame[],side:Side){
+  if(frames.length!==5||!frames.every(f=>f.fromSource))return false;
+  const other=side==='left'?'right':'left',start=frames[0],c=frames[1],m=frames[2],p=frames[3],end=frames[4];
+  const torso=Math.min(...frames.map(f=>f.torso));
+  if(!Number.isFinite(torso)||torso<.12||Math.max(...frames.map(f=>f.torso))>torso*1.24||
+    frames.some((f,i)=>!Number.isFinite(f.at)||!Number.isFinite(f.wallAt)||i>0&&
+      (f.at-frames[i-1].at<72||f.at-frames[i-1].at>135||f.wallAt!-frames[i-1].wallAt!<45||
+      f.wallAt!-frames[i-1].wallAt!>155||Math.abs(f.wallAt!-frames[i-1].wallAt!-(f.at-frames[i-1].at))>32))||
+    m.at-c.at<110||end.at-p.at<110||end.at-start.at<350||end.at-start.at>440||
+    Math.abs(end.wallAt!-start.wallAt!-(end.at-start.at))>48)return false;
+  if(!frames.every(f=>f.legs[side].trusted&&f.legs[other].trusted&&f.supportVisible[other]&&f.supportPoints?.[other]&&
+    f.legs[other].bend>=(f===end?140:145)&&f.legs[other].projected>=145&&f.legs[other].knee>=1.0&&
+    f.legs[other].ankle>=2.0&&f.legs[other].screenAnkle>=1.40))return false;
+  const foot=start.feet[other],shoe=start.supportPoints![other];
+  if(!frames.every(f=>{const q=f.supportPoints![other],u=f.feet[other];return [u,q.heel,q.toe].every(v=>Number.isFinite(v.x)&&Number.isFinite(v.y))&&
+    Math.abs(u.x-foot.x)<=.08*torso&&Math.abs(u.y-foot.y)<=.08*torso&&
+    Math.abs(q.heel.x-shoe.heel.x)<=.18*torso&&Math.abs(q.heel.y-shoe.heel.y)<=.13*torso&&
+    Math.abs(q.toe.x-shoe.toe.x)<=.18*torso&&Math.abs(q.toe.y-shoe.toe.y)<=.13*torso;}))return false;
+  const [l,k,o,b,a]=frames.map(f=>f.legs[side]),sign=Math.sign(b.lateral);
+  const returnNarrow=l.bend>=120&&l.projected>=132&&l.knee>=.85&&l.screenKnee>=.48&&l.ankle>=1.60&&Math.abs(l.lateral)<=.23&&
+    k.bend<=89&&k.projected<=110&&k.knee<=.46&&k.screenKnee<=.25&&k.screenAnkle>=.57&&Math.abs(k.lateral)<=.46&&
+    o.bend>=92&&o.bend<=110&&o.projected>=120&&o.projected<=140&&o.screenKnee<-.10&&o.ankle<=.70&&
+    (o.lateral-k.lateral)*sign>=.70&&
+    b.bend>=135&&b.projected>=165&&b.knee<=.23&&b.screenKnee<=.10&&b.ankle<=.79&&b.screenAnkle<=.43&&
+    Math.abs(b.lateral)>=1.55&&(b.lateral-o.lateral)*sign>=.30&&
+    a.bend>=100&&a.bend<=120&&a.projected>=133&&a.projected<=151&&a.ankle>=.86&&a.screenAnkle>=.62&&
+    b.bend-a.bend>=22&&b.projected-a.projected>=20&&(b.lateral-a.lateral)*sign>=.26&&
+    Math.sign(a.lateral)===sign&&Math.abs(a.lateral)>=1.10;
+  if(returnNarrow&&end.legs[other].bend>=145)return true;
+  // A separate observed compact-to-high-to-lowering sequence: strong
+  // metric and projected peak, with movement away from the raised peak
+  // corroborated by two axes; this is not inferred extension.
+  return l.bend>=105&&l.bend<=122&&l.projected>=128&&l.knee>=.84&&l.screenKnee>=.46&&l.ankle>=1.55&&Math.abs(l.lateral)<=.25&&
+    k.bend<=81&&k.projected<=122&&k.knee>=.26&&k.knee<=.48&&k.screenKnee<=.28&&k.screenAnkle>=.60&&Math.abs(k.lateral)<=.48&&
+    o.bend>=100&&o.bend<=117&&o.projected>=113&&o.projected<=140&&o.screenKnee<-.19&&o.ankle<=.73&&
+    (o.lateral-k.lateral)*sign>=.75&&
+    b.bend>=144&&b.projected>=168&&b.knee<=.28&&b.screenKnee<=.11&&b.ankle<=.80&&b.screenAnkle<=.44&&
+    Math.abs(b.lateral)>=1.62&&(b.lateral-o.lateral)*sign>=.36&&
+    a.bend>=121&&a.bend<=138&&a.projected>=151&&a.knee>=.40&&a.ankle>=1.10&&a.screenAnkle>=.66&&
+    b.bend-a.bend>=12&&(b.lateral-a.lateral)*sign>=.39&&a.screenAnkle-b.screenAnkle>=.28&&
+    Math.sign(a.lateral)===sign&&Math.abs(a.lateral)>=1.13;
+}
+
 /** A sustained deeply folded knee can finish just as the camera pans
  * vertically. Absolute ankle Y alone is not plant evidence. Require
  * six actual visible observations of the same support shoe: heel, toe
@@ -261,9 +352,10 @@ class MetricLegCue {
   // Separately bounded source-time history for the occasional delivery
   // gap; the existing fast proof keeps its stricter cadence.
   private sweepHistory:FastSideFrame[]=[];
+  private cadenceHistory:FastSideFrame[]=[];
   private phase?:MetricLift;
   private next=-Infinity;
-  reset(){this.history=[];this.fastHistory=[];this.sweepHistory=[];this.phase=undefined;this.next=-Infinity;}
+  reset(){this.history=[];this.fastHistory=[];this.sweepHistory=[];this.cadenceHistory=[];this.phase=undefined;this.next=-Infinity;}
   private strikeSide(p:MetricLift,measured:Side,support:{x:number;y:number},torso:number):Side {
     if(p.side===measured)return p.side;
     // A mislabeled *first* chamber frame can poison the original side lock.
@@ -291,12 +383,12 @@ class MetricLegCue {
     const keys=['left_shoulder','right_shoulder','left_hip','right_hip','left_knee','right_knee','left_ankle','right_ankle'] as const;
     if(!keys.every(n=>w[n]&&w[n].confidence>=.45&&Object.values(w[n].raw).every(Number.isFinite))
       ||!BODY_SIDES.every(s=>bodyPointVisible(j[`${s}_ankle`],.51)&&bodyPointVisible(j[`${s}_knee`],.48))){
-      this.history=[];this.fastHistory=[];this.sweepHistory=[];this.phase=undefined;return {active:false};
+      this.history=[];this.fastHistory=[];this.sweepHistory=[];this.cadenceHistory=[];this.phase=undefined;return {active:false};
     }
     const dist=(a:{x:number;y:number;z:number},b:{x:number;y:number;z:number})=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
     const span=dist(w.left_shoulder.raw,w.right_shoulder.raw);
     if(span<.12||span>.8){
-      this.fastHistory=[];this.sweepHistory=[];
+      this.fastHistory=[];this.sweepHistory=[];this.cadenceHistory=[];
       // A single foreshortened shoulder frame must not erase an already
       // observed chamber; no event may originate from that invalid frame.
       if(this.phase){this.phase.dualExtensionSamples=0;this.phase.rechamber=undefined;}
@@ -305,7 +397,7 @@ class MetricLegCue {
     const hipY=(j.left_hip.raw.y+j.right_hip.raw.y)*.5;
     const torso=Math.max(.065,hipY-(j.left_shoulder.raw.y+j.right_shoulder.raw.y)*.5);
     const feet={left:{x:j.left_ankle.raw.x,y:j.left_ankle.raw.y},right:{x:j.right_ankle.raw.x,y:j.right_ankle.raw.y}};
-    if(this.history.length&&now-this.history[this.history.length-1].at>180){this.history=[];this.fastHistory=[];this.sweepHistory=[];this.phase=undefined;}
+    if(this.history.length&&now-this.history[this.history.length-1].at>180){this.history=[];this.fastHistory=[];this.sweepHistory=[];this.cadenceHistory=[];this.phase=undefined;}
     this.history=this.history.filter(f=>now-f.at<=220);
     const data=(s:Side)=>{
       const h=w[`${s}_hip`].raw,k=w[`${s}_knee`].raw,a=w[`${s}_ankle`].raw;
@@ -343,6 +435,10 @@ class MetricLegCue {
       const sweepPrior=this.sweepHistory[this.sweepHistory.length-1];
       if(!fromSource||sweepPrior&&(observationAt<=sweepPrior.at||observationAt-sweepPrior.at>90||now-(sweepPrior.wallAt??sweepPrior.at)>110))this.sweepHistory=[];
       if(fromSource){this.sweepHistory=this.sweepHistory.filter(f=>observationAt-f.at<=245);this.sweepHistory.push(observation);}
+      const cadencePrior=this.cadenceHistory[this.cadenceHistory.length-1];
+      if(!fromSource||cadencePrior&&(observationAt<=cadencePrior.at||observationAt-cadencePrior.at>135||
+          observationAt-cadencePrior.at<70||now-(cadencePrior.wallAt??cadencePrior.at)>155))this.cadenceHistory=[];
+      if(fromSource){this.cadenceHistory=this.cadenceHistory.filter(f=>observationAt-f.at<=440);this.cadenceHistory.push(observation);}
       if(now>=this.next){
         const fastSides=BODY_SIDES.filter(s=>this.fastHistory.some((_,i)=>fastSideKickProof(this.fastHistory.slice(i),s)));
         if(fastSides.length===1){
@@ -358,7 +454,7 @@ class MetricLegCue {
           return {active:true,side,kind:'kick',fast:true};
         }
       }
-    }else {this.fastHistory=[];this.sweepHistory=[];}
+    }else {this.fastHistory=[];this.sweepHistory=[];this.cadenceHistory=[];}
     const stableSupport:Record<Side,boolean>={left:false,right:false};
     const candidates=BODY_SIDES.filter(s=>{
       const o=s==='left'?'right':'left',a=body[s],b=body[o];
@@ -443,7 +539,7 @@ class MetricLegCue {
     p.dualExtensionSamples=dual?p.dualExtensionSamples+1:0;
     const observedPivot=extend&&p.minAngle<=65&&p.minProjected<=65&&plantedPivotKickProof(this.fastHistory.slice(-5),side);
     const observedLateral=stableSupport[side]&&p.samples>=3&&sameMeasuredSide&&p.measuredSide===p.side&&
-      (this.fastHistory.some((_,i)=>lateralSweepKickProof(this.fastHistory.slice(i),side))||this.sweepHistory.some((_,i)=>lateralSweepKickProof(this.sweepHistory.slice(i),side,true)));
+      (this.fastHistory.some((_,i)=>lateralSweepKickProof(this.fastHistory.slice(i),side))||this.sweepHistory.some((_,i)=>lateralSweepKickProof(this.sweepHistory.slice(i),side,true))||cadenceSweepProof(this.cadenceHistory.slice(-4),side)||cadenceReturnSweepProof(this.cadenceHistory.slice(-5),side));
     if(now>=this.next&&p.samples>=2&&((extend||p.dualExtensionSamples>=2)&&(stableSupport[side]||observedPivot)||observedLateral)){
       p.fired=true;p.kicked={at:now,bend:a.bend,projected:a.projected,ankle:a.ankle,screenY:feet[side].y};this.next=now+360;return {active:true,side:this.strikeSide(p,side,feet[other],torso),kind:'kick'};
     }

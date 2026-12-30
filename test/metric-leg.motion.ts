@@ -249,3 +249,12 @@ runPhase72SweepRepeat(assert);
 import {runPhase72SweepSparse as runSparse1} from './phase72-lateral-sweep-sparse-1-proof';
 import {runPhase72SweepSparse as runSparse2} from './phase72-lateral-sweep-sparse-2-proof';
 runSparse1(assert);runSparse2(assert);
+
+import {runPhase73Cadence} from './phase73-cadence-proof';
+runPhase73Cadence(assert);
+
+import {runPhase73ExtraCadence} from './phase73-extra-cadence-proof';
+runPhase73ExtraCadence(assert);
+
+import {runPhase73ReturnV43} from './phase73-v43-return-proof';
+runPhase73ReturnV43(assert);
