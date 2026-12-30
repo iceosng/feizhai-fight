@@ -320,7 +320,7 @@ export class UpperBodyRecognition {
           if(this.evidence.fastRepeatOf(side)!==undefined||!this.evidence.canHit(side)||e.name.startsWith('hook_')&&this.evidence.confirmsStraight(side)||sparseKind&&e.name!==`${sparseKind}_${side}`)events.splice(i,1);
         }
       }
-      if(!adjustingGuard&&!events.some(e=>e.name==='stab')){
+      if((!adjustingGuard||this.evidence.hasObservedFrontalPush())&&!events.some(e=>e.name==='stab')){
         for(const e of this.evidence.fallback(now,ready)){
           if(e.name==='stab'||!events.some(x=>x.type==='attack'&&x.payload.side===e.payload.side))events.push(e);
         }

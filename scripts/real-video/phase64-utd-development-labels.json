@@ -1,0 +1,2999 @@
+{
+  "provenance": "Frozen visually reviewed 48 developer trials before inference. Two broad windows deliberately do not assert exact side or timing subtype. Canonical mirror normalization due official right-hand wave appearing source-screen-right consistently. Crop is standing upper-body proxy, not independent seated or additional people. No heldout inference.",
+  "cases": [
+    {
+      "name": "utd_a13_s1_t1_front",
+      "trace": "utd_a13_s1_t1_front-original-lite.json",
+      "group": "utd2015-s1",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a13-front",
+      "variant": "front",
+      "action_class": 13,
+      "frames": 60,
+      "last_ms": 3933,
+      "events": [
+        {
+          "name": "punch_right",
+          "start_ms": 1267,
+          "end_ms": 1600,
+          "source_frames": [
+            19,
+            24
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 1667,
+          "end_ms": 1933,
+          "source_frames": [
+            25,
+            29
+          ]
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 2000,
+          "end_ms": 2333,
+          "source_frames": [
+            30,
+            35
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 2400,
+          "end_ms": 2867,
+          "source_frames": [
+            36,
+            43
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a13_s1_t1_upper",
+      "trace": "utd_a13_s1_t1_upper-original-lite.json",
+      "group": "utd2015-s1",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a13-upper",
+      "variant": "upper",
+      "action_class": 13,
+      "frames": 60,
+      "last_ms": 3933,
+      "events": [
+        {
+          "name": "punch_right",
+          "start_ms": 1267,
+          "end_ms": 1600,
+          "source_frames": [
+            19,
+            24
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 1667,
+          "end_ms": 1933,
+          "source_frames": [
+            25,
+            29
+          ]
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 2000,
+          "end_ms": 2333,
+          "source_frames": [
+            30,
+            35
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 2400,
+          "end_ms": 2867,
+          "source_frames": [
+            36,
+            43
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a13_s1_t2_front",
+      "trace": "utd_a13_s1_t2_front-original-lite.json",
+      "group": "utd2015-s1",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a13-front",
+      "variant": "front",
+      "action_class": 13,
+      "frames": 67,
+      "last_ms": 4400,
+      "events": [
+        {
+          "name": "punch_right",
+          "start_ms": 1067,
+          "end_ms": 1400,
+          "source_frames": [
+            16,
+            21
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 1533,
+          "end_ms": 1800,
+          "source_frames": [
+            23,
+            27
+          ]
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 1867,
+          "end_ms": 2200,
+          "source_frames": [
+            28,
+            33
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 2333,
+          "end_ms": 2600,
+          "source_frames": [
+            35,
+            39
+          ]
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 2667,
+          "end_ms": 3200,
+          "source_frames": [
+            40,
+            48
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a13_s1_t2_upper",
+      "trace": "utd_a13_s1_t2_upper-original-lite.json",
+      "group": "utd2015-s1",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a13-upper",
+      "variant": "upper",
+      "action_class": 13,
+      "frames": 67,
+      "last_ms": 4400,
+      "events": [
+        {
+          "name": "punch_right",
+          "start_ms": 1067,
+          "end_ms": 1400,
+          "source_frames": [
+            16,
+            21
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 1533,
+          "end_ms": 1800,
+          "source_frames": [
+            23,
+            27
+          ]
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 1867,
+          "end_ms": 2200,
+          "source_frames": [
+            28,
+            33
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 2333,
+          "end_ms": 2600,
+          "source_frames": [
+            35,
+            39
+          ]
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 2667,
+          "end_ms": 3200,
+          "source_frames": [
+            40,
+            48
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a13_s1_t3_front",
+      "trace": "utd_a13_s1_t3_front-original-lite.json",
+      "group": "utd2015-s1",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a13-front",
+      "variant": "front",
+      "action_class": 13,
+      "frames": 63,
+      "last_ms": 4133,
+      "events": [
+        {
+          "name": "punch_right",
+          "start_ms": 1067,
+          "end_ms": 1400,
+          "source_frames": [
+            16,
+            21
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 1533,
+          "end_ms": 1867,
+          "source_frames": [
+            23,
+            28
+          ]
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 1933,
+          "end_ms": 2200,
+          "source_frames": [
+            29,
+            33
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 2333,
+          "end_ms": 2800,
+          "source_frames": [
+            35,
+            42
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a13_s1_t3_upper",
+      "trace": "utd_a13_s1_t3_upper-original-lite.json",
+      "group": "utd2015-s1",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a13-upper",
+      "variant": "upper",
+      "action_class": 13,
+      "frames": 63,
+      "last_ms": 4133,
+      "events": [
+        {
+          "name": "punch_right",
+          "start_ms": 1067,
+          "end_ms": 1400,
+          "source_frames": [
+            16,
+            21
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 1533,
+          "end_ms": 1867,
+          "source_frames": [
+            23,
+            28
+          ]
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 1933,
+          "end_ms": 2200,
+          "source_frames": [
+            29,
+            33
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 2333,
+          "end_ms": 2800,
+          "source_frames": [
+            35,
+            42
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a13_s1_t4_front",
+      "trace": "utd_a13_s1_t4_front-original-lite.json",
+      "group": "utd2015-s1",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a13-front",
+      "variant": "front",
+      "action_class": 13,
+      "frames": 59,
+      "last_ms": 3867,
+      "events": [
+        {
+          "name": "punch_right",
+          "start_ms": 1067,
+          "end_ms": 1400,
+          "source_frames": [
+            16,
+            21
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 1533,
+          "end_ms": 1867,
+          "source_frames": [
+            23,
+            28
+          ]
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 1933,
+          "end_ms": 2267,
+          "source_frames": [
+            29,
+            34
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 2333,
+          "end_ms": 2800,
+          "source_frames": [
+            35,
+            42
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a13_s1_t4_upper",
+      "trace": "utd_a13_s1_t4_upper-original-lite.json",
+      "group": "utd2015-s1",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a13-upper",
+      "variant": "upper",
+      "action_class": 13,
+      "frames": 59,
+      "last_ms": 3867,
+      "events": [
+        {
+          "name": "punch_right",
+          "start_ms": 1067,
+          "end_ms": 1400,
+          "source_frames": [
+            16,
+            21
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 1533,
+          "end_ms": 1867,
+          "source_frames": [
+            23,
+            28
+          ]
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 1933,
+          "end_ms": 2267,
+          "source_frames": [
+            29,
+            34
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 2333,
+          "end_ms": 2800,
+          "source_frames": [
+            35,
+            42
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a13_s2_t1_front",
+      "trace": "utd_a13_s2_t1_front-original-lite.json",
+      "group": "utd2015-s2",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a13-front",
+      "variant": "front",
+      "action_class": 13,
+      "frames": 40,
+      "last_ms": 2600,
+      "events": [
+        {
+          "name": "punch_left",
+          "start_ms": 667,
+          "end_ms": 1067,
+          "source_frames": [
+            10,
+            16
+          ]
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 1133,
+          "end_ms": 1467,
+          "source_frames": [
+            17,
+            22
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 1533,
+          "end_ms": 1933,
+          "source_frames": [
+            23,
+            29
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a13_s2_t1_upper",
+      "trace": "utd_a13_s2_t1_upper-original-lite.json",
+      "group": "utd2015-s2",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a13-upper",
+      "variant": "upper",
+      "action_class": 13,
+      "frames": 40,
+      "last_ms": 2600,
+      "events": [
+        {
+          "name": "punch_left",
+          "start_ms": 667,
+          "end_ms": 1067,
+          "source_frames": [
+            10,
+            16
+          ]
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 1133,
+          "end_ms": 1467,
+          "source_frames": [
+            17,
+            22
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 1533,
+          "end_ms": 1933,
+          "source_frames": [
+            23,
+            29
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a13_s2_t2_front",
+      "trace": "utd_a13_s2_t2_front-original-lite.json",
+      "group": "utd2015-s2",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a13-front",
+      "variant": "front",
+      "action_class": 13,
+      "frames": 40,
+      "last_ms": 2600,
+      "events": [
+        {
+          "name": "punch_left",
+          "start_ms": 667,
+          "end_ms": 933,
+          "source_frames": [
+            10,
+            14
+          ]
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 1000,
+          "end_ms": 1400,
+          "source_frames": [
+            15,
+            21
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 1467,
+          "end_ms": 1867,
+          "source_frames": [
+            22,
+            28
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a13_s2_t2_upper",
+      "trace": "utd_a13_s2_t2_upper-original-lite.json",
+      "group": "utd2015-s2",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a13-upper",
+      "variant": "upper",
+      "action_class": 13,
+      "frames": 40,
+      "last_ms": 2600,
+      "events": [
+        {
+          "name": "punch_left",
+          "start_ms": 667,
+          "end_ms": 933,
+          "source_frames": [
+            10,
+            14
+          ]
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 1000,
+          "end_ms": 1400,
+          "source_frames": [
+            15,
+            21
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 1467,
+          "end_ms": 1867,
+          "source_frames": [
+            22,
+            28
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a13_s2_t3_front",
+      "trace": "utd_a13_s2_t3_front-original-lite.json",
+      "group": "utd2015-s2",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a13-front",
+      "variant": "front",
+      "action_class": 13,
+      "frames": 39,
+      "last_ms": 2533,
+      "events": [
+        {
+          "name": "punch_left",
+          "start_ms": 533,
+          "end_ms": 933,
+          "source_frames": [
+            8,
+            14
+          ]
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 1000,
+          "end_ms": 1333,
+          "source_frames": [
+            15,
+            20
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 1400,
+          "end_ms": 1800,
+          "source_frames": [
+            21,
+            27
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a13_s2_t3_upper",
+      "trace": "utd_a13_s2_t3_upper-original-lite.json",
+      "group": "utd2015-s2",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a13-upper",
+      "variant": "upper",
+      "action_class": 13,
+      "frames": 39,
+      "last_ms": 2533,
+      "events": [
+        {
+          "name": "punch_left",
+          "start_ms": 533,
+          "end_ms": 933,
+          "source_frames": [
+            8,
+            14
+          ]
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 1000,
+          "end_ms": 1333,
+          "source_frames": [
+            15,
+            20
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 1400,
+          "end_ms": 1800,
+          "source_frames": [
+            21,
+            27
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a13_s2_t4_front",
+      "trace": "utd_a13_s2_t4_front-original-lite.json",
+      "group": "utd2015-s2",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a13-front",
+      "variant": "front",
+      "action_class": 13,
+      "frames": 41,
+      "last_ms": 2667,
+      "events": [
+        {
+          "name": "punch_left",
+          "start_ms": 667,
+          "end_ms": 1067,
+          "source_frames": [
+            10,
+            16
+          ]
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 1133,
+          "end_ms": 1467,
+          "source_frames": [
+            17,
+            22
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 1533,
+          "end_ms": 1933,
+          "source_frames": [
+            23,
+            29
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a13_s2_t4_upper",
+      "trace": "utd_a13_s2_t4_upper-original-lite.json",
+      "group": "utd2015-s2",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a13-upper",
+      "variant": "upper",
+      "action_class": 13,
+      "frames": 41,
+      "last_ms": 2667,
+      "events": [
+        {
+          "name": "punch_left",
+          "start_ms": 667,
+          "end_ms": 1067,
+          "source_frames": [
+            10,
+            16
+          ]
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 1133,
+          "end_ms": 1467,
+          "source_frames": [
+            17,
+            22
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 1533,
+          "end_ms": 1933,
+          "source_frames": [
+            23,
+            29
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a13_s3_t1_front",
+      "trace": "utd_a13_s3_t1_front-original-lite.json",
+      "group": "utd2015-s3",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a13-front",
+      "variant": "front",
+      "action_class": 13,
+      "frames": 49,
+      "last_ms": 3200,
+      "events": [
+        {
+          "name": "arm_strike",
+          "start_ms": 733,
+          "end_ms": 1000,
+          "source_frames": [
+            11,
+            15
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 1067,
+          "end_ms": 1333,
+          "source_frames": [
+            16,
+            20
+          ]
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 1400,
+          "end_ms": 1600,
+          "source_frames": [
+            21,
+            24
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 1667,
+          "end_ms": 2133,
+          "source_frames": [
+            25,
+            32
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a13_s3_t1_upper",
+      "trace": "utd_a13_s3_t1_upper-original-lite.json",
+      "group": "utd2015-s3",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a13-upper",
+      "variant": "upper",
+      "action_class": 13,
+      "frames": 49,
+      "last_ms": 3200,
+      "events": [
+        {
+          "name": "arm_strike",
+          "start_ms": 733,
+          "end_ms": 1000,
+          "source_frames": [
+            11,
+            15
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 1067,
+          "end_ms": 1333,
+          "source_frames": [
+            16,
+            20
+          ]
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 1400,
+          "end_ms": 1600,
+          "source_frames": [
+            21,
+            24
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 1667,
+          "end_ms": 2133,
+          "source_frames": [
+            25,
+            32
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a13_s3_t2_front",
+      "trace": "utd_a13_s3_t2_front-original-lite.json",
+      "group": "utd2015-s3",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a13-front",
+      "variant": "front",
+      "action_class": 13,
+      "frames": 44,
+      "last_ms": 2867,
+      "events": [
+        {
+          "name": "punch_right",
+          "start_ms": 733,
+          "end_ms": 1067,
+          "source_frames": [
+            11,
+            16
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 1133,
+          "end_ms": 1400,
+          "source_frames": [
+            17,
+            21
+          ]
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1467,
+          "end_ms": 1533,
+          "source_frames": [
+            22,
+            23
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 1600,
+          "end_ms": 1867,
+          "source_frames": [
+            24,
+            28
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a13_s3_t2_upper",
+      "trace": "utd_a13_s3_t2_upper-original-lite.json",
+      "group": "utd2015-s3",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a13-upper",
+      "variant": "upper",
+      "action_class": 13,
+      "frames": 44,
+      "last_ms": 2867,
+      "events": [
+        {
+          "name": "punch_right",
+          "start_ms": 733,
+          "end_ms": 1067,
+          "source_frames": [
+            11,
+            16
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 1133,
+          "end_ms": 1400,
+          "source_frames": [
+            17,
+            21
+          ]
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1467,
+          "end_ms": 1533,
+          "source_frames": [
+            22,
+            23
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 1600,
+          "end_ms": 1867,
+          "source_frames": [
+            24,
+            28
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a13_s3_t3_front",
+      "trace": "utd_a13_s3_t3_front-original-lite.json",
+      "group": "utd2015-s3",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a13-front",
+      "variant": "front",
+      "action_class": 13,
+      "frames": 52,
+      "last_ms": 3400,
+      "events": [
+        {
+          "name": "punch_right",
+          "start_ms": 867,
+          "end_ms": 1200,
+          "source_frames": [
+            13,
+            18
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 1267,
+          "end_ms": 1600,
+          "source_frames": [
+            19,
+            24
+          ]
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 1667,
+          "end_ms": 1867,
+          "source_frames": [
+            25,
+            28
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 1933,
+          "end_ms": 2333,
+          "source_frames": [
+            29,
+            35
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a13_s3_t3_upper",
+      "trace": "utd_a13_s3_t3_upper-original-lite.json",
+      "group": "utd2015-s3",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a13-upper",
+      "variant": "upper",
+      "action_class": 13,
+      "frames": 52,
+      "last_ms": 3400,
+      "events": [
+        {
+          "name": "punch_right",
+          "start_ms": 867,
+          "end_ms": 1200,
+          "source_frames": [
+            13,
+            18
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 1267,
+          "end_ms": 1600,
+          "source_frames": [
+            19,
+            24
+          ]
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 1667,
+          "end_ms": 1867,
+          "source_frames": [
+            25,
+            28
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 1933,
+          "end_ms": 2333,
+          "source_frames": [
+            29,
+            35
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a13_s3_t4_front",
+      "trace": "utd_a13_s3_t4_front-original-lite.json",
+      "group": "utd2015-s3",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a13-front",
+      "variant": "front",
+      "action_class": 13,
+      "frames": 54,
+      "last_ms": 3533,
+      "events": [
+        {
+          "name": "punch_right",
+          "start_ms": 867,
+          "end_ms": 1200,
+          "source_frames": [
+            13,
+            18
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 1267,
+          "end_ms": 1600,
+          "source_frames": [
+            19,
+            24
+          ]
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 1667,
+          "end_ms": 2000,
+          "source_frames": [
+            25,
+            30
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 2067,
+          "end_ms": 2533,
+          "source_frames": [
+            31,
+            38
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a13_s3_t4_upper",
+      "trace": "utd_a13_s3_t4_upper-original-lite.json",
+      "group": "utd2015-s3",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a13-upper",
+      "variant": "upper",
+      "action_class": 13,
+      "frames": 54,
+      "last_ms": 3533,
+      "events": [
+        {
+          "name": "punch_right",
+          "start_ms": 867,
+          "end_ms": 1200,
+          "source_frames": [
+            13,
+            18
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 1267,
+          "end_ms": 1600,
+          "source_frames": [
+            19,
+            24
+          ]
+        },
+        {
+          "name": "punch_right",
+          "start_ms": 1667,
+          "end_ms": 2000,
+          "source_frames": [
+            25,
+            30
+          ]
+        },
+        {
+          "name": "punch_left",
+          "start_ms": 2067,
+          "end_ms": 2533,
+          "source_frames": [
+            31,
+            38
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a18_s1_t1_front",
+      "trace": "utd_a18_s1_t1_front-original-lite.json",
+      "group": "utd2015-s1",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a18-front",
+      "variant": "front",
+      "action_class": 18,
+      "frames": 49,
+      "last_ms": 3200,
+      "events": [
+        {
+          "name": "stab",
+          "start_ms": 1267,
+          "end_ms": 1867,
+          "source_frames": [
+            19,
+            28
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a18_s1_t1_upper",
+      "trace": "utd_a18_s1_t1_upper-original-lite.json",
+      "group": "utd2015-s1",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a18-upper",
+      "variant": "upper",
+      "action_class": 18,
+      "frames": 49,
+      "last_ms": 3200,
+      "events": [
+        {
+          "name": "stab",
+          "start_ms": 1267,
+          "end_ms": 1867,
+          "source_frames": [
+            19,
+            28
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a18_s1_t2_front",
+      "trace": "utd_a18_s1_t2_front-original-lite.json",
+      "group": "utd2015-s1",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a18-front",
+      "variant": "front",
+      "action_class": 18,
+      "frames": 42,
+      "last_ms": 2733,
+      "events": [
+        {
+          "name": "stab",
+          "start_ms": 1000,
+          "end_ms": 1600,
+          "source_frames": [
+            15,
+            24
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a18_s1_t2_upper",
+      "trace": "utd_a18_s1_t2_upper-original-lite.json",
+      "group": "utd2015-s1",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a18-upper",
+      "variant": "upper",
+      "action_class": 18,
+      "frames": 42,
+      "last_ms": 2733,
+      "events": [
+        {
+          "name": "stab",
+          "start_ms": 1000,
+          "end_ms": 1600,
+          "source_frames": [
+            15,
+            24
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a18_s1_t3_front",
+      "trace": "utd_a18_s1_t3_front-original-lite.json",
+      "group": "utd2015-s1",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a18-front",
+      "variant": "front",
+      "action_class": 18,
+      "frames": 49,
+      "last_ms": 3200,
+      "events": [
+        {
+          "name": "stab",
+          "start_ms": 1267,
+          "end_ms": 1867,
+          "source_frames": [
+            19,
+            28
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a18_s1_t3_upper",
+      "trace": "utd_a18_s1_t3_upper-original-lite.json",
+      "group": "utd2015-s1",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a18-upper",
+      "variant": "upper",
+      "action_class": 18,
+      "frames": 49,
+      "last_ms": 3200,
+      "events": [
+        {
+          "name": "stab",
+          "start_ms": 1267,
+          "end_ms": 1867,
+          "source_frames": [
+            19,
+            28
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a18_s1_t4_front",
+      "trace": "utd_a18_s1_t4_front-original-lite.json",
+      "group": "utd2015-s1",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a18-front",
+      "variant": "front",
+      "action_class": 18,
+      "frames": 49,
+      "last_ms": 3200,
+      "events": [
+        {
+          "name": "stab",
+          "start_ms": 1267,
+          "end_ms": 1800,
+          "source_frames": [
+            19,
+            27
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a18_s1_t4_upper",
+      "trace": "utd_a18_s1_t4_upper-original-lite.json",
+      "group": "utd2015-s1",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a18-upper",
+      "variant": "upper",
+      "action_class": 18,
+      "frames": 49,
+      "last_ms": 3200,
+      "events": [
+        {
+          "name": "stab",
+          "start_ms": 1267,
+          "end_ms": 1800,
+          "source_frames": [
+            19,
+            27
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a18_s2_t1_front",
+      "trace": "utd_a18_s2_t1_front-original-lite.json",
+      "group": "utd2015-s2",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a18-front",
+      "variant": "front",
+      "action_class": 18,
+      "frames": 38,
+      "last_ms": 2467,
+      "events": [
+        {
+          "name": "stab",
+          "start_ms": 933,
+          "end_ms": 1533,
+          "source_frames": [
+            14,
+            23
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a18_s2_t1_upper",
+      "trace": "utd_a18_s2_t1_upper-original-lite.json",
+      "group": "utd2015-s2",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a18-upper",
+      "variant": "upper",
+      "action_class": 18,
+      "frames": 38,
+      "last_ms": 2467,
+      "events": [
+        {
+          "name": "stab",
+          "start_ms": 933,
+          "end_ms": 1533,
+          "source_frames": [
+            14,
+            23
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a18_s2_t2_front",
+      "trace": "utd_a18_s2_t2_front-original-lite.json",
+      "group": "utd2015-s2",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a18-front",
+      "variant": "front",
+      "action_class": 18,
+      "frames": 35,
+      "last_ms": 2267,
+      "events": [
+        {
+          "name": "stab",
+          "start_ms": 933,
+          "end_ms": 1533,
+          "source_frames": [
+            14,
+            23
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a18_s2_t2_upper",
+      "trace": "utd_a18_s2_t2_upper-original-lite.json",
+      "group": "utd2015-s2",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a18-upper",
+      "variant": "upper",
+      "action_class": 18,
+      "frames": 35,
+      "last_ms": 2267,
+      "events": [
+        {
+          "name": "stab",
+          "start_ms": 933,
+          "end_ms": 1533,
+          "source_frames": [
+            14,
+            23
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a18_s2_t3_front",
+      "trace": "utd_a18_s2_t3_front-original-lite.json",
+      "group": "utd2015-s2",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a18-front",
+      "variant": "front",
+      "action_class": 18,
+      "frames": 38,
+      "last_ms": 2467,
+      "events": [
+        {
+          "name": "stab",
+          "start_ms": 933,
+          "end_ms": 1600,
+          "source_frames": [
+            14,
+            24
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a18_s2_t3_upper",
+      "trace": "utd_a18_s2_t3_upper-original-lite.json",
+      "group": "utd2015-s2",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a18-upper",
+      "variant": "upper",
+      "action_class": 18,
+      "frames": 38,
+      "last_ms": 2467,
+      "events": [
+        {
+          "name": "stab",
+          "start_ms": 933,
+          "end_ms": 1600,
+          "source_frames": [
+            14,
+            24
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a18_s2_t4_front",
+      "trace": "utd_a18_s2_t4_front-original-lite.json",
+      "group": "utd2015-s2",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a18-front",
+      "variant": "front",
+      "action_class": 18,
+      "frames": 39,
+      "last_ms": 2533,
+      "events": [
+        {
+          "name": "stab",
+          "start_ms": 1000,
+          "end_ms": 1600,
+          "source_frames": [
+            15,
+            24
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a18_s2_t4_upper",
+      "trace": "utd_a18_s2_t4_upper-original-lite.json",
+      "group": "utd2015-s2",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a18-upper",
+      "variant": "upper",
+      "action_class": 18,
+      "frames": 39,
+      "last_ms": 2533,
+      "events": [
+        {
+          "name": "stab",
+          "start_ms": 1000,
+          "end_ms": 1600,
+          "source_frames": [
+            15,
+            24
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a18_s3_t1_front",
+      "trace": "utd_a18_s3_t1_front-original-lite.json",
+      "group": "utd2015-s3",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a18-front",
+      "variant": "front",
+      "action_class": 18,
+      "frames": 41,
+      "last_ms": 2667,
+      "events": [
+        {
+          "name": "stab",
+          "start_ms": 1067,
+          "end_ms": 1600,
+          "source_frames": [
+            16,
+            24
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a18_s3_t1_upper",
+      "trace": "utd_a18_s3_t1_upper-original-lite.json",
+      "group": "utd2015-s3",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a18-upper",
+      "variant": "upper",
+      "action_class": 18,
+      "frames": 41,
+      "last_ms": 2667,
+      "events": [
+        {
+          "name": "stab",
+          "start_ms": 1067,
+          "end_ms": 1600,
+          "source_frames": [
+            16,
+            24
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a18_s3_t2_front",
+      "trace": "utd_a18_s3_t2_front-original-lite.json",
+      "group": "utd2015-s3",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a18-front",
+      "variant": "front",
+      "action_class": 18,
+      "frames": 41,
+      "last_ms": 2667,
+      "events": [
+        {
+          "name": "stab",
+          "start_ms": 1133,
+          "end_ms": 1733,
+          "source_frames": [
+            17,
+            26
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a18_s3_t2_upper",
+      "trace": "utd_a18_s3_t2_upper-original-lite.json",
+      "group": "utd2015-s3",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a18-upper",
+      "variant": "upper",
+      "action_class": 18,
+      "frames": 41,
+      "last_ms": 2667,
+      "events": [
+        {
+          "name": "stab",
+          "start_ms": 1133,
+          "end_ms": 1733,
+          "source_frames": [
+            17,
+            26
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a18_s3_t3_front",
+      "trace": "utd_a18_s3_t3_front-original-lite.json",
+      "group": "utd2015-s3",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a18-front",
+      "variant": "front",
+      "action_class": 18,
+      "frames": 43,
+      "last_ms": 2800,
+      "events": [
+        {
+          "name": "stab",
+          "start_ms": 1133,
+          "end_ms": 1733,
+          "source_frames": [
+            17,
+            26
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a18_s3_t3_upper",
+      "trace": "utd_a18_s3_t3_upper-original-lite.json",
+      "group": "utd2015-s3",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a18-upper",
+      "variant": "upper",
+      "action_class": 18,
+      "frames": 43,
+      "last_ms": 2800,
+      "events": [
+        {
+          "name": "stab",
+          "start_ms": 1133,
+          "end_ms": 1733,
+          "source_frames": [
+            17,
+            26
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a18_s3_t4_front",
+      "trace": "utd_a18_s3_t4_front-original-lite.json",
+      "group": "utd2015-s3",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a18-front",
+      "variant": "front",
+      "action_class": 18,
+      "frames": 44,
+      "last_ms": 2867,
+      "events": [
+        {
+          "name": "stab",
+          "start_ms": 1200,
+          "end_ms": 2000,
+          "source_frames": [
+            18,
+            30
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a18_s3_t4_upper",
+      "trace": "utd_a18_s3_t4_upper-original-lite.json",
+      "group": "utd2015-s3",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a18-upper",
+      "variant": "upper",
+      "action_class": 18,
+      "frames": 44,
+      "last_ms": 2867,
+      "events": [
+        {
+          "name": "stab",
+          "start_ms": 1200,
+          "end_ms": 2000,
+          "source_frames": [
+            18,
+            30
+          ]
+        }
+      ],
+      "forbid_attack_all": false,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a3_s1_t1_front",
+      "trace": "utd_a3_s1_t1_front-original-lite.json",
+      "group": "utd2015-s1",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a3-front",
+      "variant": "front",
+      "action_class": 3,
+      "frames": 51,
+      "last_ms": 3333,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a3_s1_t1_upper",
+      "trace": "utd_a3_s1_t1_upper-original-lite.json",
+      "group": "utd2015-s1",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a3-upper",
+      "variant": "upper",
+      "action_class": 3,
+      "frames": 51,
+      "last_ms": 3333,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a3_s1_t2_front",
+      "trace": "utd_a3_s1_t2_front-original-lite.json",
+      "group": "utd2015-s1",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a3-front",
+      "variant": "front",
+      "action_class": 3,
+      "frames": 52,
+      "last_ms": 3400,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a3_s1_t2_upper",
+      "trace": "utd_a3_s1_t2_upper-original-lite.json",
+      "group": "utd2015-s1",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a3-upper",
+      "variant": "upper",
+      "action_class": 3,
+      "frames": 52,
+      "last_ms": 3400,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a3_s1_t3_front",
+      "trace": "utd_a3_s1_t3_front-original-lite.json",
+      "group": "utd2015-s1",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a3-front",
+      "variant": "front",
+      "action_class": 3,
+      "frames": 53,
+      "last_ms": 3467,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a3_s1_t3_upper",
+      "trace": "utd_a3_s1_t3_upper-original-lite.json",
+      "group": "utd2015-s1",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a3-upper",
+      "variant": "upper",
+      "action_class": 3,
+      "frames": 53,
+      "last_ms": 3467,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a3_s1_t4_front",
+      "trace": "utd_a3_s1_t4_front-original-lite.json",
+      "group": "utd2015-s1",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a3-front",
+      "variant": "front",
+      "action_class": 3,
+      "frames": 48,
+      "last_ms": 3133,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a3_s1_t4_upper",
+      "trace": "utd_a3_s1_t4_upper-original-lite.json",
+      "group": "utd2015-s1",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a3-upper",
+      "variant": "upper",
+      "action_class": 3,
+      "frames": 48,
+      "last_ms": 3133,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a3_s2_t1_front",
+      "trace": "utd_a3_s2_t1_front-original-lite.json",
+      "group": "utd2015-s2",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a3-front",
+      "variant": "front",
+      "action_class": 3,
+      "frames": 51,
+      "last_ms": 3333,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a3_s2_t1_upper",
+      "trace": "utd_a3_s2_t1_upper-original-lite.json",
+      "group": "utd2015-s2",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a3-upper",
+      "variant": "upper",
+      "action_class": 3,
+      "frames": 51,
+      "last_ms": 3333,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a3_s2_t2_front",
+      "trace": "utd_a3_s2_t2_front-original-lite.json",
+      "group": "utd2015-s2",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a3-front",
+      "variant": "front",
+      "action_class": 3,
+      "frames": 48,
+      "last_ms": 3133,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a3_s2_t2_upper",
+      "trace": "utd_a3_s2_t2_upper-original-lite.json",
+      "group": "utd2015-s2",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a3-upper",
+      "variant": "upper",
+      "action_class": 3,
+      "frames": 48,
+      "last_ms": 3133,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a3_s2_t3_front",
+      "trace": "utd_a3_s2_t3_front-original-lite.json",
+      "group": "utd2015-s2",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a3-front",
+      "variant": "front",
+      "action_class": 3,
+      "frames": 51,
+      "last_ms": 3333,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a3_s2_t3_upper",
+      "trace": "utd_a3_s2_t3_upper-original-lite.json",
+      "group": "utd2015-s2",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a3-upper",
+      "variant": "upper",
+      "action_class": 3,
+      "frames": 51,
+      "last_ms": 3333,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a3_s2_t4_front",
+      "trace": "utd_a3_s2_t4_front-original-lite.json",
+      "group": "utd2015-s2",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a3-front",
+      "variant": "front",
+      "action_class": 3,
+      "frames": 51,
+      "last_ms": 3333,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a3_s2_t4_upper",
+      "trace": "utd_a3_s2_t4_upper-original-lite.json",
+      "group": "utd2015-s2",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a3-upper",
+      "variant": "upper",
+      "action_class": 3,
+      "frames": 51,
+      "last_ms": 3333,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a3_s3_t1_front",
+      "trace": "utd_a3_s3_t1_front-original-lite.json",
+      "group": "utd2015-s3",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a3-front",
+      "variant": "front",
+      "action_class": 3,
+      "frames": 50,
+      "last_ms": 3267,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a3_s3_t1_upper",
+      "trace": "utd_a3_s3_t1_upper-original-lite.json",
+      "group": "utd2015-s3",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a3-upper",
+      "variant": "upper",
+      "action_class": 3,
+      "frames": 50,
+      "last_ms": 3267,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a3_s3_t2_front",
+      "trace": "utd_a3_s3_t2_front-original-lite.json",
+      "group": "utd2015-s3",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a3-front",
+      "variant": "front",
+      "action_class": 3,
+      "frames": 52,
+      "last_ms": 3400,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a3_s3_t2_upper",
+      "trace": "utd_a3_s3_t2_upper-original-lite.json",
+      "group": "utd2015-s3",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a3-upper",
+      "variant": "upper",
+      "action_class": 3,
+      "frames": 52,
+      "last_ms": 3400,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a3_s3_t3_front",
+      "trace": "utd_a3_s3_t3_front-original-lite.json",
+      "group": "utd2015-s3",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a3-front",
+      "variant": "front",
+      "action_class": 3,
+      "frames": 43,
+      "last_ms": 2800,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a3_s3_t3_upper",
+      "trace": "utd_a3_s3_t3_upper-original-lite.json",
+      "group": "utd2015-s3",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a3-upper",
+      "variant": "upper",
+      "action_class": 3,
+      "frames": 43,
+      "last_ms": 2800,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a3_s3_t4_front",
+      "trace": "utd_a3_s3_t4_front-original-lite.json",
+      "group": "utd2015-s3",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a3-front",
+      "variant": "front",
+      "action_class": 3,
+      "frames": 49,
+      "last_ms": 3200,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a3_s3_t4_upper",
+      "trace": "utd_a3_s3_t4_upper-original-lite.json",
+      "group": "utd2015-s3",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a3-upper",
+      "variant": "upper",
+      "action_class": 3,
+      "frames": 49,
+      "last_ms": 3200,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a6_s1_t1_front",
+      "trace": "utd_a6_s1_t1_front-original-lite.json",
+      "group": "utd2015-s1",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a6-front",
+      "variant": "front",
+      "action_class": 6,
+      "frames": 50,
+      "last_ms": 3267,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a6_s1_t1_upper",
+      "trace": "utd_a6_s1_t1_upper-original-lite.json",
+      "group": "utd2015-s1",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a6-upper",
+      "variant": "upper",
+      "action_class": 6,
+      "frames": 50,
+      "last_ms": 3267,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a6_s1_t2_front",
+      "trace": "utd_a6_s1_t2_front-original-lite.json",
+      "group": "utd2015-s1",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a6-front",
+      "variant": "front",
+      "action_class": 6,
+      "frames": 58,
+      "last_ms": 3800,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a6_s1_t2_upper",
+      "trace": "utd_a6_s1_t2_upper-original-lite.json",
+      "group": "utd2015-s1",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a6-upper",
+      "variant": "upper",
+      "action_class": 6,
+      "frames": 58,
+      "last_ms": 3800,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a6_s1_t3_front",
+      "trace": "utd_a6_s1_t3_front-original-lite.json",
+      "group": "utd2015-s1",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a6-front",
+      "variant": "front",
+      "action_class": 6,
+      "frames": 62,
+      "last_ms": 4067,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a6_s1_t3_upper",
+      "trace": "utd_a6_s1_t3_upper-original-lite.json",
+      "group": "utd2015-s1",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a6-upper",
+      "variant": "upper",
+      "action_class": 6,
+      "frames": 62,
+      "last_ms": 4067,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a6_s1_t4_front",
+      "trace": "utd_a6_s1_t4_front-original-lite.json",
+      "group": "utd2015-s1",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a6-front",
+      "variant": "front",
+      "action_class": 6,
+      "frames": 59,
+      "last_ms": 3867,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a6_s1_t4_upper",
+      "trace": "utd_a6_s1_t4_upper-original-lite.json",
+      "group": "utd2015-s1",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a6-upper",
+      "variant": "upper",
+      "action_class": 6,
+      "frames": 59,
+      "last_ms": 3867,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a6_s2_t1_front",
+      "trace": "utd_a6_s2_t1_front-original-lite.json",
+      "group": "utd2015-s2",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a6-front",
+      "variant": "front",
+      "action_class": 6,
+      "frames": 45,
+      "last_ms": 2933,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a6_s2_t1_upper",
+      "trace": "utd_a6_s2_t1_upper-original-lite.json",
+      "group": "utd2015-s2",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a6-upper",
+      "variant": "upper",
+      "action_class": 6,
+      "frames": 45,
+      "last_ms": 2933,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a6_s2_t2_front",
+      "trace": "utd_a6_s2_t2_front-original-lite.json",
+      "group": "utd2015-s2",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a6-front",
+      "variant": "front",
+      "action_class": 6,
+      "frames": 38,
+      "last_ms": 2467,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a6_s2_t2_upper",
+      "trace": "utd_a6_s2_t2_upper-original-lite.json",
+      "group": "utd2015-s2",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a6-upper",
+      "variant": "upper",
+      "action_class": 6,
+      "frames": 38,
+      "last_ms": 2467,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a6_s2_t3_front",
+      "trace": "utd_a6_s2_t3_front-original-lite.json",
+      "group": "utd2015-s2",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a6-front",
+      "variant": "front",
+      "action_class": 6,
+      "frames": 43,
+      "last_ms": 2800,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a6_s2_t3_upper",
+      "trace": "utd_a6_s2_t3_upper-original-lite.json",
+      "group": "utd2015-s2",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a6-upper",
+      "variant": "upper",
+      "action_class": 6,
+      "frames": 43,
+      "last_ms": 2800,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a6_s2_t4_front",
+      "trace": "utd_a6_s2_t4_front-original-lite.json",
+      "group": "utd2015-s2",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a6-front",
+      "variant": "front",
+      "action_class": 6,
+      "frames": 41,
+      "last_ms": 2667,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a6_s2_t4_upper",
+      "trace": "utd_a6_s2_t4_upper-original-lite.json",
+      "group": "utd2015-s2",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a6-upper",
+      "variant": "upper",
+      "action_class": 6,
+      "frames": 41,
+      "last_ms": 2667,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a6_s3_t1_front",
+      "trace": "utd_a6_s3_t1_front-original-lite.json",
+      "group": "utd2015-s3",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a6-front",
+      "variant": "front",
+      "action_class": 6,
+      "frames": 45,
+      "last_ms": 2933,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a6_s3_t1_upper",
+      "trace": "utd_a6_s3_t1_upper-original-lite.json",
+      "group": "utd2015-s3",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a6-upper",
+      "variant": "upper",
+      "action_class": 6,
+      "frames": 45,
+      "last_ms": 2933,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a6_s3_t2_front",
+      "trace": "utd_a6_s3_t2_front-original-lite.json",
+      "group": "utd2015-s3",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a6-front",
+      "variant": "front",
+      "action_class": 6,
+      "frames": 45,
+      "last_ms": 2933,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a6_s3_t2_upper",
+      "trace": "utd_a6_s3_t2_upper-original-lite.json",
+      "group": "utd2015-s3",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a6-upper",
+      "variant": "upper",
+      "action_class": 6,
+      "frames": 45,
+      "last_ms": 2933,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a6_s3_t3_front",
+      "trace": "utd_a6_s3_t3_front-original-lite.json",
+      "group": "utd2015-s3",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a6-front",
+      "variant": "front",
+      "action_class": 6,
+      "frames": 44,
+      "last_ms": 2867,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a6_s3_t3_upper",
+      "trace": "utd_a6_s3_t3_upper-original-lite.json",
+      "group": "utd2015-s3",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a6-upper",
+      "variant": "upper",
+      "action_class": 6,
+      "frames": 44,
+      "last_ms": 2867,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "utd_a6_s3_t4_front",
+      "trace": "utd_a6_s3_t4_front-original-lite.json",
+      "group": "utd2015-s3",
+      "split": "development",
+      "profile": "full",
+      "cohort": "utd-a6-front",
+      "variant": "front",
+      "action_class": 6,
+      "frames": 46,
+      "last_ms": 3000,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.2,
+        0.02,
+        0.8,
+        0.9
+      ]
+    },
+    {
+      "name": "utd_a6_s3_t4_upper",
+      "trace": "utd_a6_s3_t4_upper-original-lite.json",
+      "group": "utd2015-s3",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "utd-a6-upper",
+      "variant": "upper",
+      "action_class": 6,
+      "frames": 46,
+      "last_ms": 3000,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    }
+  ]
+}
