@@ -584,3 +584,9 @@ New ring/coach/gear fitting actual clips are identity/occlusion stress, not posi
 ## Phase 96 / V84: actual fast-source prone transport and positive-recall gap
 Separate proof for dense real high-FPS planted/raised rear-leg posture, requiring current dual-coordinate measured joint confidence and effective source duration. Same-side arm gating only; no global threshold change or mandatory legs for ordinary upper mode. Strict anchor and current geometry for bounded continuation; reject retiming/missing joints. 11 historical reports remove22 false events; 11 actual target cases zero contacts/damage (24/20/28HP prior), all 63 expected protections pass. New fresh same-input four errors removed in two runs. See REAL-VIDEO-PHASE96*.md.
 New 725446 / 695515 / 825278 ordinary fitness samples are cross-person/occlusion counterexamples; actual retained errors remain. 154423 prior broad upper 39/42 misses had some ready, 35 fully ready. Investigate exact real positive temporal mechanics rather than loosening readiness or raw attack thresholds. Separate release-grade independent per-action metrics; 95% not met.
+
+## Phase 97 / V85：近景跟踪回位预约与首拳召回
+- 真实15FPS近景中手短时越界、重新入镜，旧逻辑可能在恢复可见后仍要求静止回位；局部真实双坐标三样本证据可仅解除已通过仲裁的首拳预约。避免全局敏感度、插帧或放宽已接受动作的冷却保护。
+- 目标与镜像事前视觉标注，实际游戏独立真实校准验证0.800s新增8HP，2.400s旧8HP保留。历史4368/764只新增同一目标30事件；新134/134有效，3个相同输入首拳恢复。只算可重复验证的缺陷修复，不算独立精确率。
+- 1000995与1032969官方公有领域视频提供成人近/远,多人遮挡,暗光和原60FPS时序的视觉实验；记录实际源PTS，先冻结不完整宽窗，不能猜测目标身份或把重复镜像算独立。见 docs/REAL-VIDEO-PHASE97-ZH.md。
+- 本轮隔离并发本地测试Vite缓存，避免依赖缓存互相刷新；启动失败留档，不算有效执行。没有改实际识别测试逻辑。
