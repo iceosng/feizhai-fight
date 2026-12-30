@@ -1,0 +1,105 @@
+{
+  "provenance": "PRE INFERENCE: reviewed adult sport/exercise pixels with source timestamp and fixed crops, partial positives only: 4 broad visual strikes by two athletes in one event; exact side/type not asserted. Arm-negative windows are walking, arm stretching, seated writing, speaking, aerobic reaches; no leg adjudication. Repeated clips/crops and modes are not independent. Dark/glove fit/crowd/shot cut cases stress only.",
+  "cases": [
+    {
+      "trace": "smoker_red_warm-original-lite.json",
+      "group": "2009-boxing-smoker-sports",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase62-warmup-broad-arm",
+      "target_box": [
+        0.02,
+        0.04,
+        0.98,
+        0.9
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 1340,
+          "end_ms": 1720
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1730,
+          "end_ms": 2060
+        }
+      ]
+    },
+    {
+      "trace": "smoker_red_warm-original-lite.json",
+      "group": "2009-boxing-smoker-sports",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase62-warmup-broad-arm",
+      "target_box": [
+        0.02,
+        0.04,
+        0.98,
+        0.9
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 1340,
+          "end_ms": 1720
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1730,
+          "end_ms": 2060
+        }
+      ]
+    },
+    {
+      "trace": "smoker_blue_warm-original-lite.json",
+      "group": "2009-boxing-smoker-sports",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase62-warmup-broad-arm",
+      "target_box": [
+        0.08,
+        0.05,
+        0.95,
+        0.9
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 130,
+          "end_ms": 450
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 780,
+          "end_ms": 1300
+        }
+      ]
+    },
+    {
+      "trace": "smoker_blue_warm-original-lite.json",
+      "group": "2009-boxing-smoker-sports",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase62-warmup-broad-arm",
+      "target_box": [
+        0.08,
+        0.05,
+        0.95,
+        0.9
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 130,
+          "end_ms": 450
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 780,
+          "end_ms": 1300
+        }
+      ]
+    }
+  ]
+}

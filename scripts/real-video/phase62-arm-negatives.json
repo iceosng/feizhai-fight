@@ -1,0 +1,405 @@
+{
+  "provenance": "PRE INFERENCE: reviewed adult sport/exercise pixels with source timestamp and fixed crops, partial positives only: 4 broad visual strikes by two athletes in one event; exact side/type not asserted. Arm-negative windows are walking, arm stretching, seated writing, speaking, aerobic reaches; no leg adjudication. Repeated clips/crops and modes are not independent. Dark/glove fit/crowd/shot cut cases stress only.",
+  "cases": [
+    {
+      "trace": "smoker_red_walk-original-lite.json",
+      "group": "2009-boxing-smoker-sports",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase62-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          3050
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "smoker_red_walk-original-lite.json",
+      "group": "2009-boxing-smoker-sports",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase62-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          3050
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "smoker_red_cross_stretch-original-lite.json",
+      "group": "2009-boxing-smoker-sports",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase62-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          2500
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "smoker_red_wait-original-lite.json",
+      "group": "2009-boxing-smoker-sports",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase62-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          1850
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "smoker_blue_stretch-original-lite.json",
+      "group": "2009-boxing-smoker-sports",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase62-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          1450
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "smoker_seated_official-original-lite.json",
+      "group": "2009-boxing-smoker-sports",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase62-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          2800
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "champ_interview-original-lite.json",
+      "group": "2011-af-boxing-championship",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase62-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          2800
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "lisa_march-original-lite.json",
+      "group": "lisa-lourey-low-impact-aerobics",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase62-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          5000
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "lisa_march-original-lite.json",
+      "group": "lisa-lourey-low-impact-aerobics",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase62-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          5000
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "lisa_side_step-original-lite.json",
+      "group": "lisa-lourey-low-impact-aerobics",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase62-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          4200
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "lisa_side_step-original-lite.json",
+      "group": "lisa-lourey-low-impact-aerobics",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase62-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          4200
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "lisa_participant_swing-original-lite.json",
+      "group": "lisa-lourey-low-impact-aerobics",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase62-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          3500
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "lisa_lateral_march-original-lite.json",
+      "group": "lisa-lourey-low-impact-aerobics",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase62-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          5000
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "lisa_lateral_march-original-lite.json",
+      "group": "lisa-lourey-low-impact-aerobics",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase62-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          5000
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "lisa_open_gesture-original-lite.json",
+      "group": "lisa-lourey-low-impact-aerobics",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase62-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          4000
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "lisa_open_gesture-original-lite.json",
+      "group": "lisa-lourey-low-impact-aerobics",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase62-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          4000
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "lisa_diagonal_reach-original-lite.json",
+      "group": "lisa-lourey-low-impact-aerobics",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase62-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          5050
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "lisa_diagonal_reach-original-lite.json",
+      "group": "lisa-lourey-low-impact-aerobics",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase62-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          5050
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "lisa_overhead_reach-original-lite.json",
+      "group": "lisa-lourey-low-impact-aerobics",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase62-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          1800
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "lisa_overhead_reach-original-lite.json",
+      "group": "lisa-lourey-low-impact-aerobics",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase62-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          1800
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    }
+  ]
+}

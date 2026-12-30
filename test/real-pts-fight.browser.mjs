@@ -32,11 +32,11 @@ function syntheticSlipTrace(){
   frames.push(row(1640,.60),row(1690,.65),row(1740,.65));
   return {format:'feizhai-synthetic-pose-v1',name:'synthetic-held-slip-gap',frame_timing:'synthetic-test',width:960,height:540,frames};
 }
-function presentedTrace(){
+function presentedTrace(reportPath=browserReport,run=process.env.PTS_BROWSER_RUN){
   // Explicit delivery ablation, never native PTS/release evidence. Use the
   // original numeric report, not arbitrary substituted or generated frames.
-  const raw=readFileSync(browserReport),report=JSON.parse(raw);
-  const index=Number(process.env.PTS_BROWSER_RUN);
+  const raw=readFileSync(reportPath),report=JSON.parse(raw);
+  const index=Number(run);
   assert(Number.isSafeInteger(index)&&index>=0&&index<report.results.length);
   const r=report.results[index],modelHash=process.env.PTS_BROWSER_MODEL_SHA;
   assert.equal(r.format,'feizhai-browser-actual-pixels-v1');
@@ -69,7 +69,7 @@ assert(['upper','full'].includes(profile));
 if(browserPresented)assert.equal(profile,trace.profile);
 if(synthetic){
   assert.equal(trace.frame_timing,'synthetic-test');assert.equal(profile,'upper');
-  assert(!process.env.PTS_PREFLIGHT_TRACE&&!process.env.PTS_CLASSIFIED,'synthetic fixture cannot use real-source oracle or preflight');
+  assert(!process.env.PTS_PREFLIGHT_TRACE&&!process.env.PTS_PREFLIGHT_BROWSER_REPORT&&!process.env.PTS_CLASSIFIED,'synthetic fixture cannot use real-source oracle or preflight');
 }else{
   if(browserPresented){
     assert(!process.env.PTS_THIN_SOURCE&&!process.env.PTS_PIXEL_STRESS&&!process.env.PTS_CLASSIFIED,'browser-delivered replay cannot use native oracle');
@@ -104,14 +104,18 @@ assert(trace.frames.every((f,i)=>Number.isFinite(f.t)&&(!i||f.t>trace.frames[i-1
 // a separately identified observed preflight pose at the exact same capture
 // dimensions/model, held synthetically only before the hard watchdog reset.
 // The counted timeline still begins at the target trace's actual frame zero.
-const calibration=process.env.PTS_PREFLIGHT_TRACE?
-  JSON.parse(readFileSync(process.env.PTS_PREFLIGHT_TRACE,'utf8')):trace;
+assert(!(process.env.PTS_PREFLIGHT_TRACE&&process.env.PTS_PREFLIGHT_BROWSER_REPORT),'one observed preflight input only');
+const calibration=process.env.PTS_PREFLIGHT_BROWSER_REPORT?
+  presentedTrace(process.env.PTS_PREFLIGHT_BROWSER_REPORT,process.env.PTS_PREFLIGHT_BROWSER_RUN):
+  process.env.PTS_PREFLIGHT_TRACE?JSON.parse(readFileSync(process.env.PTS_PREFLIGHT_TRACE,'utf8')):trace;
 const calibrationIndex=Number(process.env.PTS_PREFLIGHT_FRAME||0);
 assert(Number.isInteger(calibrationIndex)&&calibrationIndex>=0&&calibrationIndex<calibration.frames.length);
 assert(calibration.frames[calibrationIndex].joints,'preflight pose must actually be observed');
 assert.equal(calibration.width,trace.width);assert.equal(calibration.height,trace.height);
 assert.equal(calibration.model_sha256,trace.model_sha256);
-if(calibration!==trace)assert(calibration.source_sha256&&calibration.frame_timing==='source-pts','preflight source provenance required');
+if(calibration!==trace)assert(calibration.source_sha256&&
+  (calibration.frame_timing==='source-pts'||calibration.frame_timing==='browser-presented-subset'&&calibration.browser_observations),
+  'preflight source provenance required');
 const port=Number(process.env.PTS_PORT||5274);
 const app=await createServer({server:{host:'127.0.0.1',port,strictPort:true,hmr:false},plugins:[{
   name:'real-pts-camera-fixture',enforce:'pre',transform(src,id){
@@ -289,7 +293,7 @@ try{
       assert.deepEqual(sourceContacts.map(({wallTime,...rest})=>rest),expected,'source-time contact windows differ');
     }
   }
-  const report={sourceContacts,controlledDropAt,trace:trace.name,synthetic,thinned,pixelSampled,browserPresented,browserObservations:trace.browser_observations,sampling:trace.sampled_observations,profile,sourceHash:trace.source_sha256,preflight:{name:calibration.name,sha256:calibration.source_sha256,frame:calibrationIndex,separate:true},frames:timeline.length,baseline,...result,errors};
+  const report={sourceContacts,controlledDropAt,trace:trace.name,synthetic,thinned,pixelSampled,browserPresented,browserObservations:trace.browser_observations,sampling:trace.sampled_observations,profile,sourceHash:trace.source_sha256,preflight:{name:calibration.name,sha256:calibration.source_sha256,frame:calibrationIndex,separate:true,browserObservations:calibration.browser_observations},frames:timeline.length,baseline,...result,errors};
   console.log(JSON.stringify(report,null,2));
   assert.deepEqual(errors,[]);
   assert.equal(result.decoded.length,timeline.length,'capture missed a controlled source observation');

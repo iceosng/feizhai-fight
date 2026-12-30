@@ -1925,3 +1925,9 @@ import {runPhase61Front} from './phase61-front-proof';
 runPhase61Front(assert);
 import {runPhase61Interval} from './phase61-interval-proof';
 runPhase61Interval(assert);
+
+import {runPhase62Arm} from './phase62-arm-proof';
+runPhase62Arm(assert);
+
+import {runPhase62Front} from './phase62-front-proof';
+runPhase62Front(assert);
