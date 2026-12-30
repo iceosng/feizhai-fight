@@ -1,0 +1,365 @@
+{
+  "provenance": "PRE INFERENCE: visual sources and clip times; partial broad arm windows only, one repeated known athlete; no exact side/type. Arm-negative walking, interview, calisthenics, pointing, rope jumping, wrapping; no leg adjudication. Jump/high kick Alaska Native Games = sports stress, not combat-labelled. Identity/occlusion or clip boundaries can limit scoring; repeated modes not independent.",
+  "cases": [
+    {
+      "trace": "jones_interview-original-lite.json",
+      "group": "javar-jones-boxing",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase63-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          4000
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "jones_pushups-original-lite.json",
+      "group": "javar-jones-boxing",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase63-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          4600
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "jones_pushups-original-lite.json",
+      "group": "javar-jones-boxing",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase63-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          4600
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "jones_rope-original-lite.json",
+      "group": "javar-jones-boxing",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase63-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          2200
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "covey_approach-original-lite.json",
+      "group": "alex-covey-alaska-native-games",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase63-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          2500
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "covey_approach-original-lite.json",
+      "group": "alex-covey-alaska-native-games",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase63-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          2500
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "covey_wait-original-lite.json",
+      "group": "alex-covey-alaska-native-games",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase63-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          3000
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "covey_wait-original-lite.json",
+      "group": "alex-covey-alaska-native-games",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase63-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          3000
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "covey_walk_reach-original-lite.json",
+      "group": "alex-covey-alaska-native-games",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase63-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          3800
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "covey_walk_reach-original-lite.json",
+      "group": "alex-covey-alaska-native-games",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase63-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          3800
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "covey_target_reach-original-lite.json",
+      "group": "alex-covey-alaska-native-games",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase63-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          2000
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "covey_target_reach-original-lite.json",
+      "group": "alex-covey-alaska-native-games",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase63-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          2000
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "coach_hand_raise-original-lite.json",
+      "group": "chris-hinshaw-aerobic-class",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase63-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          3900
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "coach_explain-original-lite.json",
+      "group": "chris-hinshaw-aerobic-class",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase63-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          7650
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "coach_point-original-lite.json",
+      "group": "chris-hinshaw-aerobic-class",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase63-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          4800
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "rumble_wrap-original-lite.json",
+      "group": "rumble-iv-christian-punsalan-existing-cohort",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase63-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          1200
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "rumble_rope-original-lite.json",
+      "group": "rumble-iv-christian-punsalan-existing-cohort",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase63-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          2300
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "rumble_rope-original-lite.json",
+      "group": "rumble-iv-christian-punsalan-existing-cohort",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase63-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          2300
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    }
+  ]
+}

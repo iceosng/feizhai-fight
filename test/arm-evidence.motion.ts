@@ -1931,3 +1931,6 @@ runPhase62Arm(assert);
 
 import {runPhase62Front} from './phase62-front-proof';
 runPhase62Front(assert);
+
+import {runPhase63Proof} from './phase63-proof';
+runPhase63Proof(assert);

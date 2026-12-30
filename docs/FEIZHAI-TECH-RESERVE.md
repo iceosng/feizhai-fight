@@ -522,3 +522,10 @@ New actual MKAB sports clips 8 / 2044 native PTS, 2039 pose. Two low hands wrapp
 - 同步下蹲/起身双臂：绝对画面腕和肩移动、双流深度/低位、真实时钟多帧共证，区分站起造成的相对肘开度、低位退回与真实拳击；画面边缘的低置信下摆不能仅凭肘角制造拳。
 - 处理低位斜向剪辑：鼻、肩同时二维迁移，独立脸宽/眼鼻尺度和垂直鼻肩间隙矛盾，世界肩尺度变化共证，安全中断/re-warm，不把普通跳/闪避当新人物。
 - 非方形视频SAR/DAR：浏览器展示尺寸与OpenCV编码尺寸可能不同，推理来源不应盲目视为相同。可选 `extract.py --display-aspect` 使用明确的SAR校正空间像素，保存相同源SHA、PTS和显示几何；默认不改变，严格正式发布门槛排除它，未来可扩展浏览器同源对照。详见 [第58轮](REAL-VIDEO-PHASE58.md)。
+
+### 63：15FPS多人群数据与物理回位边界
+- 单目估计世界深度并非直接测距。15FPS的四个真实连续样本中，肩腕相对轨迹、投影肘角、双腕同步假深度脉冲、真实髋部绑定与向内/向外回位可交叉否决非攻动作；不全局下调出拳灵敏度。近距离真身体直拳以跨身体的实际腕部旅行和连续伸肘/伸展为证明，不能由未证实的另一手候选阻断。见 [第63轮](REAL-VIDEO-PHASE63.md)。
+- **新的优先验证候选：[UTD-MHAD](https://personal.utdallas.edu/~kehtar/UTD-MHAD.html)**，Chen、Jafari、Kehtarnavaz；原作者[论文](https://ieeexplore.ieee.org/abstract/document/7350781)称公开领域数据。8 位参与者、27 类动作、每类每人4次；传感器约30FPS，抽取AVI实测15FPS。已核CRC与SHA共128原始RGB文件，尚未推理。13正面拳击、18双手推、3挥手、6交叉抱臂可互相验证，不把 Kinect 深度或惯性设备输入游戏。只取所需 RGB 数据；同一人全部试次严格同组，预先指定 s1–s3 开发、s4–s8 未见验证。逐事件目视标注独立于模型；数据包含通用类别，不自动推断拳法、左右或每段拳数。
+- [G3D 游戏动作数据集](https://videodatasets.org/G3D/)：单人10位、包含拳脚、防御，RGB/深度/骨骼同步。官网细节/下载暂无法取得，商用权限待核，尚未用其数据。
+- [UCI Vicon Physical Action](https://archive.ics.uci.edu/dataset/214/vicon%2Bphysical%2Baction%2Bdata%2Bset)：CC BY 4.0，10位成年人的真实200Hz肘/腕/膝/踝标记轨迹。缺肩髋和真人RGB，只适合作为离线运动学参考，不补造关键点，不计入摄像头准确率。
+- [CMU Motion Capture Database](https://mocap.cs.cmu.edu/)：允许商业产品中的动作使用、禁止直接转售数据；原始标记动作可丰富共享骨骼动画库与离线运动学测试，不作为单摄像头真人视频验收。

@@ -1,0 +1,85 @@
+{
+  "provenance": "PRE INFERENCE: visual sources and clip times; partial broad arm windows only, one repeated known athlete; no exact side/type. Arm-negative walking, interview, calisthenics, pointing, rope jumping, wrapping; no leg adjudication. Jump/high kick Alaska Native Games = sports stress, not combat-labelled. Identity/occlusion or clip boundaries can limit scoring; repeated modes not independent.",
+  "cases": [
+    {
+      "trace": "rumble_bag-original-lite.json",
+      "group": "rumble-iv-christian-punsalan-existing-cohort",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase63-rumble-partial-arm",
+      "target_box": [
+        0.44,
+        0.01,
+        0.99,
+        0.99
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 100,
+          "end_ms": 500
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 680,
+          "end_ms": 1150
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1250,
+          "end_ms": 1740
+        }
+      ]
+    },
+    {
+      "trace": "rumble_pad-original-lite.json",
+      "group": "rumble-iv-christian-punsalan-existing-cohort",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase63-rumble-partial-arm",
+      "target_box": [
+        0.3,
+        0.01,
+        0.97,
+        0.99
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 1140,
+          "end_ms": 1750
+        }
+      ]
+    },
+    {
+      "trace": "rumble_shadow-original-lite.json",
+      "group": "rumble-iv-christian-punsalan-existing-cohort",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase63-rumble-partial-arm",
+      "target_box": [
+        0.16,
+        0.02,
+        0.91,
+        0.98
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 640,
+          "end_ms": 1040
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2190,
+          "end_ms": 2690
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 2970,
+          "end_ms": 3430
+        }
+      ]
+    }
+  ]
+}
