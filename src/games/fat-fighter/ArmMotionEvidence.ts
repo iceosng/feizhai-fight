@@ -23,6 +23,65 @@ function measuredArmGeometry(a:Arm|undefined):a is Arm {
       a.rawWrist.x,a.rawWrist.y,a.rawShoulder.x,a.rawShoulder.y,
       a.segments.upper,a.segments.fore,a.segments.confidence].every(Number.isFinite);
 }
+/** Four genuine consecutive 24 Hz observations. Never infer a wrist
+ * trajectory from the metric skeleton if the delivered source clock broke. */
+function measured24HzWindow(frames:readonly Observation[]){
+  if(frames.length!==4)return false;
+  const dt=frames[3].sourceAt!-frames[0].sourceAt!;
+  return Number.isFinite(dt)&&dt>=117&&dt<=132&&Math.abs(frames[3].at-frames[0].at-dt)<=38&&
+    frames.every((f,i)=>!f.sourceInvalid&&Number.isFinite(f.at)&&Number.isFinite(f.sourceAt)&&
+      (!i||(f.sourceAt!-frames[i-1].sourceAt!>=39&&f.sourceAt!-frames[i-1].sourceAt!<=44&&
+      f.at-frames[i-1].at>=15&&f.at-frames[i-1].at<=71&&
+      Math.abs(f.at-frames[i-1].at-(f.sourceAt!-frames[i-1].sourceAt!))<=31)));
+}
+
+/** When one real glove has just fired, the other can falsely appear
+ * to extend as the monocular torso width changes rapidly. Require an
+ * actual collapse/reopening of the folded metric arm, a pinned image
+ * wrist, bilateral depth excursion, and the still moving accepted glove.
+ * No general cooldown between hands; a genuinely moving second glove
+ * or a stable scale cannot satisfy this proof. */
+export function observedOppositePinnedScalePunch(frames:readonly Observation[],side:Side,acceptedOtherSourceAt:number|undefined){
+  if(!measured24HzWindow(frames)||acceptedOtherSourceAt!==frames[0].sourceAt)return false;
+  const other=side==='left'?'right':'left',aa=frames.map(f=>f.arms[side]),bb=frames.map(f=>f.arms[other]);
+  if(aa.some(a=>!measuredArmGeometry(a)||a.segments!.confidence<.45||a.segments!.confidence>.65)||
+    bb.some(a=>!measuredArmGeometry(a)||a.segments!.confidence<.60))return false;
+  const a=aa as Arm[],b=bb as Arm[],[p,m,n,e]=a,[q,,,o]=b;
+  const rawTravel=(x:Arm,y:Arm)=>Math.hypot(x.rawWrist!.x-y.rawWrist!.x,x.rawWrist!.y-y.rawWrist!.y);
+  return p.screenSpan>=.16&&p.screenSpan<=.25&&e.screenSpan>=p.screenSpan*1.40&&e.screenSpan<=p.screenSpan*1.80&&
+    a.every((v,i)=>!i||v.screenSpan>a[i-1].screenSpan)&&
+    m.elbow<=35&&m.reach<=.26&&n.elbow>=m.elbow+28&&e.elbow>=n.elbow+12&&e.elbow<=100&&
+    m.projectedElbow<=37&&n.projectedElbow<=18&&e.projectedElbow<=25&&
+    e.reach-m.reach>=.60&&m.metric.z-e.metric.z>=.73&&q.metric.z-o.metric.z>=.58&&
+    rawTravel(m,n)<=.10*m.screenSpan&&rawTravel(m,e)<=.11*m.screenSpan&&
+    rawTravel(n,e)<=.055*n.screenSpan&&rawTravel(q,o)>=.38*q.screenSpan&&
+    o.elbow<=100&&o.projectedElbow<=20&&o.reach>=q.reach+.12;
+}
+
+/** A low straight arm with its wrist nearly pinned in the image can
+ * acquire a false hook vector from the translating shoulder. Both
+ * actually measured wrists are low; the active projected elbow and
+ * reach stay nearly constant even as the shoulder moves. Hook only. */
+export function observedClosePinnedShoulderHook(frames:readonly Observation[],side:Side){
+  if(!measured24HzWindow(frames))return false;
+  const other=side==='left'?'right':'left',sign=side==='left'?1:-1;
+  const aa=frames.map(f=>f.arms[side]),bb=frames.map(f=>f.arms[other]);
+  if(aa.some(a=>!measuredArmGeometry(a)||a.segments!.confidence<.70||a.screenSpan<.16||a.screenSpan>.25||
+    a.image.y<1.15||a.metric.y<1.10||a.projectedElbow<138||a.elbow<115||a.reach<1.12||a.reach>1.32)||
+    bb.some(a=>!measuredArmGeometry(a)||a.segments!.confidence<.55||a.image.y<.95||a.metric.y<.90||
+    a.elbow<110||a.projectedElbow<130))return false;
+  const a=aa as Arm[],b=bb as Arm[],[p,m,n,e]=a,[q,,,o]=b;
+  const range=(xs:number[])=>Math.max(...xs)-Math.min(...xs);
+  return Math.max(...a.map(x=>x.screenSpan))<=1.05*Math.min(...a.map(x=>x.screenSpan))&&
+    range(a.map(x=>x.projectedElbow))<=10&&range(a.map(x=>x.reach))<=.10&&range(a.map(x=>x.metric.z))<=.17&&
+    range(a.map(x=>x.rawWrist!.x))<=.065*p.screenSpan&&range(a.map(x=>x.rawWrist!.y))<=.075*p.screenSpan&&
+    (e.rawShoulder!.x-p.rawShoulder!.x)*sign>=.10*p.screenSpan&&
+    (p.image.x-e.image.x)*sign>=.15&&(p.metric.x-e.metric.x)*sign>=.11&&
+    (p.image.x-m.image.x)*sign>0&&(m.image.x-n.image.x)*sign>0&&(n.image.x-e.image.x)*sign>0&&
+    Math.hypot(o.rawWrist!.x-q.rawWrist!.x,o.rawWrist!.y-q.rawWrist!.y)>=.20*q.screenSpan&&
+    q.metric.z-o.metric.z>=.18;
+}
+
 /** An already-warmed distant full-camera guard can survive a camera
  * watchdog with raw wrist depth permanently forward of both shoulders.
  * Admit only an actual independent, outward, folded-to-extended pulse:
@@ -5152,7 +5211,23 @@ export class ArmMotionEvidence {
       [7,8,9,10].some(n=>observedCloseLowHookEndpointCorrection(this.transportHistory.slice(-n),side))||
       observedCloseLowLongHookRetreat(this.transportHistory.slice(-10),side)||
       observedCloseSparseLowHookSway(this.transportHistory.slice(-6),side)||
-      observedCloseLowGuardLiftHook(this.transportHistory.slice(-8),side);
+      observedCloseLowGuardLiftHook(this.transportHistory.slice(-8),side)||
+      observedClosePinnedShoulderHook(this.transportHistory.slice(-4),side);
+  }
+  oppositePinnedScalePunch(side:Side){
+    if(!this.closeCandidate||this.teacher||this.currentSourceInvalid||this.lastHit?.side===side||
+      !this.lastHit?.single||this.lastHit.kind!=='punch')return false;
+    return observedOppositePinnedScalePunch(this.history.slice(-4),side,this.lastHit.sourceAt);
+  }
+  /** A rejected association is a tracking break, not a consumed strike.
+   * Keep the other arm's history and clocks intact; do not allow the
+   * same bad geometry to fire on the very next observation. */
+  discardPinnedScaleAssociation(side:Side){
+    for(const f of this.history)delete f.arms[side];
+    for(const f of this.transportHistory)delete f.arms[side];
+    delete this.pending[side];delete this.references[side];delete this.strikePeaks[side];
+    delete this.anchors[side];delete this.compactRestart[side];
+    this.arms[side]=empty();
   }
   lowPinnedWristTransport(side:Side){
     if(!this.closeCandidate||this.closeMode||this.teacher||this.currentSourceInvalid)return false;
