@@ -153,6 +153,181 @@ export function observedCloseLowSettledHookExchange(frames:readonly Observation[
     span(tail.map(x=>x.rawWrist!.y))<=.055*p.screenSpan;
 }
 
+/** An already lowered glove can look like a newly extended punch
+ * when its shoulder and elbow move past a nearly screen-pinned wrist.
+ * Require a measured retreat in depth over the actual observed window,
+ * plus independent same-direction shoulder/other-arm travel. Only the
+ * distant upper-mode straight candidate can be rejected by this proof. */
+export function observedDistantLowPinnedWristTransport(frames:readonly Observation[],side:Side){
+  if(frames.length<6||frames.length>8)return false;
+  const first=frames[0],last=frames[frames.length-1],other=side==='left'?'right':'left';
+  const elapsed=last.sourceAt!-first.sourceAt!,span=(xs:readonly number[])=>Math.max(...xs)-Math.min(...xs);
+  if(!Number.isFinite(elapsed)||elapsed<165||elapsed>245||Math.abs(last.at-first.at-elapsed)>35||
+    frames.some((f,i)=>f.sourceInvalid||!Number.isFinite(f.at)||!Number.isFinite(f.sourceAt)||
+      i>0&&(f.sourceAt!-frames[i-1].sourceAt!<29||f.sourceAt!-frames[i-1].sourceAt!>39||
+      f.at-frames[i-1].at<12||f.at-frames[i-1].at>65||
+      Math.abs(f.at-frames[i-1].at-(f.sourceAt!-frames[i-1].sourceAt!))>32)))return false;
+  const a=frames.map(f=>f.arms[side]),b=frames.map(f=>f.arms[other]);
+  if([...a,...b].some(x=>!measuredArmGeometry(x)||x.segments!.confidence<.76||x.screenSpan<.19))return false;
+  const aa=a as Arm[],bb=b as Arm[],p=aa[0],q=bb[0],end=aa[aa.length-1],oe=bb[bb.length-1];
+  const scale=p.screenSpan,dir=Math.sign(end.rawShoulder!.x-p.rawShoulder!.x);if(!dir)return false;
+  if(aa.some(x=>x.image.y<.80||x.image.y>1.10||x.metric.y<.95||x.metric.y>1.25||
+      Math.abs(x.image.x)>.18||Math.abs(x.metric.x)>.14||x.elbow<115||x.elbow>148||x.projectedElbow<138||
+      x.metric.z<p.metric.z-.065)||bb.some(x=>x.image.y<.98||x.metric.y<1.18||x.metric.y>1.45||
+      x.metric.z<-.04||x.metric.z>.16||x.elbow<135||x.projectedElbow<145))return false;
+  if(Math.max(...aa.map(x=>x.screenSpan))>Math.min(...aa.map(x=>x.screenSpan))*1.09||
+    span(aa.map(x=>x.rawShoulder!.y))>.075*scale||span(bb.map(x=>x.rawShoulder!.y))>.075*scale||
+    span(aa.map(x=>x.rawWrist!.x))>.095*scale||span(aa.map(x=>x.rawWrist!.y))>.165*scale)return false;
+  const sh=(end.rawShoulder!.x-p.rawShoulder!.x)*dir,osh=(oe.rawShoulder!.x-q.rawShoulder!.x)*dir;
+  return sh>=.185*scale&&osh>=.185*scale&&Math.abs(sh-osh)<=.055*scale&&
+    (oe.rawWrist!.x-q.rawWrist!.x)*dir>=.235*scale&&
+    Math.abs(end.rawWrist!.x-p.rawWrist!.x)<=.085*scale&&
+    aa.slice(1).every((x,i)=>(x.rawShoulder!.x-aa[i].rawShoulder!.x)*dir>=-.015*scale)&&
+    end.metric.z-p.metric.z>=.10&&Math.max(...aa.map(x=>x.metric.z))-p.metric.z>=.20&&end.metric.z>=-.24&&
+    end.elbow-p.elbow>=13&&end.projectedElbow-p.projectedElbow>=15&&end.projectedElbow>=165&&
+    end.reach-p.reach>=.04&&end.reach-p.reach<=.20;
+}
+
+/** A low paired exchange can leave a nearly static hooked elbow as
+ * the two wrists settle or reverse. Observed projected shape and paired
+ * translation must corroborate the weak metric correction; a single
+ * missing or newly extended arm cannot establish it. Hook-only veto. */
+export function observedCloseLowHookEndpointCorrection(frames:readonly Observation[],side:Side){
+  if(frames.length<7||frames.length>10)return false;
+  const first=frames[0],last=frames[frames.length-1],other=side==='left'?'right':'left';
+  const elapsed=last.sourceAt!-first.sourceAt!,span=(v:readonly number[])=>Math.max(...v)-Math.min(...v);
+  if(!Number.isFinite(elapsed)||elapsed<195||elapsed>310||Math.abs(last.at-first.at-elapsed)>40||
+    frames.some((f,i)=>f.sourceInvalid||!Number.isFinite(f.at)||!Number.isFinite(f.sourceAt)||
+      i>0&&(f.sourceAt!-frames[i-1].sourceAt!<29||f.sourceAt!-frames[i-1].sourceAt!>74||
+      f.at-frames[i-1].at<12||f.at-frames[i-1].at>88||
+      Math.abs(f.at-frames[i-1].at-(f.sourceAt!-frames[i-1].sourceAt!))>39))||
+    frames.filter((f,i)=>i>0&&f.sourceAt!-frames[i-1].sourceAt!>39).length>2)return false;
+  const a=frames.map(f=>f.arms[side]),b=frames.map(f=>f.arms[other]);
+  if([...a,...b].some(x=>!measuredArmGeometry(x)||x.screenSpan<.20))return false;
+  const aa=a as Arm[],bb=b as Arm[],p=aa[0],q=bb[0],e=aa[aa.length-1],o=bb[bb.length-1],sgn=Math.sign(p.image.x),t=p.screenSpan;
+  if(!sgn||aa.some(x=>x.segments!.confidence<.90||x.image.x*sgn<.95||x.metric.x*sgn<.50||
+      x.image.y<.87||x.image.y>1.10||x.metric.y<.82||x.metric.y>1.00||x.elbow<105||x.elbow>123||x.projectedElbow<98||x.projectedElbow>116)||
+    bb.some(x=>x.segments!.confidence<.78||x.image.x*sgn<.83||x.metric.x*sgn<.55||
+      x.image.y<.65||x.image.y>.94||x.metric.y<.67||x.metric.y>.92||x.elbow<112||x.elbow>132||x.projectedElbow<115||x.projectedElbow>141))return false;
+  for(const ar of [aa,bb]){
+    const start=ar[0];
+    if(Math.max(...ar.map(x=>x.screenSpan))>Math.min(...ar.map(x=>x.screenSpan))*1.10||
+      ar.some(x=>Math.hypot(x.rawShoulder!.x-start.rawShoulder!.x,x.rawShoulder!.y-start.rawShoulder!.y)>.095*t)||
+      span(ar.map(x=>x.elbow))>10)return false;
+  }
+  const tail=aa.slice(-3),ot=bb.slice(-3),pre=tail[0],op=ot[0];
+  if(span(tail.map(x=>x.projectedElbow))>5||span(tail.map(x=>x.rawWrist!.y))>.065*t||
+    span(bb.map(x=>x.metric.z))>.20||span(aa.map(x=>x.metric.z))>.25)return false;
+  // The visible lateral paired travel has ended; projected endpoint barely
+  // moves while the active metric position can correct. A genuine new
+  // forward drive is not admissible under this branch.
+  const settled=(e.image.x-p.image.x)*sgn>=.15&&(q.image.x-o.image.x)*sgn>=.14&&
+    (e.metric.x-p.metric.x)*sgn>=.23&&(q.metric.x-o.metric.x)*sgn>=.10&&
+    (e.rawWrist!.x-p.rawWrist!.x)*sgn>=.13*t&&(q.rawWrist!.x-o.rawWrist!.x)*sgn>=.13*t&&
+    span(tail.map(x=>x.rawWrist!.x))<=.052*t&&span(tail.map(x=>x.image.x))<=.045&&
+    e.metric.z>=p.metric.z-.05&&o.metric.z>=q.metric.z+.025;
+  // A low wrist stays essentially in its projected location while both
+  // hands then visibly reverse in opposite directions. At least one
+  // independent metric lateral change confirms the reversal.
+  const reversal=span(aa.map(x=>x.rawWrist!.x))<=.17*t&&
+    span(aa.map(x=>x.projectedElbow))<=7&&
+    (pre.rawWrist!.x-e.rawWrist!.x)*sgn>=.048*t&&
+    (o.rawWrist!.x-op.rawWrist!.x)*sgn>=.060*t&&
+    (pre.image.x-e.image.x)*sgn>=.045&&(o.image.x-op.image.x)*sgn>=.04&&
+    ((pre.metric.x-e.metric.x)*sgn>=.065||(o.metric.x-op.metric.x)*sgn>=.065)&&
+    (pre.metric.x-e.metric.x)*sgn>=-.045&&(o.metric.x-op.metric.x)*sgn>=-.045&&
+    e.reach<=Math.max(...aa.slice(0,-1).map(x=>x.reach))+.025;
+  return settled||reversal;
+}
+/** A longer independently measured paired retreat can finish a frame later
+ * than the short hook-return proof. Ten actual normal-rate samples, both
+ * low arms, a backwards/downwards active return and its real endpoint
+ * reversal are necessary; no extension of the strike acceptance window. */
+export function observedCloseLowLongHookRetreat(frames:readonly Observation[],side:Side){
+  if(frames.length!==10)return false;
+  const first=frames[0],last=frames[9],other=side==='left'?'right':'left',dt=last.sourceAt!-first.sourceAt!;
+  if(!Number.isFinite(dt)||dt<285||dt>310||Math.abs(last.at-first.at-dt)>35||
+    frames.some((f,i)=>f.sourceInvalid||!Number.isFinite(f.at)||!Number.isFinite(f.sourceAt)||
+      i>0&&(f.sourceAt!-frames[i-1].sourceAt!<29||f.sourceAt!-frames[i-1].sourceAt!>39||
+      f.at-frames[i-1].at<12||f.at-frames[i-1].at>65||Math.abs(f.at-frames[i-1].at-(f.sourceAt!-frames[i-1].sourceAt!))>32)))return false;
+  const a=frames.map(f=>f.arms[side]),b=frames.map(f=>f.arms[other]);
+  if([...a,...b].some(x=>!measuredArmGeometry(x)||x.screenSpan<.21))return false;
+  const aa=a as Arm[],bb=b as Arm[],p=aa[0],q=bb[0],e=aa[9],o=bb[9],pre=aa[7],sgn=Math.sign(p.image.x),t=p.screenSpan;
+  if(!sgn||aa.some(x=>x.segments!.confidence<.70||x.image.x*sgn<.65||x.metric.x*sgn<.54||
+      x.image.y<.63||x.image.y>.96||x.metric.y<.60||x.metric.y>.97||x.elbow<115||x.elbow>135||x.projectedElbow<125||x.projectedElbow>148)||
+    bb.some(x=>x.segments!.confidence<.89||x.image.x*sgn<.85||x.metric.x*sgn<.48||
+      x.image.y<.90||x.image.y>1.08||x.metric.y<.79||x.metric.y>.99||x.elbow<96||x.elbow>111||x.projectedElbow<88||x.projectedElbow>100))return false;
+  for(const ar of [aa,bb])if(ar.some(x=>Math.hypot(x.rawShoulder!.x-ar[0].rawShoulder!.x,x.rawShoulder!.y-ar[0].rawShoulder!.y)>.065*t||
+    Math.abs(x.screenSpan/ar[0].screenSpan-1)>.06))return false;
+  return (p.image.x-e.image.x)*sgn>=.34&&(p.metric.x-e.metric.x)*sgn>=.26&&
+    e.metric.z-p.metric.z>=.18&&e.image.y-p.image.y>=.18&&e.metric.y-p.metric.y>=.22&&
+    (p.rawWrist!.x-e.rawWrist!.x)*sgn>=.33*t&&(o.rawWrist!.x-q.rawWrist!.x)*sgn>=.20*t&&
+    (o.image.x-q.image.x)*sgn>=.20&&(o.metric.x-q.metric.x)*sgn>=.25&&
+    e.reach<=p.reach-.09&&(e.rawWrist!.x-pre.rawWrist!.x)*sgn>=.075*t&&
+    (e.image.x-pre.image.x)*sgn>=.075&&e.metric.z>=pre.metric.z-.10&&
+    Math.abs(e.projectedElbow-p.projectedElbow)<=8;
+}
+
+/** The actual low reciprocal exchange can span one missing source
+ * observation. No invented frame and no wider attack acceptance: require
+ * both raw wrist paths to reciprocate, non-forward endpoint depth, and
+ * an independently measured settled terminal wrist at the regular three
+ * source observations after the gap. Only the final low straight/hook. */
+export function observedCloseOneGapLowReciprocal(frames:readonly Observation[],side:Side){
+  if(frames.length!==8)return false;
+  const first=frames[0],last=frames[7],other=side==='left'?'right':'left',dt=last.sourceAt!-first.sourceAt!,span=(v:readonly number[])=>Math.max(...v)-Math.min(...v);
+  const gaps=frames.slice(1).map((f,i)=>f.sourceAt!-frames[i].sourceAt!);
+  if(!Number.isFinite(dt)||dt<260||dt>276||Math.abs(last.at-first.at-dt)>35||
+    gaps.filter(x=>x>=62&&x<=72).length!==1||gaps[5]>39||gaps[6]>39||
+    frames.some((f,i)=>f.sourceInvalid||!Number.isFinite(f.at)||!Number.isFinite(f.sourceAt)||
+      i>0&&(!(gaps[i-1]>=29&&gaps[i-1]<=39||gaps[i-1]>=62&&gaps[i-1]<=72)||
+        f.at-frames[i-1].at<12||f.at-frames[i-1].at>85||Math.abs(f.at-frames[i-1].at-gaps[i-1])>38)))return false;
+  const a=frames.map(f=>f.arms[side]),b=frames.map(f=>f.arms[other]);
+  if([...a,...b].some(x=>!measuredArmGeometry(x)||x.screenSpan<.21))return false;
+  const aa=a as Arm[],bb=b as Arm[],p=aa[0],q=bb[0],e=aa[7],o=bb[7],sgn=Math.sign(p.image.x),t=p.screenSpan;
+  if(!sgn||aa.some(x=>x.segments!.confidence<.57||x.image.x*sgn<.80||x.metric.x*sgn<.39||
+      x.image.y<.78||x.image.y>.93||x.metric.y<.65||x.metric.y>.82||x.elbow<112||x.elbow>145||x.projectedElbow<118||x.projectedElbow>153)||
+    bb.some(x=>x.segments!.confidence<.90||x.image.x*sgn<.96||x.metric.x*sgn<.53||
+      x.image.y<.83||x.image.y>1.11||x.metric.y<.63||x.metric.y>.89||x.elbow<99||x.elbow>118||x.projectedElbow<92||x.projectedElbow>116))return false;
+  for(const ar of [aa,bb])if(ar.some(x=>Math.hypot(x.rawShoulder!.x-ar[0].rawShoulder!.x,x.rawShoulder!.y-ar[0].rawShoulder!.y)>.070*t||
+    Math.abs(x.screenSpan/ar[0].screenSpan-1)>.06)||span(ar.map(x=>x.metric.z))>.14)return false;
+  const tail=aa.slice(-3);
+  return (e.image.x-p.image.x)*sgn>=.27&&(q.image.x-o.image.x)*sgn>=.17&&
+    (e.metric.x-p.metric.x)*sgn>=.22&&(q.metric.x-o.metric.x)*sgn>=.13&&
+    (e.rawWrist!.x-p.rawWrist!.x)*sgn>=.27*t&&(q.rawWrist!.x-o.rawWrist!.x)*sgn>=.16*t&&
+    e.metric.z>=p.metric.z-.05&&o.metric.z>=q.metric.z+.055&&
+    span(tail.map(x=>x.image.x))<=.04&&span(tail.map(x=>x.metric.x))<=.06&&
+    span(tail.map(x=>x.rawWrist!.x))<=.04*t&&span(tail.map(x=>x.projectedElbow))<=5;
+}
+/** A sparse, observed paired low sway has a shared early opposite-wrist
+ * excursion and a late quiet active endpoint. This narrow six-observation
+ * cadence is not a general missing-frame relaxation or low-hook rule. */
+export function observedCloseSparseLowHookSway(frames:readonly Observation[],side:Side){
+  if(frames.length!==6)return false;
+  const first=frames[0],last=frames[5],other=side==='left'?'right':'left',dt=last.sourceAt!-first.sourceAt!;
+  const gaps=frames.slice(1).map((f,i)=>f.sourceAt!-frames[i].sourceAt!),span=(v:readonly number[])=>Math.max(...v)-Math.min(...v);
+  if(!Number.isFinite(dt)||dt<260||dt>276||Math.abs(last.at-first.at-dt)>40||
+    gaps.filter(x=>x>=62&&x<=72).length!==3||gaps[4]>39||
+    frames.some((f,i)=>f.sourceInvalid||!Number.isFinite(f.at)||!Number.isFinite(f.sourceAt)||
+      i>0&&(!(gaps[i-1]>=29&&gaps[i-1]<=39||gaps[i-1]>=62&&gaps[i-1]<=72)||
+        f.at-frames[i-1].at<12||f.at-frames[i-1].at>85||Math.abs(f.at-frames[i-1].at-gaps[i-1])>38)))return false;
+  const a=frames.map(f=>f.arms[side]),b=frames.map(f=>f.arms[other]);
+  if([...a,...b].some(x=>!measuredArmGeometry(x)||x.screenSpan<.20))return false;
+  const aa=a as Arm[],bb=b as Arm[],p=aa[0],q=bb[0],k=aa[2],ok=bb[2],e=aa[5],o=bb[5],sgn=Math.sign(p.image.x),t=p.screenSpan;
+  if(!sgn||aa.some(x=>x.segments!.confidence<.94||x.image.x*sgn<1.08||x.metric.x*sgn<.53||x.image.y<.85||x.image.y>1.08||
+      x.metric.y<.65||x.metric.y>.83||x.elbow<97||x.elbow>115||x.projectedElbow<93||x.projectedElbow>105)||
+    bb.some(x=>x.segments!.confidence<.57||x.image.x*sgn<.69||x.metric.x*sgn<.26||x.image.y<.80||x.image.y>.93||
+      x.metric.y<.69||x.metric.y>.80||x.elbow<107||x.elbow>123||x.projectedElbow<110||x.projectedElbow>134))return false;
+  for(const ar of [aa,bb])if(ar.some(x=>Math.hypot(x.rawShoulder!.x-ar[0].rawShoulder!.x,x.rawShoulder!.y-ar[0].rawShoulder!.y)>.10*t||
+    Math.abs(x.screenSpan/ar[0].screenSpan-1)>.09)||span(ar.map(x=>x.metric.z))>.13)return false;
+  const tail=aa.slice(-3);
+  return (k.rawWrist!.x-p.rawWrist!.x)*sgn>=.115*t&&(q.rawWrist!.x-ok.rawWrist!.x)*sgn>=.19*t&&
+    (o.rawWrist!.x-ok.rawWrist!.x)*sgn>=.13*t&&
+    (e.metric.x-p.metric.x)*sgn>=.15&&e.metric.z>=p.metric.z-.10&&
+    span(tail.map(x=>x.rawWrist!.x))<=.035*t&&span(tail.map(x=>x.metric.x))<=.035&&
+    span(tail.map(x=>x.image.x))<=.045&&span(tail.map(x=>x.projectedElbow))<=5;
+}
+
 /** A crossed, held shoulder stretch can make the pose model track
  * both wrist names on the same visible hand. Require a measured two-wrist
  * overlap, folded active elbow, opposite wrist across the torso and still
@@ -4840,12 +5015,20 @@ export class ArmMotionEvidence {
    * reserve a global cooldown. Each candidate must have its own evidence. */
   lowReciprocalTransport(side:Side){
     if(!this.closeCandidate||!this.closeMode||this.teacher||this.currentSourceInvalid)return false;
-    return [7,8,9].some(n=>observedCloseLowReciprocalTransport(this.transportHistory.slice(-n),side));
+    return [7,8,9].some(n=>observedCloseLowReciprocalTransport(this.transportHistory.slice(-n),side))||
+      observedCloseOneGapLowReciprocal(this.transportHistory.slice(-8),side);
   }
   lowPairedHookRetreat(side:Side){
     if(!this.closeCandidate||!this.closeMode||this.teacher||this.currentSourceInvalid)return false;
     return [7,8,9].some(n=>observedCloseLowPairedHookRetreat(this.transportHistory.slice(-n),side))||
-      [8,9,10].some(n=>observedCloseLowSettledHookExchange(this.transportHistory.slice(-n),side));
+      [8,9,10].some(n=>observedCloseLowSettledHookExchange(this.transportHistory.slice(-n),side))||
+      [7,8,9,10].some(n=>observedCloseLowHookEndpointCorrection(this.transportHistory.slice(-n),side))||
+      observedCloseLowLongHookRetreat(this.transportHistory.slice(-10),side)||
+      observedCloseSparseLowHookSway(this.transportHistory.slice(-6),side);
+  }
+  lowPinnedWristTransport(side:Side){
+    if(!this.closeCandidate||this.closeMode||this.teacher||this.currentSourceInvalid)return false;
+    return [6,7,8].some(n=>observedDistantLowPinnedWristTransport(this.history.slice(-n),side));
   }
   canHit(side:Side){
     const a=this.arms[side],other=this.arms[side==='left'?'right':'left'];

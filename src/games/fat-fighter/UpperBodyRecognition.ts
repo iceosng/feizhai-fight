@@ -1,3 +1,4 @@
+import {UpperLateralTransport} from './UpperLateralTransport';
 import { Arbiter } from '../../core/interaction/Arbiter';
 import { BlockRecognizer } from '../../core/interaction/BlockRecognizer';
 import { PunchRecognizer } from '../../core/interaction/PunchRecognizer';
@@ -54,7 +55,7 @@ export class UpperSlip {
     this.armed=false;this.heldSign=hold.sign;this.movedAt=-Infinity;this.dipFrames=0;
     return true;
   }
-  update(head:Vec3, ref:UpperReference, now:number, armed:boolean):GameEvent|undefined {
+  update(head:Vec3, ref:UpperReference, now:number, armed:boolean, lateralTransport=false):GameEvent|undefined {
     const {center,unit}=ref;
     const x=head.x-.52*center.x,y=head.y,relativeX=head.x-center.x;
     if(!this.baseline||!this.last){
@@ -84,6 +85,9 @@ export class UpperSlip {
     const slip=(relativeX-b.relativeX)*Math.sign(dx)>.085*unit&&Math.abs(dx)>.24&&dx*vx>0&&Math.abs(vx)>.76&&Math.abs(shoulderDrop)<.15&&Math.abs(dy)<.22;
     if(!dip&&!slip)return;
     this.armed=false;this.heldSign=dip?0:Math.sign(dx);this.usedAt=now;
+    // Keep the existing held-return reservation: re-centering here would
+    // turn the same ordinary translation's later return into a new slip.
+    if(slip&&!dip&&lateralTransport)return;
     return {type:'gesture',name:'dodge',timestamp:now,humanId:'human-0',confidence:.86,
       payload:{direction:dip?'down':dx>0?'left':'right'}};
   }
@@ -140,6 +144,7 @@ export class UpperBodyRecognition {
   private profileRenderUnit?:number;
   private profileUnitAt=-Infinity;
   private lastNormalReady=-Infinity;
+  private readonly lateralTransport=new UpperLateralTransport();
   private readonly slip=new UpperSlip();
   private readonly guard=new BlockRecognizer({raise:.035,speed:1.65,settleMs:115});
   private readonly push=new StabRecognizer();
@@ -267,7 +272,8 @@ export class UpperBodyRecognition {
     const faceReady=this.faceFrames>=4&&now-this.faceSince>=WARM;
     const exercise=this.evidence.isBilateralExercise(now);
     if(exercise)this.slip.reset();
-    const dodge=hasFace&&!exercise?this.slip.update(raw.nose.raw,ref,now,warmed&&faceReady):undefined;
+    const lateralTransport=this.lateralTransport.update(sample,now);
+    const dodge=hasFace&&!exercise?this.slip.update(raw.nose.raw,ref,now,warmed&&faceReady,lateralTransport):undefined;
     // A held guard has its own confirmation window. Begin confirming a
     // visible, steady bilateral pose during camera warm-up; keep strikes
     // gated until their full baseline is stable after skipped frames.
@@ -348,7 +354,8 @@ export class UpperBodyRecognition {
       const priority=(e:GameEvent)=>/^(uppercut|hook|slash)_/.test(e.name)?1:0;
       const strike=events.filter(e=>e.type==='attack'&&e.payload.side===side&&
         (!/^(punch|hook)_/.test(e.name)||!this.evidence.lowReciprocalTransport(side))&&
-        (!e.name.startsWith('hook_')||!this.evidence.lowPairedHookRetreat(side)))
+        (!e.name.startsWith('hook_')||!this.evidence.lowPairedHookRetreat(side))&&
+        (!e.name.startsWith('punch_')||!this.evidence.lowPinnedWristTransport(side)))
         .sort((a,b)=>priority(b)-priority(a)||b.confidence-a.confidence)[0];
       if(strike){
         if(typeof strike.payload.fastRepeatOf==='number'&&strike.payload.fastRepeatOf===repeatOf){
@@ -388,6 +395,7 @@ export class UpperBodyRecognition {
   }
 
   private reset(preserveRepeat=false){
+    this.lateralTransport.reset();
     if(!preserveRepeat)this.repeatRecovery=undefined;
     if(!this.count)return;
     this.count=0;this.faceFrames=0;this.previous=undefined;this.reference=undefined;
