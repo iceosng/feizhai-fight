@@ -1,3 +1,4 @@
+import {LowArmRhythmEvidence} from './LowArmRhythmEvidence';
 import { Arbiter } from '../../core/interaction/Arbiter';
 import { BlockRecognizer } from '../../core/interaction/BlockRecognizer';
 import { PunchRecognizer } from '../../core/interaction/PunchRecognizer';
@@ -47,6 +48,7 @@ export class BodyRecognition {
   private announced = false;
   private pushLatched = false;
   private evidence = new ArmMotionEvidence();
+  private readonly lowArmRhythm=new LowArmRhythmEvidence();
   private wristSince = { left: -Infinity, right: -Infinity };
   private wristFrames = { left: 0, right: 0 };
   private nextArmAt = { left: -Infinity, right: -Infinity };
@@ -83,6 +85,7 @@ export class BodyRecognition {
     this.foundTrack=true;
     this.frames++;
     this.lastGood = now;
+    const lowRhythm=this.lowArmRhythm.update(sample,now);
     const legs = this.legs.update(sample, now);
     // Once an actual high leg has been observed with a cropped support,
     // don't let the next out-of-frame lower-body swing become a punch.
@@ -240,7 +243,7 @@ export class BodyRecognition {
     const isArm = (event: GameEvent) => event.type === 'attack';
     const armPriority = (event: GameEvent) => event.name.startsWith('uppercut_') ? 3
       : event.name.startsWith('hook_') ? 2 : event.name.startsWith('slash_') ? 1 : 0;
-    const arms = events.filter(isArm).sort((a, b) => armPriority(b) - armPriority(a) || b.confidence - a.confidence);
+    const arms = events.filter(e=>isArm(e)&&!lowRhythm).sort((a, b) => armPriority(b) - armPriority(a) || b.confidence - a.confidence);
     const accepted = new Set<GameEvent>();
     const push = arms.find(event => event.name === 'stab');
     if (push && SIDES.every(side => now >= this.nextArmAt[side])) {
@@ -285,6 +288,7 @@ export class BodyRecognition {
     // Do not reinterpret a held side slip's return as a new opposite dodge
     // when one slow camera interval interrupted tracking.
     if(shortGap)this.dodge.interrupt();else this.dodge.reset();
+    this.lowArmRhythm.reset();
     if (!this.frames) return;
     this.frames = 0;
     if(this.foundTrack) this.armReturn={left:true,right:true};

@@ -1,0 +1,7 @@
+# Phase 75 real-video sources
+
+- [DVIDS 13564 Port Royal Boxer](https://www.dvidshub.net/video/13564/port-royal-boxer), PUBLIC DOMAIN notice. Same athlete/previous sample, both rope crop/mirror SHA-256 exactly restored. The measured numeric geometry fixture is extracted from this previously archived silent local sports-conditioning footage.
+- [DVIDS 154457 Fit for Duty: Stretch/Jump Rope](https://www.dvidshub.net/video/154457/fit-duty-stretch-jump-rope), PUBLIC DOMAIN notice, Courtesy Video, War.gov, via DVIDS. Foreground trainer and left participant exercise, crop/mirror, not independent per variant. Only numerical local QA and source manifests saved; no raw source media redistributed.
+- [DVIDS 154423 Fit for Duty: Kickboxing](https://www.dvidshub.net/video/154423/fit-duty-kickboxing), PUBLIC DOMAIN notice, Courtesy Video, War.gov, via DVIDS. Previously observed instructor Doris in a different workout; other participants may have appeared in prior sources. Conservative broad arm-motion labels, not exact side/style/individual independence. Only numerical local QA, no raw source media redistributed.
+
+Videos were accessed via the public video player CDN, decoded silently. This project is unaffiliated with DoD; the appearance of its public-domain visual information does not imply endorsement. Source licensing and source/crop SHA/PTS mappings are stored in QA manifests. All raw source video/audio is excluded from repository and archives.
