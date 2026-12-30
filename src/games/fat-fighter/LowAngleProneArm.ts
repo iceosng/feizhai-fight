@@ -2,7 +2,7 @@ import type {PoseSample} from '../../core/runtime/HumanRuntime';
 import type {JointName,Vec3} from '../../core/types';
 import {BODY_SIDES as SIDES,bodyPointVisible as visible} from './BodyLegs';
 type Side=typeof SIDES[number];
-type Frame={source:number;wall:number;scale:number;metricScale:number;head:Vec3;shoulder:Vec3;hip:Vec3;ankle:Vec3;metricAnkle:Vec3;metricKnee:Vec3;wristAlong:number;metricWristAlong:number;indexAlong:number};
+type Frame={source:number;wall:number;scale:number;metricScale:number;head:Vec3;shoulder:Vec3;hip:Vec3;ankle:Vec3;metricAnkle:Vec3;metricKnee:Vec3;wristAlong:number;metricWristAlong:number;indexAlong:number;kneeAlong:number;ankleAlong:number;metricKneeAlong:number;metricAnkleAlong:number};
 const sub=(a:Vec3,b:Vec3)=>({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z});
 const mid=(a:Vec3,b:Vec3)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2});
 const len=(a:Vec3)=>Math.hypot(a.x,a.y,a.z);
@@ -40,15 +40,15 @@ function observe(s:PoseSample,side:Side,now:number,continuation=false):Frame|und
   if((head.y-sh.y)/scale<(continuation?.21:.23)||(head.y-sh.y)/scale>.60||(headM.y-sm.y)/metricScale<(continuation?.13:.20)||(headM.y-sm.y)/metricScale>.48)return;
   const knee=p(`${side}_knee`),ankle=p(`${side}_ankle`),heel=p(`${side}_heel`);
   const kneeM=w(`${side}_knee`),ankleM=w(`${side}_ankle`),heelM=w(`${side}_heel`);
-  if(along(knee,h)<(continuation?.44:.60)||along(knee,h)>1.12||alongM(kneeM,hm)<.68||alongM(kneeM,hm)>1.02||
+  if(along(knee,h)<(continuation?.35:.60)||along(knee,h)>1.12||alongM(kneeM,hm)<.68||alongM(kneeM,hm)>1.02||
     along(ankle,h)<(continuation?.42:.72)||along(ankle,h)>1.6||alongM(ankleM,hm)<1.25||alongM(ankleM,hm)>1.75||
     along(heel,h)<(continuation?.45:.80)||alongM(heelM,hm)<1.32||Math.abs(ankle.y-h.y)>(continuation?.48:.38)*scale||Math.abs(ankleM.y-hm.y)>(continuation?.43:.35)*metricScale)return;
   const wrist=p(`${side}_wrist`),wrM=w(`${side}_wrist`),el=p(`${side}_elbow`),elM=w(`${side}_elbow`);
   const wristAlong=along(wrist,sh),metricWristAlong=alongM(wrM,sm),indexAlong=along(project(idx.raw),wrist);
   if(wristAlong<(continuation?.42:.75)||wristAlong>1.8||metricWristAlong<.34||metricWristAlong>.91||indexAlong<-.27||indexAlong>(continuation?.30:.20)||
-    (wrist.y-sh.y)/scale<(continuation?.13:.25)||(wrist.y-sh.y)/scale>.64||(wrM.y-sm.y)/metricScale<(continuation?.07:.18)||(wrM.y-sm.y)/metricScale>.52||
+    (wrist.y-sh.y)/scale<(continuation?.10:.25)||(wrist.y-sh.y)/scale>.64||(wrM.y-sm.y)/metricScale<(continuation?.07:.18)||(wrM.y-sm.y)/metricScale>.52||
     along(el,sh)<(continuation?.39:.66)||along(el,sh)>1.65||alongM(elM,sm)<(continuation?.20:.30)||alongM(elM,sm)>.67)return;
-  return {source:t,wall:now,scale,metricScale,head,shoulder:sh,hip:h,ankle,metricAnkle:sub(ankleM,hm),metricKnee:sub(kneeM,hm),wristAlong,metricWristAlong,indexAlong};
+  return {source:t,wall:now,scale,metricScale,head,shoulder:sh,hip:h,ankle,metricAnkle:sub(ankleM,hm),metricKnee:sub(kneeM,hm),wristAlong,metricWristAlong,indexAlong,kneeAlong:along(knee,h),ankleAlong:along(ankle,h),metricKneeAlong:alongM(kneeM,hm),metricAnkleAlong:alongM(ankleM,hm)};
 }
 export class LowAngleProneArm{
   private h:Record<Side,Frame[]>={left:[],right:[]};
@@ -69,11 +69,18 @@ export class LowAngleProneArm{
       // or uppercut. Continue only the established low-angle prone proof,
       // with CURRENT observed torso/rear-leg/arm geometry and bounded
       // adjacent motion. Relaxed observations cannot seed strict proof.
+      // A sudden projected foreshortening may move the near leg laterally
+      // in model space even though its measured axial extension is stable.
+      // Only an already proven prone track can use this extra allowance;
+      // no absent joint or extrapolated observation qualifies.
+      const foreshortened=!!prev&&f.kneeAlong<.44&&f.ankleAlong<.70&&
+        Math.abs(f.metricKneeAlong-prev.metricKneeAlong)<=.14&&
+        Math.abs(f.metricAnkleAlong-prev.metricAnkleAlong)<=.14;
       const continued=!!prev&&!!anchor&&valid&&f.source-anchor.source<=240&&f.wall-anchor.wall<=300&&
         Math.abs(f.metricScale-prev.metricScale)<=.17*prev.metricScale&&
         len(sub(f.head,prev.head))<=.30*prev.scale&&len(sub(f.shoulder,prev.shoulder))<=.22*prev.scale&&
-        len(sub(f.hip,prev.hip))<=.30*prev.scale&&len(sub(f.metricKnee,prev.metricKnee))<=.24*prev.metricScale&&
-        len(sub(f.metricAnkle,prev.metricAnkle))<=.38*prev.metricScale;
+        len(sub(f.hip,prev.hip))<=.30*prev.scale&&len(sub(f.metricKnee,prev.metricKnee))<=(foreshortened?.27:.24)*prev.metricScale&&
+        len(sub(f.metricAnkle,prev.metricAnkle))<=(foreshortened?.47:.38)*prev.metricScale;
       if(!strict||!valid)this.h[side]=[];
       if(strict){this.h[side].push(strict);this.h[side]=this.h[side].filter(p=>f.source-p.source<=240).slice(-9);}
       this.last[side]=f;
