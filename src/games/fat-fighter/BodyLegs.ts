@@ -1,3 +1,4 @@
+import {SupineKneeEvidence} from './SupineKneeEvidence';
 import {SplitStepJumpEvidence} from './SplitStepJumpEvidence';
 import {BilateralTuckEvidence} from './BilateralTuckEvidence';
 import {CrescentSweepEvidence} from './CrescentSweepEvidence';
@@ -710,6 +711,7 @@ export class BodyLegs {
   private croppedHighUntil=-Infinity;
   private croppedHighPrevious=-Infinity;
   private metricLeg=new MetricLegCue();
+  private readonly supineKnee=new SupineKneeEvidence();
   private readonly launch=new AirborneLaunchEvidence();
   private readonly tuck=new BilateralTuckEvidence();
   private readonly split=new SplitStepJumpEvidence();
@@ -717,6 +719,7 @@ export class BodyLegs {
   private support: Record<Side, { from: number; y: number; x: number; z: number } | undefined> = { left: undefined, right: undefined };
 
   reset(): void {
+    this.supineKnee.reset();
     this.floor = undefined;
     this.standingSince = -Infinity;
     this.phases = {};
@@ -730,6 +733,7 @@ export class BodyLegs {
 
   update(sample: PoseSample, now: number): { status: 'feet' | 'stand' | 'ready'; event?: GameEvent; active?: boolean; croppedHigh?:boolean; fastSide?:boolean; reserveReturn?:boolean } {
     const j = sample.joints;
+    this.supineKnee.update(sample,now);
     if(sample.metricExpected&&!sample.worldJoints){this.reset();return {status:'stand'};}
     const launch=this.launch.update(sample,now);
     const tuck=this.tuck.update(sample,now);
@@ -780,6 +784,7 @@ export class BodyLegs {
     if(metricCue.side&&metricCue.kind&&now>=this.nextAt){
       if(metricCue.fast)this.highLegUntil=Math.max(this.highLegUntil,now+160);
       this.nextAt=now+360;this.phases={};
+      if(metricCue.kind==='knee'&&this.supineKnee.rejects(metricCue.side))return {status:'ready',active:true,croppedHigh};
       return {status:'ready',active:true,croppedHigh,fastSide:metricCue.fast,reserveReturn:metricCue.reserveReturn,event:{type:'attack',name:metricCue.kind+'_'+metricCue.side,
         timestamp:now,humanId:'human-0',confidence:.85,payload:{side:metricCue.side,subtype:metricCue.kind}}};
     }
