@@ -139,6 +139,42 @@ export function observedCloseLowPairedHookRetreat(frames:readonly Observation[],
   return staticCorrection||retreat;
 }
 
+/** A low, relaxed glove can reverse direction during a two-hand
+ * guard lift and create a late hook-shaped world excursion.  At 24 Hz
+ * use the real eight-frame window, not interpolated 30 Hz points:
+ * the active arm remains low and mostly extended while the opposite
+ * wrist independently rises and both depth estimates move forward.
+ * This is a hook-only final veto, never a general low-hand exclusion. */
+export function observedCloseLowGuardLiftHook(frames:readonly Observation[],side:Side){
+  if(frames.length!==8)return false;
+  const first=frames[0],last=frames[7],other=side==='left'?'right':'left',sign=side==='left'?1:-1;
+  const dt=last.sourceAt!-first.sourceAt!;
+  if(!Number.isFinite(dt)||dt<280||dt>307||Math.abs(last.at-first.at-dt)>38||
+    frames.some((f,i)=>f.sourceInvalid||!Number.isFinite(f.at)||!Number.isFinite(f.sourceAt)||
+      i>0&&(f.sourceAt!-frames[i-1].sourceAt!<39||f.sourceAt!-frames[i-1].sourceAt!>44||
+      f.at-frames[i-1].at<15||f.at-frames[i-1].at>71||
+      Math.abs(f.at-frames[i-1].at-(f.sourceAt!-frames[i-1].sourceAt!))>31)))return false;
+  const aa=frames.map(f=>f.arms[side]),bb=frames.map(f=>f.arms[other]);
+  if(aa.some(a=>!measuredArmGeometry(a)||a.segments!.confidence<.78||a.screenSpan<.16||a.screenSpan>.25||
+      a.image.y<1.10||a.metric.y<1.10||Math.abs(a.image.x)>.29||a.elbow<116||a.elbow>150||
+      a.projectedElbow<122||a.projectedElbow>165)||
+     bb.some(a=>!measuredArmGeometry(a)||a.segments!.confidence<.58||a.image.y<.88||
+      a.metric.y<.80||a.elbow<115||a.projectedElbow<145))return false;
+  const a=aa as Arm[],b=bb as Arm[],p=a[0],q=b[0],e=a[7],o=b[7],turn=a[5],oppTurn=b[5];
+  const range=(xs:number[])=>Math.max(...xs)-Math.min(...xs);
+  if(Math.max(...a.map(z=>z.screenSpan))>1.15*Math.min(...a.map(z=>z.screenSpan))||
+    range(a.map(z=>z.projectedElbow))>22||range(a.map(z=>z.elbow))>24||
+    range(a.map(z=>z.reach))>.16)return false;
+  return (p.image.x-turn.image.x)*sign>=.16&&(e.image.x-turn.image.x)*sign>=.13&&
+    Math.abs(e.image.x-p.image.x)<=.13&&(e.metric.x-turn.metric.x)*sign>=.14&&
+    e.projectedElbow<=turn.projectedElbow&&Math.abs(e.rawWrist!.y-turn.rawWrist!.y)<=.075*p.screenSpan&&
+    (e.rawWrist!.x-turn.rawWrist!.x)*sign>=.15*p.screenSpan&&
+    (oppTurn.image.x-o.image.x)*sign>=.12&&q.image.y-o.image.y>=.16&&
+    oppTurn.image.y-o.image.y>=.20&&oppTurn.metric.y-o.metric.y>=.21&&
+    oppTurn.rawWrist!.y-o.rawWrist!.y>=.20*q.screenSpan&&
+    turn.metric.z-e.metric.z>=.34&&oppTurn.metric.z-o.metric.z>=.48;
+}
+
 /** A paired low lateral exchange can finish a little later than the
  * standard 260ms attack window. A measured settled hook endpoint has
  * no transverse motion left; both elbows maintain shape, with the other
@@ -5115,7 +5151,8 @@ export class ArmMotionEvidence {
       [8,9,10].some(n=>observedCloseLowSettledHookExchange(this.transportHistory.slice(-n),side))||
       [7,8,9,10].some(n=>observedCloseLowHookEndpointCorrection(this.transportHistory.slice(-n),side))||
       observedCloseLowLongHookRetreat(this.transportHistory.slice(-10),side)||
-      observedCloseSparseLowHookSway(this.transportHistory.slice(-6),side);
+      observedCloseSparseLowHookSway(this.transportHistory.slice(-6),side)||
+      observedCloseLowGuardLiftHook(this.transportHistory.slice(-8),side);
   }
   lowPinnedWristTransport(side:Side){
     if(!this.closeCandidate||this.closeMode||this.teacher||this.currentSourceInvalid)return false;
