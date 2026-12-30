@@ -1,0 +1,131 @@
+{
+  "note": "Frozen visually reviewed windows, 5 target appearances, actor identity across earlier sources unverified. Pad/rear occlusion broad windows, ordinary sport and rope/object separate. Mirror same trial, no exact independent accuracy denominator.",
+  "cases": [
+    {
+      "name": "dvids778504-female-pad-crop_upper",
+      "trace": "dvids778504-female-pad-crop_upper-original-lite.json",
+      "profile": "upper",
+      "group": "dvids778504-tail-female-pad",
+      "action_class": "pad-broad",
+      "events": [
+        {
+          "start_ms": 71,
+          "end_ms": 371
+        },
+        {
+          "start_ms": 371,
+          "end_ms": 741
+        }
+      ],
+      "note": "Woman with red gloves target left; visible two brief pad/coach-directed athletic strikes, coach partly occludes, broad windows only. Guard returns afterward."
+    },
+    {
+      "name": "dvids778504-female-pad-mirror_upper",
+      "trace": "dvids778504-female-pad-mirror_upper-original-lite.json",
+      "profile": "upper",
+      "group": "dvids778504-tail-female-pad",
+      "action_class": "pad-broad",
+      "events": [
+        {
+          "start_ms": 71,
+          "end_ms": 371
+        },
+        {
+          "start_ms": 371,
+          "end_ms": 741
+        }
+      ],
+      "note": "Woman with red gloves target left; visible two brief pad/coach-directed athletic strikes, coach partly occludes, broad windows only. Guard returns afterward."
+    },
+    {
+      "name": "dvids778504-rear-bag-crop_upper",
+      "trace": "dvids778504-rear-bag-crop_upper-original-lite.json",
+      "profile": "upper",
+      "group": "dvids778504-rear-bag",
+      "action_class": "pad-broad",
+      "events": [
+        {
+          "start_ms": 139,
+          "end_ms": 539
+        },
+        {
+          "start_ms": 669,
+          "end_ms": 1309
+        }
+      ],
+      "note": "Rear/profile gloved sports bag work partly occluded; coarse contact windows, not exact count."
+    },
+    {
+      "name": "dvids778504-rear-bag-mirror_upper",
+      "trace": "dvids778504-rear-bag-mirror_upper-original-lite.json",
+      "profile": "upper",
+      "group": "dvids778504-rear-bag",
+      "action_class": "pad-broad",
+      "events": [
+        {
+          "start_ms": 139,
+          "end_ms": 539
+        },
+        {
+          "start_ms": 669,
+          "end_ms": 1309
+        }
+      ],
+      "note": "Rear/profile gloved sports bag work partly occluded; coarse contact windows, not exact count."
+    },
+    {
+      "name": "dvids778504-rope-crop_upper",
+      "trace": "dvids778504-rope-crop_upper-original-lite.json",
+      "profile": "upper",
+      "group": "dvids778504-rope",
+      "action_class": "ordinary",
+      "events": [],
+      "note": "Single foreground masked person skipping rope. Feet/head intermittently clipped, ordinary exercise; no attack."
+    },
+    {
+      "name": "dvids778504-rope-mirror_upper",
+      "trace": "dvids778504-rope-mirror_upper-original-lite.json",
+      "profile": "upper",
+      "group": "dvids778504-rope",
+      "action_class": "ordinary",
+      "events": [],
+      "note": "Single foreground masked person skipping rope. Feet/head intermittently clipped, ordinary exercise; no attack."
+    },
+    {
+      "name": "dvids986928-medicine-ball-crop_upper",
+      "trace": "dvids986928-medicine-ball-crop_upper-original-lite.json",
+      "profile": "upper",
+      "group": "dvids986928-medicine-ball",
+      "action_class": "ordinary",
+      "events": [],
+      "note": "Foreground adult visible seated/reclining upper body, two-hand ball movement, no combat. Object occludes hands; not a seated boxing source."
+    },
+    {
+      "name": "dvids986928-medicine-ball-mirror_upper",
+      "trace": "dvids986928-medicine-ball-mirror_upper-original-lite.json",
+      "profile": "upper",
+      "group": "dvids986928-medicine-ball",
+      "action_class": "ordinary",
+      "events": [],
+      "note": "Foreground adult visible seated/reclining upper body, two-hand ball movement, no combat. Object occludes hands; not a seated boxing source."
+    },
+    {
+      "name": "dvids986928-deadlift-crop_upper",
+      "trace": "dvids986928-deadlift-crop_upper-original-lite.json",
+      "profile": "upper",
+      "group": "dvids986928-deadlift",
+      "action_class": "ordinary",
+      "events": [],
+      "note": "Foreground adult performs ordinary weighted fitness lift; low camera angle, body partly cropped. No attack."
+    },
+    {
+      "name": "dvids986928-deadlift-mirror_upper",
+      "trace": "dvids986928-deadlift-mirror_upper-original-lite.json",
+      "profile": "upper",
+      "group": "dvids986928-deadlift",
+      "action_class": "ordinary",
+      "events": [],
+      "note": "Foreground adult performs ordinary weighted fitness lift; low camera angle, body partly cropped. No attack."
+    }
+  ]
+}

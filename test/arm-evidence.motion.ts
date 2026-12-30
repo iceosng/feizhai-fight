@@ -1943,3 +1943,9 @@ runPhase65Proof(assert);
 
 import {runPhase66Proof} from './phase66-proof';
 runPhase66Proof(assert);
+
+import {runPhase67ImageReturn} from './phase67-image-return-proof';
+runPhase67ImageReturn(assert);
+
+import {runPhase67Proof} from './phase67-proof';
+runPhase67Proof(assert);

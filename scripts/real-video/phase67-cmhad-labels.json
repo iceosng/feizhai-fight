@@ -1,0 +1,125 @@
+{
+  "provenance": "Pre-inference visual contact-sheet review: subject4 standing, hand gesture, turn and walk; subject5 weight shift, walk/turn, open-hand wave then walk; subject6 standing, open-hand wave and overhead television gesture. Three distinct visible adults in source dataset, not independent release subjects, cross-dataset identity unverified. No combat.",
+  "cases": [
+    {
+      "name": "cmhad_tv_s4_first9_front",
+      "trace": "cmhad_tv_s4_first9_front-original-lite.json",
+      "group": "cmhad2020-s4",
+      "profile": "full",
+      "split": "development",
+      "variant": "front",
+      "action_class": 100,
+      "cohort": "cmhad-tv-front",
+      "frames": 135,
+      "last_ms": 8933,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "cmhad_tv_s4_first9_upper",
+      "trace": "cmhad_tv_s4_first9_upper-original-lite.json",
+      "group": "cmhad2020-s4",
+      "profile": "upper",
+      "split": "development",
+      "variant": "upper",
+      "action_class": 100,
+      "cohort": "cmhad-tv-upper",
+      "frames": 135,
+      "last_ms": 8933,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "cmhad_tv_s5_first9_front",
+      "trace": "cmhad_tv_s5_first9_front-original-lite.json",
+      "group": "cmhad2020-s5",
+      "profile": "full",
+      "split": "development",
+      "variant": "front",
+      "action_class": 100,
+      "cohort": "cmhad-tv-front",
+      "frames": 135,
+      "last_ms": 8933,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "cmhad_tv_s5_first9_upper",
+      "trace": "cmhad_tv_s5_first9_upper-original-lite.json",
+      "group": "cmhad2020-s5",
+      "profile": "upper",
+      "split": "development",
+      "variant": "upper",
+      "action_class": 100,
+      "cohort": "cmhad-tv-upper",
+      "frames": 135,
+      "last_ms": 8933,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "cmhad_tv_s6_first9_front",
+      "trace": "cmhad_tv_s6_first9_front-original-lite.json",
+      "group": "cmhad2020-s6",
+      "profile": "full",
+      "split": "development",
+      "variant": "front",
+      "action_class": 100,
+      "cohort": "cmhad-tv-front",
+      "frames": 135,
+      "last_ms": 8933,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    },
+    {
+      "name": "cmhad_tv_s6_first9_upper",
+      "trace": "cmhad_tv_s6_first9_upper-original-lite.json",
+      "group": "cmhad2020-s6",
+      "profile": "upper",
+      "split": "development",
+      "variant": "upper",
+      "action_class": 100,
+      "cohort": "cmhad-tv-upper",
+      "frames": 135,
+      "last_ms": 8933,
+      "events": [],
+      "forbid_attack_all": true,
+      "target_box": [
+        0.01,
+        0.01,
+        0.99,
+        0.99
+      ]
+    }
+  ]
+}
