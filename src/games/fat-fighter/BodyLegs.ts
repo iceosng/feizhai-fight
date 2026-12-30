@@ -18,7 +18,7 @@ type Foot = { y: number; x: number; z: number; ky: number; kz: number };
 type Pose = Record<Side, Foot> & { hipY: number; sy: number };
 type Phase = { at: number; samples: number; fired: boolean };
 type JumpFoot={toe:{x:number;y:number};heel:{x:number;y:number}};
-type JumpFrame={at:number;hip:number;feet:[number,number];spread:number;knees:[number,number];legReach:number;sourceAt?:number;sourceInvalid?:boolean;contacts?:[JumpFoot,JumpFoot]};
+type JumpFrame={at:number;hip:number;feet:[number,number];spread:number;knees:[number,number];legReach:number;torso?:number;sourceAt?:number;sourceInvalid?:boolean;contacts?:[JumpFoot,JumpFoot]};
 /** Both ankles can appear to rise as the stance pivots and the landmark
  * left/right assignment changes. A foot is still in contact if the
  * actual visible toe/heel pair stays near the prior floor location
@@ -122,6 +122,36 @@ export function observedOpeningStepJumpVeto(frame:JumpFrame,history:readonly Jum
     Math.abs(frame.feet[support]-last.feet[support])<=.05*scale&&
     last.feet[other]-frame.feet[other]<=.045*scale&&
     last.hip-frame.hip<=.045*scale;
+}
+
+/** A sudden projected torso expansion while the shoes stay at the
+ * preceding floor is not evidence of flight. Only veto the small-jump
+ * route after three real, closely spaced observations with a planted toe
+ * and simultaneous knee folding; never infer a hidden shoe. */
+export function abruptPlantedScaleJumpVeto(frame:JumpFrame,history:readonly JumpFrame[],scale:number){
+  const h=history.slice(-3),last=h[2];
+  if(h.length!==3||!frame.contacts||!Number.isFinite(scale)||scale<=0||
+    !Number.isFinite(frame.torso)||!Number.isFinite(frame.at)||!Number.isFinite(frame.hip)||
+    h.some(f=>!f.contacts||!Number.isFinite(f.torso)||!Number.isFinite(f.hip)||f.sourceInvalid)||
+    frame.sourceInvalid||!Number.isFinite(frame.sourceAt)||
+    frame.torso!<1.20*last.torso!||frame.torso!<1.17*scale||
+    h.some((f,i)=>!Number.isFinite(f.sourceAt)||!Number.isFinite(f.at)||
+      (i>0&&(f.sourceAt!-h[i-1].sourceAt!<25||f.sourceAt!-h[i-1].sourceAt!>55||
+      f.at-h[i-1].at<12||f.at-h[i-1].at>75||
+      Math.abs(f.at-h[i-1].at-(f.sourceAt!-h[i-1].sourceAt!))>30)))||
+    frame.sourceAt!-last.sourceAt!<25||frame.sourceAt!-last.sourceAt!>55||
+    frame.at-last.at<12||frame.at-last.at>75||
+    Math.abs(frame.at-last.at-(frame.sourceAt!-last.sourceAt!))>30||
+    last.hip-frame.hip<.18*scale||
+    frame.knees.some((k,i)=>!Number.isFinite(k)||k>100||last.knees[i]-k<15)||
+    h[2].hip-h[0].hip<.02*scale)return false;
+  // Ankle landmarks can rise slightly at a planted toe. Check both
+  // measured shoes, including heel displacement, not just the ankles.
+  const near=(a:number,b:number,ratio:number)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=ratio*scale;
+  return frame.contacts.every((shoe,i)=>h.every(p=>near(p.contacts![i].toe.y,shoe.toe.y,.10)&&
+    near(p.contacts![i].toe.x,shoe.toe.x,.14)&&near(p.contacts![i].heel.y,shoe.heel.y,.13)&&
+    near(p.contacts![i].heel.x,shoe.heel.x,.14)))&&
+    frame.contacts.some((shoe,i)=>h.every(p=>near(p.contacts![i].toe.y,shoe.toe.y,.025)));
 }
 
 type MetricLift = {side:Side; measuredSide:Side; at:number; minAngle:number; minProjected:number; dualExtensionSamples:number; flexFootY:number; samples:number; fired:boolean; highSince?:number; support:{x:number;y:number};before:MetricFootFrame[]; kicked?:{at:number;bend:number;projected:number;ankle:number;screenY:number}; rechamber?:{at:number;lastAt:number;samples:number;minAngle:number;minProjected:number;flexFootY:number}; repeatOnly?:boolean};
@@ -824,7 +854,7 @@ export class BodyLegs {
           const frame:JumpFrame={at:now,hip:hipY,feet:[curr.left.y,curr.right.y],
             spread:d(q('left_ankle'),q('right_ankle'))/width,knees,
             legReach:(d(q('left_ankle'),q('left_hip'))+d(q('right_ankle'),q('right_hip')))/(2*width),
-            sourceAt:sample.observationTime,sourceInvalid:sample.observationTimeInvalid,contacts:lc&&rc?[lc,rc]:undefined};
+            torso:sy,sourceAt:sample.observationTime,sourceInvalid:sample.observationTimeInvalid,contacts:lc&&rc?[lc,rc]:undefined};
           this.jumps=this.jumps.filter(x=>now-x.at<=200);
           const ascending=this.jumps.some(p=>{
             const dt=now-p.at;if(dt<65||dt>160)return false;
@@ -834,7 +864,7 @@ export class BodyLegs {
               Math.abs(frame.legReach-p.legReach)>.10;
             return up>.09&&foot.every(x=>x>.055)&&Math.abs(foot[0]-foot[1])<.14&&moving;
           });
-          const pivotPlanted=plantedPivotJumpVeto(frame,this.jumps,scale)||observedOpeningStepJumpVeto(frame,this.jumps,scale);
+          const pivotPlanted=plantedPivotJumpVeto(frame,this.jumps,scale)||observedOpeningStepJumpVeto(frame,this.jumps,scale)||abruptPlantedScaleJumpVeto(frame,this.jumps,scale);
           this.jumps.push(frame);
           const symmetricLegs=Math.abs(knees[0]-knees[1])<30&&
             Math.abs(q('left_ankle').y-q('right_ankle').y)<.40*width;
