@@ -76,7 +76,8 @@ export function foreshortenedKickProof(a:{bend:number;projected:number;knee:numb
 }
 type FastSideLeg={bend:number;projected:number;knee:number;ankle:number;screenKnee:number;screenAnkle:number;lateral:number;trusted:boolean};
 type FastSideFrame={at:number;wallAt?:number;fromSource?:boolean;torso:number;profile:number;feet:Record<Side,{x:number;y:number}>;
-  legs:Record<Side,FastSideLeg>;supportVisible:Record<Side,boolean>};
+  legs:Record<Side,FastSideLeg>;supportVisible:Record<Side,boolean>;
+  supportPoints?:Record<Side,{heel:{x:number;y:number};toe:{x:number;y:number}}>};
 /** A single high measured extension may lie between two folded-return
  * observations. Confirm after the return, not from the isolated apex:
  * visible side-on stance, planted opposite foot, real earlier chamber,
@@ -151,6 +152,44 @@ export function plantedPivotKickProof(frames:readonly FastSideFrame[],side:Side)
     Math.abs(a.lateral-b.lateral)<.30;
 }
 
+/** A sustained deeply folded knee can finish just as the camera pans
+ * vertically. Absolute ankle Y alone is not plant evidence. Require
+ * six actual visible observations of the same support shoe: heel, toe
+ * and ankle translate together with almost fixed relative shape, small
+ * horizontal drift, and a long supporting leg. This is only for the
+ * already-timed compact knee phase, not a new chamber or a kick. */
+export function compactKneeTranslatedSupportProof(frames:readonly FastSideFrame[],side:Side){
+  if(frames.length!==6)return false;
+  const other=side==='left'?'right':'left',first=frames[0],last=frames[5],
+    torso=Math.min(...frames.map(f=>f.torso));
+  if(!Number.isFinite(torso)||torso<.12||Math.max(...frames.map(f=>f.torso))>1.15*torso||
+    frames.some((f,i)=>!Number.isFinite(f.at)||!!f.fromSource!==!!first.fromSource||
+      i>0&&(f.at-frames[i-1].at<28||f.at-frames[i-1].at>38)))return false;
+  if(last.fromSource&&frames.some((f,i)=>!Number.isFinite(f.wallAt)||i>0&&
+    (f.wallAt!-frames[i-1].wallAt!<15||f.wallAt!-frames[i-1].wallAt!>52)))return false;
+  const pts=frames.map(f=>f.supportPoints?.[other]);
+  if(pts.some(p=>!p||![p.heel.x,p.heel.y,p.toe.x,p.toe.y].every(Number.isFinite)))return false;
+  const a=pts[0]!,b=pts[5]!,shoe=first.feet[other];
+  if(!frames.every(f=>{
+    const k=f.legs[side],s=f.legs[other],p=f.feet[other];
+    return k.trusted&&s.trusted&&f.supportVisible[other]&&
+      [k.bend,k.projected,k.knee,k.ankle,k.screenKnee,k.screenAnkle,s.bend,s.projected,s.knee,s.ankle,s.screenAnkle,p.x,p.y].every(Number.isFinite)&&
+      k.bend<=58&&k.projected<=45&&k.knee<=-.50&&k.ankle<=.62&&k.screenKnee<=-.35&&k.screenAnkle<=.48&&
+      s.bend>=134&&s.projected>=126&&s.knee>=1.05&&s.ankle>=2.25&&s.screenAnkle>=1.55&&
+      Math.abs(p.x-shoe.x)<=.065*torso&&p.y<=shoe.y+.015*torso;
+  }))return false;
+  const drop=shoe.y-last.feet[other].y;
+  if(drop<.12*torso||drop>.28*torso||
+    Math.abs(a.heel.y-b.heel.y-drop)>.055*torso||Math.abs(a.toe.y-b.toe.y-drop)>.07*torso)return false;
+  return frames.every((f,i)=>{
+    const p=pts[i]!,foot=f.feet[other];
+    const vec=(q:{x:number;y:number},r:{x:number;y:number})=>({x:q.x-r.x,y:q.y-r.y});
+    const same=(u:{x:number;y:number},v:{x:number;y:number})=>Math.hypot(u.x-v.x,u.y-v.y)<=.075*torso;
+    return same(vec(p.heel,foot),vec(a.heel,shoe))&&same(vec(p.toe,foot),vec(a.toe,shoe))&&
+      (i===0||foot.y<=frames[i-1].feet[other].y+.006*torso&&foot.y>=frames[i-1].feet[other].y-.085*torso);
+  });
+}
+
 /** A lifted leg must be supported by the other visible planted foot. The
  * bend -> extension transition is measured in metric pose geometry rather
  * than relying on monocular screen Z, which changes dramatically at the
@@ -182,7 +221,7 @@ class MetricLegCue {
     return matches.length>=3&&matches.length>=contrary.length+2&&matches.length>=3*contrary.length&&
       matches[matches.length-1].at-matches[0].at>=50?measured:p.side;
   }
-  update(sample:PoseSample,now:number):{active:boolean;side?:Side;kind?:'kick'|'knee';fast?:boolean}{
+  update(sample:PoseSample,now:number):{active:boolean;side?:Side;kind?:'kick'|'knee';fast?:boolean;reserveReturn?:boolean}{
     const w=sample.worldJoints,j=sample.joints;
     if(!w){this.reset();return {active:false};}
     const keys=['left_shoulder','right_shoulder','left_hip','right_hip','left_knee','right_knee','left_ankle','right_ankle'] as const;
@@ -233,7 +272,9 @@ class MetricLegCue {
       this.fastHistory=this.fastHistory.filter(f=>observationAt-f.at<=250);
       this.fastHistory.push({at:observationAt,wallAt:now,fromSource,torso,profile,feet,legs:{left:leg('left'),right:leg('right')},
         supportVisible:{left:bodyPointVisible(j.left_heel,.60)&&bodyPointVisible(j.left_foot,.60),
-          right:bodyPointVisible(j.right_heel,.60)&&bodyPointVisible(j.right_foot,.60)}});
+          right:bodyPointVisible(j.right_heel,.60)&&bodyPointVisible(j.right_foot,.60)},
+        supportPoints:BODY_SIDES.every(s=>bodyPointVisible(j[`${s}_heel`],.60)&&bodyPointVisible(j[`${s}_foot`],.60))?
+          {left:{heel:j.left_heel.raw,toe:j.left_foot.raw},right:{heel:j.right_heel.raw,toe:j.right_foot.raw}}:undefined});
       if(now>=this.next){
         const fastSides=BODY_SIDES.filter(s=>this.fastHistory.some((_,i)=>fastSideKickProof(this.fastHistory.slice(i),s)));
         if(fastSides.length===1){
@@ -341,8 +382,10 @@ class MetricLegCue {
     // the shin extends. Allow brief flexion but require a sustained chamber.
     if(a.bend<100&&a.knee<.20)p.highSince??=now;
     else p.highSince=undefined;
-    if(!p.repeatOnly&&now>=this.next&&p.samples>=4&&stableSupport[side]&&p.highSince!==undefined&&now-p.highSince>=200&&now-p.at>=320){
-      p.fired=true;this.next=now+360;return {active:true,side:this.strikeSide(p,side,feet[other],torso),kind:'knee'};
+    const translatedKneeSupport=sameMeasuredSide&&p.measuredSide===p.side&&
+      compactKneeTranslatedSupportProof(this.fastHistory.slice(-6),side);
+    if(!p.repeatOnly&&now>=this.next&&p.samples>=4&&(stableSupport[side]||translatedKneeSupport)&&p.highSince!==undefined&&now-p.highSince>=200&&now-p.at>=320){
+      p.fired=true;this.next=now+360;return {active:true,side:this.strikeSide(p,side,feet[other],torso),kind:'knee',reserveReturn:translatedKneeSupport&&!stableSupport[side]};
     }
     return {active:true};
   }
@@ -425,7 +468,7 @@ export class BodyLegs {
     this.support = { left: undefined, right: undefined };
   }
 
-  update(sample: PoseSample, now: number): { status: 'feet' | 'stand' | 'ready'; event?: GameEvent; active?: boolean; croppedHigh?:boolean; fastSide?:boolean } {
+  update(sample: PoseSample, now: number): { status: 'feet' | 'stand' | 'ready'; event?: GameEvent; active?: boolean; croppedHigh?:boolean; fastSide?:boolean; reserveReturn?:boolean } {
     const j = sample.joints;
     if(sample.metricExpected&&!sample.worldJoints){this.reset();return {status:'stand'};}
     // Reserve obvious high leg motion even when specific kick geometry is
@@ -460,7 +503,7 @@ export class BodyLegs {
     if(metricCue.side&&metricCue.kind&&now>=this.nextAt){
       if(metricCue.fast)this.highLegUntil=Math.max(this.highLegUntil,now+160);
       this.nextAt=now+360;this.phases={};
-      return {status:'ready',active:true,croppedHigh,fastSide:metricCue.fast,event:{type:'attack',name:metricCue.kind+'_'+metricCue.side,
+      return {status:'ready',active:true,croppedHigh,fastSide:metricCue.fast,reserveReturn:metricCue.reserveReturn,event:{type:'attack',name:metricCue.kind+'_'+metricCue.side,
         timestamp:now,humanId:'human-0',confidence:.85,payload:{side:metricCue.side,subtype:metricCue.kind}}};
     }
     if(metricCue.active)return {status:'ready',active:true,croppedHigh};

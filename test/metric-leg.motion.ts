@@ -236,3 +236,5 @@ for(const side of ['left','right'] as const)for(let seed=0;seed<100;seed++){
  assert(!croppedHighLegReservation(low.joints,.60,.25),'ordinary step does not reserve');
 }
 console.log('CROPPED HIGH LEG: 200 varied cadence/mirror cases, two observations, bounded foot loss, no inferred kicks, hard reset, ordinary steps passed.');
+import {runPhase59KneeProofs} from './phase59-knee-proof';
+runPhase59KneeProofs(assert);

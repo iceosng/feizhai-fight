@@ -102,7 +102,7 @@ export class BodyRecognition {
     if(sample.worldJoints&&(legs.active||lowerBodyLost)){
       const j=sample.joints,hip=(j.left_hip.raw.y+j.right_hip.raw.y)*.5;
       const sy=hip-(j.left_shoulder.raw.y+j.right_shoulder.raw.y)*.5;
-      if(legs.fastSide||legs.croppedHigh||sample.imageAspect&&sideLegReservation(j,hip,Math.max(.065,sy),sample.imageAspect))
+      if(legs.fastSide||legs.reserveReturn||legs.croppedHigh||sample.imageAspect&&sideLegReservation(j,hip,Math.max(.065,sy),sample.imageAspect))
         this.legArmReturn={left:true,right:true};
       if(this.legArmReturn.left||this.legArmReturn.right)this.evidence.discardLegMotion(now);
     }

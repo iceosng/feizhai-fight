@@ -9,6 +9,12 @@ class SideWindows(unittest.TestCase):
     self.assertFalse(compatible('arm_strike_'+side,{'name':kind+'_'+other}))
    for kind in ('stab','kick_'+side,'guard'):
     self.assertFalse(compatible('arm_strike_'+side,{'name':kind}))
+ def test_knee_family_without_cross_credit(self):
+  for side in ('left','right'):
+   self.assertTrue(compatible('knee',{'name':'knee_'+side}))
+   self.assertFalse(compatible('knee',{'name':'kick_'+side}))
+   self.assertFalse(compatible('kick',{'name':'knee_'+side}))
+   self.assertFalse(compatible('arm_strike',{'name':'knee_'+side}))
  def test_generic_backwards_compatible(self):
   self.assertTrue(compatible('arm_strike',{'name':'stab'}))
   self.assertTrue(compatible('arm_strike',{'name':'hook_right'}))

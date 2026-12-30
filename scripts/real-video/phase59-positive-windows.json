@@ -1,0 +1,75 @@
+{
+  "provenance": "PRE INFERENCE: visually reviewed silent adult sports clips and fixed regions before model execution. Three obvious repeated front strikes by one PT participant, one front coach straight held (one event only), one visible knee raise/held conditioning motion by a different adult, broad families not side. Other shot stress windows not fully labeled; interview gestures and overhead cheering only arm negatives. All participants grouped conservatively by source event; no formal release accuracy.",
+  "cases": [
+    {
+      "trace": "pt_front_right_punches-original-lite.json",
+      "group": "camp-humphreys-2024-pt",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase59-front-partial-sport",
+      "target_box": [
+        0.12,
+        0.015,
+        0.88,
+        0.82
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 400,
+          "end_ms": 930
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 1950,
+          "end_ms": 2500
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3500,
+          "end_ms": 4210
+        }
+      ]
+    },
+    {
+      "trace": "muay_coach_held_straight-original-lite.json",
+      "group": "schofield-2024-muay-sport-class",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase59-front-partial-sport",
+      "target_box": [
+        0.1,
+        0.015,
+        0.87,
+        0.9
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 180,
+          "end_ms": 610
+        }
+      ]
+    },
+    {
+      "trace": "muay_front_knees-original-lite.json",
+      "group": "schofield-2024-muay-sport-class",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase59-full-knee-practice",
+      "target_box": [
+        0.24,
+        0.05,
+        0.82,
+        0.8
+      ],
+      "windows": [
+        {
+          "name": "knee",
+          "start_ms": 1900,
+          "end_ms": 2740
+        }
+      ]
+    }
+  ]
+}

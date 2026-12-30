@@ -1,0 +1,37 @@
+{
+  "note": "same source, different model; no new independent adult, diagnostic only",
+  "clips": [
+    {
+      "trace": "muay_front_knees-original-full.json",
+      "source_sha256": "8c9414e8d728a38ca7679e6485f4f3d329d4bd68cbb5464ac18fd41722a59572",
+      "model_sha256": "5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1",
+      "frames": 181,
+      "pose": 180,
+      "trace_sha256": "6d18b03bf4a6c3d72d05c9ea005de96715cd010ecc418c99abf447f1373bf071"
+    },
+    {
+      "trace": "pt_front_right_punches-original-full.json",
+      "source_sha256": "2de276d50271032bea3937453ee53580839375b8f51d0c8d7a97d5c7273c8d27",
+      "model_sha256": "5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1",
+      "frames": 143,
+      "pose": 143,
+      "trace_sha256": "28f12754ee5b08218417f86260696827736062cfba622a8789a8324631280648"
+    },
+    {
+      "trace": "pt_master_guard-original-full.json",
+      "source_sha256": "953ec78c1574e7ce2a8fdd4c1ef47145d4e6233f14aa5aa97666d5f32b9fd27b",
+      "model_sha256": "5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1",
+      "frames": 64,
+      "pose": 62,
+      "trace_sha256": "cdea21c338f542df7a5162a2b94ce20a9dd219aeefaa2de024f551b911abcb96"
+    },
+    {
+      "trace": "muay_coach_held_straight-original-full.json",
+      "source_sha256": "5999efbdf3a84e4744690c2260de0d942cedd7f82e30de952e631f04ec8dc066",
+      "model_sha256": "5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1",
+      "frames": 63,
+      "pose": 63,
+      "trace_sha256": "e8e3e9e9d2095e4ee4edb823a6d6dcbf680fed646760dcd81f655d5a588a754a"
+    }
+  ]
+}

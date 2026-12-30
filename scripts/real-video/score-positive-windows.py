@@ -15,6 +15,8 @@ def compatible(expected,actual):
     if expected in ('arm_strike_left','arm_strike_right'):
         side=expected.rsplit('_',1)[1]
         return name.startswith(('punch_','hook_','uppercut_','slash_')) and name.endswith('_'+side)
+    if expected=='knee':
+        return name.startswith('knee_')
     if expected=='kick':
         return name.startswith('kick_')
     return expected==name

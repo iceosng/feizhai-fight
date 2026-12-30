@@ -1910,4 +1910,6 @@ import {runPhase57ToePivot} from './phase57-repeat-proof';
 runPhase57ToePivot(assert);
 
 import {runPhase58ArmProofs} from "./phase58-arm-proof";
+import {runPhase59ArmProofs} from "./phase59-arm-proof";
 runPhase58ArmProofs(assert);
+runPhase59ArmProofs(assert);

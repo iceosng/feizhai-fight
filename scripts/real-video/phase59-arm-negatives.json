@@ -1,0 +1,125 @@
+{
+  "provenance": "PRE INFERENCE: visually reviewed silent adult sports clips and fixed regions before model execution. Three obvious repeated front strikes by one PT participant, one front coach straight held (one event only), one visible knee raise/held conditioning motion by a different adult, broad families not side. Other shot stress windows not fully labeled; interview gestures and overhead cheering only arm negatives. All participants grouped conservatively by source event; no formal release accuracy.",
+  "cases": [
+    {
+      "trace": "lee_interview-original-lite.json",
+      "group": "camp-humphreys-2024-pt",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase59-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          5100
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "pt_master_guard-original-lite.json",
+      "group": "camp-humphreys-2024-pt",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase59-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          1950
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "competition_spectators-original-lite.json",
+      "group": "camp-casey-2024-competition",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase59-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          1500
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "muay_coach_gestures-original-lite.json",
+      "group": "schofield-2024-muay-sport-class",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase59-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          1800
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "muay_sandra_interview-original-lite.json",
+      "group": "schofield-2024-muay-sport-class",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase59-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          2150
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "muay_katy_interview-original-lite.json",
+      "group": "schofield-2024-muay-sport-class",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase59-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          4500
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    }
+  ]
+}
