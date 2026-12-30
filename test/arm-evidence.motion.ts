@@ -1989,3 +1989,9 @@ runPhase71AssociationFinish(assert);
 
 import {runPhase71FreshAssociation} from './phase71-fresh-association-proof';
 runPhase71FreshAssociation(assert);
+import {runPhase71LowTransition} from './phase71-low-transition-proof';
+runPhase71LowTransition(assert);
+import {runPhase72Foreground} from './phase72-foreground-proof';
+runPhase72Foreground(assert);
+import {runPhase72Plateau} from './phase72-close-plateau-proof';
+runPhase72Plateau(assert);

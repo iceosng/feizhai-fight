@@ -68,3 +68,6 @@ python scripts/real-video/score.py my-manifest.json video-replay-results
 
 ## Phase 70 follow-up
 See [phase 70 results](REAL-VIDEO-PHASE70.md) and [source provenance](REAL-VIDEO-PHASE70-LICENSES.md). Avoid describing historical replay, repeated captures or broad windows as independent accuracy. To inspect actual game capture latency, run `browser-pixel-game-age.mjs` with `PIXEL_GAME_INPUT` (silent local MP4), `PIXEL_GAME_REPORT`, `CHROME_BIN`, `PIXEL_GAME_PROFILE=upper|full`, `PIXEL_GAME_EXECUTION=main|worker`, and optionally `PIXEL_GAME_SOFTWARE_SCALE`. Compare identical sources across repeated serial runs; first render submission is not physical display latency.
+
+## Phase 71 follow-up
+See [phase 71 results](REAL-VIDEO-PHASE71.md) and [source provenance](REAL-VIDEO-PHASE71-LICENSES.md). Source-clock gaps, visible joint ownership and game contact/damage verification are independent requirements: a successful cold recognition replay does not establish live inference accuracy. Report only recoverable raw PTS observations, keep excluded runs and exact producer results separate, and do not count multiple crops or delivery phases as new participants.
