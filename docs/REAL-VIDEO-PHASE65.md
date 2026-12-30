@@ -1,0 +1,31 @@
+# Phase 65 — measured neutral rearm, staged frontal straight and daily-motion rejection
+
+Base `3a55ea1`. Single player, single camera, separate full/upper input gates, shared avatar remain unchanged. No change to damage values or all-action timing thresholds.
+
+## Data and method
+
+* UTD-MHAD (official [dataset](https://personal.utdallas.edu/~kehtar/UTD-MHAD.html), authors' ICIP 2015 paper: public domain). Seventy-two new RGB development videos from the **same three** people s1–s3, twelve each of arm curl, door knock, walking, rise from a chair, sit down, and squat. Original ZIP entries checked against exact CRC and SHA. All visually reviewed via source frames before inference; no intended combat and normal locomotion / defense allowed. Knock is intrinsically ambiguous (similar arm movement), so report separately as stress rather than certain combat-intent false attack. Canonical hflip retained; two framing variants, fixed taller crop for vertical motion. Upper crop is **not** independent seated boxing. 144 inputs / 6,972 original source frames; no resampling. UTD s4–s8 remain untouched.
+* New source: [C-MHAD](https://personal.utdallas.edu/~kehtar/C-MHAD.html), [Wei et al., Sensors 2020](https://pmc.ncbi.nlm.nih.gov/articles/PMC7287800/), describes a public-domain RGB continuous action dataset. Three visually different adult-appearing participants, a different camera/room and first eight seconds of their TV-gesture trials. Official linked public Box file pages allowed download; standard HTTP Range obtained bytes 0–33,554,431 exactly for each file, hash recorded. Partial AVIs give >8s of complete decoded MJPEG frames, so first 120 15 FPS frames retained exactly at source PTS. Raw original, audio, images and video not committed or redistributed. Visually verified casual gestures, walking and turns, not attacks. Six framing inputs 720 frames; 3 participants from new dataset, not a proven distinct cross-dataset identity count. No independent release subjects consumed.
+
+## Recognizer changes
+
+* Warm camera restart could keep both arm return latches true even after a distant player stood visibly neutral: the close-camera quality test did not apply. A separate three-consecutive-observation proof requires two actually long hanging arms, no forward depth, stable shoulders/wrists, high confidence and valid sparse clock. This only re-arms; an observed new strike is still necessary and normal body/leg/cooldown gates remain.
+* Frontal projected elbow can appear near-collinear while a glove rises into a straight's line. Reserve this strictly observed preparation rather than award an early legacy uppercut; a later independently measured opening with actual approach, world reach and elbow gains, and quiet or genuinely contracting opposite arm is canonical straight. Do not synthesize a missing fist or lower the generic hit threshold.
+* Wave/arc, casual folded chest gesture, bilateral crossed cover and lowering, stale crossed pending cue, synchronized long-arm raise/body rise and high curl finish now require their own independent geometric proof. These suppress damaging strikes only, not measured dodge, block or ordinary movement. Do not confuse an actual two-handed extension with crossed arms or a curl's depth-estimation spike.
+* 32 actual numeric proof windows and separately 16,000 mirror/clock perturbations and 112,000 invalid/missing/nonproof counterexamples passed. No additional physical subjects counted.
+
+## Measured development comparison (same inputs)
+
+Previous Phase64 actual final delivered observations, same clocks: full frontal punch 20→31/45 broad windows (19→30/43 exact), full extra strikes 8→2, full pushes 11/12 unchanged. Upper 26/45 broad (25/43 exact), 10/12 pushes unchanged. Full wave/cross false attacks 6→0, upper 3→0. Earlier valid Phase64 initial captures: full boxing 15→21/41, upper boxing remains 26/45; initial upper wave errors 3 remain. No previously matched labeled windows lost on these identical actual source deliveries.
+
+New native ordinary daily motion (excluding ambiguous knocks): 9 false attacks across both modes →0. Native knocks (ambiguous) full 10→8, cropped upper 9→5. Same-delivery baseline browser daily full ordinary wrong attacks 5→0, upper 3→0; knock stress full 10→8, upper 8→4. Initial browser runs excluded interrupted/unverified cases; direct fresh tests separately recorded. New C-MHAD full native wave errors 2→0; upper crop remains zero.
+
+653 old native traces / 86,712 frames (only 17 target UTD-development mode traces change, prior earlier phases untouched); 144 thinned traces / 9,898 frames unchanged. Readiness and visibility zero changes. 952 previous actual browser deliveries replayed, 25 target UTD runs improved/changed, no changes to earlier phases or readiness. Not accuracy or independent sample counts.
+
+## Actual in-game impact
+
+15 selected actual Phase64 final delivery sources, each run through warm game with both base and candidate. Exact visually labeled contacts 2→16 (15 correct straight hits at 8 HP, one correct push at 15 HP); one candidate extra straight outside reviewed time window remains, total positive HP 16→143 including extra, not all correct. Three selected upper ordinary motion cases caused 39 erroneous HP in base, 0 in candidate; other selected full negative warm cases were already clear. Separate originally missed full-body true push now yields one exact 15 HP contact at source 1067 ms; before none. The diagnostic shows arm recovery latch clears on third actual neutral frame; it never fires on the neutral frames themselves. All are real observation replays through production game, not a claim physical Windows camera has been tested.
+
+## Source and validation limits
+
+The 95% independent release gate has not been met. Actual source capture and independently frozen per-action P/R/F1, at least five distinct people and real Windows camera sessions remain required. Native, cropped, repeated and delivered observations are not separate people. Daily-motion ambiguity and missed fast/foreshortened jabs remain; use continuous camera recordings including seated movements and independent actual athletes, keep held-out UTD s4–s8 untouched until version/labels frozen.

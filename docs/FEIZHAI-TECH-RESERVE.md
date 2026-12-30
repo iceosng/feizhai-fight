@@ -534,3 +534,7 @@ New actual MKAB sports clips 8 / 2044 native PTS, 2039 pose. Two low hands wrapp
 - UTD-MHAD官方RGB三人48段开发、五人80段盲测严格隔离。原AVI为15FPS、官方右手挥手出现在原画面右侧，预先统一镜像归正；同一实际视频全身/半身裁切仅比较输入模式，不能冒充独立真人或坐姿。逐源PTS目视标注后才推理。
 - 15FPS镜头正对出拳时，投影肘可能极折叠，世界深度估计也会饱和。三/四个连续真实样本独立验证主动手真实腕迹、伸肘及对侧收拳；第一拳另一臂从垂臂收护时，要求主动臂明显独立拉伸。只有已接受真拳依据两实测收回帧重新解锁，不全局降冷却。
 - 双手前推需双侧实测伸展、相似深度和真实腕迹；弱准备仅暂时保留单臂证据，不能直接伤害。真实挥手与抱臂交叉/展开的动作凭腕轨迹、另一手持位及真实向外回收识别为非攻。详见 [第64轮](REAL-VIDEO-PHASE64.md)。
+
+### Phase 65 new validated technique
+- [C-MHAD official](https://personal.utdallas.edu/~kehtar/C-MHAD.html), [paper](https://pmc.ncbi.nlm.nih.gov/articles/PMC7287800/): public-domain continuous laptop RGB, 12 participants; use standard official public Box HTTP range and original 15 FPS PTS. Three first-eight-second development excerpts now actually tested. Useful for casual waves, walking/turn and transitions; cannot count as positive boxing accuracy. UTD-MHAD further daily classes used, never touch heldout subjects before freeze.
+- Neutral recovery of distant arms after capture watchdog; staged near-collinear frontal straight with actual opening/independent counterpart; evidenced curl/squat/cover/wave rejection. See REAL-VIDEO-PHASE65.md. Keep actual temporal evidence, do not infer from class labels or multiply ROI counts into people.

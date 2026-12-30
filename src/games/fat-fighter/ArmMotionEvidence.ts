@@ -2617,6 +2617,183 @@ export function observedBilateralCrossReleaseVeto(frames:readonly Observation[],
     (o.x<=-.12||o.y<=-.08)&&p.image.x*d.sign<=.05;
 }
 
+/** Sparse actual-frame noncombat motion: keep the full observed excursion,
+ * including when the generic uppercut cue becomes active after an arm has
+ * already lifted to the side. Both anatomical geometry and physical relative
+ * wrist travel must agree. No missing or fabricated sample is accepted. */
+function measuredDailyWindow(frames:readonly Observation[],confidence=.88){
+  if(frames.length<3||frames.length>7)return false;
+  return frames.slice(0,-2).every((_,i)=>frontalMeasured(frames.slice(i,i+3),confidence));
+}
+export function observedSideLiftArcVeto(frames:readonly Observation[],side:Side){
+  if(!measuredDailyWindow(frames))return false;
+  const other=side==='left'?'right':'left',own=frames.map(f=>f.arms[side]!),opp=frames.map(f=>f.arms[other]!);
+  const a=own[0],p=own[own.length-1],q=opp[0],w=opp[opp.length-1],d=frontalTravel(a,p,q),o=frontalTravel(q,w,a);
+  if(a.screenSpan>.29||p.screenSpan>.29||d.sh>.14||o.sh>.14||
+    !opp.every(x=>x.image.y>=1.31&&x.projectedElbow>=150)||Math.abs(o.x)>.12||Math.abs(o.y)>.13||
+    p.image.y>.12||d.e>20||d.r>.18||d.h<.52)return false;
+  const lift=a.image.y>=.50&&a.projectedElbow>=95&&p.image.x*d.sign>=.27&&
+    d.y>=.70&&d.x<=.30&&p.projectedElbow<=a.projectedElbow-25;
+  const arc=a.image.y<=-.05&&a.image.x*d.sign>=.43&&p.image.y<=-.25&&
+    d.x>=.44&&d.y<=.28&&d.r<=.06&&d.e<=3&&p.projectedElbow<=75;
+  return lift||arc;
+}
+/** Crossing both hands into cover can resemble a straight on a
+ * foreshortened wrist. Both hands must be observed across their own
+ * shoulders at the same time, with the other hand folding instead of
+ * independently advancing. */
+export function observedCrossedCoverFinishVeto(frames:readonly Observation[],side:Side){
+  if(!measuredDailyWindow(frames,.89))return false;
+  const other=side==='left'?'right':'left',a=frames[0].arms[side]!,p=frames[frames.length-1].arms[side]!,q=frames[0].arms[other]!,w=frames[frames.length-1].arms[other]!;
+  const d=frontalTravel(a,p,q),o=frontalTravel(q,w,a);
+  return p.screenSpan<=.18&&d.sh<=.14&&o.sh<=.14&&
+    p.image.x*d.sign<=-.68&&w.image.x*o.sign<=-.54&&p.headScreen<=.60&&w.headScreen<=.84&&
+    p.projectedElbow<=90&&w.projectedElbow<=95&&p.image.y<=-.18&&w.image.y<=.25&&
+    d.h>=.18&&d.x>=.10&&d.y>=.25&&d.z<=.16&&o.r<=.18&&o.e<=8;
+}
+/** When both crossed wrists physically move down away from the head,
+ * independent actual depth cannot establish a forward two-hand push.
+ * Veto only a documented crossed release with synchronous downward travel. */
+export function observedCrossedDownVeto(frames:readonly Observation[]){
+  if(!measuredDailyWindow(frames,.86))return false;
+  const first=frames[0].arms,last=frames[frames.length-1].arms;
+  return BODY_SIDES.every(s=>{
+    const a=first[s]!,p=last[s]!,q=first[s==='left'?'right':'left']!,d=frontalTravel(a,p,q);
+    return a.image.x*d.sign<=-.54&&p.image.x*d.sign<=-.48&&a.projectedElbow<=88&&
+      a.headScreen<=1.06&&p.screenSpan<=.29&&d.sh<=.13&&d.h<=-.16&&d.y<=-.16&&d.e>=10;
+  });
+}
+/** A distant player can clearly put both arms down after a capture
+ * gap even though the closer-camera rearmQuality gate cannot be met.
+ * Both arms must have a quiet, long, below-shoulder projection and no
+ * forward metric extension for multiple observed frames. This only
+ * clears a return latch; it cannot itself score an attack. */
+export function observedDistantNeutralRest(frames:readonly Observation[]){
+  if(!measuredDailyWindow(frames,.94))return false;
+  const first=frames[0].arms;
+  return BODY_SIDES.every(side=>frames.every(f=>{
+    const a=first[side]!,p=f.arms[side]!,q=first[side==='left'?'right':'left']!,d=frontalTravel(a,p,q);
+    return p.screenSpan<=.16&&p.image.y>=1.52&&p.projectedElbow>=155&&p.elbow>=132&&
+      p.metric.z>=-.38&&p.metric.z<=.38&&p.headScreen>=1.90&&
+      Math.abs(p.image.x)<=.37&&d.sh<=.06&&Math.abs(d.x)<=.09&&Math.abs(d.y)<=.12&&
+      Math.abs(d.z)<=.13&&Math.abs(d.r)<=.12;
+  }));
+}
+/** Reject a delayed pending strike that started crossed and has now
+ * ended with both real arms down. Never turn a held extension into an
+ * attack just because an old projected cue is still pending. */
+export function observedLateCrossedRestVeto(rest:Arm,frames:readonly Observation[],side:Side){
+  if(!measuredDailyWindow(frames,.85)||!measuredArmGeometry(rest))return false;
+  const first=frames[0].arms,other=side==='left'?'right':'left',sgn=Math.sign(first[side]!.rawShoulder!.x-first[other]!.rawShoulder!.x);
+  if(rest.image.x*sgn>-.68||rest.image.y>.35||rest.projectedElbow>95)return false;
+  return BODY_SIDES.every(s=>frames.every(f=>{
+    const a=f.arms[s]!;
+    return a.screenSpan<=.30&&a.image.y>=1.25&&a.projectedElbow>=155&&a.elbow>=130&&a.metric.z>=-.50&&a.headScreen>=1.80;
+  }))&&BODY_SIDES.every(s=>{
+    const a=first[s]!,p=frames[frames.length-1].arms[s]!,d=frontalTravel(a,p,first[s==='left'?'right':'left']!);
+    return d.sh<=.07&&Math.abs(d.x)<=.19&&Math.abs(d.y)<=.18&&d.z<=.08;
+  });
+}
+
+/** Measured rise from a crouch: the shoulder pair is moving vertically
+ * as a unit while both long arms are carried with it. The estimated
+ * synchronized reach jump is not independently measured hand travel.
+ * An actual independent punch or a bent-guard push does not satisfy this. */
+export function observedLongArmsBodyRiseVeto(frames:readonly Observation[]){
+  if(!measuredDailyWindow(frames,.94))return false;
+  const first=frames[0].arms,last=frames[frames.length-1].arms;
+  const travel=BODY_SIDES.map(s=>{
+    const a=first[s]!,p=last[s]!,q=first[s==='left'?'right':'left']!,d=frontalTravel(a,p,q);
+    return {a,p,d,vertical:(a.rawShoulder!.y-p.rawShoulder!.y)/a.screenSpan,horizontal:(p.rawShoulder!.x-a.rawShoulder!.x)/a.screenSpan};
+  });
+  return travel.every(({a,p,d,vertical,horizontal})=>
+    a.screenSpan<=.16&&a.elbow>=125&&p.elbow>=140&&p.image.y>=.35&&p.image.y<=1.0&&
+    a.image.y>=.50&&p.projectedElbow>= 70&&d.e>=4&&d.z>=.10&&
+    vertical>=.29&&Math.abs(horizontal)<=.24&&Math.abs(d.x)<=.15&&d.y>=.09&&d.y<=.65&&
+    Math.abs(d.h)<=.55)&&Math.abs(travel[0].vertical-travel[1].vertical)<=.20&&
+    Math.abs(travel[0].d.y-travel[1].d.y)<=.20&&Math.abs(travel[0].d.h-travel[1].d.h)<=.20;
+}
+/** Bilateral long-arm raise preceding a squat or reaching task, from
+ * near-straight elbows rather than a folded combat stance. Both
+ * actual trajectories travel together; no unilateral punch is scored. */
+export function observedSynchronizedLongRaiseVeto(frames:readonly Observation[]){
+  if(!measuredDailyWindow(frames,.94))return false;
+  const first=frames[0].arms,last=frames[frames.length-1].arms;
+  const travel=BODY_SIDES.map(s=>{const a=first[s]!,p=last[s]!,q=first[s==='left'?'right':'left']!,d=frontalTravel(a,p,q);return {a,p,d}});
+  const [l,r]=travel;
+  return travel.every(({a,p,d})=>a.screenSpan<=.25&&a.elbow>=125&&p.elbow>=138&&
+    a.image.y>=.12&&p.image.y>=-.20&&p.image.y<=.43&&p.metric.z<=-1.25&&d.sh<=.20&&
+    d.y>=.19&&d.h>=.30&&d.z>=.16&&d.r>=(a.screenSpan>=.17&&p.screenSpan<a.screenSpan*.94?.025:.035)&&d.e>=-10&&d.x>=.03)&&
+    Math.abs(l.d.y-r.d.y)<=.18&&Math.abs(l.d.x-r.d.x)<=.20&&Math.abs(l.d.h-r.d.h)<=.20&&
+    Math.abs(l.d.z-r.d.z)<=.18;
+}
+/** Both wrists are already high and the foreshortened elbows stay
+ * folded in image space. A nearly stationary curl finish can produce
+ * a world-depth surge; verify physical travel before allowing damage. */
+export function observedHighCurlFinishVeto(frames:readonly Observation[]){
+  if(!measuredDailyWindow(frames,.94))return false;
+  const first=frames[0].arms,last=frames[frames.length-1].arms;
+  return BODY_SIDES.every(s=>{
+    const a=first[s]!,p=last[s]!,q=first[s==='left'?'right':'left']!,d=frontalTravel(a,p,q);
+    return a.screenSpan<=.15&&p.screenSpan<=.16&&a.image.y<=-.22&&p.image.y<=-.33&&
+      a.headScreen<=.72&&p.headScreen<=.66&&a.projectedElbow<=18&&p.projectedElbow<=18&&
+      a.elbow>=108&&p.elbow>=115&&d.sh<=.07&&Math.abs(d.x)<=.12&&Math.abs(d.y)<=.22&&
+      Math.abs(d.h)<=.12&&d.r>=.02&&d.z>=.025&&d.e>=3;
+  });
+}
+
+/** In a frontal near-collinear view, a fist may first rise into a
+ * short straight's line while the measured arm is still folded. Reserve
+ * this brief preparation instead of firing an uppercut before extension.
+ * No reserve for an already independently evidenced punch. */
+export function observedFrontalLinePreparation(frames:readonly Observation[],side:Side){
+  if(!measuredDailyWindow(frames,.94))return false;
+  const other=side==='left'?'right':'left',a=frames[0].arms[side]!,p=frames[frames.length-1].arms[side]!,q=frames[0].arms[other]!,w=frames[frames.length-1].arms[other]!,d=frontalTravel(a,p,q),o=frontalTravel(q,w,a);
+  return a.screenSpan<=.16&&p.screenSpan<=.16&&a.projectedElbow<=26&&p.projectedElbow<=22&&
+    a.elbow<=112&&p.elbow<=124&&a.metric.z<=-.85&&p.metric.z<=-.90&&
+    a.image.y>=.10&&p.image.y>=-.50&&p.image.y<=.15&&p.image.x*d.sign<=.28&&
+    d.sh<=.25&&o.sh<=.12&&d.y>=.26&&d.h>=.35&&d.e<=21&&d.r<=.09&&d.z<=.20&&
+    (q.projectedElbow<=38&&w.projectedElbow<=40&&q.image.y<=.60&&w.image.y<=.60&&
+      Math.abs(o.x)<=.12&&Math.abs(o.y)<=.15||q.projectedElbow>=145&&q.image.y>=1.40&&
+      w.projectedElbow>=130&&w.image.y>=1.25&&o.e<=8);
+}
+/** Confirm the following staged opening with actual independent wrist
+ * approach, metric elbow/reach increase and a folded projection. The
+ * opposite hand is either substantially quieter or physically contracting
+ * from a hanging position; simultaneous two-hand extension is not a jab. */
+export function observedFrontalLineOpening(frames:readonly Observation[],side:Side){
+  if(!measuredDailyWindow(frames,.94))return;
+  const other=side==='left'?'right':'left',a=frames[0].arms[side]!,p=frames[frames.length-1].arms[side]!,q=frames[0].arms[other]!,w=frames[frames.length-1].arms[other]!,d=frontalTravel(a,p,q),o=frontalTravel(q,w,a),actual=Math.hypot(d.x,d.y);
+  if(a.screenSpan<.073||a.screenSpan>.16||p.screenSpan/a.screenSpan<.78||p.screenSpan/a.screenSpan>1.20||
+    d.sh>.24||o.sh>.13||a.projectedElbow>26||a.elbow>112||a.metric.z>-.88||a.image.y<-.15||a.image.y>.65||
+    p.projectedElbow>32||p.elbow<120||p.metric.z>-1.13||p.image.y<-.58||p.image.y>.20||
+    p.image.x*d.sign>.30||d.e<22||d.r<.14||d.z<.13||d.h<.18||actual<.18)return;
+  const quiet=q.projectedElbow<=40&&w.projectedElbow<=42&&q.image.y<=.60&&w.image.y<=.65&&
+    d.e>=o.e+12&&Math.hypot(o.x,o.y)<=actual*.62&&d.h-o.h>=.13;
+  const lifting=q.image.y>=1.25&&q.projectedElbow>=135&&w.image.y>=.70&&o.e<=-5&&
+    d.e-o.e>=27&&p.headScreen<=1.0;
+  if(!quiet&&!lifting)return;
+  return {rest:a,score:Math.hypot(actual,d.r,d.z)};
+}
+
+/** A casual one-sided hand gesture can rise across the chest or sweep
+ * sideways away from the face. A stationary hanging opposite arm and
+ * little true reach/depth change distinguish this from a combat pulse.
+ * These two cases cover a different real camera room/actors than the
+ * earlier low-cadence side-wave corpus. */
+export function observedCasualFoldedGestureVeto(frames:readonly Observation[],side:Side){
+  if(!measuredDailyWindow(frames,.94))return false;
+  const other=side==='left'?'right':'left',a=frames[0].arms[side]!,p=frames[frames.length-1].arms[side]!,q=frames[0].arms[other]!,w=frames[frames.length-1].arms[other]!,d=frontalTravel(a,p,q),o=frontalTravel(q,w,a);
+  if(a.screenSpan>.17||p.screenSpan>.17||d.sh>.21||o.sh>.13||
+    !frames.every(f=>f.arms[other]!.image.y>=1.45&&f.arms[other]!.projectedElbow>=140)||
+    Math.abs(o.x)>.10||Math.abs(o.y)>.10||p.elbow>123||p.projectedElbow>85)return false;
+  const cross=a.image.x*d.sign<=-.45&&p.image.x*d.sign<=-.60&&a.image.y>=.50&&p.image.y<=.30&&p.image.y>=.05&&
+    p.headScreen>=.80&&d.y>=.32&&d.h>=.25&&d.e<=15&&d.r<=.12&&d.z<=.23&&p.projectedElbow<=65;
+  const away=a.image.y<=-.28&&a.headScreen<=.83&&p.image.y<=-.25&&p.image.x*d.sign>=.42&&
+    d.x<=-.29&&d.h<=-.22&&d.z<=.08&&d.r<=.16&&d.e<=21&&Math.abs(d.y)<=.15;
+  return cross||away;
+}
+
 /** Monocular depth can move both wrists while the actual picture stays still.
  * Use model-estimated metric arm geometry and shoulder-relative projected motion
  * as a second opinion. Metric landmarks are estimates, not a depth sensor.
@@ -2815,7 +2992,13 @@ export class ArmMotionEvidence {
     // The strong proof admits the specific motion even when the generic
     // bilateral exercise or face-cover veto would intercept it.
     const frontalFrames=[...this.history.slice(-3),{at:now,sourceAt:this.currentSourceAt,arms}];
-    if(!this.teacher&&!this.currentSourceInvalid&&now-this.start>=250&&now>=this.lowExerciseUntil&&
+    const dailyFrames=[...this.history.slice(-4),{at:now,sourceAt:this.currentSourceAt,arms}];
+    const crossedDown=!this.teacher&&!this.currentSourceInvalid&&[3,4].some(n=>observedCrossedDownVeto(dailyFrames.slice(-n)));
+    const bilateralDaily=!this.teacher&&!this.currentSourceInvalid&&[3,4].some(n=>{
+      const f=dailyFrames.slice(-n);
+      return observedLongArmsBodyRiseVeto(f)||observedSynchronizedLongRaiseVeto(f)||observedHighCurlFinishVeto(f);
+    });
+    if(!bilateralDaily&&!crossedDown&&!this.teacher&&!this.currentSourceInvalid&&now-this.start>=250&&now>=this.lowExerciseUntil&&
       BODY_SIDES.every(s=>!this.used[s]&&now>=(this.partialLiftUntil[s]??-Infinity))){
       const proven=observedFrontalPushProof(frontalFrames)??observedFrontalPushProof(frontalFrames.slice(-3));
       if(proven){
@@ -2876,6 +3059,17 @@ export class ArmMotionEvidence {
       const anchor=this.closeMode?this.anchors[s]:a;
       const used=this.used[s];
       if(tetherReserved.has(s))continue;
+      if(!used&&!this.teacher&&!this.currentSourceInvalid){
+        const daily=[3,4,5].map(n=>dailyFrames.slice(-n)).find(f=>
+          observedSideLiftArcVeto(f,s)||observedCasualFoldedGestureVeto(f,s)||observedCrossedCoverFinishVeto(f,s)||
+          observedCrossedDownVeto(f)||
+          observedLongArmsBodyRiseVeto(f)||observedSynchronizedLongRaiseVeto(f)||observedHighCurlFinishVeto(f));
+        if(daily){this.used[s]={at:now,rest:daily[0].arms[s]!,strike:a};delete this.pending[s];continue;}
+        const pendingRest=this.pending[s]?.rest;
+        if(pendingRest&&observedLateCrossedRestVeto(pendingRest,dailyFrames.slice(-3),s)){
+          delete this.pending[s];continue;
+        }
+      }
       if(!used&&this.closeMode&&!this.currentSourceInvalid){
         const lowRise=!this.teacher&&closeLowSynchronizedRise([...this.history.slice(-4),{at:now,sourceAt:this.currentSourceAt,arms}],s);
         if(lowRise){this.used[s]={at:now,rest:lowRise,strike:a};delete this.pending[s];continue;}
@@ -3013,7 +3207,8 @@ export class ArmMotionEvidence {
         now>=this.lowExerciseUntil&&!this.isBilateralExercise(now)){
         const proof=observedFrontalStraightProof(frontalFrames,s)??observedFrontalStraightProof(frontalFrames.slice(-3),s)??
           observedReciprocalFrontalStraight(frontalFrames,s)??observedReciprocalFrontalStraight(frontalFrames.slice(-3),s)??
-          observedFrontalOpeningWithGuardLift(frontalFrames,s)??observedFrontalOpeningWithGuardLift(frontalFrames.slice(-3),s);
+          observedFrontalOpeningWithGuardLift(frontalFrames,s)??observedFrontalOpeningWithGuardLift(frontalFrames.slice(-3),s)??
+          observedFrontalLineOpening(frontalFrames,s)??observedFrontalLineOpening(frontalFrames.slice(-3),s);
         if(proof){
           this.arms[s]={eligible:true,forward:false,depth:0,score:proof.score,kind:'punch',straightConfirmed:true,sparseKindConfirmed:true,observedFrontal:true};
           this.references[s]=proof.rest;this.strikePeaks[s]=a;delete this.pending[s];continue;
@@ -3027,7 +3222,9 @@ export class ArmMotionEvidence {
         this.used[s]={at:now,rest:frontalFrames[0].arms[s]!,strike:a};
         delete this.pending[s];continue;
       }
-      if(frontalPushPreparing){delete this.pending[s];continue;}
+      if(frontalPushPreparing||(!this.teacher&&!this.currentSourceInvalid&&(
+        observedFrontalLinePreparation(frontalFrames,s)||observedFrontalLinePreparation(frontalFrames.slice(-3),s)))){
+        delete this.pending[s];continue;}
       // A 100–240 ms history spans several real video frames, rather than one noisy derivative.
       if(!anchor||now-this.start<250||now<(this.partialLiftUntil[s]??-Infinity)||now<this.shieldUntil||now<this.lowExerciseUntil||lowVertical||this.isBilateralExercise(now)){
         delete this.pending[s];continue;
@@ -3492,6 +3689,8 @@ export class ArmMotionEvidence {
    * absolute image depth cannot define rest for every player. */
   isResting(side:Side,now:number):boolean{
     if(!this.available)return false;
+    if(!this.closeMode&&!this.teacher&&!this.currentSourceInvalid&&
+      observedDistantNeutralRest(this.history.slice(-3)))return true;
     // Close boxing: a quick compact guard between strikes can be visible
     // for only 80 ms. Three actual, consecutive, strongly folded and
     // quiet observations demonstrate reacquisition; never use an unseen

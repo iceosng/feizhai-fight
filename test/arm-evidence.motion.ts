@@ -1937,3 +1937,6 @@ runPhase63Proof(assert);
 
 import {runPhase64Proof} from './phase64-proof';
 runPhase64Proof(assert);
+
+import {runPhase65Proof} from './phase65-proof';
+runPhase65Proof(assert);
