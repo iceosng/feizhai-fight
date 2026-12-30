@@ -1980,3 +1980,12 @@ runPhase70Association(assert);
 
 import {runPhase70Protection} from './phase70-association-protection';
 runPhase70Protection(assert);
+
+import {runPhase70NextWeak} from './phase70-next-weak-proof';
+runPhase70NextWeak(assert);
+
+import {runPhase71AssociationFinish} from './phase71-association-finish-proof';
+runPhase71AssociationFinish(assert);
+
+import {runPhase71FreshAssociation} from './phase71-fresh-association-proof';
+runPhase71FreshAssociation(assert);

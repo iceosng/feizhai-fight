@@ -65,3 +65,6 @@ python scripts/real-video/score.py my-manifest.json video-replay-results
 - [stick_fighter_game](https://github.com/devanjanmishra/stick_fighter_game) 的本地视频->动作事件->训练/校验流水线值得研究，但其报告的指标不是本游戏的成绩，仓库中未取得可用的原始训练视频。无需先引入庞大网络；等获得足量合规、真实、独立分组样本后，再比较规则与轻量时序分类器。
 
 本轮标注开发子集（每模式 3 个目视标注单人出拳 + 8 个格挡无攻击负样本）最终两种模式各 11/11 通过；不能代表独立人群的 95%。窗口标注是开发用，尚未由多人独立复核。另有 7,700 个旧规则随机回放场景与 200 个 metric 深度抖动负例、12 次 metric 主动攻击/收拳复位的合成回归。Chrome 二进制在新云容器不可用，下载失败，未完成浏览器录制视频端到端重测。
+
+## Phase 70 follow-up
+See [phase 70 results](REAL-VIDEO-PHASE70.md) and [source provenance](REAL-VIDEO-PHASE70-LICENSES.md). Avoid describing historical replay, repeated captures or broad windows as independent accuracy. To inspect actual game capture latency, run `browser-pixel-game-age.mjs` with `PIXEL_GAME_INPUT` (silent local MP4), `PIXEL_GAME_REPORT`, `CHROME_BIN`, `PIXEL_GAME_PROFILE=upper|full`, `PIXEL_GAME_EXECUTION=main|worker`, and optionally `PIXEL_GAME_SOFTWARE_SCALE`. Compare identical sources across repeated serial runs; first render submission is not physical display latency.
