@@ -29,3 +29,11 @@ New native ordinary daily motion (excluding ambiguous knocks): 9 false attacks a
 ## Source and validation limits
 
 The 95% independent release gate has not been met. Actual source capture and independently frozen per-action P/R/F1, at least five distinct people and real Windows camera sessions remain required. Native, cropped, repeated and delivered observations are not separate people. Daily-motion ambiguity and missed fast/foreshortened jabs remain; use continuous camera recordings including seated movements and independent actual athletes, keep held-out UTD s4–s8 untouched until version/labels frozen.
+
+### Additional fresh browser / warm confirmation
+
+Fresh prior-source direct benchmark: 34 planned, 32 valid exact direct outputs, two exclusions explicitly retained. On 10 valid full frontal punch trials from the 12 planned, 19→23 broad punches (18→22 exact); one full true push remains correct, six selected negative trials 5→1 extra. On all 12 valid upper frontal punch trials, 26/45 broad (25/43 exact) unchanged, three selected negative trials 2→1. These separate fresh results complement identical-delivery historical 20→31 comparison; they are not merged as independent people.
+
+C-MHAD 12 planned live browser runs across old/new and profiles, 8 valid, four interruptions (including real source/watchdog staleness, not fabricated). The final valid full direct source's same-input wrong arm event is removed; final upper direct retains one wave misfire. Both other full runs excluded due timestamp interruption even though raw direct summaries appear clear. Native full 2→0 from 3 participants remains separately valid native extraction evidence.
+
+Sixteen more game trials on eight selected newly observed daily / C-MHAD sources: three upper squat false contacts did 40 HP on base, now zero; four full positive-negative selected ordinary warm and one C-M warm were already clear in both versions. Combined distinct selected warm negatives from the previous section plus this set: 79→0 erroneous HP. Exact prior-source rechecks 29/30 succeeded first time, timeout on one baseline startup retained, then successful exact retry. All 13 older game-contact regressions passed. Full randomized 3,900 + upper 3,800 identical report hashes, all unit/Python/TS/build and eight real Chromium suite checks passed.
