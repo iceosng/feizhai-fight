@@ -1,0 +1,13 @@
+# Phase 90 visual observations and authorization
+All new inputs are local silent visual footage, converted with audio excluded; only numeric pose, frame timing, regression, and test results are retained in these archives. No source audio, music, raw videos, or frames are redistributed.
+- CDC, *Muscle Strengthening at Home – Push-ups*, official public domain: https://commons.wikimedia.org/wiki/File:Muscle_Strengthening_at_Home_-_Push-ups.webm
+- U.S. Army, *Army Combat Fitness Test – Hand Release Push-Up*, official public domain: https://commons.wikimedia.org/wiki/File:Army_Combat_Fitness_Test-_Hand-Release_Push-Up_(HRP)_(Event_3).webm
+- Courtesy Video / War.gov via DVIDS, *Fit for Duty: Kickboxing*, public domain: https://www.dvidshub.net/video/154423/fit-duty-kickboxing . Previously used performers, no independent count. 
+- David Delgadillo, *Follow Me Fitness: Normal Base Push-Up*, public domain: https://www.dvidshub.net/video/590723/follow-me-fitness-normal-base-push-up
+- Brittni Capozzi, *Fit to Fight*, public domain: https://www.dvidshub.net/video/767106/fit-fight
+- UncleSamPatriot, *Boxing Heavy Bag Analysis* (4 Dec 2023), CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ https://commons.wikimedia.org/wiki/File:Boxing_Heavy_Bag_Analysis.webm . Numeric observational adaptation using original edited video playback, fixed crop/scale and unchanged display timestamps; bag obscures joints and source is slow motion, not independent game accuracy.
+- Buidhe, *Serratus punch* (10 Aug 2022), CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/ https://commons.wikimedia.org/wiki/File:Serratus_punch.webm . Numeric observations from scaled/cropped silent visual, distributed under the same CC BY-SA license if derived content requires it; ordinary floor exercise, no identifying image or original video redistribution.
+- SSgt Gaspar Cortez, *Bi-Annual Eagle Challenge*, official U.S. public domain: https://www.dvidshub.net/video/590254/bi-annual-eagle-challenge . Ordinary fitness activity, not tactical training.
+- Skhulile Mthiyane, *Forward lunge training*, CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/ https://commons.wikimedia.org/wiki/File:Forward_lunge_training.webm . Local silent visual resized to exact square-pixel calibration resolution; numeric observation adaptation under CC BY-SA where applicable.
+- Cpl. Scott Smolinski, DVIDS 487254 public domain https://www.dvidshub.net/video/487254/mike-company-pt-session screened visually only, not used as independent training/testing dataset. 
+No endorsement implied. The game code is original; source footage and attributed numeric adaptations are separate. Prior source licenses and exact provenance remain in historical reports.
