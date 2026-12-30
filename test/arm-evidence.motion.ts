@@ -1963,3 +1963,20 @@ runPhase68V15(assert);
 
 import {runPhase68V16} from './phase68-v16-veto-proof';
 runPhase68V16(assert);
+
+import {runPhase69ArmAssociation} from './phase69-arm-association-proof';
+import {runPhase69DistantFold} from './phase69-distant-fold-proof';
+runPhase69ArmAssociation(assert);
+runPhase69DistantFold(assert);
+
+import {runPhase70Staged} from './phase70-staged-proof';
+runPhase70Staged(assert);
+
+import {runPhase70Plateau} from './phase70-plateau-proof';
+runPhase70Plateau(assert);
+
+import {runPhase70Association} from './phase70-association-proof';
+runPhase70Association(assert);
+
+import {runPhase70Protection} from './phase70-association-protection';
+runPhase70Protection(assert);
