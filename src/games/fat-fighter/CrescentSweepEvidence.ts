@@ -42,8 +42,8 @@ export class CrescentSweepEvidence{
   };
   const legs={left:leg('left'),right:leg('right')};
   if(!sides.every(s=>Number.isFinite(legs[s].bend)&&Number.isFinite(legs[s].projected))){this.reset();return;}
-  this.history.push({at,wall:now,torso,width,hipY,legs});this.history=this.history.filter(f=>at-f.at<=285).slice(-8);
-  const proved=sides.filter(s=>this.proves(s,false)||this.proves(s,true));return proved.length===1?proved[0]:undefined;
+  this.history.push({at,wall:now,torso,width,hipY,legs});this.history=this.history.filter(f=>at-f.at<=420).slice(-12);
+  const proved=sides.filter(s=>this.proves(s,false)||this.proves(s,true)||this.provesStages(s));return proved.length===1?proved[0]:undefined;
  }
  private proves(side:Side,sparse:boolean):boolean{
   const h=this.history.slice(sparse?-6:-8);if(h.length!==(sparse?6:8))return false;
@@ -74,4 +74,44 @@ export class CrescentSweepEvidence{
    end.screenAnkle<-.17&&end.ankle<.05&&start.ankle-end.ankle>1.30&&
    (end.lateral-start.lateral)*dir>.65&&start.toe.y-end.toe.y>1.15*s&&start.heel.y-end.heel.y>1.05*s;
  }
+ /** Source-time phases rather than an assumed frame count: a measured
+  * low start, two real raised-leg observations, stable opposite shoe,
+  * and at 10Hz a separate observed return. Existing 30Hz and exact
+  * double-gap proofs remain unchanged. No reconstructed observations. */
+ private provesStages(side:Side):boolean{
+  const h0=this.history,o=side==='left'?'right':'left';
+  for(let i=0;i<h0.length-3;i++){
+   const h=h0.slice(i),p=h[0],e=h[h.length-1],s=p.torso,duration=e.at-p.at;
+   const gaps=h.slice(1).map((f,k)=>f.at-h[k].at);
+   const fifteen=gaps.length>=4&&gaps.length<=5&&gaps.every(g=>g>=60&&g<=75);
+   const ten=gaps.length===3&&gaps.every(g=>g>=90&&g<=110);
+   const oneGap=gaps.length>=5&&gaps.length<=7&&gaps.filter(g=>g>=60&&g<=75).length===1&&
+    gaps.every(g=>g>=25&&g<=45||g>=60&&g<=75);
+   if(!(fifteen||ten||oneGap)||duration<(ten?285:oneGap?220:250)||duration>(ten?315:oneGap?300:345)||
+    Math.abs(e.wall-p.wall-duration)>45||Math.max(...h.map(f=>f.torso))>1.19*Math.min(...h.map(f=>f.torso))||
+    Math.max(...h.map(f=>f.width))>1.28*Math.min(...h.map(f=>f.width))||Math.abs(e.hipY-p.hipY)>.20*s)continue;
+   const support=h.map(f=>f.legs[o]);
+   // Allow a bounded pivot only with both actual shoe landmarks and
+   // consistent below-hip support geometry. A translating stance or
+   // rising support shoe is not a planted sweep.
+   if(spread(support.map(v=>v.toe.x))>(ten?.25:.10)*s||spread(support.map(v=>v.toe.y))>.065*s||
+    spread(support.map(v=>v.heel.x))>(ten?.25:.12)*s||spread(support.map(v=>v.heel.y))>(ten?.20:.15)*s||
+    support.some((v,k)=>v.screenAnkle<1.12||v.screenKnee<.50||v.ankle<1.40||v.knee<.67||v.bend<114||
+      k>0&&(Math.abs(v.toe.x-support[k-1].toe.x)>.145*s||Math.abs(v.heel.x-support[k-1].heel.x)>.145*s)))continue;
+   const a=p.legs[side],b=h[ten?h.length-3:h.length-2].legs[side],c=h[ten?h.length-2:h.length-1].legs[side],z=e.legs[side],dir=Math.sign(c.lateral);
+   const high=(v:Leg)=>v.bend>=125&&v.projected>=110&&v.knee<-.12&&v.ankle<.35&&
+    v.screenKnee<-.23&&v.screenAnkle<.08&&v.lateral*dir>.72;
+   const apex=(v:Leg)=>high(v)&&v.bend>=130&&v.projected>=117&&v.screenAnkle<-.17&&v.ankle<.15;
+   if(!dir||a.bend<125||a.projected<115||a.screenKnee<.23||a.screenAnkle<.78||
+    a.ankle<1.15||Math.abs(a.lateral)>.55||!high(b)||!high(c)||!(apex(b)||apex(c)))continue;
+   const peak=apex(b)?b:c;
+   if(a.ankle-peak.ankle<1.10||a.toe.y-peak.toe.y<1.05*s||a.heel.y-peak.heel.y<.95*s||
+    (c.lateral-a.lateral)*dir<.52||support[h.length-1].bend<138)continue;
+   if(ten&&(!(z.bend<120&&z.screenAnkle>c.screenAnkle+.22&&z.ankle>c.ankle+.25&&
+      c.lateral*dir-z.lateral*dir>.15)||support[h.length-2].bend<138))continue;
+   return true;
+  }
+  return false;
+ }
+
 }

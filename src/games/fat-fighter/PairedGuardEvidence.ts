@@ -68,6 +68,9 @@ export class PairedGuardEvidence {
     // For a held paired guard, the screen-horizontal and metric-
     // horizontal positions remain essentially fixed throughout. A
     // depth-only correction of one overlapped wrist is not a hook.
+    if(sides.every((_,i)=>p.screen[i].y-e.screen[i].y>.10&&p.metric[i].y-e.metric[i].y>.08&&span(h.map(f=>f.screen[i].x))<.21&&span(h.map(f=>f.metric[i].x))<.18)&&
+      Math.abs(e.metric[0].z-e.metric[1].z)<.14&&Math.abs(p.metric[0].z-p.metric[1].z)-Math.abs(e.metric[0].z-e.metric[1].z)>.25&&
+      Math.abs((p.screen[0].y-e.screen[0].y)-(p.screen[1].y-e.screen[1].y))<.12)return true;
     return sides.every((_,i)=>span(h.map(f=>f.screen[i].x))<.17&&span(h.map(f=>f.metric[i].x))<.13)&&
       Math.abs(e.metric[0].z-e.metric[1].z)<.20&&
       Math.abs(p.metric[0].z-p.metric[1].z)-Math.abs(e.metric[0].z-e.metric[1].z)>.23;
