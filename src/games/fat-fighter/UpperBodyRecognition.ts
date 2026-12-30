@@ -1,3 +1,4 @@
+import { UpperRearwardArmEvidence } from './UpperRearwardArmEvidence';
 import {UpperLateralTransport} from './UpperLateralTransport';
 import { Arbiter } from '../../core/interaction/Arbiter';
 import { BlockRecognizer } from '../../core/interaction/BlockRecognizer';
@@ -138,6 +139,7 @@ const arm=():Arm=>({count:0,since:0,returnRequired:false,next:-Infinity});
  * rule primitives with the game, but no full-body recognition or state. */
 export class UpperBodyRecognition {
   private readonly torso=new UpperTorso();
+  private readonly rearwardSwing=new UpperRearwardArmEvidence();
   private readonly profileStraight=new UpperProfileStraight();
   private readonly useProfileStraight:boolean;
   private profileUnit?:number;
@@ -227,6 +229,7 @@ export class UpperBodyRecognition {
     const {joints:raw}=sample;
     if(heldGap&&visible(raw.nose,.55))this.slip.resumeHeld(heldGap,raw.nose.raw,ref,now);
     this.evidence.update(sample,now);
+    const rearwardSwing=this.rearwardSwing.update(sample,now);
     const dt=Math.max(1/120,Math.min(1/8,(now-this.lastGood)/1000));
     if(!this.count)this.started=now;
     this.lastGood=now;this.count++;this.reference=ref;
@@ -355,6 +358,7 @@ export class UpperBodyRecognition {
       const strike=events.filter(e=>e.type==='attack'&&e.payload.side===side&&
         (!/^(punch|hook)_/.test(e.name)||!this.evidence.lowReciprocalTransport(side))&&
         (!e.name.startsWith('hook_')||!this.evidence.lowPairedHookRetreat(side))&&
+        (!e.name.startsWith('uppercut_')||!rearwardSwing)&&
         (!e.name.startsWith('punch_')||!this.evidence.lowPinnedWristTransport(side)))
         .sort((a,b)=>priority(b)-priority(a)||b.confidence-a.confidence)[0];
       if(strike){
@@ -395,7 +399,7 @@ export class UpperBodyRecognition {
   }
 
   private reset(preserveRepeat=false){
-    this.lateralTransport.reset();
+    this.lateralTransport.reset();this.rearwardSwing.reset();
     if(!preserveRepeat)this.repeatRecovery=undefined;
     if(!this.count)return;
     this.count=0;this.faceFrames=0;this.previous=undefined;this.reference=undefined;
