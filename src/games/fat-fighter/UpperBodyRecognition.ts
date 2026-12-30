@@ -366,7 +366,7 @@ export class UpperBodyRecognition {
       // attacks retain 205ms, and both-arm moves never use the exception.
       const repeatOf=this.evidence.fastRepeatOf(side);
       if(now<this.arms[side].next&&(repeatOf===undefined||repeatOf!==this.arms[side].next-205))continue;
-      if(events.some(e=>e.type==='attack'&&e.payload.side===side&&e.name.startsWith('punch_'))&&this.evidence.oppositePinnedScalePunch(side)){
+      if(events.some(e=>e.type==='attack'&&e.payload.side===side&&e.name.startsWith('punch_'))&&(this.evidence.oppositePinnedScalePunch(side)||this.evidence.oppositeReacquisitionGuardDrop(side))){
         this.evidence.discardPinnedScaleAssociation(side);
         this.sweeps[side].reset();for(const r of this.cues[side])r.reset();
         continue;

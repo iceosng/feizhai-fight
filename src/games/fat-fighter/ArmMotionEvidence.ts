@@ -313,6 +313,71 @@ export function observedDistantLowPinnedWristTransport(frames:readonly Observati
     end.reach-p.reach>=.04&&end.reach-p.reach<=.20;
 }
 
+/** A very low, already-extended glove that retracts in screen/reach
+ * while the torso moves sideways is not a new straight. Unlike the
+ * pinned-wrist check, require substantial actual inward wrist travel,
+ * a shortening arm after an extended outward rest, and no depth
+ * beyond the shoulder. The opposite low arm corroborates the body drift.
+ * Use only measured delivery gaps (at most one missing 30Hz frame). */
+export function observedDistantLowRetractingArm(frames:readonly Observation[],side:Side){
+  if(frames.length!==4)return false;
+  const first=frames[0],last=frames[3],other=side==='left'?'right':'left',sign=side==='left'?1:-1;
+  const dt=last.sourceAt!-first.sourceAt!;
+  if(!Number.isFinite(dt)||dt<125||dt>185||Math.abs(last.at-first.at-dt)>32||
+    frames.some((f,i)=>f.sourceInvalid||!Number.isFinite(f.at)||!Number.isFinite(f.sourceAt)||
+      i>0&&(f.sourceAt!-frames[i-1].sourceAt!<29||f.sourceAt!-frames[i-1].sourceAt!>70||
+      f.at-frames[i-1].at<15||f.at-frames[i-1].at>88||Math.abs(f.at-frames[i-1].at-(f.sourceAt!-frames[i-1].sourceAt!))>35)))return false;
+  const a=frames.map(f=>f.arms[side]),b=frames.map(f=>f.arms[other]);
+  if(a.some(x=>!measuredArmGeometry(x)||x.segments!.confidence<.88||x.screenSpan<.12||x.screenSpan>.20||
+     x.image.y<1.18||x.metric.y<1.40||x.elbow<137||x.projectedElbow<138||x.reach<1.39||x.metric.z<-.06)||
+     b.some(x=>!measuredArmGeometry(x)||x.segments!.confidence<.65||x.image.y<.98||x.metric.y<1.03||
+     x.projectedElbow<145||x.elbow<115))return false;
+  const aa=a as Arm[],bb=b as Arm[],[p,m,n,e]=aa,[q,,,o]=bb;
+  const range=(xs:number[])=>Math.max(...xs)-Math.min(...xs);
+  return Math.max(...aa.map(x=>x.screenSpan))<=1.10*Math.min(...aa.map(x=>x.screenSpan))&&
+    p.image.x*sign>=.92&&e.image.x*sign>=.25&&
+    [m,n,e].every((x,i)=>(aa[i].image.x-x.image.x)*sign>=.09&&aa[i].reach-x.reach>=.015&&aa[i].metric.z-x.metric.z>=.03)&&
+    (p.image.x-e.image.x)*sign>=.58&&(p.metric.x-e.metric.x)*sign>=.32&&
+    p.reach-e.reach>=.18&&p.metric.z-e.metric.z>=.30&&e.metric.z>=-.06&&
+    (p.rawWrist!.x-e.rawWrist!.x)*sign>=.76*p.screenSpan&&
+    range(aa.map(x=>x.rawWrist!.y))<=.08*p.screenSpan&&
+    (p.rawShoulder!.x-e.rawShoulder!.x)*sign>=.18*p.screenSpan&&
+    (q.rawShoulder!.x-o.rawShoulder!.x)*sign>=.15*q.screenSpan&&
+    (q.rawWrist!.x-o.rawWrist!.x)*sign>=.10*q.screenSpan&&
+    Math.abs(o.image.x-q.image.x)<=.12;
+}
+
+/** During a rapid opposite-wrist reassignment, an otherwise compact
+ * glove can acquire a false forward vector as shoulder width increases.
+ * The measured active glove moves down, not toward the target; it stays
+ * folded and the opposite wrist jumps from very low to shoulder height.
+ * No prior accepted hit is required, and no missing frame is invented. */
+export function observedOppositeReacquisitionGuardDrop(frames:readonly Observation[],side:Side){
+  if(frames.length!==4)return false;
+  const [f,,,e]=frames,other=side==='left'?'right':'left',sign=side==='left'?1:-1;
+  const dt=e.sourceAt!-f.sourceAt!;
+  if(!Number.isFinite(dt)||dt<90||dt>125||Math.abs(e.at-f.at-dt)>35||
+    frames.some((x,i)=>x.sourceInvalid||!Number.isFinite(x.at)||!Number.isFinite(x.sourceAt)||
+      i>0&&(x.sourceAt!-frames[i-1].sourceAt!<17||x.sourceAt!-frames[i-1].sourceAt!>65||
+      x.at-frames[i-1].at<12||x.at-frames[i-1].at>75||Math.abs(x.at-frames[i-1].at-(x.sourceAt!-frames[i-1].sourceAt!))>32)))return false;
+  const a=frames.map(x=>x.arms[side]),b=frames.map(x=>x.arms[other]);
+  if(a.some(x=>!measuredArmGeometry(x)||x.segments!.confidence<.94||x.screenSpan<.12||x.screenSpan>.22||
+      x.elbow>82||x.projectedElbow>44||x.image.y<.70||x.metric.y<.30||x.image.x*sign>-.32)||
+    b.some(x=>!measuredArmGeometry(x)||x.segments!.confidence<.56||x.segments!.confidence>.76))return false;
+  const aa=a as Arm[],bb=b as Arm[],[p,u,,z]=aa,[q,w,,o]=bb;
+  return z.screenSpan/p.screenSpan>=1.17&&z.screenSpan/p.screenSpan<=1.33&&
+    aa.every((x,i)=>i===0||x.screenSpan>aa[i-1].screenSpan)&&
+    Math.abs(z.rawShoulder!.x-p.rawShoulder!.x)<=.045*p.screenSpan&&
+    Math.abs(z.rawWrist!.x-p.rawWrist!.x)<=.10*p.screenSpan&&
+    z.rawWrist!.y-u.rawWrist!.y>=.28*p.screenSpan&&
+    z.image.y>=p.image.y&&z.metric.z<=p.metric.z-.16&&
+    q.image.y>=2.2&&w.image.y<.65&&o.image.y<.5&&
+    q.rawWrist!.y-w.rawWrist!.y>=1.8*q.screenSpan&&
+    w.metric.z<=q.metric.z-.26&&q.projectedElbow>=95&&w.projectedElbow<=55&&
+    (q.rawShoulder!.x-o.rawShoulder!.x)*sign>=.13*q.screenSpan&&
+    Math.abs(w.rawWrist!.x-o.rawWrist!.x)<=.08*q.screenSpan;
+}
+
 /** A low paired exchange can leave a nearly static hooked elbow as
  * the two wrists settle or reverse. Observed projected shape and paired
  * translation must corroborate the weak metric correction; a single
@@ -5222,6 +5287,10 @@ export class ArmMotionEvidence {
   /** A rejected association is a tracking break, not a consumed strike.
    * Keep the other arm's history and clocks intact; do not allow the
    * same bad geometry to fire on the very next observation. */
+  oppositeReacquisitionGuardDrop(side:Side){
+    return this.closeCandidate&&!this.teacher&&!this.currentSourceInvalid&&
+      observedOppositeReacquisitionGuardDrop(this.history.slice(-4),side);
+  }
   discardPinnedScaleAssociation(side:Side){
     for(const f of this.history)delete f.arms[side];
     for(const f of this.transportHistory)delete f.arms[side];
@@ -5231,7 +5300,7 @@ export class ArmMotionEvidence {
   }
   lowPinnedWristTransport(side:Side){
     if(!this.closeCandidate||this.closeMode||this.teacher||this.currentSourceInvalid)return false;
-    return [6,7,8].some(n=>observedDistantLowPinnedWristTransport(this.history.slice(-n),side));
+    return observedDistantLowRetractingArm(this.history.slice(-4),side)||[6,7,8].some(n=>observedDistantLowPinnedWristTransport(this.history.slice(-n),side));
   }
   canHit(side:Side){
     const a=this.arms[side],other=this.arms[side==='left'?'right':'left'];
