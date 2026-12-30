@@ -346,7 +346,8 @@ export class UpperBodyRecognition {
       const repeatOf=this.evidence.fastRepeatOf(side);
       if(now<this.arms[side].next&&(repeatOf===undefined||repeatOf!==this.arms[side].next-205))continue;
       const priority=(e:GameEvent)=>/^(uppercut|hook|slash)_/.test(e.name)?1:0;
-      const strike=events.filter(e=>e.type==='attack'&&e.payload.side===side)
+      const strike=events.filter(e=>e.type==='attack'&&e.payload.side===side&&
+        (!/^(punch|hook)_/.test(e.name)||!this.evidence.lowReciprocalTransport(side)))
         .sort((a,b)=>priority(b)-priority(a)||b.confidence-a.confidence)[0];
       if(strike){
         if(typeof strike.payload.fastRepeatOf==='number'&&strike.payload.fastRepeatOf===repeatOf){
