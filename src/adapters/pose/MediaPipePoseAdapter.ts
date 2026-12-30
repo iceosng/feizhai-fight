@@ -12,6 +12,7 @@ import { JOINT_NAMES } from '../../core/types';
 import type { PoseSample } from '../../core/runtime/HumanRuntime';
 import { resolveVisionFiles } from './visionFiles';
 import {poseMarginHeight,remapPoseMargin} from './PoseInputMargin';
+import {PrimaryPoseSelector} from './PrimaryPoseSelector';
 
 // GIE joint name → MediaPipe BlazePose landmark index.
 const LM: Record<JointName, number> = {
@@ -35,6 +36,8 @@ export interface MediaPipeAdapterOptions {
   wasmBase?: string;
   /** 'lite' | 'full' | 'heavy' delegate quality vs speed hint (uses GPU when available). */
   delegate?: 'GPU' | 'CPU';
+  /** Optional foreground candidate lock; one camera, at most two poses. */
+  primaryTarget?:boolean;
   /** Resolved absolute asset paths for an isolated worker. */
   fileset?: Awaited<ReturnType<typeof resolveVisionFiles>>;
 }
@@ -48,6 +51,8 @@ export class MediaPipePoseAdapter {
   readonly source = 'mediapipe';
   private landmarker: PoseLandmarker | null = null;
   private frame = 0;
+  private selector=new PrimaryPoseSelector();
+  resetSelection(){this.selector.reset();}
   private marginCanvas?:HTMLCanvasElement|OffscreenCanvas;
   private opts: MediaPipeAdapterOptions & { modelPath: string; delegate: 'GPU' | 'CPU' };
 
@@ -60,7 +65,7 @@ export class MediaPipePoseAdapter {
     this.landmarker = await PoseLandmarker.createFromOptions(fileset, {
       baseOptions: { modelAssetPath: this.opts.modelPath, delegate: this.opts.delegate },
       runningMode: 'VIDEO',
-      numPoses: 1,
+      numPoses: this.opts.primaryTarget?2:1,
       minPoseDetectionConfidence: 0.5,
       minPosePresenceConfidence: 0.5,
       minTrackingConfidence: 0.5
@@ -88,7 +93,9 @@ export class MediaPipePoseAdapter {
       }
     }
     const result = this.landmarker.detectForVideo(input, timestampMs);
-    const pose = result.landmarks?.[0];
+    const chosen=this.opts.primaryTarget?this.selector.select(result.landmarks??[],timestampMs,w/Math.max(1,h),scaleY):0;
+    if(chosen===null)return null;
+    const pose = result.landmarks?.[chosen];
     if (!pose || pose.length < 33) return null;
 
     const joints = {} as PoseSample['joints'];
@@ -99,7 +106,7 @@ export class MediaPipePoseAdapter {
       joints[name] = remapPoseMargin(raw,confidence,scaleY);
     }
 
-    const metric = result.worldLandmarks?.[0];
+    const metric = result.worldLandmarks?.[chosen];
     let worldJoints: PoseSample['worldJoints'];
     if (metric?.length >= 33) {
       worldJoints = {} as NonNullable<PoseSample['worldJoints']>;
@@ -117,6 +124,6 @@ export class MediaPipePoseAdapter {
   dispose(): void {
     this.landmarker?.close();
     this.landmarker = null;
-    this.marginCanvas=undefined;
+    this.marginCanvas=undefined;this.selector.reset();
   }
 }
