@@ -237,7 +237,7 @@ export class UpperBodyRecognition {
     const {joints:raw}=sample;
     this.pinnedHand.update(sample,now);this.staticPalm.update(sample,now);this.proneArm.update(sample,now);this.reclinedArm.update(sample,now);
     if(heldGap&&visible(raw.nose,.55))this.slip.resumeHeld(heldGap,raw.nose.raw,ref,now);
-    this.evidence.update(sample,now);
+    this.evidence.update(sample,now,{left:this.arms.left.returnRequired,right:this.arms.right.returnRequired});
     const rearwardSwing=this.rearwardSwing.update(sample,now);
     const dt=Math.max(1/120,Math.min(1/8,(now-this.lastGood)/1000));
     if(!this.count)this.started=now;
@@ -271,7 +271,7 @@ export class UpperBodyRecognition {
           else if(!this.evidence.usesCloseRest&&wrist.z-shoulder.z>-.11*ref.unit&&wrist.y>shoulder.y-ref.unit*.10)a.returnRequired=false;
         }
         tracking[side]=a.count>=3&&now-a.since>=WARM;
-        ready[side]=tracking[side]&&!a.returnRequired;
+        ready[side]=tracking[side]&&(!a.returnRequired||this.evidence.recoveredStraight(side));
       }else{
         if(a.count>=3)a.returnRequired=true;
         a.count=0;
@@ -375,6 +375,7 @@ export class UpperBodyRecognition {
           const obs=repeatRecoveryObservation(sample,now,ref.unit);
           if(obs)this.repeatRecovery={start:obs,previous:obs,unit:ref.unit,turned:false};
         }
+        if(this.evidence.recoveredStraight(side))this.arms[side].returnRequired=false;
         accepted.push(strike);this.arms[side].next=now+205;this.evidence.consume(side,now);
       }
     }

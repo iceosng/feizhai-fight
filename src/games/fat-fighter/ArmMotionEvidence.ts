@@ -7,7 +7,7 @@ import {ProfileStraightCue} from './ProfileStraightCue';
 type Side = typeof BODY_SIDES[number];
 type Arm = {metric:Vec3; image:{x:number;y:number}; elbowImage:{x:number;y:number}; headScreen:number; borderY:number; elbow:number; projectedElbow:number; reach:number; screenSpan:number; rearmQuality:boolean; segments?:{upper:number;fore:number;confidence:number}; hipImage?:{x:number;y:number}; rawWrist?:{x:number;y:number}; rawShoulder?:{x:number;y:number}; seatedThigh?:true};
 type Observation = {at:number; sourceAt?:number; sourceInvalid?:boolean; arms: Partial<Record<Side,Arm>>};
-type Evidence = { observedFrontal?:true; eligible:boolean; forward:boolean; depth:number; score:number; straightConfirmed?:boolean; sparseKindConfirmed?:boolean; fastRepeatOf?:number; kind:'punch'|'hook'|'uppercut'|'slash' };
+type Evidence = { observedFrontal?:true; recoveredFrontal?:true; eligible:boolean; forward:boolean; depth:number; score:number; straightConfirmed?:boolean; sparseKindConfirmed?:boolean; fastRepeatOf?:number; kind:'punch'|'hook'|'uppercut'|'slash' };
 const empty=():Evidence=>({eligible:false,forward:false,depth:0,score:0,kind:'punch'});
 const dist=(a:Vec3,b:Vec3)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
 const sub=(a:Vec3,b:Vec3,unit=1):Vec3=>({x:(a.x-b.x)/unit,y:(a.y-b.y)/unit,z:(a.z-b.z)/unit});
@@ -3299,6 +3299,34 @@ function measuredCloseGeometryOnly(frames:readonly Observation[],confidence:numb
  * opens; a stationary opposite glove may share model depth changes.
  * Require a large measured independent wrist excursion, also when a
  * single source delivery was absent. */
+/** Very close, 15FPS camera view after one hand was genuinely lost and
+ * reacquired. The actual near-face folded glove opens outward through
+ * the shoulder line, rising with a measurable elbow and depth opening;
+ * the other separately observed compact glove remains in its own guard.
+ * This proof is used only for the tracking-return reservation, never as
+ * an ordinary broad sensitivity change or a release from accepted use. */
+export function observedCloseReacquiredOutwardPunch(frames:readonly Observation[],side:Side){
+ if(frames.length!==3||frames.some(f=>f.sourceAt===undefined)||!sourceTimedFrontalWindow(frames)||
+    !frames.every(f=>BODY_SIDES.every(s=>{
+      const a=f.arms[s];return measuredArmGeometry(a)&&a.segments!.confidence>=.84&&Number.isFinite(a.headScreen)&&a.screenSpan>=.42&&a.screenSpan<=.55;
+    })))return;
+ const other=side==='left'?'right':'left',a=frames[0].arms[side]!,b=frames[1].arms[side]!,p=frames[2].arms[side]!,q=frames[0].arms[other]!,v=frames[1].arms[other]!,w=frames[2].arms[other]!;
+ const d=frontalTravel(a,p,q),stage=frontalTravel(a,b,q),late=frontalTravel(b,p,v),o=frontalTravel(q,w,a),sgn=side==='left'?1:-1;
+ if(!d.sign||a.elbow>85||b.elbow>88||a.projectedElbow>13||b.projectedElbow>19||
+    a.headScreen>.60||b.headScreen>.74||a.image.y>-.18||a.image.y<-.36||b.image.y>-.29||b.image.y<-.48||
+    a.image.x*d.sign>-.12||a.metric.x*sgn>-.08||p.image.x*d.sign<.12||p.metric.x*sgn<.055||
+    p.elbow<88||p.elbow>116||p.projectedElbow<26||p.projectedElbow>58||p.projectedElbow-a.projectedElbow<20||
+    p.image.y>-.31||p.image.y<-.55||p.headScreen<.74||p.headScreen-a.headScreen<.25||
+    p.metric.z>-.86||p.reach<.90||d.e<9||late.e<9||late.r<.065||late.z<.065||
+    (d.e<12||p.elbow<89)&&(late.r<.10||late.z<.10||p.segments!.confidence<.90)||
+    d.x>-.31||stage.x>-.085||late.x>-.16||d.y<.075||d.sh>.18||
+    q.projectedElbow>18||v.projectedElbow>18||w.projectedElbow>18||q.image.y<.17||w.image.y<.17||w.image.y>.42||
+    q.headScreen<.80||w.headScreen<.84||Math.abs(o.h)>.22||Math.abs(o.x)>.15||Math.abs(o.y)>.15||o.sh>.14||
+    p.screenSpan/a.screenSpan<.88||p.screenSpan/a.screenSpan>1.08||
+    Math.hypot(p.rawWrist!.x-w.rawWrist!.x,p.rawWrist!.y-w.rawWrist!.y)<.87*a.screenSpan||
+    Math.abs(p.segments!.fore-a.segments!.fore)>.22||Math.abs(p.segments!.upper-a.segments!.upper)>.15)return;
+ return {rest:a,score:Math.hypot(d.x,d.y,Math.max(0,late.r),Math.max(0,late.z))};
+}
 export function observedCloseImageDominantStraight(frames:readonly Observation[],side:Side){
  if(!(sourceTimedFrontalWindow(frames)||oneMissedSparseSourceWindow(frames))||!measuredCloseGeometryOnly(frames,.95))return;
  const other=side==='left'?'right':'left',a=frames[0].arms[side]!,p=frames[frames.length-1].arms[side]!,q=frames[0].arms[other]!,w=frames[frames.length-1].arms[other]!,d=frontalTravel(a,p,q),o=frontalTravel(q,w,a);
@@ -4058,7 +4086,7 @@ export class ArmMotionEvidence {
   get usesCloseRest(){return this.closeMode;}
   constructor(private readonly closeCandidate=false,private readonly teacher?:MotionTeacher){}
   reset(){this.profileStraight.reset();this.history=[];this.transportHistory=[];this.used={};this.arms={left:empty(),right:empty()};this.references={};this.strikePeaks={};this.anchors={};this.compactRestart={};this.pending={};this.closeMode=false;this.modeSamples=[];this.modeDecided=false;this.available=false;this.start=-Infinity;this.lastHit=undefined;this.shieldUntil=-Infinity;this.exerciseUntil=-Infinity;this.lowExerciseUntil=-Infinity;this.lowVerticalHistory=[];this.partialLiftHistory=[];this.partialLiftUntil={};this.pushAligned=false;this.observedPush=false;}
-  update(sample:PoseSample,now:number){
+  update(sample:PoseSample,now:number,trackingReturn?:Record<Side,boolean>){
     this.arms={left:empty(),right:empty()};this.references={};this.strikePeaks={};this.pushAligned=false;this.observedPush=false;
     this.currentSourceAt=typeof sample.observationTime==='number'&&Number.isFinite(sample.observationTime)?sample.observationTime:undefined;this.currentSourceInvalid=!!sample.observationTimeInvalid||sample.observationTime!==undefined&&!Number.isFinite(sample.observationTime);
     if(this.currentSourceInvalid)for(const side of BODY_SIDES)if(this.used[side])delete this.used[side]!.fastClose;
@@ -4455,7 +4483,8 @@ export class ArmMotionEvidence {
       if(!this.used[s]&&!settledOppositeRecentlyHit&&!this.teacher&&!this.currentSourceInvalid&&
         now-this.start>=250&&now>=(this.partialLiftUntil[s]??-Infinity)&&now>=this.shieldUntil&&
         now>=this.lowExerciseUntil&&!this.isBilateralExercise(now)){
-        const proof=observedFrontalStraightProof(frontalFrames,s)??observedFrontalStraightProof(frontalFrames.slice(-3),s)??
+        const recovered=this.closeMode&&trackingReturn?.[s]?observedCloseReacquiredOutwardPunch(frontalFrames.slice(-3),s):undefined;
+        const proof=recovered??observedFrontalStraightProof(frontalFrames,s)??observedFrontalStraightProof(frontalFrames.slice(-3),s)??
           observedReciprocalFrontalStraight(frontalFrames,s)??observedReciprocalFrontalStraight(frontalFrames.slice(-3),s)??
           observedFrontalOpeningWithGuardLift(frontalFrames,s)??observedFrontalOpeningWithGuardLift(frontalFrames.slice(-3),s)??
           observedFrontalLineOpening(frontalFrames,s)??observedFrontalLineOpening(frontalFrames.slice(-3),s)??
@@ -4471,7 +4500,7 @@ export class ArmMotionEvidence {
             observedCloseOutwardLineOpening(frontalFrames,s)):undefined);
         if(proof){
           if(this.closeMode&&observedCloseEarlyFoldReserve(proof.rest,a)){delete this.pending[s];continue;}
-          this.arms[s]={eligible:true,forward:false,depth:0,score:proof.score,kind:'punch',straightConfirmed:true,sparseKindConfirmed:true,observedFrontal:true};
+          this.arms[s]={eligible:true,forward:false,depth:0,score:proof.score,kind:'punch',straightConfirmed:true,sparseKindConfirmed:true,observedFrontal:true,...(recovered?{recoveredFrontal:true as const}:{})};
           this.references[s]=proof.rest;this.strikePeaks[s]=a;delete this.pending[s];continue;
         }
       }
@@ -5035,6 +5064,7 @@ export class ArmMotionEvidence {
     return a.eligible&&(!other.eligible||this.canPush()||a.score>other.score*1.16);
   }
   fastRepeatOf(side:Side){return this.canHit(side)?this.arms[side].fastRepeatOf:undefined;}
+  recoveredStraight(side:Side){return this.arms[side].recoveredFrontal===true&&this.canHit(side);}
   confirmsStraight(side:Side){return this.arms[side].straightConfirmed===true&&this.canHit(side);}
   confirmedSparseKind(side:Side){return this.arms[side].sparseKindConfirmed===true&&this.canHit(side)?this.arms[side].kind:undefined;}
   hasObservedFrontalPush(){return this.observedPush&&this.canPush();}
