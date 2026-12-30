@@ -1,0 +1,75 @@
+{
+  "provenance": "PRE INFERENCE visual review. Five obvious broad arm extension bag strikes by one adult, partial windows only; no subtype labeling; guard/wrapping, walking, overhead seated exercise and spin non-strike windows. Other clips stress only. Grouped by person/source conservatively, no release accuracy.",
+  "cases": [
+    {
+      "trace": "smithers_bag_front-original-lite.json",
+      "group": "smithers-2017-boxing-sports",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase60-bag-partial-sport",
+      "target_box": [
+        0.15,
+        0.02,
+        0.88,
+        0.82
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 2650,
+          "end_ms": 3270
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3700,
+          "end_ms": 4200
+        }
+      ]
+    },
+    {
+      "trace": "smithers_bag_side-original-lite.json",
+      "group": "smithers-2017-boxing-sports",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase60-bag-partial-sport",
+      "target_box": [
+        0.03,
+        0.02,
+        0.98,
+        0.9
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 1120,
+          "end_ms": 1650
+        }
+      ]
+    },
+    {
+      "trace": "smithers_bag_oblique-original-lite.json",
+      "group": "smithers-2017-boxing-sports",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase60-bag-partial-sport",
+      "target_box": [
+        0.05,
+        0.02,
+        0.95,
+        0.9
+      ],
+      "windows": [
+        {
+          "name": "arm_strike",
+          "start_ms": 1050,
+          "end_ms": 1580
+        },
+        {
+          "name": "arm_strike",
+          "start_ms": 3450,
+          "end_ms": 4040
+        }
+      ]
+    }
+  ]
+}

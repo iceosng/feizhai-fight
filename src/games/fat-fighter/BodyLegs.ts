@@ -175,19 +175,33 @@ export function compactKneeTranslatedSupportProof(frames:readonly FastSideFrame[
     return k.trusted&&s.trusted&&f.supportVisible[other]&&
       [k.bend,k.projected,k.knee,k.ankle,k.screenKnee,k.screenAnkle,s.bend,s.projected,s.knee,s.ankle,s.screenAnkle,p.x,p.y].every(Number.isFinite)&&
       k.bend<=58&&k.projected<=45&&k.knee<=-.50&&k.ankle<=.62&&k.screenKnee<=-.35&&k.screenAnkle<=.48&&
-      s.bend>=134&&s.projected>=126&&s.knee>=1.05&&s.ankle>=2.25&&s.screenAnkle>=1.55&&
+      s.bend>=132&&s.projected>=126&&s.knee>=1.0&&s.ankle>=2.25&&s.screenAnkle>=1.55&&
       Math.abs(p.x-shoe.x)<=.065*torso&&p.y<=shoe.y+.015*torso;
   }))return false;
   const drop=shoe.y-last.feet[other].y;
   if(drop<.12*torso||drop>.28*torso||
     Math.abs(a.heel.y-b.heel.y-drop)>.055*torso||Math.abs(a.toe.y-b.toe.y-drop)>.07*torso)return false;
-  return frames.every((f,i)=>{
+  const rigid=(limit:number,step:number)=>frames.every((f,i)=>{
     const p=pts[i]!,foot=f.feet[other];
     const vec=(q:{x:number;y:number},r:{x:number;y:number})=>({x:q.x-r.x,y:q.y-r.y});
-    const same=(u:{x:number;y:number},v:{x:number;y:number})=>Math.hypot(u.x-v.x,u.y-v.y)<=.075*torso;
+    const same=(u:{x:number;y:number},v:{x:number;y:number})=>Math.hypot(u.x-v.x,u.y-v.y)<=limit*torso;
     return same(vec(p.heel,foot),vec(a.heel,shoe))&&same(vec(p.toe,foot),vec(a.toe,shoe))&&
-      (i===0||foot.y<=frames[i-1].feet[other].y+.006*torso&&foot.y>=frames[i-1].feet[other].y-.085*torso);
+      (i===0||foot.y<=frames[i-1].feet[other].y+.006*torso&&foot.y>=frames[i-1].feet[other].y-step*torso);
   });
+  // Preserve the earlier strict skeletal branch. A tiny change in the
+  // inferred supporting knee or a single larger apparent vertical step
+  // is allowed only with stronger, independently measured shoe geometry:
+  // heel/toe/ankle move in one direction and hold their relative shape.
+  if(frames.every(f=>f.legs[other].bend>=134&&f.legs[other].knee>=1.05)&&rigid(.075,.085))return true;
+  return drop>=.18*torso&&drop<=.26*torso&&
+    Math.abs(a.heel.y-b.heel.y-drop)<=.045*torso&&Math.abs(a.toe.y-b.toe.y-drop)<=.045*torso&&
+    frames.every((f,i)=>{
+      const p=pts[i]!,foot=f.feet[other];
+      if(Math.abs(foot.x-shoe.x)>.05*torso||f.legs[side].knee>-.60||f.legs[side].screenKnee>-.40)return false;
+      if(i===0)return true;
+      const prev=frames[i-1].feet[other],prevP=pts[i-1]!,dy=prev.y-foot.y;
+      return Math.abs(prevP.heel.y-p.heel.y-dy)<=.05*torso&&Math.abs(prevP.toe.y-p.toe.y-dy)<=.05*torso;
+    })&&rigid(.065,.105);
 }
 
 /** A lifted leg must be supported by the other visible planted foot. The

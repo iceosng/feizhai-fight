@@ -238,3 +238,5 @@ for(const side of ['left','right'] as const)for(let seed=0;seed<100;seed++){
 console.log('CROPPED HIGH LEG: 200 varied cadence/mirror cases, two observations, bounded foot loss, no inferred kicks, hard reset, ordinary steps passed.');
 import {runPhase59KneeProofs} from './phase59-knee-proof';
 runPhase59KneeProofs(assert);
+import {runPhase60KneeProofs} from './phase60-knee-proof';
+runPhase60KneeProofs(assert);

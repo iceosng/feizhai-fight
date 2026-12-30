@@ -1,0 +1,165 @@
+{
+  "provenance": "PRE INFERENCE visual review. Five obvious broad arm extension bag strikes by one adult, partial windows only; no subtype labeling; guard/wrapping, walking, overhead seated exercise and spin non-strike windows. Other clips stress only. Grouped by person/source conservatively, no release accuracy.",
+  "cases": [
+    {
+      "trace": "smithers_wrap-original-lite.json",
+      "group": "smithers-2017-boxing-sports",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase60-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          3150
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "smithers_guard_hops-original-lite.json",
+      "group": "smithers-2017-boxing-sports",
+      "split": "development",
+      "profile": "full",
+      "cohort": "phase60-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          2320
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "smithers_walk_away-original-lite.json",
+      "group": "smithers-2017-boxing-sports",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase60-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          1180
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "smithers_prepare-original-lite.json",
+      "group": "smithers-2017-boxing-sports",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase60-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          2320
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "sandifer_seated_overhead-original-lite.json",
+      "group": "sandifer-fit-for-duty-chair-same-instructor",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase60-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          4950
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "sandifer_seated_waist-original-lite.json",
+      "group": "sandifer-fit-for-duty-chair-same-instructor",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase60-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          6500
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "spin_side_riders-original-lite.json",
+      "group": "ederle-2020-spin-class",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase60-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          6550
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    },
+    {
+      "trace": "spin_seated_front-original-lite.json",
+      "group": "ederle-2020-spin-class",
+      "split": "development",
+      "profile": "upper",
+      "cohort": "phase60-reviewed-arm-negative",
+      "windows": [
+        [
+          0,
+          7050
+        ]
+      ],
+      "forbidden_attack_families": [
+        "punch",
+        "hook",
+        "uppercut",
+        "slash",
+        "stab"
+      ]
+    }
+  ]
+}
