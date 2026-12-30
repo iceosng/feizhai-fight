@@ -154,6 +154,11 @@ const app=await createServer({server:{host:'127.0.0.1',port,strictPort:true,hmr:
         if(window.ptsPlaying)window.ptsAudit.dodges.push({direction:e.payload.direction,at:e.timestamp,ready:this.inputReady});
         return dodge.call(this,e);
       };
+      const jump=Game.prototype.onPlayerJump;
+      Game.prototype.onPlayerJump=function(at=performance.now()){
+        if(window.ptsPlaying)window.ptsAudit.jumps.push({at,ready:this.inputReady,phase:this.state});
+        return jump.call(this,at);
+      };
       const guard=Game.prototype.setPlayerGuard;
       Game.prototype.setPlayerGuard=function(active,...args){
         if(window.ptsPlaying&&active)window.ptsAudit.guards.push({at:performance.now(),ready:this.inputReady});
@@ -212,7 +217,7 @@ try{
     window.sourceIndex=0;window.ptsPlaying=false;window.ptsPending=()=>vfc.size;
     let hidden=false;Object.defineProperty(document,'hidden',{configurable:true,get:()=>hidden});
     window.hideNow=()=>{hidden=true;document.dispatchEvent(new Event('visibilitychange'))};
-    window.ptsAudit={decoded:[],recognized:[],admission:[],contacts:[],damage:[],dodges:[],readiness:[],framing:[],guards:[],avatar:[],state:null};
+    window.ptsAudit={decoded:[],recognized:[],admission:[],contacts:[],damage:[],dodges:[],jumps:[],readiness:[],framing:[],guards:[],avatar:[],state:null};
     Object.defineProperty(performance,'now',{value:()=>now});
     window.requestAnimationFrame=fn=>{raf.set(++id,fn);return id};
     window.cancelAnimationFrame=key=>raf.delete(key);
@@ -293,7 +298,13 @@ try{
       assert.deepEqual(sourceContacts.map(({wallTime,...rest})=>rest),expected,'source-time contact windows differ');
     }
   }
-  const report={sourceContacts,controlledDropAt,trace:trace.name,synthetic,thinned,pixelSampled,browserPresented,browserObservations:trace.browser_observations,sampling:trace.sampled_observations,profile,sourceHash:trace.source_sha256,preflight:{name:calibration.name,sha256:calibration.source_sha256,frame:calibrationIndex,separate:true,browserObservations:calibration.browser_observations},frames:timeline.length,baseline,...result,errors};
+  const sourceJumps=!synthetic?result.jumps.map(d=>{
+    const row=trace.frames.find(f=>Math.abs(f.t-(d.at-baseline.at))<1e-6);
+    assert(row,'jump does not refer to a delivered real observation');
+    return {sourceTime:row.sourceTime??row.t,ready:d.ready};
+  }):undefined;
+  if(process.env.PTS_EXPECT_SOURCE_JUMPS)assert.deepEqual(sourceJumps,JSON.parse(process.env.PTS_EXPECT_SOURCE_JUMPS),'source-time jump callbacks differ');
+  const report={sourceJumps,sourceContacts,controlledDropAt,trace:trace.name,synthetic,thinned,pixelSampled,browserPresented,browserObservations:trace.browser_observations,sampling:trace.sampled_observations,profile,sourceHash:trace.source_sha256,preflight:{name:calibration.name,sha256:calibration.source_sha256,frame:calibrationIndex,separate:true,browserObservations:calibration.browser_observations},frames:timeline.length,baseline,...result,errors};
   console.log(JSON.stringify(report,null,2));
   assert.deepEqual(errors,[]);
   assert.equal(result.decoded.length,timeline.length,'capture missed a controlled source observation');

@@ -92,3 +92,18 @@ for(const profile of ['full','upper'] as const){
  }
 }
 console.log('RE-ENTRY FRAMING: 200 tiny peripheral face+torso cases, centered and close edge controls.');
+const upperPose=frame(10,undefined,0,1,1,false);
+const both={...ready,upperArms:{left:{tracking:true,returnRequired:true},right:{tracking:true,returnRequired:false}}};
+const returning=cameraFraming('upper',upperPose,both,16/9);
+check(returning.ready&&returning.reason==='arm-return'&&returning.text.includes('左手：先收回')&&returning.text.includes('右手：已跟踪'),'one returning arm advisory preserves entry and other arm');
+const warming={...both,upperArms:{left:{tracking:false,returnRequired:false},right:{tracking:true,returnRequired:false}}};
+check(cameraFraming('upper',upperPose,warming,16/9).reason==='arm-warm','not stable is not advertised as tracked');
+const lost=structuredClone(upperPose);lost.joints.left_elbow.confidence=0;
+const one=cameraFraming('upper',lost,both,16/9);
+check(one.ready&&one.reason==='one-arm'&&one.text.includes('左手：手肘或手腕没拍清')&&one.text.includes('右手：已跟踪'),'anatomical side-specific partial capture');
+lost.joints.right_wrist.confidence=0;
+check(!cameraFraming('upper',lost,both,16/9).ready,'both arms missing remains an entry block');
+check(!cameraFraming('upper',null,both,16/9).ready,'stale advisory cannot rescue absent pose');
+check(!cameraFraming('upper',upperPose,{...both,discontinuity:'peripheral'},16/9).ready,'identity cut beats advisory');
+check(cameraFraming('full',frame(11),both,16/9).reason==='ready','full mode untouched');
+console.log('UPPER ARM ADVISORY PASS: actual arm visibility and independent return/warm status; no change in entry gate or full mode');

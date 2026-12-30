@@ -64,6 +64,62 @@ export function plantedPivotJumpVeto(frame:JumpFrame,history:readonly JumpFrame[
 }
 
 
+/** An ordinary opening step can appear as a bilateral ankle rise when
+ * the camera or subject moves. Only veto when a measured same-side shoe
+ * stays nearly fixed in all three consecutive source observations while
+ * its opposite visibly opens outward and lifts. Never use lateral motion
+ * by itself, or infer contact from a missing heel/toe. */
+function observedOpeningStepProof(frame:JumpFrame,history:readonly JumpFrame[],scale:number):number|undefined{
+  const frames=[...history.slice(-2),frame];
+  if(frames.length!==3||!Number.isFinite(scale)||scale<=0||
+    frames.some((f,i)=>!f.contacts||f.sourceInvalid||!Number.isFinite(f.sourceAt)||
+      !Number.isFinite(f.at)||!Number.isFinite(f.hip)||!Number.isFinite(f.spread)||
+      !f.knees.every(Number.isFinite)||!f.feet.every(Number.isFinite)||
+      f.contacts.some(c=>![c.toe.x,c.toe.y,c.heel.x,c.heel.y].every(Number.isFinite))||
+      i>0&&(f.sourceAt!-frames[i-1].sourceAt!<25||f.sourceAt!-frames[i-1].sourceAt!>55||
+        f.at-frames[i-1].at<15||f.at-frames[i-1].at>75||
+        Math.abs(f.at-frames[i-1].at-(f.sourceAt!-frames[i-1].sourceAt!))>30)))return undefined;
+  const [p,,e]=frames,sep=(f:JumpFrame)=>Math.abs(f.contacts![0].toe.x-f.contacts![1].toe.x);
+  if(e.sourceAt!-p.sourceAt!<70||e.sourceAt!-p.sourceAt!>110||
+    e.spread-p.spread<.35||e.spread<p.spread*1.40||sep(e)-sep(p)<.20*scale||
+    sep(e)<.48*scale||p.hip-e.hip<.08*scale||e.knees.some(a=>a<145))return undefined;
+  const span=(xs:number[])=>Math.max(...xs)-Math.min(...xs);
+  for(let s=0;s<2;s++){
+    const o=1-s,shoe=frames.map(f=>f.contacts![s]),a=p.contacts![o],b=e.contacts![o];
+    if(e.knees[s]<155||span(shoe.map(v=>v.toe.x))>.075*scale||span(shoe.map(v=>v.toe.y))>.05*scale||
+      span(shoe.map(v=>v.heel.x))>.13*scale||span(shoe.map(v=>v.heel.y))>.06*scale||
+      span(frames.map(f=>f.feet[s]))>.065*scale)continue;
+    const direction=Math.sign(a.toe.x-p.contacts![s].toe.x);
+    if(direction!==0&&(b.toe.x-a.toe.x)*direction>=.20*scale&&
+      (b.heel.x-a.heel.x)*direction>=.06*scale&&a.toe.y-b.toe.y>=.12*scale&&
+      a.heel.y-b.heel.y>=.06*scale&&p.feet[o]-e.feet[o]>=.08*scale)return s;
+  }
+  return undefined;
+}
+
+/** Continue the same measured shoe-supported step for just the next
+ * actual sample, if the shoe still contacts the same image location and
+ * neither the support nor the swinging foot begins a new upward motion.
+ * No cooldown or synthetic state is consumed. */
+export function observedOpeningStepJumpVeto(frame:JumpFrame,history:readonly JumpFrame[],scale:number){
+  if(observedOpeningStepProof(frame,history,scale)!==undefined)return true;
+  const last=history[history.length-1];
+  if(!last||!frame.contacts||!last.contacts||frame.sourceInvalid||!Number.isFinite(frame.sourceAt)||
+    !Number.isFinite(frame.at)||!Number.isFinite(last.at)||!Number.isFinite(last.sourceAt)||
+    frame.sourceAt!-last.sourceAt!<25||frame.sourceAt!-last.sourceAt!>55||
+    frame.at-last.at<12||frame.at-last.at>75||
+    Math.abs(frame.at-last.at-(frame.sourceAt!-last.sourceAt!))>30)return false;
+  const support=observedOpeningStepProof(last,history.slice(0,-1),scale);
+  if(support===undefined)return false;
+  const s=last.contacts[support],e=frame.contacts[support],other=1-support;
+  return [e.toe.x,e.toe.y,e.heel.x,e.heel.y,frame.hip,...frame.feet].every(Number.isFinite)&&
+    Math.abs(e.toe.x-s.toe.x)<=.075*scale&&Math.abs(e.toe.y-s.toe.y)<=.05*scale&&
+    Math.abs(e.heel.x-s.heel.x)<=.075*scale&&Math.abs(e.heel.y-s.heel.y)<=.05*scale&&
+    Math.abs(frame.feet[support]-last.feet[support])<=.05*scale&&
+    last.feet[other]-frame.feet[other]<=.045*scale&&
+    last.hip-frame.hip<=.045*scale;
+}
+
 type MetricLift = {side:Side; measuredSide:Side; at:number; minAngle:number; minProjected:number; dualExtensionSamples:number; flexFootY:number; samples:number; fired:boolean; highSince?:number; support:{x:number;y:number};before:MetricFootFrame[]; kicked?:{at:number;bend:number;projected:number;ankle:number;screenY:number}; rechamber?:{at:number;lastAt:number;samples:number;minAngle:number;minProjected:number;flexFootY:number}; repeatOnly?:boolean};
 type MetricFootFrame = {at:number; feet:Record<Side,{x:number;y:number}>};
 /** Confirm a high foreshortened kick against an observed bent chamber. */
@@ -753,7 +809,7 @@ export class BodyLegs {
               Math.abs(frame.legReach-p.legReach)>.10;
             return up>.09&&foot.every(x=>x>.055)&&Math.abs(foot[0]-foot[1])<.14&&moving;
           });
-          const pivotPlanted=plantedPivotJumpVeto(frame,this.jumps,scale);
+          const pivotPlanted=plantedPivotJumpVeto(frame,this.jumps,scale)||observedOpeningStepJumpVeto(frame,this.jumps,scale);
           this.jumps.push(frame);
           const symmetricLegs=Math.abs(knees[0]-knees[1])<30&&
             Math.abs(q('left_ankle').y-q('right_ankle').y)<.40*width;

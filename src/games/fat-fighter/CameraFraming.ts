@@ -5,7 +5,7 @@ import type { PoseProfile } from './PoseProfile';
 
 export interface CameraFraming {
   ready: boolean;
-  reason: 'unstable-subject'|'empty'|'shoulders'|'hips'|'face'|'wrists'|'one-arm'|'distance'|'side-view'|'steadiness'|'low-fps'|'ready';
+  reason: 'unstable-subject'|'empty'|'shoulders'|'hips'|'face'|'wrists'|'one-arm'|'arm-return'|'arm-warm'|'distance'|'side-view'|'steadiness'|'low-fps'|'ready';
   text: string;
 }
 
@@ -65,10 +65,27 @@ export function cameraFraming(profile:PoseProfile, sample:PoseSample|null, frame
       ?'你离镜头有点远。靠近摄像头，让脸、肩膀和前臂占画面更大位置。'
       :'你在画面里太小了。靠近一点，让全身占画面高度约三分之二，同时双脚不出画。');
   }
-  const armCount=BODY_SIDES.filter(side=>bodyPointVisible(j[`${side}_wrist`],upper ? .45 : .43)
-    && (!upper||bodyPointVisible(j[`${side}_elbow`],.41))).length;
+  const armVisible=(side:'left'|'right')=>bodyPointVisible(j[`${side}_wrist`],upper ? .45 : .43)
+    && (!upper||bodyPointVisible(j[`${side}_elbow`],.41));
+  const armCount=BODY_SIDES.filter(armVisible).length;
   if(!armCount)return result('wrists',upper?'手肘或手腕没拍到。镜头稍微朝下或坐远一点，把脸放在画面上半部，双手抬到胸前。':'没看清手腕。把双手放在胸口前，别让手腕出画。');
   if(!frame.ready||!frame.visible)return result('steadiness','位置基本合适。正对镜头、保持不动，等识别稳定。');
+  // Global game readiness can mean stable face/torso only. Keep the
+  // existing entry gate as-is; show which anatomical arm has fresh
+  // observed elbow/wrist tracking and which needs a neutral return.
+  if(upper&&frame.upperArms){
+    const status=(side:'left'|'right')=>{
+      const name=side==='left'?'左手':'右手',a=frame.upperArms![side];
+      return !armVisible(side)?name+'：手肘或手腕没拍清':
+        a.returnRequired?name+'：先收回到胸前准备姿势':
+        !a.tracking?name+'：保持入镜，稍稳一下':name+'：已跟踪';
+    };
+    const text=status('left')+'；'+status('right')+'。';
+    if(armCount===1)return result('one-arm','已看清一侧手肘和手腕。'+text,true);
+    if(BODY_SIDES.some(side=>frame.upperArms![side].returnRequired))return result('arm-return','上半身已入镜。'+text,true);
+    if(BODY_SIDES.some(side=>!frame.upperArms![side].tracking))return result('arm-warm','上半身已入镜。'+text,true);
+    return result('ready','上半身已入镜：'+text+'可以开打。',true);
+  }
   if(armCount===1)return result('one-arm',upper?'已看清一侧手肘和手腕。可以开打；想用双拳和格挡，把另一只手也放回画面。':'已看清一只手。可以开打；想用双拳和格挡，把另一只手腕也放回画面。',true);
   return result('ready',upper?'上半身已入镜：能看到脸、肩、手肘和手腕，可以开打。':'双肩、髋部和手腕已入镜，可以开打。',true);
 }

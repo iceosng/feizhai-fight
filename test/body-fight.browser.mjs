@@ -428,9 +428,13 @@ try {
     assert.match(await text('#camera-check-go'),/识别后开打/);
     await tick(370,dt,'bad-wrist');
     assert.match(await text('#camera-check-status'),/已看清一侧/);
+    assert.match(await text('#camera-check-status'),/右手：手肘或手腕没拍清/);
+    assert.match(await text('#camera-check-status'),/左手：/);
     assert.equal(await page.$eval('#camera-check-go',e=>e.disabled),false);
     await tick(370,dt);
     assert.match(await text('#camera-check-status'),/上半身已入镜/);
+    assert.match(await text('#camera-check-status'),/左手：/);
+    assert.match(await text('#camera-check-status'),/右手：/);
     assert.match(await text('#camera-check-legs'),/不需要髋部或腿脚/);
     await tick(370,dt,'wrists-hidden');
     await page.click('#camera-check-go');

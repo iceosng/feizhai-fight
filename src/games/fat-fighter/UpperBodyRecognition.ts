@@ -364,6 +364,12 @@ export class UpperBodyRecognition {
     return {visible:true,ready:true,guard:bothShield&&this.guard.isHolding(),legs:'disabled',events:accepted};
   }
 
+  /** Cheap advisory; does not expose candidates, alter evidence, or rearm. */
+  armAvailability(now:number):NonNullable<BodyFrame['upperArms']>{
+    const state=(side:Side)=>{const a=this.arms[side];return {tracking:a.count>=3&&now-a.since>=WARM,returnRequired:a.returnRequired};};
+    return {left:state('left'),right:state('right')};
+  }
+
   /** Optional diagnostic snapshots are consumed outside the real-time game loop. */
   diagnosticSnapshot(now:number){
     return {warmed:this.count>=4&&now-this.started>=WARM,
