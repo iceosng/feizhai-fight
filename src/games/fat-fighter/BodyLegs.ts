@@ -156,15 +156,16 @@ export function plantedPivotKickProof(frames:readonly FastSideFrame[],side:Side)
  * sweep: metric ankle height may flatten while projected knee opening and
  * lateral displacement agree. Require two distinct extension observations
  * and a compact earlier observation with a visibly stable opposite shoe. */
-export function lateralSweepKickProof(frames:readonly FastSideFrame[],side:Side){
+export function lateralSweepKickProof(frames:readonly FastSideFrame[],side:Side,sparse=false){
   if(frames.length<4||frames.length>6)return false;
+  if(sparse&&(!frames.every(f=>f.fromSource)||!frames.some((f,i)=>i>0&&f.at-frames[i-1].at>55)))return false;
   const other=side==='left'?'right':'left',end=frames[frames.length-1],peak=frames[frames.length-2],c=frames[0],torso=Math.min(...frames.map(f=>f.torso));
   if(!Number.isFinite(torso)||torso<.10||Math.max(...frames.map(f=>f.torso))>torso*1.15||
     frames.some((f,i)=>!Number.isFinite(f.at)||!!f.fromSource!==!!end.fromSource||
-      i>0&&(f.at-frames[i-1].at<25||f.at-frames[i-1].at>55)))return false;
+      i>0&&(f.at-frames[i-1].at<25||f.at-frames[i-1].at>(sparse?90:55))))return false;
   if(end.fromSource&&(frames.some((f,i)=>!Number.isFinite(f.wallAt)||i>0&&
-    (f.wallAt!-frames[i-1].wallAt!<10||f.wallAt!-frames[i-1].wallAt!>75||
-     Math.abs(f.wallAt!-frames[i-1].wallAt!-(f.at-frames[i-1].at))>30))||
+    (f.wallAt!-frames[i-1].wallAt!<10||f.wallAt!-frames[i-1].wallAt!>(sparse?110:75)||
+     Math.abs(f.wallAt!-frames[i-1].wallAt!-(f.at-frames[i-1].at))>(sparse?40:30)))||
     Math.abs(end.wallAt!-c.wallAt!-(end.at-c.at))>55))return false;
   if(!frames.every(f=>f.legs[side].trusted&&f.legs[other].trusted&&f.supportVisible[other]&&
     f.legs[other].bend>=145&&f.legs[other].knee>=1.0&&f.legs[other].ankle>=2.0&&
@@ -180,8 +181,18 @@ export function lateralSweepKickProof(frames:readonly FastSideFrame[],side:Side)
       Math.abs(q.heel.y-shoe.heel.y)<=.12*torso&&Math.abs(q.toe.y-shoe.toe.y)<=.12*torso&&
       Math.abs(q.heel.x-shoe.heel.x)<=.18*torso&&Math.abs(q.toe.x-shoe.toe.x)<=.18*torso;}))return false;
   const a=end.legs[side],b=peak.legs[side],ch=c.legs[side],sign=Math.sign(a.lateral);
-  const high=(x:FastSideLeg)=>x.bend>=118&&x.projected>=155&&x.knee<=.30&&
-    x.ankle<=.85&&x.screenKnee<=.14&&x.screenAnkle<=.45&&Math.abs(x.lateral)>=1.45;
+  const high=(x:FastSideLeg)=>x.bend>=(sparse?130:118)&&x.projected>=155&&x.knee<=.30&&
+    x.ankle<=(sparse?.90:.85)&&x.screenKnee<=.14&&x.screenAnkle<=(sparse?.47:.45)&&Math.abs(x.lateral)>=1.45;
+  if(sparse){
+    // Source PTS proof across one actual delivery gap. Do not create
+    // a missing observation: require a measured compact frame, a later
+    // folding-to-opening frame, and two visible high confirmations.
+    const mid=frames[1].legs[side];
+    return end.at-c.at>=120&&end.at-c.at<=245&&ch.bend<=75&&ch.projected<=105&&ch.screenKnee<=.05&&ch.screenAnkle>=.46&&
+      ch.screenAnkle<=.65&&Math.abs(ch.lateral)<=.65&&high(a)&&a.bend>=140&&high(b)&&sign===Math.sign(b.lateral)&&
+      (a.lateral-ch.lateral)*sign>=1.00&&a.bend-ch.bend>=65&&a.projected-ch.projected>=65&&
+      mid.bend<=112&&(mid.lateral-ch.lateral)*sign>=.30&&Math.abs(a.lateral-b.lateral)<=.25;
+  }
   return ch.bend<=92&&ch.projected<=115&&ch.screenKnee<=.25&&ch.screenAnkle>=.50&&
     Math.abs(ch.lateral)<=.65&&high(a)&&a.bend>=140&&high(b)&&sign===Math.sign(b.lateral)&&
     (a.lateral-ch.lateral)*sign>=.95&&a.bend-ch.bend>=50&&a.projected-ch.projected>=45&&
@@ -247,9 +258,12 @@ export function compactKneeTranslatedSupportProof(frames:readonly FastSideFrame[
 class MetricLegCue {
   private history:MetricFootFrame[]=[];
   private fastHistory:FastSideFrame[]=[];
+  // Separately bounded source-time history for the occasional delivery
+  // gap; the existing fast proof keeps its stricter cadence.
+  private sweepHistory:FastSideFrame[]=[];
   private phase?:MetricLift;
   private next=-Infinity;
-  reset(){this.history=[];this.fastHistory=[];this.phase=undefined;this.next=-Infinity;}
+  reset(){this.history=[];this.fastHistory=[];this.sweepHistory=[];this.phase=undefined;this.next=-Infinity;}
   private strikeSide(p:MetricLift,measured:Side,support:{x:number;y:number},torso:number):Side {
     if(p.side===measured)return p.side;
     // A mislabeled *first* chamber frame can poison the original side lock.
@@ -277,12 +291,12 @@ class MetricLegCue {
     const keys=['left_shoulder','right_shoulder','left_hip','right_hip','left_knee','right_knee','left_ankle','right_ankle'] as const;
     if(!keys.every(n=>w[n]&&w[n].confidence>=.45&&Object.values(w[n].raw).every(Number.isFinite))
       ||!BODY_SIDES.every(s=>bodyPointVisible(j[`${s}_ankle`],.51)&&bodyPointVisible(j[`${s}_knee`],.48))){
-      this.history=[];this.fastHistory=[];this.phase=undefined;return {active:false};
+      this.history=[];this.fastHistory=[];this.sweepHistory=[];this.phase=undefined;return {active:false};
     }
     const dist=(a:{x:number;y:number;z:number},b:{x:number;y:number;z:number})=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
     const span=dist(w.left_shoulder.raw,w.right_shoulder.raw);
     if(span<.12||span>.8){
-      this.fastHistory=[];
+      this.fastHistory=[];this.sweepHistory=[];
       // A single foreshortened shoulder frame must not erase an already
       // observed chamber; no event may originate from that invalid frame.
       if(this.phase){this.phase.dualExtensionSamples=0;this.phase.rechamber=undefined;}
@@ -291,7 +305,7 @@ class MetricLegCue {
     const hipY=(j.left_hip.raw.y+j.right_hip.raw.y)*.5;
     const torso=Math.max(.065,hipY-(j.left_shoulder.raw.y+j.right_shoulder.raw.y)*.5);
     const feet={left:{x:j.left_ankle.raw.x,y:j.left_ankle.raw.y},right:{x:j.right_ankle.raw.x,y:j.right_ankle.raw.y}};
-    if(this.history.length&&now-this.history[this.history.length-1].at>180){this.history=[];this.fastHistory=[];this.phase=undefined;}
+    if(this.history.length&&now-this.history[this.history.length-1].at>180){this.history=[];this.fastHistory=[];this.sweepHistory=[];this.phase=undefined;}
     this.history=this.history.filter(f=>now-f.at<=220);
     const data=(s:Side)=>{
       const h=w[`${s}_hip`].raw,k=w[`${s}_knee`].raw,a=w[`${s}_ankle`].raw;
@@ -320,11 +334,15 @@ class MetricLegCue {
         trusted:bodyPointVisible(j[`${s}_knee`],.62)&&bodyPointVisible(j[`${s}_ankle`],.65)&&
           bodyPointVisible(j[`${s}_hip`],.70)&&bodyPointVisible(j[`${s}_shoulder`],.70)});
       this.fastHistory=this.fastHistory.filter(f=>observationAt-f.at<=250);
-      this.fastHistory.push({at:observationAt,wallAt:now,fromSource,torso,profile,feet,legs:{left:leg('left'),right:leg('right')},
+      const observation:FastSideFrame={at:observationAt,wallAt:now,fromSource,torso,profile,feet,legs:{left:leg('left'),right:leg('right')},
         supportVisible:{left:bodyPointVisible(j.left_heel,.60)&&bodyPointVisible(j.left_foot,.60),
           right:bodyPointVisible(j.right_heel,.60)&&bodyPointVisible(j.right_foot,.60)},
         supportPoints:BODY_SIDES.every(s=>bodyPointVisible(j[`${s}_heel`],.60)&&bodyPointVisible(j[`${s}_foot`],.60))?
-          {left:{heel:j.left_heel.raw,toe:j.left_foot.raw},right:{heel:j.right_heel.raw,toe:j.right_foot.raw}}:undefined});
+          {left:{heel:j.left_heel.raw,toe:j.left_foot.raw},right:{heel:j.right_heel.raw,toe:j.right_foot.raw}}:undefined};
+      this.fastHistory.push(observation);
+      const sweepPrior=this.sweepHistory[this.sweepHistory.length-1];
+      if(!fromSource||sweepPrior&&(observationAt<=sweepPrior.at||observationAt-sweepPrior.at>90||now-(sweepPrior.wallAt??sweepPrior.at)>110))this.sweepHistory=[];
+      if(fromSource){this.sweepHistory=this.sweepHistory.filter(f=>observationAt-f.at<=245);this.sweepHistory.push(observation);}
       if(now>=this.next){
         const fastSides=BODY_SIDES.filter(s=>this.fastHistory.some((_,i)=>fastSideKickProof(this.fastHistory.slice(i),s)));
         if(fastSides.length===1){
@@ -340,7 +358,7 @@ class MetricLegCue {
           return {active:true,side,kind:'kick',fast:true};
         }
       }
-    }else this.fastHistory=[];
+    }else {this.fastHistory=[];this.sweepHistory=[];}
     const stableSupport:Record<Side,boolean>={left:false,right:false};
     const candidates=BODY_SIDES.filter(s=>{
       const o=s==='left'?'right':'left',a=body[s],b=body[o];
@@ -425,7 +443,7 @@ class MetricLegCue {
     p.dualExtensionSamples=dual?p.dualExtensionSamples+1:0;
     const observedPivot=extend&&p.minAngle<=65&&p.minProjected<=65&&plantedPivotKickProof(this.fastHistory.slice(-5),side);
     const observedLateral=stableSupport[side]&&p.samples>=3&&sameMeasuredSide&&p.measuredSide===p.side&&
-      this.fastHistory.some((_,i)=>lateralSweepKickProof(this.fastHistory.slice(i),side));
+      (this.fastHistory.some((_,i)=>lateralSweepKickProof(this.fastHistory.slice(i),side))||this.sweepHistory.some((_,i)=>lateralSweepKickProof(this.sweepHistory.slice(i),side,true)));
     if(now>=this.next&&p.samples>=2&&((extend||p.dualExtensionSamples>=2)&&(stableSupport[side]||observedPivot)||observedLateral)){
       p.fired=true;p.kicked={at:now,bend:a.bend,projected:a.projected,ankle:a.ankle,screenY:feet[side].y};this.next=now+360;return {active:true,side:this.strikeSide(p,side,feet[other],torso),kind:'kick'};
     }

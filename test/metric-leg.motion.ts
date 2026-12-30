@@ -246,3 +246,6 @@ import {runPhase72SweepActual} from './phase72-lateral-sweep-actual-proof';
 runPhase72SweepActual(assert);
 import {runPhase72SweepRepeat} from './phase72-lateral-sweep-repeat-proof';
 runPhase72SweepRepeat(assert);
+import {runPhase72SweepSparse as runSparse1} from './phase72-lateral-sweep-sparse-1-proof';
+import {runPhase72SweepSparse as runSparse2} from './phase72-lateral-sweep-sparse-2-proof';
+runSparse1(assert);runSparse2(assert);
