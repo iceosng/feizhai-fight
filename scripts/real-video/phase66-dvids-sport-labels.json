@@ -1,0 +1,143 @@
+{
+  "note": "Frozen manual coarse review, multi-person occlusion stress only. Crop and mirror are same actor/trial; no independent accuracy denominator.",
+  "cases": [
+    {
+      "name": "dvids504831-guard-crop_upper",
+      "trace": "dvids504831-guard-crop_upper-original-lite.json",
+      "profile": "upper",
+      "group": "dvids504831-actor-class",
+      "action_class": "guard",
+      "events": [],
+      "note": "Guard/stance, gloved hands near face, no visible strike; nearby adults."
+    },
+    {
+      "name": "dvids504831-guard-mirror_upper",
+      "trace": "dvids504831-guard-mirror_upper-original-lite.json",
+      "profile": "upper",
+      "group": "dvids504831-actor-class",
+      "action_class": "guard",
+      "events": [],
+      "note": "Guard/stance, gloved hands near face, no visible strike; nearby adults."
+    },
+    {
+      "name": "dvids504831-pad-gray-crop_upper",
+      "trace": "dvids504831-pad-gray-crop_upper-original-lite.json",
+      "profile": "upper",
+      "group": "dvids504831-actor-gray",
+      "action_class": "pad-broad",
+      "events": [
+        {
+          "start_ms": 200,
+          "end_ms": 1050
+        },
+        {
+          "start_ms": 1100,
+          "end_ms": 2000
+        }
+      ],
+      "note": "Several gloved contact cycles; partner overlaps wrist, left/right and exact onset not unambiguous."
+    },
+    {
+      "name": "dvids504831-pad-gray-mirror_upper",
+      "trace": "dvids504831-pad-gray-mirror_upper-original-lite.json",
+      "profile": "upper",
+      "group": "dvids504831-actor-gray",
+      "action_class": "pad-broad",
+      "events": [
+        {
+          "start_ms": 200,
+          "end_ms": 1050
+        },
+        {
+          "start_ms": 1100,
+          "end_ms": 2000
+        }
+      ],
+      "note": "Several gloved contact cycles; partner overlaps wrist, left/right and exact onset not unambiguous."
+    },
+    {
+      "name": "dvids504831-pad-black-crop_upper",
+      "trace": "dvids504831-pad-black-crop_upper-original-lite.json",
+      "profile": "upper",
+      "group": "dvids504831-actor-class",
+      "action_class": "pad-broad",
+      "events": [
+        {
+          "start_ms": 100,
+          "end_ms": 400
+        },
+        {
+          "start_ms": 750,
+          "end_ms": 1100
+        },
+        {
+          "start_ms": 1550,
+          "end_ms": 1850
+        },
+        {
+          "start_ms": 2050,
+          "end_ms": 2400
+        },
+        {
+          "start_ms": 2800,
+          "end_ms": 3100
+        },
+        {
+          "start_ms": 3300,
+          "end_ms": 3600
+        },
+        {
+          "start_ms": 4050,
+          "end_ms": 4350
+        },
+        {
+          "start_ms": 4550,
+          "end_ms": 4850
+        }
+      ],
+      "note": "Gloved pad contacts visible in quarter-second review; second person/pad may occlude; broad windows only."
+    },
+    {
+      "name": "dvids504831-pad-black-mirror_upper",
+      "trace": "dvids504831-pad-black-mirror_upper-original-lite.json",
+      "profile": "upper",
+      "group": "dvids504831-actor-class",
+      "action_class": "pad-broad",
+      "events": [
+        {
+          "start_ms": 100,
+          "end_ms": 400
+        },
+        {
+          "start_ms": 750,
+          "end_ms": 1100
+        },
+        {
+          "start_ms": 1550,
+          "end_ms": 1850
+        },
+        {
+          "start_ms": 2050,
+          "end_ms": 2400
+        },
+        {
+          "start_ms": 2800,
+          "end_ms": 3100
+        },
+        {
+          "start_ms": 3300,
+          "end_ms": 3600
+        },
+        {
+          "start_ms": 4050,
+          "end_ms": 4350
+        },
+        {
+          "start_ms": 4550,
+          "end_ms": 4850
+        }
+      ],
+      "note": "Gloved pad contacts visible in quarter-second review; second person/pad may occlude; broad windows only."
+    }
+  ]
+}
