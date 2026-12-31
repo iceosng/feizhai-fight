@@ -81,6 +81,50 @@ export function observedDistantHangingOverheadRise(frames:readonly Observation[]
     p.metric.y-e.metric.y>=.88;
   return weak||compact;
 }
+/** Very distant near-frontal measured projection opening can contradict
+ * an estimated shortening of metric depth. Two separate extended samples,
+ * stable opposite compact guard, and visible wrist displacement relative
+ * to the shoulder are needed. Never infer the missing forward depth. */
+export function observedDistantProjectedGuardStraight(frames:readonly Observation[],side:Side){
+  if(!measuredDelivery(frames,6,30,55,195,235,55))return undefined;
+  const pair=measuredPair(frames,side);if(!pair)return undefined;
+  const {a,b}=pair,p=a[0],r=a[2],mid=a[3],q=a[4],e=a[5],u=r.screenSpan;
+  if(u<.055||u>.085||a.some(x=>x.segments!.confidence<.95||x.screenSpan<.05||x.screenSpan>.085)||
+    b.some(x=>x.segments!.confidence<.94||x.projectedElbow>24||x.elbow<87||x.elbow>113||
+      x.image.y>-.20)||a.slice(0,3).some(x=>x.projectedElbow>18||x.elbow<90||x.elbow>112||x.metric.z>-.90)||
+    mid.projectedElbow<115||q.projectedElbow<145||e.projectedElbow<140||e.elbow<118||
+    e.elbow-r.elbow<12||e.reach<.82||e.reach>1.1||r.reach-mid.reach<.19||
+    e.image.y>-.90||r.image.y-e.image.y<.60||r.rawWrist!.y-e.rawWrist!.y<.38*u||
+    Math.abs(e.rawWrist!.x-r.rawWrist!.x)>.18*u||Math.abs(e.rawShoulder!.x-r.rawShoulder!.x)>.12*u||
+    measuredRange(b.map(x=>x.rawWrist!.x))>.20*u||
+    Math.abs(b[5].rawWrist!.y-b[2].rawWrist!.y)>.26*u||
+    e.metric.z<r.metric.z-.12||e.headScreen>1.50||e.metric.y>-.37)return undefined;
+  return {rest:r,score:Math.hypot(e.image.x-r.image.x,e.image.y-r.image.y)+.30};
+}
+/** A distant rear straight can rise early during torso rotation and
+ * then drive forward at nearly fixed metric wrist height. Require a real
+ * compact origin, sustained low projected fold, separate late depth and
+ * elbow opening, and a stationary-height opposite guard. A rising
+ * uppercut without this forward finish retains its own classification. */
+export function observedDistantDepthFinishStraight(frames:readonly Observation[],side:Side){
+  if(!measuredDelivery(frames,4,30,55,115,140,55))return undefined;
+  const pair=measuredPair(frames,side);if(!pair)return undefined;
+  const {a,b}=pair,p=a[0],mid=a[2],e=a[3],u=p.screenSpan;
+  if(u<.06||u>.08||a.some(x=>x.segments!.confidence<.98||x.screenSpan<.055||x.screenSpan>.085||x.projectedElbow>33)||
+    b.some(x=>x.segments!.confidence<.96||x.elbow<85||x.elbow>108||x.projectedElbow>19||x.image.y>-.46)||
+    p.elbow<88||p.elbow>98||p.image.y<-.22||p.image.y>.02||p.metric.z>-.87||
+    mid.elbow<94||mid.elbow>104||mid.metric.y>-.27||e.elbow<109||e.elbow-mid.elbow<13||
+    e.reach-mid.reach<.155||mid.metric.z-e.metric.z<.18||
+    Math.abs(e.metric.y-mid.metric.y)>.06||e.image.y>-.48||
+    Math.abs(e.metric.x-mid.metric.x)>.08||
+    Math.abs(b[3].rawWrist!.y-b[0].rawWrist!.y)>.10*u||
+    Math.abs(b[3].rawWrist!.y-b[2].rawWrist!.y)>.06*u||
+    Math.abs(e.rawWrist!.x-p.rawWrist!.x)<.45*u||
+    p.rawWrist!.y-e.rawWrist!.y<.50*u||
+    Math.abs(e.rawWrist!.x-e.rawShoulder!.x)>.28*u||
+    Math.abs(e.rawWrist!.x-p.rawWrist!.x)-Math.abs(e.rawShoulder!.x-p.rawShoulder!.x)<.25*u)return undefined;
+  return {rest:p,score:Math.hypot(e.image.x-p.image.x,e.image.y-p.image.y)+.30};
+}
 /** A close low crossed wrist glides laterally while the other hand lifts
  * nearly vertically and the active elbow never straightens. A plausible
  * hook peak from earlier above-waist movement must not fire after the
@@ -5513,7 +5557,7 @@ export class ArmMotionEvidence {
         if(!this.closeMode&&observedMidCadenceSidePreparation(frontalFrames.slice(-3),s)){delete this.pending[s];continue;}
         const recovered=this.closeMode&&trackingReturn?.[s]?observedCloseReacquiredOutwardPunch(frontalFrames.slice(-3),s):undefined;
         const shortPulse=this.closeMode&&this.closeCandidate&&trackingReturn?.[s]!==undefined?observedCloseShortVisiblePulse(frontalFrames.slice(-3),s):undefined;
-        const proof=shortPulse??recovered??observedFrontalStraightProof(frontalFrames,s)??observedFrontalStraightProof(frontalFrames.slice(-3),s)??
+        const proof=shortPulse??recovered??(!this.closeMode&&this.closeCandidate?(observedDistantProjectedGuardStraight([...this.history.slice(-5),{at:now,sourceAt:this.currentSourceAt,arms}],s)??observedDistantDepthFinishStraight(frontalFrames.slice(-4),s)):undefined)??observedFrontalStraightProof(frontalFrames,s)??observedFrontalStraightProof(frontalFrames.slice(-3),s)??
           observedReciprocalFrontalStraight(frontalFrames,s)??observedReciprocalFrontalStraight(frontalFrames.slice(-3),s)??
           observedFrontalOpeningWithGuardLift(frontalFrames,s)??observedFrontalOpeningWithGuardLift(frontalFrames.slice(-3),s)??
           observedFrontalLineOpening(frontalFrames,s)??observedFrontalLineOpening(frontalFrames.slice(-3),s)??
