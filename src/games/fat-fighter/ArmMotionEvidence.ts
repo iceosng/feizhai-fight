@@ -1400,6 +1400,29 @@ export function observedNearCadenceGuardPulse(frames:readonly Observation[],side
   return (folded||returning)&&(e.metric.z<=m.metric.z-.15||folded&&dx>=.50&&
     (e.metric.x-m.metric.x)*dir>=.50);
 }
+/** Source timestamps still advance normally when a browser callback is
+ * briefly delayed. Preserve only an already accepted strike's provenance,
+ * never a launch/return decision, through one bounded, actually measured
+ * bilateral continuation. The subsequent compact return still requires
+ * the separate strict three-observation proof. */
+export function nearCadenceProvenanceContinuation(previous:Observation|undefined,current:Observation,side:Side):boolean{
+  if(!previous||previous.sourceInvalid||current.sourceInvalid||!Number.isFinite(previous.sourceAt)||!Number.isFinite(current.sourceAt)||
+    !Number.isFinite(previous.at)||!Number.isFinite(current.at))return false;
+  const sourceGap=current.sourceAt!-previous.sourceAt!,wallGap=current.at-previous.at,jitter=Math.abs(wallGap-sourceGap);
+  if(sourceGap<65||sourceGap>95)return false;
+  if(jitter<=35)return true;
+  if(jitter>45||wallGap<45||wallGap>125)return false;
+  const pair=measuredPair([previous,current],side);if(!pair)return false;
+  const {a,b}=pair;
+  if(Math.max(a[0].screenSpan,a[1].screenSpan)>1.25*Math.min(a[0].screenSpan,a[1].screenSpan))return false;
+  return a.every((t,i)=>{
+    const z=b[i],u=t.screenSpan;
+    return u>=.125&&u<=.29&&t.segments!.confidence>=.82&&z.segments!.confidence>=.82&&!t.rearmQuality&&!z.rearmQuality&&
+      Math.abs(Math.hypot(t.rawShoulder!.x-z.rawShoulder!.x,t.rawShoulder!.y-z.rawShoulder!.y)-u)<=.025*u&&
+      [t,z].every(v=>Math.abs((v.rawWrist!.x-v.rawShoulder!.x)/v.screenSpan-v.image.x)<=.045&&
+        Math.abs((v.rawWrist!.y-v.rawShoulder!.y)/v.screenSpan-v.image.y)<=.045);
+  });
+}
 /** Only a strike accepted through the near-cadence proof owns this
  * return reservation. A new compact observed guard must be clearly
  * separated from the accepted peak, not inferred from a timer. */
@@ -6018,7 +6041,7 @@ export class ArmMotionEvidence {
       }
       if(used?.acceptedSingle&&used.nearCadenceSourceAt!==undefined&&used.strike&&this.closeCandidate&&!this.closeMode&&!this.teacher&&!this.currentSourceInvalid){
         const prev=this.history[this.history.length-1];
-        if(!prev||prev.sourceAt===undefined||this.currentSourceAt===undefined||this.currentSourceAt-prev.sourceAt<65||this.currentSourceAt-prev.sourceAt>95||Math.abs(now-prev.at-(this.currentSourceAt-prev.sourceAt))>35)
+        if(!nearCadenceProvenanceContinuation(prev,{at:now,sourceAt:this.currentSourceAt,sourceInvalid:this.currentSourceInvalid,arms},s))
           delete used.nearCadenceSourceAt;
         else if(observedNearCadenceCompactReturn(frontalFrames.slice(-3),s,used.strike,used.nearCadenceSourceAt,used.at)){
           delete this.used[s];delete this.pending[s];delete this.references[s];continue;
