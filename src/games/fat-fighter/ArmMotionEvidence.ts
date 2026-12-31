@@ -195,6 +195,38 @@ export function observedPairedBandOpening(frames:readonly Observation[],side:Sid
     Math.abs(e.rawWrist!.y-p.rawWrist!.y)<=.52*u&&Math.abs(z.rawWrist!.y-q.rawWrist!.y)<=.45*u;
   return lowOpening||highOpening;
 }
+/** Far-wrist re-association during a compact paired chest-press return.
+ * The near folded arm remains physically pinned while projected scale
+ * grows. A weak far arm acquires apparent depth and forearm length without
+ * independent strong reach/elbow extension. Only a fully observed paired
+ * 200 ms sequence can veto the provisional straight, at either 15 or 10 Hz. */
+export function observedFarFoldedPressAssociation(frames:readonly Observation[],side:Side){
+  const n=frames.length;
+  if(n===4?!measuredDelivery(frames,4,55,79,185,215,40):n===3?!measuredDelivery(frames,3,85,115,185,215,40):true)return false;
+  const pair=measuredPair(frames,side);if(!pair)return false;
+  const {a,b}=pair,p=a[0],e=a[n-1],q=b[0],z=b[n-1],u=p.screenSpan;
+  const sign=Math.sign(q.rawShoulder!.x-p.rawShoulder!.x);
+  const off=(x:Arm)=>x.rawWrist!.x-x.rawShoulder!.x;
+  if(!sign||u<.069||u>.085||e.screenSpan<1.07*u||e.screenSpan>1.21*u||
+    a.some(x=>x.segments!.confidence<.44||x.segments!.confidence>.62||x.rearmQuality||
+      x.elbow<88||x.elbow>120||x.projectedElbow<73||x.projectedElbow>132||
+      x.metric.y<.48||x.metric.y>.92||x.image.y<.86||x.image.y>1.55||x.image.x*sign>-.33||x.image.x*sign<-.80||
+      !Number.isFinite(x.headScreen))||
+    b.some(x=>x.segments!.confidence<.96||x.elbow<74||x.elbow>97||x.projectedElbow<29||x.projectedElbow>56||
+      x.image.y<1.03||x.image.y>1.70||off(x)*sign<.08*x.screenSpan||off(x)*sign>.29*x.screenSpan))return false;
+  return p.metric.z>=-.58&&p.metric.z<=-.16&&e.metric.z<=-.72&&e.metric.z>=-1.12&&
+    p.metric.z-e.metric.z>=.36&&p.metric.z-e.metric.z<=.69&&
+    e.reach-p.reach>=.07&&e.reach-p.reach<=.29&&p.reach>=.78&&p.reach<=.98&&
+    e.elbow-p.elbow>=12&&e.elbow-p.elbow<=27&&e.projectedElbow-p.projectedElbow>=23&&
+    e.segments!.fore>=p.segments!.fore*1.20&&e.segments!.fore-p.segments!.fore>=.11&&e.segments!.upper<=p.segments!.upper+.03&&
+    p.headScreen-e.headScreen>=.16&&Math.abs(e.metric.x-p.metric.x)<=.17&&
+    (off(p)-off(e))*sign>=.18*u&&(off(p)-off(e))*sign<=.37*u&&
+    Math.abs(e.rawWrist!.y-p.rawWrist!.y)<=.20*u&&
+    Math.abs(z.rawWrist!.x-q.rawWrist!.x)<=.10*u&&Math.abs(z.rawShoulder!.x-q.rawShoulder!.x)<=.11*u&&
+    measuredRange(b.map(off))<=.10*u&&q.reach-z.reach>=.09&&q.reach-z.reach<=.25&&
+    z.metric.z<=q.metric.z+.04&&z.metric.z>=q.metric.z-.22&&Math.abs(z.metric.x-q.metric.x)>=.13&&
+    z.segments!.fore<=q.segments!.fore+.02;
+}
 /** Low reciprocal arm pump: the projected glove remains horizontally
  * attached to its shoulder while the opposite arm lowers and extends.
  * Depth-only forward motion during this paired swing is ambiguous;
@@ -6520,7 +6552,7 @@ export class ArmMotionEvidence {
     const proof=kind==='hook'
       ?this.closeCandidate&&!this.closeMode&&observedSparseCrossedDescent(f.slice(-3),side)||transport||this.distantFoldedPlacementHook(side)||!this.closeMode&&observedHipPinnedTrunkHook(f.slice(-4),side)||!this.closeMode&&(observedPairedFoldedBalanceHook(f.slice(-4),side)||observedLateralRetreatHook(f.slice(-4),side))
       :!this.closeCandidate&&!this.closeMode&&(observedDistantTorsoLiftReturn(f.slice(-4),side)||observedUnpairedScaleCollapse(f.slice(-6),side)||observedSparseOverheadPairedMotion(f.slice(-4),side)||observedLowBalanceArmDrop(f.slice(-5),side)||observedWeakPairedLowTransport(f.slice(-7),side)||observedDistantOutwardCircle(f.slice(-4),side))||!this.closeMode&&observedWeakCrossSweepPunch(f.slice(-4),side)||observedPairedBandOpening(f.slice(-4),side)||!this.closeMode&&(observedReciprocalMarchArm(f.slice(-4),side)||observedLongReciprocalSwing(f.slice(-4),side)||observedLateralRearwardReturn(f.slice(-4),side)||observedLateralCompactReassociation(f.slice(-4),side))||
-        observedUncorroboratedWristAssociation(f.slice(-8),side)||complementaryReturn||this.closeCandidate&&!this.closeMode&&observedSparseFoldedBalance(f.slice(-4),side);
+        observedUncorroboratedWristAssociation(f.slice(-8),side)||!this.closeMode&&(observedFarFoldedPressAssociation(f.slice(-4),side)||observedFarFoldedPressAssociation(f.slice(-3),side))||complementaryReturn||this.closeCandidate&&!this.closeMode&&observedSparseFoldedBalance(f.slice(-4),side);
     const handleTransport=!this.closeCandidate&&!this.closeMode&&observedDistantPairedHandleTransport(f.slice(-4),side);
     const seatedSlide=kind==='hook'&&this.closeCandidate&&!this.closeMode&&observedSparseSeatedHandleSlide(f.slice(-4),side);
     const seatedPaired=!this.closeMode&&observedBilateralSeatedHandleDrop(f.slice(-4),side);
