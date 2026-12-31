@@ -435,6 +435,50 @@ export function compactKneeTranslatedSupportProof(frames:readonly FastSideFrame[
     })&&rigid(.065,.105);
 }
 
+/** A short compact knee drive can be over before the sustained-hold
+ * threshold. Confirm on the first observed lowering, not the apex:
+ * independently planted opposite shoe, actual lift, and no extension
+ * phase. The source clock must be contiguous; never fill missing frames. */
+export function shortKneeDriveProof(frames:readonly FastSideFrame[],side:Side):boolean {
+  if(frames.length<8||frames.length>12||!frames.every(f=>f.fromSource))return false;
+  const first=frames[0],end=frames[frames.length-1],other=side==='left'?'right':'left';
+  const duration=end.at-first.at,scale=first.torso;
+  if(duration<290||duration>465||!Number.isFinite(scale)||scale<.12||
+    frames.some((f,i)=>!Number.isFinite(f.at)||!Number.isFinite(f.wallAt)||!Number.isFinite(f.torso)||
+      f.torso<.78*scale||f.torso>1.15*scale||f.profile<.35||f.profile>.85||
+      (i>0&&(f.at-frames[i-1].at<27||f.at-frames[i-1].at>55||
+        f.wallAt!-frames[i-1].wallAt!<10||f.wallAt!-frames[i-1].wallAt!>85||
+        Math.abs(f.wallAt!-frames[i-1].wallAt!-(f.at-frames[i-1].at))>35)))||
+      Math.abs(end.wallAt!-first.wallAt!-duration)>55)return false;
+  const shoe=first.supportPoints?.[other],support=first.feet[other];
+  if(!shoe||!frames.every(f=>{
+    const k=f.legs[side],s=f.legs[other],p=f.feet[other],q=f.supportPoints?.[other];
+    return q&&k.trusted&&s.trusted&&f.supportVisible[other]&&f.supportVisible[side]&&
+      [k.bend,k.projected,k.knee,k.ankle,k.screenKnee,k.screenAnkle,k.lateral,
+      s.bend,s.projected,s.screenKnee,s.screenAnkle,p.x,p.y,f.feet[side].x,f.feet[side].y,q.heel.x,q.heel.y,q.toe.x,q.toe.y].every(Number.isFinite)&&
+      s.bend>=145&&s.projected>=155&&s.screenKnee>=.68&&s.screenAnkle>=1.35&&
+      Math.abs(k.lateral)<=.70&&Math.abs(p.x-support.x)<=.035*scale&&Math.abs(p.y-support.y)<=.045*scale&&
+      Math.abs(q.heel.x-shoe.heel.x)<=.065*scale&&Math.abs(q.heel.y-shoe.heel.y)<=.06*scale&&
+      Math.abs(q.toe.x-shoe.toe.x)<=.065*scale&&Math.abs(q.toe.y-shoe.toe.y)<=.06*scale;
+  }))return false;
+  const start=first.legs[side],last=end.legs[side];
+  if(start.bend<110||start.projected<125||start.screenKnee<.43||start.screenAnkle<.89||
+      last.bend>100||last.projected>130||last.screenKnee>.25||last.knee>.40)return false;
+  const apexIndex=frames.reduce((best,f,i)=>f.legs[side].screenKnee<frames[best].legs[side].screenKnee?i:best,0);
+  const peak=frames[apexIndex],k=peak.legs[side],back=frames.slice(apexIndex+1);
+  if(apexIndex<3||back.length<2||peak.at-first.at<120||end.at-peak.at<70||end.at-peak.at>180||
+    k.screenKnee<-.16||k.screenKnee>.06||k.knee>.15||k.bend>108||k.projected<50||k.projected>115||k.screenAnkle>1.0||
+    start.screenKnee-k.screenKnee<.45||start.bend-k.bend<20||
+    first.feet[side].y-peak.feet[side].y<.26*scale||
+    end.feet[side].y-peak.feet[side].y<.07*scale)return false;
+  // Compact flexion is retained during return. An extending shin is
+  // distinct from a knee and remains on the established kick route.
+  return back.every(f=>f.legs[side].bend<=108&&f.legs[side].projected<=130&&
+    f.legs[side].knee<=.40&&f.legs[side].ankle>=k.ankle-.12)&&
+    frames.slice(1,apexIndex+1).filter((f,i)=>f.legs[side].screenKnee<=frames[i].legs[side].screenKnee+.07&&
+      f.feet[side].y<=frames[i].feet[side].y+.015*scale).length>=apexIndex-1;
+}
+
 /** A lifted leg must be supported by the other visible planted foot. The
  * bend -> extension transition is measured in metric pose geometry rather
  * than relying on monocular screen Z, which changes dramatically at the
@@ -446,9 +490,10 @@ class MetricLegCue {
   // gap; the existing fast proof keeps its stricter cadence.
   private sweepHistory:FastSideFrame[]=[];
   private cadenceHistory:FastSideFrame[]=[];
+  private kneeDriveHistory:FastSideFrame[]=[];
   private phase?:MetricLift;
   private next=-Infinity;
-  reset(){this.history=[];this.fastHistory=[];this.sweepHistory=[];this.cadenceHistory=[];this.phase=undefined;this.next=-Infinity;}
+  reset(){this.history=[];this.fastHistory=[];this.sweepHistory=[];this.cadenceHistory=[];this.kneeDriveHistory=[];this.phase=undefined;this.next=-Infinity;}
   // A measured contradictory support pose has consumed this candidate,
   // not an attack. Keep the already-fired physical chamber until leg
   // return, without charging the local attack cooldown.
@@ -480,12 +525,12 @@ class MetricLegCue {
     const keys=['left_shoulder','right_shoulder','left_hip','right_hip','left_knee','right_knee','left_ankle','right_ankle'] as const;
     if(!keys.every(n=>w[n]&&w[n].confidence>=.45&&Object.values(w[n].raw).every(Number.isFinite))
       ||!BODY_SIDES.every(s=>bodyPointVisible(j[`${s}_ankle`],.51)&&bodyPointVisible(j[`${s}_knee`],.48))){
-      this.history=[];this.fastHistory=[];this.sweepHistory=[];this.cadenceHistory=[];this.phase=undefined;return {active:false};
+      this.history=[];this.fastHistory=[];this.sweepHistory=[];this.cadenceHistory=[];this.kneeDriveHistory=[];this.phase=undefined;return {active:false};
     }
     const dist=(a:{x:number;y:number;z:number},b:{x:number;y:number;z:number})=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
     const span=dist(w.left_shoulder.raw,w.right_shoulder.raw);
     if(span<.12||span>.8){
-      this.fastHistory=[];this.sweepHistory=[];this.cadenceHistory=[];
+      this.fastHistory=[];this.sweepHistory=[];this.cadenceHistory=[];this.kneeDriveHistory=[];
       // A single foreshortened shoulder frame must not erase an already
       // observed chamber; no event may originate from that invalid frame.
       if(this.phase){this.phase.dualExtensionSamples=0;this.phase.rechamber=undefined;}
@@ -494,7 +539,7 @@ class MetricLegCue {
     const hipY=(j.left_hip.raw.y+j.right_hip.raw.y)*.5;
     const torso=Math.max(.065,hipY-(j.left_shoulder.raw.y+j.right_shoulder.raw.y)*.5);
     const feet={left:{x:j.left_ankle.raw.x,y:j.left_ankle.raw.y},right:{x:j.right_ankle.raw.x,y:j.right_ankle.raw.y}};
-    if(this.history.length&&now-this.history[this.history.length-1].at>180){this.history=[];this.fastHistory=[];this.sweepHistory=[];this.cadenceHistory=[];this.phase=undefined;}
+    if(this.history.length&&now-this.history[this.history.length-1].at>180){this.history=[];this.fastHistory=[];this.sweepHistory=[];this.cadenceHistory=[];this.kneeDriveHistory=[];this.phase=undefined;}
     this.history=this.history.filter(f=>now-f.at<=220);
     const data=(s:Side)=>{
       const h=w[`${s}_hip`].raw,k=w[`${s}_knee`].raw,a=w[`${s}_ankle`].raw;
@@ -535,6 +580,9 @@ class MetricLegCue {
       const cadencePrior=this.cadenceHistory[this.cadenceHistory.length-1];
       if(!fromSource||cadencePrior&&(observationAt<=cadencePrior.at||observationAt-cadencePrior.at>135||
           observationAt-cadencePrior.at<70||now-(cadencePrior.wallAt??cadencePrior.at)>155))this.cadenceHistory=[];
+      const priorKnee=this.kneeDriveHistory[this.kneeDriveHistory.length-1];
+      if(!fromSource||priorKnee&&(observationAt-priorKnee.at<27||observationAt-priorKnee.at>55||now-(priorKnee.wallAt??priorKnee.at)>85))this.kneeDriveHistory=[];
+      if(fromSource){this.kneeDriveHistory=this.kneeDriveHistory.filter(f=>observationAt-f.at<=465);this.kneeDriveHistory.push(observation);}
       if(fromSource){this.cadenceHistory=this.cadenceHistory.filter(f=>observationAt-f.at<=440);this.cadenceHistory.push(observation);}
       if(now>=this.next){
         const fastSides=BODY_SIDES.filter(s=>this.fastHistory.some((_,i)=>fastSideKickProof(this.fastHistory.slice(i),s)));
@@ -551,7 +599,7 @@ class MetricLegCue {
           return {active:true,side,kind:'kick',fast:true};
         }
       }
-    }else {this.fastHistory=[];this.sweepHistory=[];this.cadenceHistory=[];}
+    }else {this.fastHistory=[];this.sweepHistory=[];this.cadenceHistory=[];this.kneeDriveHistory=[];}
     const stableSupport:Record<Side,boolean>={left:false,right:false};
     const candidates=BODY_SIDES.filter(s=>{
       const o=s==='left'?'right':'left',a=body[s],b=body[o];
@@ -647,6 +695,11 @@ class MetricLegCue {
     else p.highSince=undefined;
     const translatedKneeSupport=sameMeasuredSide&&p.measuredSide===p.side&&
       compactKneeTranslatedSupportProof(this.fastHistory.slice(-6),side);
+    const shortKnee=sameMeasuredSide&&p.measuredSide===p.side&&stableSupport[side]&&
+      this.kneeDriveHistory.some((_,i)=>shortKneeDriveProof(this.kneeDriveHistory.slice(i),side));
+    if(!p.repeatOnly&&now>=this.next&&p.samples>=4&&shortKnee){
+      p.fired=true;this.next=now+360;return {active:true,side,kind:'knee'};
+    }
     if(!p.repeatOnly&&now>=this.next&&p.samples>=4&&(stableSupport[side]||translatedKneeSupport)&&p.highSince!==undefined&&now-p.highSince>=200&&now-p.at>=320){
       p.fired=true;this.next=now+360;return {active:true,side:this.strikeSide(p,side,feet[other],torso),kind:'knee',reserveReturn:translatedKneeSupport&&!stableSupport[side]};
     }
