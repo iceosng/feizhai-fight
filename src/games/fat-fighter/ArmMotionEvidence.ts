@@ -637,6 +637,76 @@ export function observedLowRowHandleTransport(frames:readonly Observation[],side
   return coTranslation||association;
 }
 
+/** Low two-hand transport can move both fists beneath the shoulder line
+ * without an independent strike. Require actual paired wrist/shoulder
+ * trajectories: a conserved inter-wrist gap during shared displacement,
+ * or a pinned crossed wrist with its counterpart and both shoulders
+ * retreating. Do not infer seated posture from missing lower landmarks. */
+export function observedDistantPairedHandleTransport(frames:readonly Observation[],side:Side){
+  if(!measuredDelivery(frames,4,29,105,95,255,55))return false;
+  const pair=measuredPair(frames,side);if(!pair)return false;
+  const {a,b,sign}=pair,[p,,,e]=a,[q,,,o]=b,u=p.screenSpan;
+  const dir=Math.sign(p.image.x);if(!dir||u<.14||u>.21||
+    !a.every(x=>x.image.y>=1.23&&x.image.x*dir>=.25&&x.metric.z<=-.48)||
+    !b.every(x=>x.image.y>=1.23&&x.image.x*dir>=.25&&x.metric.z<=-.48))return false;
+  const dx=(x:Arm,y:Arm)=>(y.rawWrist!.x-x.rawWrist!.x)*dir;
+  const ds=(x:Arm,y:Arm)=>(y.rawShoulder!.x-x.rawShoulder!.x)*dir;
+  const gap=a.map((x,i)=>dx(x,b[i]));
+  const coupled=a.every(x=>x.segments!.confidence>=.90)&&b.every(x=>x.segments!.confidence>=.90)&&
+    measuredRange(gap)<=.18*u&&dx(p,e)>=.17*u&&dx(q,o)>=.17*u&&
+    Math.abs(dx(p,e)-dx(q,o))<=.18*u&&ds(p,e)>=.035*u&&ds(q,o)>=.035*u&&
+    e.projectedElbow>=p.projectedElbow+7&&o.projectedElbow>=q.projectedElbow+7&&
+    e.metric.z>=p.metric.z-.15&&o.metric.z>=q.metric.z-.15&&
+    e.rawWrist!.y>=p.rawWrist!.y-.02*u&&o.rawWrist!.y>=q.rawWrist!.y-.02*u;
+  const pinnedCrossed=dir===-sign&&a.every(x=>x.segments!.confidence>=.78&&x.segments!.confidence<=.90&&x.projectedElbow>=112&&x.projectedElbow<=138)&&
+    b.every(x=>x.segments!.confidence>=.75&&x.segments!.confidence<=.88&&x.projectedElbow>=168)&&
+    measuredRange(a.map(x=>x.rawWrist!.x))<=.10*u&&dx(q,o)<=-.38*u&&
+    ds(p,e)<=-.32*u&&ds(q,o)<=-.29*u&&e.image.y<=p.image.y-.12&&o.image.y<=q.image.y-.15&&
+    e.metric.z<=p.metric.z-.12&&o.metric.z<=q.metric.z-.10;
+  return coupled||pinnedCrossed;
+}
+
+/** Both measured thighs show seated support and both low hands move the
+ * same direction while their inter-wrist gap is conserved. The paired
+ * handle descends with the torso, without an independent depth or reach
+ * drive. This is stronger than sitting alone; seated players can still
+ * punch independently. */
+export function observedBilateralSeatedHandleDrop(frames:readonly Observation[],side:Side){
+  if(!measuredDelivery(frames,4,29,70,95,170,55))return false;
+  const pair=measuredPair(frames,side);if(!pair)return false;
+  const {a,b}=pair,[p,,,e]=a,[q,,,o]=b,u=p.screenSpan,dir=Math.sign(p.image.x);
+  const low=(x:Arm)=>x.seatedThigh===true&&x.segments!.confidence>=.78&&x.image.y>=1.20&&x.image.x*dir>=.15&&
+    !!x.hipImage&&x.hipImage.y<=-.30&&Number.isFinite(x.hipImage.x);
+  if(!dir||u<.08||u>.15||!a.every(low)||!b.every(low))return false;
+  const dx=(x:Arm,y:Arm)=>(y.rawWrist!.x-x.rawWrist!.x)*dir;
+  const ds=(x:Arm,y:Arm)=>(y.rawShoulder!.x-x.rawShoulder!.x)*dir;
+  return dx(p,e)>=.14*u&&dx(q,o)>=.14*u&&measuredRange(a.map((x,i)=>dx(x,b[i])))<=.16*u&&
+    Math.abs(dx(p,e)-dx(q,o))<=.17*u&&ds(p,e)>=.035*u&&ds(q,o)>=.035*u&&
+    e.rawWrist!.y>=p.rawWrist!.y+.08*u&&o.rawWrist!.y>=q.rawWrist!.y+.08*u&&
+    e.rawShoulder!.y>=p.rawShoulder!.y+.055*u&&o.rawShoulder!.y>=q.rawShoulder!.y+.055*u&&
+    e.reach<=p.reach+.20&&o.reach<=q.reach+.20&&e.metric.z>=p.metric.z-.08&&o.metric.z>=q.metric.z-.08;
+}
+
+/** When only one low arm is measured, a body-and-handle slide may create
+ * a lateral hook from image scale. Require an actually observed thigh at
+ * the beginning, a low wrist beneath the hip, shoulder co-translation,
+ * retreating metric depth and a shortening reach; absence of the other
+ * arm is not itself evidence of an ordinary action. */
+export function observedSparseSeatedHandleSlide(frames:readonly Observation[],side:Side){
+  if(!measuredDelivery(frames,4,29,40,95,110,45))return false;
+  const other=side==='left'?'right':'left',sign=side==='left'?1:-1;
+  const a=frames.map(f=>f.arms[side]);if(!a.every(measuredArmGeometry)||frames.some(f=>f.arms[other]))return false;
+  const [p,m,n,e]=a as Arm[],u=p.screenSpan;
+  return u>=.07&&u<=.10&&p.seatedThigh===true&&
+    [p,m,n,e].every(x=>x.segments!.confidence>=.94&&x.image.y>=1.90&&x.image.x*sign<=-.85&&
+      x.projectedElbow>=74&&x.projectedElbow<=102&&x.hipImage&&x.hipImage.y<=-1.55&&x.metric.z<=-.88)&&
+    e.screenSpan<=.84*u&&m.screenSpan<p.screenSpan&&n.screenSpan<m.screenSpan&&
+    e.reach<=p.reach-.20&&m.reach<p.reach&&n.reach<m.reach&&e.metric.z>=p.metric.z+.12&&
+    (p.rawWrist!.x-e.rawWrist!.x)*sign>=.75*u&&
+    (p.rawShoulder!.x-e.rawShoulder!.x)*sign>=.34*u&&
+    e.rawWrist!.y<=p.rawWrist!.y-.15*u&&e.hipImage!.y<=p.hipImage!.y-.80;
+}
+
 /** An already-warmed distant full-camera guard can survive a camera
  * watchdog with raw wrist depth permanently forward of both shoulders.
  * Admit only an actual independent, outward, folded-to-extended pulse:
@@ -5899,7 +5969,10 @@ export class ArmMotionEvidence {
       ?this.closeCandidate&&!this.closeMode&&observedSparseCrossedDescent(f.slice(-3),side)||transport
       :!this.closeCandidate&&!this.closeMode&&(observedDistantTorsoLiftReturn(f.slice(-4),side)||observedUnpairedScaleCollapse(f.slice(-6),side)||observedSparseOverheadPairedMotion(f.slice(-4),side)||observedLowBalanceArmDrop(f.slice(-5),side)||observedWeakPairedLowTransport(f.slice(-7),side))||
         observedUncorroboratedWristAssociation(f.slice(-8),side)||complementaryReturn||this.closeCandidate&&!this.closeMode&&observedSparseFoldedBalance(f.slice(-4),side);
-    if(!proof)return false;
+    const handleTransport=!this.closeCandidate&&!this.closeMode&&observedDistantPairedHandleTransport(f.slice(-4),side);
+    const seatedSlide=kind==='hook'&&this.closeCandidate&&!this.closeMode&&observedSparseSeatedHandleSlide(f.slice(-4),side);
+    const seatedPaired=!this.closeMode&&observedBilateralSeatedHandleDrop(f.slice(-4),side);
+    if(!proof&&!handleTransport&&!seatedSlide&&!seatedPaired)return false;
     const rest=this.references[side]??f.find(h=>!!h.arms[side])?.arms[side],strike=f[f.length-1]?.arms[side];
     if(!rest||!strike)return false;
     this.used[side]={at:now,rest,strike,...(transport?{ordinaryTransport:true as const}:{})};delete this.pending[side];delete this.references[side];delete this.strikePeaks[side];
