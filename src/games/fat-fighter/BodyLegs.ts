@@ -364,6 +364,39 @@ export function cadenceSweepProof(frames:readonly FastSideFrame[],side:Side){
     a.bend-c.bend>=65&&a.projected-c.projected>=60&&Math.abs(a.lateral-b.lateral)<=.25;
 }
 
+/** Observed oblique low side-kick: a deeply bent chamber opens into
+ * two independently visible lateral poses at 12Hz. Metric ankle height
+ * alone may stay nearly level. Require planted heel/toe and a large
+ * projected/metric opening relative to the measured chamber. */
+export function observedObliqueCadenceKick(frames:readonly FastSideFrame[],side:Side){
+  if(frames.length!==4||!frames.every(f=>f.fromSource))return false;
+  const [p,m,q,e]=frames,other=side==='left'?'right':'left',u=Math.min(...frames.map(f=>f.torso));
+  if(!Number.isFinite(u)||u<.15||Math.max(...frames.map(f=>f.torso))>1.19*u||
+    frames.some((f,i)=>!Number.isFinite(f.at)||!Number.isFinite(f.wallAt)||f.profile<.57||f.profile>.92||
+      i>0&&(f.at-frames[i-1].at<75||f.at-frames[i-1].at>95||f.wallAt!-frames[i-1].wallAt!<50||
+        f.wallAt!-frames[i-1].wallAt!>112||Math.abs(f.wallAt!-frames[i-1].wallAt!-(f.at-frames[i-1].at))>25))||
+    Math.abs(e.wallAt!-p.wallAt!-(e.at-p.at))>35)return false;
+  const shoe=p.supportPoints?.[other],foot=p.feet[other];
+  if(!shoe||!frames.every(f=>{
+    const st=f.legs[other],a=f.legs[side],b=f.supportPoints?.[other],x=f.feet[other];
+    return b&&a.trusted&&st.trusted&&f.supportVisible[other]&&f.supportVisible[side]&&
+      [a.bend,a.projected,a.knee,a.ankle,a.screenKnee,a.screenAnkle,a.lateral,st.bend,st.projected,st.knee,st.ankle,st.screenAnkle,
+        x.x,x.y,b.heel.x,b.heel.y,b.toe.x,b.toe.y].every(Number.isFinite)&&
+      st.bend>=145&&st.projected>=170&&st.knee>=1.0&&st.ankle>=2.1&&st.screenAnkle>=1.55&&
+      Math.abs(x.x-foot.x)<=.045*u&&Math.abs(x.y-foot.y)<=.045*u&&
+      Math.abs(b.heel.x-shoe.heel.x)<=.10*u&&Math.abs(b.heel.y-shoe.heel.y)<=.055*u&&
+      Math.abs(b.toe.x-shoe.toe.x)<=.11*u&&Math.abs(b.toe.y-shoe.toe.y)<=.07*u;
+  }))return false;
+  const c=p.legs[side],h=m.legs[side],a=q.legs[side],b=e.legs[side],sgn=Math.sign(a.lateral);
+  return !!sgn&&c.bend<=83&&c.projected<=120&&c.knee<=.53&&c.screenKnee<=.32&&c.screenAnkle>=.56&&
+    Math.abs(c.lateral)<=.48&&h.bend<=82&&h.projected<=100&&h.knee<=-.24&&h.screenKnee<=-.28&&
+    h.screenAnkle<=.50&&(h.lateral-c.lateral)*sgn>=.39&&
+    [a,b].every(x=>x.bend>=138&&x.projected>=155&&x.knee<=.39&&x.ankle<=.95&&
+      x.screenKnee<=.10&&x.screenAnkle<=.51&&x.lateral*sgn>=1.55)&&
+    (a.lateral-h.lateral)*sgn>=.85&&(b.lateral-c.lateral)*sgn>=1.15&&
+    a.bend-h.bend>=62&&a.projected-h.projected>=65&&b.bend-h.bend>=65&&
+    Math.abs(a.lateral-b.lateral)<=.24;
+}
 /** A 10 Hz delivery can observe just one fully opened lateral pose.
  * Accept it only after the subsequent observed partial return corroborates
  * the aperture and lateral displacement; the earlier lift and compact
@@ -728,7 +761,7 @@ class MetricLegCue {
     p.dualExtensionSamples=dual?p.dualExtensionSamples+1:0;
     const observedPivot=extend&&p.minAngle<=65&&p.minProjected<=65&&plantedPivotKickProof(this.fastHistory.slice(-5),side);
     const observedLateral=stableSupport[side]&&p.samples>=3&&sameMeasuredSide&&p.measuredSide===p.side&&
-      (this.fastHistory.some((_,i)=>lateralSweepKickProof(this.fastHistory.slice(i),side))||this.sweepHistory.some((_,i)=>lateralSweepKickProof(this.sweepHistory.slice(i),side,true))||cadenceSweepProof(this.cadenceHistory.slice(-4),side)||cadenceReturnSweepProof(this.cadenceHistory.slice(-5),side));
+      (this.fastHistory.some((_,i)=>lateralSweepKickProof(this.fastHistory.slice(i),side))||this.sweepHistory.some((_,i)=>lateralSweepKickProof(this.sweepHistory.slice(i),side,true))||cadenceSweepProof(this.cadenceHistory.slice(-4),side)||observedObliqueCadenceKick(this.cadenceHistory.slice(-4),side)||cadenceReturnSweepProof(this.cadenceHistory.slice(-5),side));
     if(now>=this.next&&p.samples>=2&&((extend||p.dualExtensionSamples>=2)&&(stableSupport[side]||observedPivot)||observedLateral)){
       p.fired=true;p.kicked={at:now,bend:a.bend,projected:a.projected,ankle:a.ankle,screenY:feet[side].y};this.next=now+360;return {active:true,side:this.strikeSide(p,side,feet[other],torso),kind:'kick'};
     }
