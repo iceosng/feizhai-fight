@@ -166,6 +166,35 @@ export function observedWeakCrossSweepPunch(frames:readonly Observation[],side:S
     p.rawShoulder!.y-e.rawShoulder!.y>=.26*u&&q.rawShoulder!.y-z.rawShoulder!.y>=.65*u&&
     Math.abs(z.rawWrist!.x-q.rawWrist!.x)<=.25*u;
 }
+/** Opposed bilateral hand opening of a carried/resistance object.
+ * Only late straight candidates with actual paired outward glove travel,
+ * stable shoulders and insufficient independent depth/extension qualify.
+ * No blanket ban on lateral punches or high guard, no future samples. */
+export function observedPairedBandOpening(frames:readonly Observation[],side:Side){
+  if(!measuredDelivery(frames,4,55,78,185,215,55))return false;
+  const pair=measuredPair(frames,side);if(!pair)return false;
+  const {a,b}=pair,p=a[0],e=a[3],q=b[0],z=b[3],u=p.screenSpan;
+  const sign=Math.sign(p.rawShoulder!.x-q.rawShoulder!.x);
+  if(!sign||u<.14||u>.26||[...a,...b].some(x=>x.segments!.confidence<.93||
+    x.screenSpan<.13||x.screenSpan>.28)||measuredRange(a.map(x=>x.screenSpan))>.25*u)return false;
+  if(e.image.x*sign<.24||z.image.x*sign>-.22||
+    (p.image.x*sign>-.14&&q.image.x*sign<.28)||
+    (e.rawWrist!.x-p.rawWrist!.x)*sign<.27*u||(z.rawWrist!.x-q.rawWrist!.x)*sign>-.20*u||
+    (e.rawWrist!.x-z.rawWrist!.x-p.rawWrist!.x+q.rawWrist!.x)*sign<.85*u||
+    Math.abs(e.rawShoulder!.x-p.rawShoulder!.x)>.15*u||
+    Math.abs(z.rawShoulder!.x-q.rawShoulder!.x)>.26*u||e.reach-p.reach>.20)return false;
+  const lowOpening=p.image.y>=.48&&p.image.y<=.95&&e.image.y>=.40&&e.image.y<=.88&&
+    q.image.y>=.35&&q.image.y<=.72&&z.image.y>=.10&&z.image.y<=.46&&
+    p.projectedElbow<=68&&e.projectedElbow>=145&&p.metric.z<=-.65&&e.metric.z>=p.metric.z-.06&&
+    Math.abs(e.reach-p.reach)<=.13&&z.reach<=q.reach-.11&&z.metric.z>=q.metric.z+.08&&
+    (e.rawWrist!.x-p.rawWrist!.x)*sign>=.72*u;
+  const highOpening=[p,q].every(x=>x.image.y>=-.16&&x.image.y<=.22&&x.projectedElbow<=32&&x.metric.z<=-.78&&x.reach>=.90)&&
+    [e,z].every(x=>x.image.y>=-.70&&x.image.y<=.15&&x.metric.z<=-.78)&&
+    e.projectedElbow<=65&&p.metric.z-e.metric.z<=.24&&q.metric.z-z.metric.z<=.26&&
+    a.every(x=>x.metric.y<=.30)&&b.every(x=>x.metric.y<=.35)&&
+    Math.abs(e.rawWrist!.y-p.rawWrist!.y)<=.52*u&&Math.abs(z.rawWrist!.y-q.rawWrist!.y)<=.45*u;
+  return lowOpening||highOpening;
+}
 /** A pair of extended outward arms can trace ordinary lateral circles.
  * Bilateral visible sweep, a long projected arm throughout, and late depth
  * retreat distinguish this particular false straight from a real launch.
@@ -6342,7 +6371,7 @@ export class ArmMotionEvidence {
       now>opposite.at&&now-opposite.at<=150&&observedPairedOutwardReturn(f.slice(-4),side);
     const proof=kind==='hook'
       ?this.closeCandidate&&!this.closeMode&&observedSparseCrossedDescent(f.slice(-3),side)||transport||this.distantFoldedPlacementHook(side)||!this.closeMode&&observedHipPinnedTrunkHook(f.slice(-4),side)
-      :!this.closeCandidate&&!this.closeMode&&(observedDistantTorsoLiftReturn(f.slice(-4),side)||observedUnpairedScaleCollapse(f.slice(-6),side)||observedSparseOverheadPairedMotion(f.slice(-4),side)||observedLowBalanceArmDrop(f.slice(-5),side)||observedWeakPairedLowTransport(f.slice(-7),side)||observedDistantOutwardCircle(f.slice(-4),side))||!this.closeMode&&observedWeakCrossSweepPunch(f.slice(-4),side)||
+      :!this.closeCandidate&&!this.closeMode&&(observedDistantTorsoLiftReturn(f.slice(-4),side)||observedUnpairedScaleCollapse(f.slice(-6),side)||observedSparseOverheadPairedMotion(f.slice(-4),side)||observedLowBalanceArmDrop(f.slice(-5),side)||observedWeakPairedLowTransport(f.slice(-7),side)||observedDistantOutwardCircle(f.slice(-4),side))||!this.closeMode&&observedWeakCrossSweepPunch(f.slice(-4),side)||observedPairedBandOpening(f.slice(-4),side)||
         observedUncorroboratedWristAssociation(f.slice(-8),side)||complementaryReturn||this.closeCandidate&&!this.closeMode&&observedSparseFoldedBalance(f.slice(-4),side);
     const handleTransport=!this.closeCandidate&&!this.closeMode&&observedDistantPairedHandleTransport(f.slice(-4),side);
     const seatedSlide=kind==='hook'&&this.closeCandidate&&!this.closeMode&&observedSparseSeatedHandleSlide(f.slice(-4),side);
