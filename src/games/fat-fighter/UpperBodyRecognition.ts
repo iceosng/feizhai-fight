@@ -374,7 +374,7 @@ export class UpperBodyRecognition {
       const priority=(e:GameEvent)=>/^(uppercut|hook|slash)_/.test(e.name)?1:0;
       const strike=events.filter(e=>e.type==='attack'&&e.payload.side===side&&!this.proneArm.blocksLowAngle(side)&&
         (!/^(punch|hook)_/.test(e.name)||!this.evidence.lowReciprocalTransport(side))&&
-        (!e.name.startsWith('hook_')||!this.evidence.lowPairedHookRetreat(side))&&
+        (!e.name.startsWith('hook_')||!this.evidence.lowPairedHookRetreat(side)&&!this.evidence.distantCrossedWristHook(side))&&
         (!e.name.startsWith('uppercut_')||!rearwardSwing)&&
         (!e.name.startsWith('punch_')||!this.evidence.lowPinnedWristTransport(side)&&!this.pinnedHand.blocks(side)&&!this.staticPalm.blocks(side)&&!this.proneArm.blocks(side)&&!this.reclinedArm.blocks(side)))
         .sort((a,b)=>priority(b)-priority(a)||b.confidence-a.confidence)[0];

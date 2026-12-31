@@ -308,6 +308,11 @@ export class BodyRecognition {
         const side = event.payload.side;
         if (side === 'left' || side === 'right') {
           if (now < this.nextArmAt[side]) continue;
+          if(event.name.startsWith('punch_')&&this.evidence.distantLowPairedVerticalFold(side)){
+            this.evidence.discardPinnedScaleAssociation(side);
+            this.sweeps[side].reset();for(const rule of this.armRules[side])rule.reset();
+            continue;
+          }
           this.nextArmAt[side] = now + 205;
           if(returnPulse(side)&&event.name===`punch_${side}`)this.armReturn[side]=false;
           this.evidence.consume(side,now);
