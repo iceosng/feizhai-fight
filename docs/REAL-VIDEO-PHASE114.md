@@ -64,3 +64,67 @@ not independent video accuracy.
   reports (seed 5361728; full 3900, upper 3800).
 - Typecheck, build, motion, arm evidence, pose continuity, pose lab,
   solo game and Python audit suites passed. Actual browser tests below.
+- All ten production browser suites passed (including upper preflight and
+  primary-target capture). Fresh video tests ran after CPU-heavy suites,
+  allowing more complete source delivery.
+
+## Fresh real-video development
+
+Video-only public domain materials: [box jump](https://www.dvidshub.net/video/550429),
+[group conditioning](https://www.dvidshub.net/video/998255), and
+[boxing](https://www.dvidshub.net/video/592265), the last a previously used
+phase44 actor, not independent. The new source windows were frozen at
+4Hz visual review before inference. Six segments, two separate modes,
+12/12 valid native-playback captures / 1,655 matched observations
+(1,700 source-frame entries). Exact 15/10Hz source pixel decimation of a
+box-jump and bag segment added eight mode inputs, 530 source entries, with
+one stale attempt excluded and one successful retry. Total 21 attempts,
+20 valid / 2,175 exact matched PTS, zero unmatched. All 20 same-input V101
+and V102 event/ready results identical; cumulative 1,407 reports / 6,642
+valid deliveries. The fresh ordinary full mode has three raw attack
+candidates (two knees and one tire-flip punch), upper zero. Original-rate
+broad arm windows full 3/5, upper 1/5; only 3/4 and 1/3 respectively have
+strict-ready windows and family match; these are coarse development labels,
+not correct exact punch side/type. The subsets are separately reported,
+never independent subjects or stronger accuracy evidence.
+
+Actual game replay of all 20 valid fresh deliveries: 10 passed expected
+negative/positive assertions and 10 failed, total 2,175 observations.
+The eight negative successes have zero actual attacks and the two
+positive development successes preserve exact delivered contacts:
+592265 bag-wide full original uppercut_right567/16 and punch_left2870/8;
+same source 10Hz upper punch_right601/8. These are broad family positives,
+not exact accuracy. The ten successful fresh games (1,221 observations)
+are new protection controls, for 180 actual replays / 20,323 observations.
+Some negative controls were not continuously camera-ready and do not
+count toward the independent release gate.
+
+**New unresolved real failure:** 550429 stepping down from a box gives
+right knee 3303/7174 (14+14 HP), exact 15Hz viable subset 3337/7207
+(14+14 HP), exact 10Hz viable retry subset 7307 (14 HP); one adult
+and underlying sequence, repeated cadence, 70 HP across three games.
+The original-rate diagnostic assertion of the known wrong contacts
+passed; that is NOT an expected-negative pass. Confident heel/toe/ankle
+stay visibly planted on raised box while other foot reaches lower ground
+and hips descend; relative knee-height rise is not an attacking drive.
+Next fix measure support over real 33/67/100ms observations while retaining
+genuine high knees, jumps and leg-return timing.
+
+Separate 998255 tire flip full right punch1502 recognized but no contact
+or HP; no claim of damage repair. 592265 bag-wide upper original raw
+left hook400/right punch968/left punch2903 but no actual attacks;
+at all three, actual arm tracking/face/warm/available/eligible/canHit
+are true while returnRequired remains true. The 10Hz upper pulse reaches
+actual contact but 15Hz misses; same actor/clip, not a causal frame-rate
+claim. Preserve exact observations, annotate actual sides independently,
+and isolate return gating vs missing/cropped pose before further loosening.
+Pinned MediaPipe 0.10.35 upstream graph confirms stream single-pose
+smoothing and detector skip depend on pose count; see technical reserve
+for a planned identical-PTS IMAGE/VIDEO/fixed-crop/live-crop diagnostic.
+No production crop or model changes this round.
+
+Strict release 95% remains unmet (at least 5 independent people and 100
+precisely side/type-annotated events per action/profile, all P/R/F1 ≥95%,
+20 independent ready negatives with ≥95% no attacks, physical Windows test).
+No protected or restricted audio retrieved; sources remain video-only
+local test data, no source pixels archived.
