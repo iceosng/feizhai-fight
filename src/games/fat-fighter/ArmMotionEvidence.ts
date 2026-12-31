@@ -165,6 +165,29 @@ export function observedSparseHangingPairSlide(frames:readonly Observation[],sid
     measuredRange(a.map(x=>x.rawShoulder!.x))<=.06*u&&p.metric.z-e.metric.z>=.28&&
     measuredRange(b.map(x=>x.rawWrist!.x))<=.10*u&&Math.abs(o.rawWrist!.y-q.rawWrist!.y)<=.20*u;
 }
+/** A small, weakly observed elbow collapses into an almost zero
+ * projected fold while the same low wrist drifts down, not through a
+ * lateral hook. Both shoulder anchors and the sharply folded opposing
+ * hand remain fixed; metric depth retreats at the candidate. Limit the
+ * veto to this measured far-field contradiction, not low confidence alone. */
+export function observedDistantFoldedPlacementHook(frames:readonly Observation[],side:Side){
+  if(!measuredDelivery(frames,6,25,55,145,210))return false;
+  const pair=measuredPair(frames,side);if(!pair)return false;
+  const {a,b,sign}=pair,p=a[0],e=a[5],u=p.screenSpan;
+  return u>=.038&&u<=.080&&a.every(x=>x.segments!.confidence>=.48&&x.segments!.confidence<=.72&&
+    x.elbow>=75&&x.elbow<=112&&x.image.y>=.92&&x.metric.y>=.49&&
+    x.reach>=.62&&x.reach<=1.12&&x.image.x*sign>=.04)&&
+    b.every(x=>x.segments!.confidence>=.90&&x.projectedElbow<=32&&x.image.y>=.90&&x.image.y<=1.25)&&
+    measuredRange(a.map(x=>x.screenSpan))<=.11*u&&
+    measuredRange(a.map(x=>x.rawShoulder!.x))<=.07*u&&measuredRange(a.map(x=>x.rawShoulder!.y))<=.07*u&&
+    measuredRange(b.map(x=>x.rawWrist!.x))<=.055*u&&measuredRange(b.map(x=>x.rawWrist!.y))<=.055*u&&
+    measuredRange(b.map(x=>x.rawShoulder!.x))<=.07*u&&
+    p.projectedElbow>=40&&e.projectedElbow<=12&&p.projectedElbow-e.projectedElbow>=35&&
+    e.rawWrist!.y-p.rawWrist!.y>=.16*u&&measuredRange(a.map(x=>x.rawWrist!.x))<=.31*u&&
+    e.metric.z-Math.min(...a.map(x=>x.metric.z))>=.15&&
+    a.slice(3).every((x,i)=>x.rawWrist!.y>=a[i+2].rawWrist!.y-.02*u);
+}
+
 /** A long low arm moves diagonally down to an object while the other
  * very low long arm is almost static. A folded settling hook
  * candidate cannot represent that continuous measured placement. */
@@ -3863,6 +3886,31 @@ export function observedDistantNeutralRest(frames:readonly Observation[]){
       Math.abs(d.z)<=.13&&Math.abs(d.r)<=.12;
   }));
 }
+/** Distant front-facing boxing guard with both strongly bent,
+ * foreshortened arms resting near the face. The projected elbow alone
+ * is unreliable at this scale. Require bilateral measured 3D bend,
+ * confidence, quiet screen wrists, and consistent source delivery before
+ * releasing the return latch; does not generate an attack. */
+export function observedDistantForeshortenedGuard(frames:readonly Observation[]){
+  if(!measuredDelivery(frames,4,30,60,105,170))return false;
+  const pair=measuredPair(frames,'left');if(!pair)return false;
+  const u=pair.a[0].screenSpan;
+  if(u<.045||u>.095||![pair.a,pair.b].some(arms=>arms.every(a=>a.metric.y<=-.125)))return false;
+  return [pair.a,pair.b].every(arms=>{
+    const p=arms[0];
+    return arms.every(a=>a.segments!.confidence>=.94&&
+      a.elbow>=88&&a.elbow<=112&&a.projectedElbow<=25&&a.reach>=.81&&a.reach<=1.24&&
+      Math.abs(a.image.x)<=.36&&a.image.y>=-.65&&a.image.y<=.04&&
+      a.metric.y>=-.40&&a.metric.y<=.18&&a.metric.z<=-.70&&a.metric.z>=-1.25&&
+      a.headScreen>=.64&&a.headScreen<=1.22&&dist(a.metric,p.metric)<=.18)&&
+      measuredRange(arms.map(a=>a.screenSpan))<=.13*u&&
+      measuredRange(arms.map(a=>a.rawWrist!.x))<=.11*u&&
+      measuredRange(arms.map(a=>a.rawWrist!.y))<=.10*u&&
+      measuredRange(arms.map(a=>a.rawShoulder!.x))<=.10*u&&
+      measuredRange(arms.map(a=>a.rawShoulder!.y))<=.17*u;
+  });
+}
+
 /** Reject a delayed pending strike that started crossed and has now
  * ended with both real arms down. Never turn a held extension into an
  * attack just because an old projected cue is still pending. */
@@ -5922,7 +5970,7 @@ export class ArmMotionEvidence {
   isResting(side:Side,now:number):boolean{
     if(!this.available)return false;
     if(!this.closeMode&&!this.teacher&&!this.currentSourceInvalid&&
-      observedDistantNeutralRest(this.history.slice(-3)))return true;
+      (observedDistantNeutralRest(this.history.slice(-3))||observedDistantForeshortenedGuard(this.history.slice(-4))))return true;
     // Close boxing: a quick compact guard between strikes can be visible
     // for only 80 ms. Three actual, consecutive, strongly folded and
     // quiet observations demonstrate reacquisition; never use an unseen
@@ -6020,6 +6068,9 @@ export class ArmMotionEvidence {
   distantLowPairedVerticalFold(side:Side){
     return !this.closeCandidate&&!this.closeMode&&!this.teacher&&!this.currentSourceInvalid&&(observedDistantLowPairedVerticalFold(this.history.slice(-9),side)||observedDistantRisingLowHand(this.history.slice(-4),side)||observedSparseHangingPairSlide(this.history.slice(-4),side));
   }
+  distantFoldedPlacementHook(side:Side){
+    return !this.closeCandidate&&!this.closeMode&&!this.teacher&&!this.currentSourceInvalid&&observedDistantFoldedPlacementHook(this.history.slice(-6),side);
+  }
   distantOrdinaryHook(side:Side){
     return !this.closeCandidate&&!this.closeMode&&!this.teacher&&!this.currentSourceInvalid&&observedDistantDownwardPlacementHook(this.history.slice(-7),side);
   }
@@ -6039,7 +6090,7 @@ export class ArmMotionEvidence {
     const complementaryReturn=kind==='punch'&&!this.closeCandidate&&!this.closeMode&&opposite?.ordinaryTransport===true&&
       now>opposite.at&&now-opposite.at<=150&&observedPairedOutwardReturn(f.slice(-4),side);
     const proof=kind==='hook'
-      ?this.closeCandidate&&!this.closeMode&&observedSparseCrossedDescent(f.slice(-3),side)||transport
+      ?this.closeCandidate&&!this.closeMode&&observedSparseCrossedDescent(f.slice(-3),side)||transport||this.distantFoldedPlacementHook(side)
       :!this.closeCandidate&&!this.closeMode&&(observedDistantTorsoLiftReturn(f.slice(-4),side)||observedUnpairedScaleCollapse(f.slice(-6),side)||observedSparseOverheadPairedMotion(f.slice(-4),side)||observedLowBalanceArmDrop(f.slice(-5),side)||observedWeakPairedLowTransport(f.slice(-7),side))||
         observedUncorroboratedWristAssociation(f.slice(-8),side)||complementaryReturn||this.closeCandidate&&!this.closeMode&&observedSparseFoldedBalance(f.slice(-4),side);
     const handleTransport=!this.closeCandidate&&!this.closeMode&&observedDistantPairedHandleTransport(f.slice(-4),side);

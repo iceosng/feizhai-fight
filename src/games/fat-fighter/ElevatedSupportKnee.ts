@@ -14,7 +14,8 @@ const shoeNear=(a:Shoe,b:Shoe,x:number,y:number)=>parts.every(k=>near(a[k],b[k],
  * Reject at the knee candidate, never infer floor contact or veto a kick. */
 export class ElevatedSupportKnee {
   private history:Frame[]=[];
-  reset(){this.history=[];}
+  private epochStart?:number;
+  reset(){this.history=[];this.epochStart=undefined;}
   update(sample:PoseSample,now:number){
     const a=sample.imageAspect,t=sample.observationTime,j=sample.joints,w=sample.worldJoints;
     if(!a||!Number.isFinite(a)||a<.4||a>3||!Number.isFinite(t)||!Number.isFinite(now)||
@@ -34,6 +35,7 @@ export class ElevatedSupportKnee {
     const last=this.history[this.history.length-1];
     if(last&&(t!-last.at<18||t!-last.at>120||now-last.wall<8||now-last.wall>155||
       Math.abs(t!-last.at-(now-last.wall))>42))this.reset();
+    this.epochStart??=t!;
     this.history.push({at:t!,wall:now,scale,hip,shoes:{left:shoe('left'),right:shoe('right')}});
     this.history=this.history.filter(f=>t!-f.at<=460).slice(-16);
   }
@@ -55,12 +57,23 @@ export class ElevatedSupportKnee {
     const a=e.shoes[measured],b=e.shoes[other(measured)];
     if(!shoeNear(old,a,.42*t,.14*t)||!shoeNear(low,b,.25*t,.14*t)||
       a.knee.y<old.knee.y-.08*t||a.knee.y>e.hip+.15*t||b.knee.y<e.hip+.50*t)return false;
+    // Capture can begin while the player is standing on two levels. A
+    // static raised pose at the beginning of a valid observation epoch
+    // is not a new knee drive: both shoes, hip and knee must be stationary
+    // from the first observed sample through this candidate. Do not apply
+    // this branch to a later held chamber preceded by a real lift.
+    if(h[0].at===this.epochStart&&e.at-h[0].at>=270&&e.at-h[0].at<=420&&
+      h.length>=7&&measured===side&&h.every(p=>Math.abs(p.scale-t)<=.12*t&&
+        Math.abs(p.hip-e.hip)<=.06*t&&separated(p.shoes[side],p.shoes[other(side)])&&
+        shoeNear(p.shoes[side],a,.085*t,.075*t)&&shoeNear(p.shoes[other(side)],b,.085*t,.075*t)&&
+        near(p.shoes[side].knee,a.knee,.095*t,.065*t)&&
+        near(p.shoes[other(side)].knee,b.knee,.085*t,.095*t)))return true;
     for(let i=0;i<h.length-3;i++){
       const f=h[i],span=last.at-f.at,seq=h.slice(i,-1);
       if(span<125||span>390||Math.abs(last.wall-f.wall-span)>55)continue;
       if(seq.some(p=>Math.abs(p.scale-t)>.20*t||
         !near(p.shoes[side].ankle,old.ankle,.20*t,.20*t)||
-        !near(p.shoes[side].heel,old.heel,.20*t,.20*t)||
+        !near(p.shoes[side].heel,old.heel,.25*t,.20*t)||
         !near(p.shoes[side].foot,old.foot,.32*t,.44*t)||
         p.shoes[side].knee.y<old.knee.y-.10*t||
         p.shoes[side].knee.y>old.knee.y+.13*t||

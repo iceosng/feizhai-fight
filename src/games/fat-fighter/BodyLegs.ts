@@ -449,6 +449,10 @@ class MetricLegCue {
   private phase?:MetricLift;
   private next=-Infinity;
   reset(){this.history=[];this.fastHistory=[];this.sweepHistory=[];this.cadenceHistory=[];this.phase=undefined;this.next=-Infinity;}
+  // A measured contradictory support pose has consumed this candidate,
+  // not an attack. Keep the already-fired physical chamber until leg
+  // return, without charging the local attack cooldown.
+  discardKneeCandidate(){this.next=-Infinity;}
   private strikeSide(p:MetricLift,measured:Side,support:{x:number;y:number},torso:number):Side {
     if(p.side===measured)return p.side;
     // A mislabeled *first* chamber frame can poison the original side lock.
@@ -798,7 +802,7 @@ export class BodyLegs {
       return {status:'ready',active:true,croppedHigh};
     }
     if(metricCue.side&&metricCue.kind==='knee'&&this.elevatedSupport.rejects(metricCue.side)){
-      this.metricLeg.reset();this.phases={};
+      this.metricLeg.discardKneeCandidate();this.phases={};
       return {status:'ready',active:true,croppedHigh};
     }
     if(metricCue.side&&metricCue.kind&&now>=this.nextAt){
