@@ -1,3 +1,4 @@
+import {ElevatedSupportKnee} from './ElevatedSupportKnee';
 import {OrdinarySupportEvidence} from './OrdinarySupportEvidence';
 import {SupineKneeEvidence} from './SupineKneeEvidence';
 import {SplitStepJumpEvidence} from './SplitStepJumpEvidence';
@@ -713,6 +714,7 @@ export class BodyLegs {
   private croppedHighPrevious=-Infinity;
   private metricLeg=new MetricLegCue();
   private readonly supineKnee=new SupineKneeEvidence();
+  private readonly elevatedSupport=new ElevatedSupportKnee();
   private readonly launch=new AirborneLaunchEvidence();
   private readonly tuck=new BilateralTuckEvidence();
   private readonly split=new SplitStepJumpEvidence();
@@ -723,6 +725,7 @@ export class BodyLegs {
   reset(): void {
     this.ordinarySupport.reset();
     this.supineKnee.reset();
+    this.elevatedSupport.reset();
     this.floor = undefined;
     this.standingSince = -Infinity;
     this.phases = {};
@@ -737,6 +740,7 @@ export class BodyLegs {
   update(sample: PoseSample, now: number): { status: 'feet' | 'stand' | 'ready'; event?: GameEvent; active?: boolean; croppedHigh?:boolean; fastSide?:boolean; reserveReturn?:boolean } {
     const j = sample.joints;
     this.supineKnee.update(sample,now);
+    this.elevatedSupport.update(sample,now);
     if(sample.metricExpected&&!sample.worldJoints){this.reset();return {status:'stand'};}
     this.ordinarySupport.update(sample,now);
     const floorSupported=this.ordinarySupport.floorSupported();
@@ -790,6 +794,10 @@ export class BodyLegs {
     if(metricCue.side&&metricCue.kind&&floorSupported){
       // Reject the contact, while retaining ordinary balance reservation
       // and the existing global attack timer. Clear the bad chamber.
+      this.metricLeg.reset();this.phases={};
+      return {status:'ready',active:true,croppedHigh};
+    }
+    if(metricCue.side&&metricCue.kind==='knee'&&this.elevatedSupport.rejects(metricCue.side)){
       this.metricLeg.reset();this.phases={};
       return {status:'ready',active:true,croppedHigh};
     }
