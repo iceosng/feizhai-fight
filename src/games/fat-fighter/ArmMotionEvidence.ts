@@ -195,6 +195,54 @@ export function observedPairedBandOpening(frames:readonly Observation[],side:Sid
     Math.abs(e.rawWrist!.y-p.rawWrist!.y)<=.52*u&&Math.abs(z.rawWrist!.y-q.rawWrist!.y)<=.45*u;
   return lowOpening||highOpening;
 }
+/** Low reciprocal arm pump: the projected glove remains horizontally
+ * attached to its shoulder while the opposite arm lowers and extends.
+ * Depth-only forward motion during this paired swing is ambiguous;
+ * require a coherent visible opposing retreat and folded active arm. */
+export function observedReciprocalMarchArm(frames:readonly Observation[],side:Side){
+  if(!measuredDelivery(frames,4,55,79,185,215,55))return false;
+  const pair=measuredPair(frames,side);if(!pair)return false;
+  const {a,b}=pair,p=a[0],e=a[3],q=b[0],z=b[3],u=p.screenSpan;
+  const offset=(x:Arm)=>x.rawWrist!.x-x.rawShoulder!.x;
+  return a.every(x=>x.projectedElbow<=25&&x.elbow>=70&&x.elbow<=112&&
+      x.segments!.confidence>=.78&&x.image.y>=.45&&x.image.y<=1.05&&Math.abs(offset(x))<=.12*x.screenSpan)&&
+    measuredRange(a.map(offset))<=.13*u&&e.screenSpan>=.98*u&&e.screenSpan<=1.22*u&&
+    p.metric.z-e.metric.z>=.35&&p.metric.z-e.metric.z<=.68&&e.reach-p.reach>=.18&&e.reach-p.reach<=.43&&
+    Math.abs(e.rawWrist!.x-p.rawWrist!.x-e.rawShoulder!.x+p.rawShoulder!.x)<=.10*u&&
+    z.projectedElbow>=145&&z.elbow>=140&&z.image.y>=1.30&&z.metric.z>=.1&&
+    z.metric.z-q.metric.z>=.65&&z.projectedElbow-q.projectedElbow>=45&&
+    b.every(x=>x.segments!.confidence>=.87)&&z.rawWrist!.y-q.rawWrist!.y>=.40*u;
+}
+/** A folded wrist lift alongside a lower balancing arm, rather than an
+ * independent upward strike: small projected elbow throughout and no
+ * late forward impulse or actual arm extension. */
+export function observedFoldedBalanceLift(frames:readonly Observation[],side:Side){
+  if(!measuredDelivery(frames,4,55,79,185,215,55))return false;
+  const pair=measuredPair(frames,side);if(!pair)return false;
+  const {a,b}=pair,p=a[0],m=a[2],e=a[3],u=p.screenSpan;
+  const off=(x:Arm)=>x.rawWrist!.x-x.rawShoulder!.x;
+  return a.every(x=>x.segments!.confidence>=.92&&x.projectedElbow<=14&&x.elbow>=74&&x.elbow<=105&&Math.abs(off(x))<=.16*x.screenSpan)&&
+    b.every(x=>x.segments!.confidence>=.93&&x.projectedElbow>=58&&x.projectedElbow<=86&&x.image.y>=.69&&x.image.y<=1.02&&x.elbow>=80&&x.elbow<=103)&&
+    p.image.y>=.46&&e.image.y<=.25&&p.metric.y-e.metric.y>=.26&&
+    p.rawWrist!.y-e.rawWrist!.y>=.49*u&&Math.abs(e.rawShoulder!.x-p.rawShoulder!.x)<=.12*u&&
+    e.reach-p.reach<=.12&&e.reach<=m.reach-.07&&e.metric.z>=m.metric.z+.03&&
+    e.screenSpan>=.83*u&&e.screenSpan<=1.06*u;
+}
+/** A paired low folded arm retreat plus a phantom depth expansion.
+ * A real hook swings the glove independently; here its screen movement
+ * is down while the shoulder follows and both compact arms regain depth. */
+export function observedPairedFoldedBalanceHook(frames:readonly Observation[],side:Side){
+  if(!measuredDelivery(frames,4,55,79,185,215,55))return false;
+  const pair=measuredPair(frames,side);if(!pair)return false;
+  const {a,b}=pair,p=a[0],e=a[3],q=b[0],z=b[3],u=p.screenSpan;
+  return a.every(x=>x.segments!.confidence>=.93&&x.projectedElbow>=35&&x.projectedElbow<=67&&x.elbow>=55&&x.elbow<=105&&x.image.y>=.46&&x.image.y<=.90)&&
+    b.every(x=>x.segments!.confidence>=.93&&x.elbow>=55&&x.elbow<=108&&x.projectedElbow<=45&&x.image.y>=.45&&x.image.y<=.85)&&
+    p.reach<=.65&&e.reach-p.reach>=.25&&e.reach-p.reach<=.54&&p.metric.z-e.metric.z>=.60&&p.metric.z-e.metric.z<=1.0&&
+    z.metric.z-q.metric.z<=-.32&&z.reach-q.reach>=.30&&
+    e.rawWrist!.y-p.rawWrist!.y>=.14*u&&Math.abs(e.rawWrist!.x-p.rawWrist!.x)<=.16*u&&
+    Math.abs(e.rawShoulder!.x-p.rawShoulder!.x)>=.07*u&&Math.abs(e.image.x)<=.45&&
+    Math.abs(z.rawWrist!.x-z.rawShoulder!.x)<=.10*z.screenSpan&&e.screenSpan>=.84*u&&e.screenSpan<=1.06*u;
+}
 /** A pair of extended outward arms can trace ordinary lateral circles.
  * Bilateral visible sweep, a long projected arm throughout, and late depth
  * retreat distinguish this particular false straight from a real launch.
@@ -6357,7 +6405,8 @@ export class ArmMotionEvidence {
   reserveObservedBalanceArm(side:Side,kind:'punch'|'slash'|'uppercut',now:number){
     if(this.closeMode||this.teacher||this.currentSourceInvalid||this.used[side])return false;
     const f=this.history;
-    if(!observedSparseBalanceArm(f.slice(-4),side,kind)&&!observedSparseBalanceArm(f.slice(-5),side,kind))return false;
+    if(!observedSparseBalanceArm(f.slice(-4),side,kind)&&!observedSparseBalanceArm(f.slice(-5),side,kind)&&
+      !(kind==='uppercut'&&observedFoldedBalanceLift(f.slice(-4),side)))return false;
     const rest=this.references[side]??f.find(h=>!!h.arms[side])?.arms[side],strike=f[f.length-1]?.arms[side];
     if(!rest||!strike)return false;
     this.used[side]={at:now,rest,strike};delete this.pending[side];delete this.references[side];delete this.strikePeaks[side];this.arms[side]=empty();return true;
@@ -6370,8 +6419,8 @@ export class ArmMotionEvidence {
     const complementaryReturn=kind==='punch'&&!this.closeCandidate&&!this.closeMode&&opposite?.ordinaryTransport===true&&
       now>opposite.at&&now-opposite.at<=150&&observedPairedOutwardReturn(f.slice(-4),side);
     const proof=kind==='hook'
-      ?this.closeCandidate&&!this.closeMode&&observedSparseCrossedDescent(f.slice(-3),side)||transport||this.distantFoldedPlacementHook(side)||!this.closeMode&&observedHipPinnedTrunkHook(f.slice(-4),side)
-      :!this.closeCandidate&&!this.closeMode&&(observedDistantTorsoLiftReturn(f.slice(-4),side)||observedUnpairedScaleCollapse(f.slice(-6),side)||observedSparseOverheadPairedMotion(f.slice(-4),side)||observedLowBalanceArmDrop(f.slice(-5),side)||observedWeakPairedLowTransport(f.slice(-7),side)||observedDistantOutwardCircle(f.slice(-4),side))||!this.closeMode&&observedWeakCrossSweepPunch(f.slice(-4),side)||observedPairedBandOpening(f.slice(-4),side)||
+      ?this.closeCandidate&&!this.closeMode&&observedSparseCrossedDescent(f.slice(-3),side)||transport||this.distantFoldedPlacementHook(side)||!this.closeMode&&observedHipPinnedTrunkHook(f.slice(-4),side)||!this.closeMode&&observedPairedFoldedBalanceHook(f.slice(-4),side)
+      :!this.closeCandidate&&!this.closeMode&&(observedDistantTorsoLiftReturn(f.slice(-4),side)||observedUnpairedScaleCollapse(f.slice(-6),side)||observedSparseOverheadPairedMotion(f.slice(-4),side)||observedLowBalanceArmDrop(f.slice(-5),side)||observedWeakPairedLowTransport(f.slice(-7),side)||observedDistantOutwardCircle(f.slice(-4),side))||!this.closeMode&&observedWeakCrossSweepPunch(f.slice(-4),side)||observedPairedBandOpening(f.slice(-4),side)||!this.closeMode&&observedReciprocalMarchArm(f.slice(-4),side)||
         observedUncorroboratedWristAssociation(f.slice(-8),side)||complementaryReturn||this.closeCandidate&&!this.closeMode&&observedSparseFoldedBalance(f.slice(-4),side);
     const handleTransport=!this.closeCandidate&&!this.closeMode&&observedDistantPairedHandleTransport(f.slice(-4),side);
     const seatedSlide=kind==='hook'&&this.closeCandidate&&!this.closeMode&&observedSparseSeatedHandleSlide(f.slice(-4),side);

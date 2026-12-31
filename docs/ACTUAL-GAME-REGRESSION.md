@@ -1,0 +1,25 @@
+# 可重复的真实游戏回归（Recorded actual-game regression）
+
+真实视频像素采集与游戏回放是两项不同的验证。前者运行摄像头姿态推理，记录实际交付的源时间、墙钟及关键点；后者把完全同一份已捕获数据送入浏览器游戏，核对识别、接触、伤害、格挡、闪避与角色状态。后者不等于实时摄像头识别准确率，更不等于不同真人的独立准确率。
+
+## 用固定输入重跑所有已保护用例
+
+准备一个旧版本实战汇总 JSON（rows: file, log, observations, sha256，sha256 是完整旧日志的哈希），一个报告 SHA256 到工作区相对路径的索引，以及原始已捕获数字报告。不要放入生成的关键点或变更原始交付时序。
+
+    python scripts/real-video/replay-actual-protection.py \
+      --workspace /path/to/evidence-workspace \
+      --checkout /path/to/current-game \
+      --baseline-root /path/to/prior-evidence \
+      --summary /path/to/prior-evidence/comparisons/final-summary.json \
+      --report-index /path/to/report-sha-index.json \
+      --output /path/to/new-evidence \
+      --prepare-only
+
+先检查输出 spec.json 与 compare.json。该工具验证完整旧日志SHA、输入报告SHA、实际采集报告格式、捕获是否中断、模型SHA、来源SHA、前检数据、观察数量；重名及越界路径拒绝。不会根据模型输出选择报告。
+
+运行时去掉 --prepare-only，提供 --chrome /path/to/chrome-headless-shell。默认四个隔离端口，有需要可调 --lanes 和 --port-base。启动超时可使用 --retry-infrastructure，保留原失败日志，不自动掩盖产生完整证据的真实断言错误。最终 comparison.json 必须完全一致，且所有实际游戏断言通过，才能作为既有用例的无回归证据。对有意修复的用例另建精确前后比较，而不是偷偷改旧预期。
+
+## Release accuracy gate
+每个识别模式/动作，招募至少5位独立、同意测试的人，冻结至少100条有精确左右、动作类别及时间的事件。训练/调参和验证按人隔离；精确率、召回率、F1均达到95%以上。另有至少20位独立就绪普通运动/静止/遮挡的负例，并通过实际 Windows 摄像头测试。镜像、尺寸变化、同一人的不同片段、降帧及合成压力用例都是回归证据，不增加独立样本人数。
+
+首次探索性视频尚未形成正确的攻击预期时，PTS_OBSERVE_ONLY=1 可在实际浏览器交付模式记录完整识别、接触、伤害与时间轴，保留所有输入/接触/时钟/健康一致性断言，只不假定必定有攻击或必定无攻击。日志明确标记 observation only。随后必须使用捕捉前冻结的真实标签独立评分；不能把完整证据日志 PASS 当正确识别。已审核的回归用例不启用此模式。

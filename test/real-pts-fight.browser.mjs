@@ -375,7 +375,12 @@ try{
     const expected=oracle.records.filter(r=>r.t<=horizon).flatMap(r=>r[profile].events.filter(e=>e.type==='attack').map(e=>[r.t,e.name]));
     assert.deepEqual(result.recognized.map(e=>[e.at-baseline.at,e.name]),expected,'game capture classification differs from offline PTS replay');
   }
-  if(synthetic||process.env.PTS_NO_ATTACK==='1'){assert.equal(result.recognized.length,0,'negative source produced attack');assert.equal(result.contacts.length,0);assert.equal(result.damage.length,0)}
+  if(process.env.PTS_OBSERVE_ONLY==='1'){
+    // Exploratory input: preserve actual evidence and all integrity checks.
+    // The independent frozen label is scored separately, never by this pass.
+    assert(browserPresented&&!synthetic&&!process.env.PTS_CLASSIFIED&&!process.env.PTS_EXPECT_SOURCE_DAMAGE,'observation-only requires actual browser delivery without an attack oracle');
+    console.log('OBSERVATION ONLY: no positive/negative label assertion; score separately');
+  }else if(synthetic||process.env.PTS_NO_ATTACK==='1'){assert.equal(result.recognized.length,0,'negative source produced attack');assert.equal(result.contacts.length,0);assert.equal(result.damage.length,0)}
   else assert(result.recognized.length,'no real-source attacks reach the game');
   if(process.env.PTS_EXPECT_STAY_WAITING==='1'){
     assert(result.readiness.every(r=>r.state==='waiting'),'a non-viable subject resumed combat');
