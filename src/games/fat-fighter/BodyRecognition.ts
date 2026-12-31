@@ -1,3 +1,4 @@
+import {SupportedArmTransition} from './SupportedArmTransition';
 import {ReclinedStillArm} from './ReclinedStillArm';
 import {ProneArmTransport} from './ProneArmTransport';
 import {unsupportedInvertedTorso,unsupportedCloseHorizontalTorso} from './FullGeometryAdmission';
@@ -45,6 +46,7 @@ export interface BodyFrame {
 /** Fighter-only observation gate; GIE's public SDK and other demos remain unchanged. */
 export class BodyRecognition {
   private readonly proneArm=new ProneArmTransport();
+  private readonly supportTransition=new SupportedArmTransition();
   private readonly reclinedArm=new ReclinedStillArm();
   private readonly splitLanding=new SplitLandingArmEvidence();
   private readonly rearwardPair=new RearwardPairedArmEvidence();
@@ -124,7 +126,7 @@ export class BodyRecognition {
       return {visible:true,ready:false,guard:false,legs:'stand',events:[],supportedHorizontal:true};
     }
     if (now - this.lastGood >= MAX_CAPTURE_GAP_MS) this.resetObservation(now-this.lastGood<PAUSE_GAP_MS);
-    this.proneArm.update(sample,now);this.reclinedArm.update(sample,now);
+    this.proneArm.update(sample,now);this.supportTransition.update(sample,now);this.reclinedArm.update(sample,now);
     if (!this.frames) this.since = now;
     this.foundTrack=true;
     this.frames++;
@@ -308,6 +310,9 @@ export class BodyRecognition {
         const side = event.payload.side;
         if (side === 'left' || side === 'right') {
           if (now < this.nextArmAt[side]) continue;
+          if(/^(punch|uppercut)_/.test(event.name)&&this.supportTransition.blocks(side,event.name.startsWith('uppercut_')?'uppercut':'punch')){
+            this.evidence.discardPinnedScaleAssociation(side);this.sweeps[side].reset();for(const rule of this.armRules[side])rule.reset();continue;
+          }
           if(/^(hook|punch)_/.test(event.name)&&this.evidence.reserveObservedNonStrike(side,event.name.startsWith('hook_')?'hook':'punch',now)){
             this.sweeps[side].reset();for(const rule of this.armRules[side])rule.reset();continue;
           }
@@ -353,7 +358,7 @@ export class BodyRecognition {
     this.rearwardPair.reset();
     this.lowArmRhythm.reset();
     this.lowArmTranslation.reset();
-    this.proneArm.reset();this.reclinedArm.reset();
+    this.proneArm.reset();this.supportTransition.reset();this.reclinedArm.reset();
     if (!this.frames) return;
     this.frames = 0;
     if(this.foundTrack) this.armReturn={left:true,right:true};

@@ -1,0 +1,48 @@
+# Phase 114 / V102 — observed supporting-hand transition
+
+This round repairs four actual browser game failures from phase 113, all
+different deliveries of the **same** adult doing burpees (DVIDS 939240).
+They are not four independent subjects. The original exact video-only source
+hashes are 6613709b50dcc8ea1be113a72a9e7b4b43fe0583fe06beac52852ca01830d271
+(rise) and 46e039a77ea8403d773e3b052e510095718d724082461e7c5aa7de628dc899f8
+(side). The old real observations, recorded wall clock, source PTS and
+lunge preflight (phase 90 corresponding mode, run 0 frame 10) were reused.
+
+| Actual replay | Delivered observations | V101 recognized/contact damage | V102 |
+|---|---:|---|---|
+| Full rise |35|right punch 533 ms / 8 HP|0 attacks, 0 contacts, 0 HP|
+| Upper rise |88|right punches 467,1967 ms; only second hit / 8 HP|0 attacks, 0 contacts, 0 HP|
+| Upper side |109|right uppercut 3967 ms / 16 HP|0 attacks, 0 contacts, 0 HP|
+| Full side |112|right punches 3000,4233 ms / 8+8 HP|0 attacks, 0 contacts, 0 HP|
+
+Six actual recognition candidates, five damage resolutions; 48 HP to zero.
+All four actual negative assertions passed. These are game replays of
+previously measured real pixels, not a new physical camera recording.
+
+## Mechanism
+
+The new shared `SupportedArmTransition` class stores at most 14 source-timed
+per-side observations over 400 ms, resets on missing or incoherent samples,
+and requires finite measured world and image landmarks with a confident
+visible wrist/elbow/shoulder/head and the existing fingertip. It does not
+demand hips or legs for upper-body use. It distinguishes (1) the head and
+shoulder moving vertically relative to an almost fixed low palm, (2) an arm
+already extended downward moving with body transition, and (3) a low flexed
+support arm sliding sideways near the bottom of the frame, with the head
+below the shoulder. The third predicate is intentionally specific to observed
+floor-side framing; it does not claim general floor detection. A single weak
+opposite wrist or a stationary hand alone cannot veto a punch. All evidence
+is from the measured observations, never an inferred extra frame.
+
+Only a candidate punch/uppercut with positive evidence is rejected, not the
+whole stance, unrelated side, dodge, jump, kick, guard, readiness, rendering,
+or combat timer. It discards the rejected side's stale arm association and
+resets arm cues; no hit or invented cooldown. A preliminary candidate which
+only vetoed without discarding merely retimed the upper-rise punch to 2033 ms,
+so it was rejected. The final version deletes exactly the six candidate
+attacks without a new event or changing readiness.
+
+Six measured end windows in `test/fixtures/measured-supported-arm-transition.json`
+are checked with 3,600 small translations/scales/mirrors and 18,000 adverse
+clock, confidence, visibility or palm controls. These are regression checks,
+not independent video accuracy. 
