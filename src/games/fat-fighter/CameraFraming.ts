@@ -10,10 +10,11 @@ export interface CameraFraming {
 }
 
 /** Interpret the actual capture, not the virtual hips added to upper-body rendering. */
-export function cameraFraming(profile:PoseProfile, sample:PoseSample|null, frame:BodyFrame, aspect?:number):CameraFraming {
+export function cameraFraming(profile:PoseProfile, sample:PoseSample|null, frame:BodyFrame, aspect?:number, fullCropWaiting=false):CameraFraming {
   const result=(reason:CameraFraming['reason'],text:string,ready=false):CameraFraming=>({reason,text,ready});
   const upper=profile==='upper';
   if(frame.discontinuity)return result('unstable-subject',frame.discontinuity==='peripheral'?'识别到了画面边缘的小幅人体。请让玩家回到中央，避免旁人干扰。':'追踪位置突然变化。请保持画面中只有一位玩家，站稳或坐稳，识别稳定后继续。');
+  if(!upper&&fullCropWaiting)return result('hips','已看到人体，但实验裁剪还没拍清完整双腿。请站直并后退，让双膝和脚踝都入镜后再开打，或选择上半身模式。');
   if(!sample)return result('empty',upper?'没看到人。坐稳或站稳，把脸和双肩移到画面中央。':'没看到人。正对镜头站稳，把身体移到画面中央。');
   if(!upper&&frame.invalidFullGeometry)return result('invalid-full-geometry','没有可靠的直立全身姿势。请正对镜头站稳，确保脸、髋部、双膝和双脚都入镜，避免遮挡。');
   if(!upper&&frame.supportedHorizontal)return result('horizontal-stance','检测到身体横向支撑姿势。请站起来，双脚着地、双手抬到胸前，再继续全身格斗。');
@@ -88,8 +89,13 @@ export function cameraFraming(profile:PoseProfile, sample:PoseSample|null, frame
     if(BODY_SIDES.some(side=>!frame.upperArms![side].tracking))return result('arm-warm','上半身已入镜。'+text,true);
     return result('ready','上半身已入镜：'+text+'可以开打。',true);
   }
-  if(armCount===1)return result('one-arm',upper?'已看清一侧手肘和手腕。可以开打；想用双拳和格挡，把另一只手也放回画面。':'已看清一只手。可以开打；想用双拳和格挡，把另一只手腕也放回画面。',true);
-  return result('ready',upper?'上半身已入镜：能看到脸、肩、手肘和手腕，可以开打。':'双肩、髋部和手腕已入镜，可以开打。',true);
+  // Full mode can retain an arm channel while the legs are temporarily
+  // occluded. Do not imply that kicks or jumps are ready just because the
+  // torso is ready. This is an advisory only, not a new hit threshold.
+  const legsSeen=upper||BODY_SIDES.every(side=>[j[`${side}_knee`],j[`${side}_ankle`]].every(p=>!!p&&bodyPointVisible(p,.50)));
+  const legHint=legsSeen?'':' 双膝或脚踝没拍清，暂时不要踢腿或跳跃；请后退或调整镜头，等腿脚入镜。';
+  if(armCount===1)return result('one-arm',upper?'已看清一侧手肘和手腕。可以开打；想用双拳和格挡，把另一只手也放回画面。':'已看清一只手。可以开打；想用双拳和格挡，把另一只手腕也放回画面。'+legHint,true);
+  return result('ready',upper?'上半身已入镜：能看到脸、肩、手肘和手腕，可以开打。':'双肩、髋部和手腕已入镜，可以开打。'+legHint,true);
 }
 
 /** A rate warning never overrides a more specific pose correction or prevents

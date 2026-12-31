@@ -11,6 +11,8 @@ import {execFileSync} from 'node:child_process';
 const input=process.env.PIXEL_GAME_INPUT,output=process.env.PIXEL_GAME_REPORT;
 const graphics=process.env.PIXEL_GAME_GRAPHICS??'production';
 const execution=process.env.PIXEL_GAME_EXECUTION??'main';
+const inputCrop=process.env.PIXEL_GAME_INPUT_CROP??'none';
+if(!['none','left','center','right'].includes(inputCrop))throw Error('Invalid experimental pose crop');
 const paintHz=Number(process.env.PIXEL_GAME_PAINT_HZ??0);
 const scale=Number(process.env.PIXEL_GAME_SOFTWARE_SCALE??.55);if(!Number.isFinite(scale)||scale<.25||scale>1.0)throw Error('Invalid experimental software scale');
 if(paintHz!==0&&(!Number.isFinite(paintHz)||paintHz<10||paintHz>60))throw Error('Invalid experimental paint limit');
@@ -58,13 +60,13 @@ const server=await createServer({server:{host:'127.0.0.1',port,strictPort:true,h
         const audit=window.pixelAudit;
         if(frame.interrupted){audit.generation++;audit.lastAppliedFrame=null;audit.interruptions.push({at:frame.now,reason:frame.interruptionReason??'boundary',execution:frame.execution??'main',generation:audit.generation});}
         const observation=frame.fresh&&!frame.interrupted?{id:++audit.observationId,generation:audit.generation,at:frame.now,received:frame.deliveryAt??performance.now(),
-          sourceTime:window.qaVideo?.currentTime,observedSource:frame.sample?.observationTime??null,ms:frame.ms,execution:frame.execution??'main',paintHz:frame.paintHz??0,hasPose:!!frame.sample,phase:document.querySelector('#game')?.dataset.phase,appliedAt:null,firstPaint:null}:null;
+          sourceTime:window.qaVideo?.currentTime,observedSource:frame.sample?.observationTime??null,ms:frame.ms,execution:frame.execution??'main',paintHz:frame.paintHz??0,hasPose:!!frame.sample,fullCropWaiting:frame.fullCropWaiting===true,phase:document.querySelector('#game')?.dataset.phase,appliedAt:null,firstPaint:null}:null;
         if(observation)audit.frames.push(observation);
         audit.activeObservation=observation;
         try{observe(frame);}finally{if(observation){observation.appliedAt=performance.now();observation.observationToApplyMs=observation.appliedAt-observation.at;audit.lastAppliedFrame=observation;}audit.activeObservation=null;}
       },{__poseAudit:true});
       const inner=await originalOpenPoseCapture(video,audited,profile,{...options,execution:options.execution??'${execution}'});
-      window.pixelAudit.captureBackend={execution:inner.execution??'main',delegate:inner.delegate};
+      window.pixelAudit.captureBackend={execution:inner.execution??'main',delegate:inner.delegate,inputCrop:inner.inputCrop??null};
       return inner;
    }`;
   if(id.endsWith('/fat-fighter/Game.ts'))return src+`
@@ -95,7 +97,7 @@ try{
    await v.play();return v.captureStream();
   };
  });
- await page.goto(`http://127.0.0.1:${port}/src/games/fat-fighter/index.html`);
+ await page.goto(`http://127.0.0.1:${port}/src/games/fat-fighter/index.html${inputCrop==='none'?'':'?poseCrop='+inputCrop}`);
  await page.click(`button[data-mode="${profile==='upper'?'upper':'body'}"]`);
  let ready=false,fight=false,error=null,goAttempts=0;
  try{
@@ -119,7 +121,7 @@ try{
    await Promise.race([new Promise(resolve=>v.addEventListener('ended',resolve,{once:true})),new Promise(resolve=>setTimeout(resolve,(v.duration+2)*1000))]);
    a.lap.end=performance.now();a.lap.videoEnd=v.currentTime;await new Promise(resolve=>setTimeout(resolve,200));});
  }catch(e){error=String(e);}
- report=await page.evaluate(()=>({audit:window.pixelAudit,source:{duration:window.qaVideo?.duration,currentTime:window.qaVideo?.currentTime,width:window.qaVideo?.videoWidth,height:window.qaVideo?.videoHeight,videoFrames:window.qaVideo?.getVideoPlaybackQuality()?.totalVideoFrames},ui:{camera:document.querySelector('#camera-check')?.dataset.state,tracking:document.querySelector('#game')?.dataset.tracking,phase:document.querySelector('#game')?.dataset.phase}}));
- Object.assign(report,{format:'feizhai-actual-decoded-pixel-game-age-v1',sourceSha256:createHash('sha256').update(readFileSync(path)).digest('hex'),profile,graphics,execution,paintHz,scale,ready,goAttempts,fight,error,pageErrors:errors});
+ report=await page.evaluate(()=>({audit:window.pixelAudit,source:{duration:window.qaVideo?.duration,currentTime:window.qaVideo?.currentTime,width:window.qaVideo?.videoWidth,height:window.qaVideo?.videoHeight,videoFrames:window.qaVideo?.getVideoPlaybackQuality()?.totalVideoFrames},ui:{camera:document.querySelector('#camera-check')?.dataset.state,cameraHint:document.querySelector('#camera-check-status')?.textContent,legsHint:document.querySelector('#camera-check-legs')?.textContent,tracking:document.querySelector('#game')?.dataset.tracking,phase:document.querySelector('#game')?.dataset.phase}}));
+ Object.assign(report,{format:'feizhai-actual-decoded-pixel-game-age-v1',sourceSha256:createHash('sha256').update(readFileSync(path)).digest('hex'),profile,graphics,execution,inputCrop,paintHz,scale,ready,goAttempts,fight,error,pageErrors:errors});
  writeFileSync(output,JSON.stringify(report,null,2));console.log(JSON.stringify({ready,fight,error,source:report.source,frameCount:report.audit.frames.length,phase:report.ui,captureBackend:report.audit.captureBackend,executions:[...new Set(report.audit.frames.map(f=>f.execution))],attacks:report.audit.attacks,damage:report.audit.damage,final:report.audit.state,pageErrors:errors},null,2));
 }finally{await browser?.close();await server.close();}

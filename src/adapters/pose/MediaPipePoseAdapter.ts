@@ -13,6 +13,7 @@ import type { PoseSample } from '../../core/runtime/HumanRuntime';
 import { resolveVisionFiles } from './visionFiles';
 import {poseMarginHeight,remapPoseMargin} from './PoseInputMargin';
 import {PrimaryPoseSelector} from './PrimaryPoseSelector';
+import {poseInputCrop,remapPoseCrop,type PoseInputCropMode} from './PoseInputCrop';
 
 // GIE joint name → MediaPipe BlazePose landmark index.
 const LM: Record<JointName, number> = {
@@ -38,6 +39,7 @@ export interface MediaPipeAdapterOptions {
   delegate?: 'GPU' | 'CPU';
   /** Optional foreground candidate lock; one camera, at most two poses. */
   primaryTarget?:boolean;
+  inputCrop?:PoseInputCropMode;
   /** Resolved absolute asset paths for an isolated worker. */
   fileset?: Awaited<ReturnType<typeof resolveVisionFiles>>;
 }
@@ -54,6 +56,7 @@ export class MediaPipePoseAdapter {
   private selector=new PrimaryPoseSelector();
   resetSelection(){this.selector.reset();}
   private marginCanvas?:HTMLCanvasElement|OffscreenCanvas;
+  private cropCanvas?:HTMLCanvasElement|OffscreenCanvas;
   private opts: MediaPipeAdapterOptions & { modelPath: string; delegate: 'GPU' | 'CPU' };
 
   constructor(options: MediaPipeAdapterOptions = {}) {
@@ -81,6 +84,16 @@ export class MediaPipePoseAdapter {
   detectFrame(source:HTMLVideoElement|VideoFrame|ImageBitmap,timestampMs:number,w:number,h:number,padded=false):PoseSample|null {
     if (!this.landmarker) throw new Error('MediaPipePoseAdapter.init() must be awaited first');
     let input:TexImageSource=source, scaleY=1;
+    // Two-candidate association and portrait padding remain separate
+    // experiments. Never combine transformations or reinterpret landmarks.
+    const crop=!padded&&!this.opts.primaryTarget?poseInputCrop(this.opts.inputCrop,w,h):undefined;
+    if(crop){
+      const canvas=this.cropCanvas??=typeof document==='undefined'?new OffscreenCanvas(crop.width,h):document.createElement('canvas');
+      if(canvas.width!==crop.width||canvas.height!==h){canvas.width=crop.width;canvas.height=h;}
+      const ctx=canvas.getContext('2d') as CanvasRenderingContext2D|OffscreenCanvasRenderingContext2D|null;
+      if(ctx){ctx.drawImage(source,crop.x,0,crop.width,h,0,0,crop.width,h);input=canvas;}
+      else throw new Error('Experimental pose crop canvas unavailable');
+    }
     if(padded&&w>0&&h>0){
       const canvas=this.marginCanvas??=typeof document==='undefined'?new OffscreenCanvas(w,h):document.createElement('canvas');
       const extended=poseMarginHeight(h);
@@ -98,12 +111,13 @@ export class MediaPipePoseAdapter {
     const pose = result.landmarks?.[chosen];
     if (!pose || pose.length < 33) return null;
 
+    const map=(raw:Vec3,confidence:number)=>crop?remapPoseCrop(raw,confidence,crop):remapPoseMargin(raw,confidence,scaleY);
     const joints = {} as PoseSample['joints'];
     for (const name of JOINT_NAMES) {
       const lm = pose[LM[name]];
       const raw: Vec3 = { x: lm.x, y: lm.y, z: lm.z ?? 0 };
       const confidence = Number.isFinite(lm.visibility) ? Math.max(0, Math.min(1, lm.visibility)) : 0;
-      joints[name] = remapPoseMargin(raw,confidence,scaleY);
+      joints[name] = map(raw,confidence);
     }
 
     const metric = result.worldLandmarks?.[chosen];
@@ -113,10 +127,10 @@ export class MediaPipePoseAdapter {
       for (const name of JOINT_NAMES) {
         const lm = metric[LM[name]];
         worldJoints[name] = { raw: { x: lm.x, y: lm.y, z: lm.z },
-          confidence: scaleY!==1&&(joints[name].raw.y<0||joints[name].raw.y>1)?0:Number.isFinite(lm.visibility) ? Math.max(0, Math.min(1, lm.visibility)) : 0 };
+          confidence: crop&&joints[name].confidence===0?0:scaleY!==1&&(joints[name].raw.y<0||joints[name].raw.y>1)?0:Number.isFinite(lm.visibility) ? Math.max(0, Math.min(1, lm.visibility)) : 0 };
       }
     }
-    const indexPoint=(i:number)=>{const lm=pose[i];return remapPoseMargin({x:lm.x,y:lm.y,z:lm.z??0},Number.isFinite(lm.visibility)?Math.max(0,Math.min(1,lm.visibility)):0,scaleY);};
+    const indexPoint=(i:number)=>{const lm=pose[i];return map({x:lm.x,y:lm.y,z:lm.z??0},Number.isFinite(lm.visibility)?Math.max(0,Math.min(1,lm.visibility)):0);};
     const handIndex={left:indexPoint(19),right:indexPoint(20)};
     return { source: this.source, timestamp: timestampMs, frame: this.frame++, joints, worldJoints, handIndex, metricExpected: true, imageAspect: w / Math.max(1,h) };
   }
@@ -124,6 +138,6 @@ export class MediaPipePoseAdapter {
   dispose(): void {
     this.landmarker?.close();
     this.landmarker = null;
-    this.marginCanvas=undefined;this.selector.reset();
+    this.marginCanvas=undefined;this.cropCanvas=undefined;this.selector.reset();
   }
 }

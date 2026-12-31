@@ -23,7 +23,7 @@ export async function startBodyCamera(
     if(guarding!==active)onGuard(active);
     guarding=active;
   };
-  const stop=await openPoseCapture(video,({now,sample,width,height,interrupted,interruptionReason,fresh})=>{
+  const stop=await openPoseCapture(video,({now,sample,width,height,interrupted,interruptionReason,fresh,fullCropWaiting})=>{
     if(!isActive())return;
     const output=interrupted?pipeline.interrupt(now,interruptionReason==='stale'):pipeline.step(sample,now);
     if(interrupted||output.discontinuity||output.invalidFullGeometry){
@@ -33,7 +33,7 @@ export async function startBodyCamera(
       framingKey='';pendingKey='';pendingAt=-Infinity;
     }
     if(onFraming){
-      const frame=withCaptureCadence(cameraFraming(profile,sample,output,width/Math.max(1,height)),cadence.update(now,fresh,!!interrupted));
+      const frame=withCaptureCadence(cameraFraming(profile,sample,output,width/Math.max(1,height),fullCropWaiting),cadence.update(now,fresh,!!interrupted));
       const key=frame.reason+':'+frame.ready+':'+frame.text;
       // Preserve the brief shoulder-turn distance/side advisory debounce.
       // Wrist/face loss and one-arm recovery report immediately so setup

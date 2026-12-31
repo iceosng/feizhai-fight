@@ -107,3 +107,15 @@ check(!cameraFraming('upper',null,both,16/9).ready,'stale advisory cannot rescue
 check(!cameraFraming('upper',upperPose,{...both,discontinuity:'peripheral'},16/9).ready,'identity cut beats advisory');
 check(cameraFraming('full',frame(11),both,16/9).reason==='ready','full mode untouched');
 console.log('UPPER ARM ADVISORY PASS: actual arm visibility and independent return/warm status; no change in entry gate or full mode');
+
+// Partial full-body framing must not tell players their legs are ready.
+const partialLegs=frame(12);
+for(const side of ['left','right'] as const){
+  for(const k of [`${side}_knee`,`${side}_ankle`] as const)partialLegs.joints[k]={raw:{x:.5,y:.8,z:0},confidence:0};
+}
+const partialHint=cameraFraming('full',partialLegs,both,16/9);
+check(partialHint.ready&&partialHint.text.includes('双膝或脚踝没拍清'),'full arm-ready partial shot gets actionable leg advisory');
+check(!cameraFraming('upper',partialLegs,both,16/9).text.includes('双膝或脚踝'),'seated upper mode never requires legs');
+
+const fullCropHint=cameraFraming('full',null,both,16/9,true);
+check(!fullCropHint.ready&&fullCropHint.text.includes('实验裁剪还没拍清完整双腿'),'full crop admission has a specific correction, not no-person hint');

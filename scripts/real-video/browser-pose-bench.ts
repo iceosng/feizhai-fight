@@ -4,9 +4,10 @@
 import {openPoseCapture, type PoseCaptureOptions} from '../../src/games/fat-fighter/PoseCapture';
 import {BodyPosePipeline} from '../../src/games/fat-fighter/BodyPosePipeline';
 import {cameraFraming} from '../../src/games/fat-fighter/CameraFraming';
+import {poseInputCrop,type PoseInputCropMode} from '../../src/adapters/pose/PoseInputCrop';
 import type {PoseProfile} from '../../src/games/fat-fighter/PoseProfile';
 
-type RunOptions={url:string;quality:'lite'|'full';delegate:'GPU'|'CPU'|'auto';profile:PoseProfile;expectedPts:number[];warmupMs?:number;primaryTarget?:boolean};
+type RunOptions={url:string;quality:'lite'|'full';delegate:'GPU'|'CPU'|'auto';profile:PoseProfile;expectedPts:number[];warmupMs?:number;primaryTarget?:boolean;inputCrop?:PoseInputCropMode};
 const perf=(v:number[])=>{
  const a=[...v].sort((x,y)=>x-y);
  const p=(q:number)=>a.length?a[Math.floor((a.length-1)*q)]:null;
@@ -45,16 +46,16 @@ async function run(options:RunOptions){
    if(bad)failed++;
    if(sample)poseCount++;
    const output=pipeline.step(sample,now);
-   const framing=cameraFraming(options.profile,sample,output,v.videoWidth/Math.max(1,v.videoHeight));
+   const framing=cameraFraming(options.profile,sample,output,v.videoWidth/Math.max(1,v.videoHeight),frame.fullCropWaiting);
    if(output.ready)ready++;
    inference.push(ms);
    const pts=Math.round(meta.mediaTime*1000);
-   records.push({pts,wall:now-firstNow,presented:meta.presentedFrames,ms,ready:output.ready,visible:output.visible,framing:framing.reason,
+   records.push({pts,wall:now-firstNow,presented:meta.presentedFrames,ms,ready:output.ready,visible:output.visible,framing:framing.reason,fullCropWaiting:frame.fullCropWaiting===true,
      events:output.events.map(e=>({name:e.name,type:e.type,side:e.payload.side??null})),
      // Numeric output only. Browser timestamps may drop frames; these are
      // explicitly presented observations, not complete source PTS traces.
      observationTime:sample?.observationTime??null,observationTimeInvalid:sample?.observationTimeInvalid??false,joints:sample?.joints??null,world:sample?.worldJoints??null,handIndex:sample?.handIndex??null});
- },options.profile,{quality:options.quality,delegate:options.delegate==='auto'?undefined:options.delegate,primaryTarget:options.primaryTarget} satisfies PoseCaptureOptions);
+ },options.profile,{quality:options.quality,delegate:options.delegate==='auto'?undefined:options.delegate,primaryTarget:options.primaryTarget,inputCrop:options.inputCrop} satisfies PoseCaptureOptions);
  const initMs=performance.now()-t0;let elapsed=0,warmupMs=0;
  try{
    if(options.warmupMs){
@@ -86,7 +87,7 @@ async function run(options:RunOptions){
  for(const r of records){const found=native.find(t=>Math.abs(t-r.pts)<=2);if(found!==undefined)matched.add(found);}
  const q=v.getVideoPlaybackQuality();
  const result={format:'feizhai-browser-actual-pixels-v1',sourceFrameTiming:'presented-pts-subset',requestedQuality:options.quality,
-   primaryTarget:control.primaryTarget===true,primaryTargetRequested:options.primaryTarget===true,actualQuality:control.quality,requestedDelegate:options.delegate,actualDelegate:control.delegate,
+   inputCrop:control.inputCrop??null,inputCropRect:poseInputCrop(control.inputCrop,v.videoWidth,v.videoHeight)??null,primaryTarget:control.primaryTarget===true,primaryTargetRequested:options.primaryTarget===true,actualQuality:control.quality,requestedDelegate:options.delegate,actualDelegate:control.delegate,
    warmupMs,profile:options.profile,width:v.videoWidth,height:v.videoHeight,sourceFrames:native.length,sourcePtsOriginMs:native[0],
    deliveredFrames:records.length,matchedNativeFrames:matched.size,unmatchedDelivered:records.length-matched.size,
    missingNativeFrames:native.length-matched.size,skippedPresented,decodedDropped:q.droppedVideoFrames,totalDecoded:q.totalVideoFrames,
