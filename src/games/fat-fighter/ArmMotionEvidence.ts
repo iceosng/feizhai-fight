@@ -243,6 +243,105 @@ export function observedPairedFoldedBalanceHook(frames:readonly Observation[],si
     Math.abs(e.rawShoulder!.x-p.rawShoulder!.x)>=.07*u&&Math.abs(e.image.x)<=.45&&
     Math.abs(z.rawWrist!.x-z.rawShoulder!.x)<=.10*z.screenSpan&&e.screenSpan>=.84*u&&e.screenSpan<=1.06*u;
 }
+/** A wrist rises during an ordinary squat release: the visible other
+ * arm remains low and stable, the active arm is already long and its
+ * reach shortens while metric depth retreats. This is not a forward
+ * uppercut or a blanket restriction on raised hands. */
+export function observedRearwardSquatRelease(frames:readonly Observation[],side:Side){
+  if(!measuredDelivery(frames,4,55,79,185,215,50))return false;
+  const pair=measuredPair(frames,side);if(!pair)return false;
+  const {a,b}=pair,p=a[0],e=a[3],u=p.screenSpan;
+  return a.every(x=>x.segments!.confidence>=.93&&x.projectedElbow>=84&&x.projectedElbow<=119&&x.elbow>=123&&x.metric.z>=.25&&x.image.y>=.30)&&
+    b.every(x=>x.segments!.confidence>=.94&&x.projectedElbow>=72&&x.projectedElbow<=96&&x.image.y>=.84&&x.metric.y>=.73&&x.metric.z>=.15)&&
+    measuredRange(a.map(x=>x.screenSpan))<=.08*u&&
+    measuredRange(a.map(x=>x.rawShoulder!.x))<=.075*u&&measuredRange(a.map(x=>x.rawWrist!.x))<=.11*u&&
+    measuredRange(b.map(x=>x.rawWrist!.x))<=.07*u&&measuredRange(b.map(x=>x.rawWrist!.y))<=.09*u&&
+    p.image.y-e.image.y>=.56&&p.metric.y-e.metric.y>=.32&&p.rawWrist!.y-e.rawWrist!.y>=.53*u&&
+    e.metric.z-p.metric.z>=.13&&e.reach<=p.reach-.04&&e.reach<=a[2].reach-.14&&
+    e.projectedElbow<=p.projectedElbow-10&&e.segments!.fore<=p.segments!.fore-.06;
+}
+/** Two independently visible opposing long-arm sweeps during a split
+ * step. An already long active arm either retreats while the opposite
+ * rises, or follows the reciprocal downward swing and body scale shift.
+ * No new genuine extension occurs; reject only the specific candidate. */
+export function observedLongReciprocalSwing(frames:readonly Observation[],side:Side){
+  if(!measuredDelivery(frames,4,55,79,185,215,55))return false;
+  const other=side==='left'?'right':'left',active=frames.map(f=>f.arms[side]),opposite=frames.map(f=>f.arms[other]);
+  if(!active.every(measuredArmGeometry))return false;
+  const a=active as Arm[],p=a[0],e=a[3],u=p.screenSpan;
+  if(!a.every(x=>x.segments!.confidence>=.94&&x.projectedElbow>=140&&x.elbow>=140&&x.reach>=1.32&&x.image.y>=1.95)||
+    Math.abs(e.reach-p.reach)>.12)return false;
+  // The other arm may be genuinely occluded early. Only the independently
+  // measured two final elevated poses are evidence, never infer a missing
+  // wrist. The active hand itself is visibly descending and retracting
+  // continuously rather than producing a new forward impulse.
+  const high=opposite.slice(-2);
+  const backSwing=high.every(measuredArmGeometry)&&high.every(x=>x!.projectedElbow>=145&&x!.elbow>=130&&x!.reach>=1.24&&x!.image.y<=-1.5&&
+      x!.segments!.confidence>=.45&&x!.segments!.confidence<=.66&&x!.metric.z<=-.50)&&
+    a.every(x=>x.metric.z>=-.05)&&a.slice(1).every((x,i)=>x.metric.z>=a[i].metric.z-.025)&&
+    e.metric.z-p.metric.z>=.21&&e.projectedElbow>=165&&
+    e.rawWrist!.y-p.rawWrist!.y>=.80*u&&p.image.y-e.image.y>=1.0&&
+    e.screenSpan>=1.08*u&&e.screenSpan<=1.2*u;
+  if(backSwing)return true;
+  if(!opposite.every(measuredArmGeometry))return false;
+  const b=opposite as Arm[],q=b[0],z=b[3];
+  return b.every(x=>x.projectedElbow>=145&&x.elbow>=130&&x.reach>=1.15&&x.segments!.confidence>=.68)&&
+    q.image.y<=-1.4&&z.image.y>=3.05&&z.image.y-q.image.y>=4.5&&
+    e.screenSpan<=.78*u&&e.screenSpan>=.65*u&&
+    p.metric.z-e.metric.z>=.75&&e.metric.z<=-.60&&
+    p.rawShoulder!.y-e.rawShoulder!.y>=1.65*u&&q.rawShoulder!.y-z.rawShoulder!.y>=1.50*u&&
+    p.rawWrist!.y-e.rawWrist!.y>=1.9*u&&z.rawWrist!.y-q.rawWrist!.y>=2.2*u;
+}
+/** Low lateral balancing arm is moving backwards in metric space while
+ * the other arm stays curled and retreats. Stable physical reach and
+ * two visible arms distinguish this from actual forward punching. */
+export function observedLateralRearwardReturn(frames:readonly Observation[],side:Side){
+  if(!measuredDelivery(frames,4,55,79,185,215,55))return false;
+  const pair=measuredPair(frames,side);if(!pair)return false;
+  const {a,b}=pair,p=a[0],e=a[3],q=b[0],z=b[3],u=p.screenSpan;
+  return a.every(x=>x.segments!.confidence>=.82&&x.image.y>=1.04&&x.projectedElbow>=76&&x.projectedElbow<=132&&x.reach>=.75&&x.reach<=1.05)&&
+    b.every(x=>x.segments!.confidence>=.86&&x.image.y>=.50&&x.projectedElbow<=66&&x.metric.z<=-.35)&&
+    e.metric.z-p.metric.z>=.68&&e.metric.z>=.62&&Math.abs(e.reach-p.reach)<=.11&&
+    e.projectedElbow<=p.projectedElbow-25&&e.metric.y<=p.metric.y-.24&&
+    q.reach-z.reach>=.11&&z.metric.z>=q.metric.z+.05&&
+    p.rawWrist!.y-e.rawWrist!.y>=.34*u&&q.rawWrist!.y-z.rawWrist!.y>=.31*u&&
+    e.screenSpan>=.85*u&&e.screenSpan<=1.02*u;
+}
+/** Compact arm association collapse/reacquisition during a side shuffle.
+ * The middle measured arm momentarily shrinks and rebounds while the
+ * opposing hand stays in the low balancing pose. Do not infer a glove
+ * strike from the one-frame depth sign reversal. */
+export function observedLateralCompactReassociation(frames:readonly Observation[],side:Side){
+  if(!measuredDelivery(frames,4,55,79,185,215,55))return false;
+  const pair=measuredPair(frames,side);if(!pair)return false;
+  const {a,b}=pair,p=a[0],m=a[2],e=a[3],q=b[0],z=b[3],u=p.screenSpan;
+  return a.every(x=>x.segments!.confidence>=.72&&x.segments!.confidence<=.89&&x.projectedElbow<=45&&x.image.y>=.23&&x.image.y<=.79)&&
+    b.every(x=>x.segments!.confidence>=.78&&x.projectedElbow>=55&&x.projectedElbow<=105&&x.image.y>=.56&&x.image.y<=.96&&x.image.x*Math.sign(q.image.x)>=.53)&&
+    m.reach<=.36&&m.elbow<=45&&m.metric.z>=.03&&e.reach-m.reach>=.28&&e.reach<=.83&&
+    m.metric.z-e.metric.z>=.60&&e.metric.z<=-.52&&e.elbow-m.elbow>=32&&e.projectedElbow>=29&&
+    Math.abs(e.rawShoulder!.x-p.rawShoulder!.x)<=.12*u&&
+    (e.rawWrist!.x-p.rawWrist!.x)*Math.sign(e.image.x)>=.52*u&&
+    p.image.x*e.image.x<0&&Math.abs(z.rawWrist!.x-q.rawWrist!.x)<=.15*u&&
+    Math.abs(z.rawShoulder!.x-q.rawShoulder!.x)<=.12*u;
+}
+/** Both arms move with a lateral body shift. The nominal hook arm moves
+ * downward and rearward while its reach contracts then returns; the
+ * opposing visible bent arm also translates down. Do not suppress a
+ * true transverse glove swing with forward depth. */
+export function observedLateralRetreatHook(frames:readonly Observation[],side:Side){
+  if(!measuredDelivery(frames,4,55,79,185,215,55))return false;
+  const pair=measuredPair(frames,side);if(!pair)return false;
+  const {a,b}=pair,p=a[0],m=a[2],e=a[3],q=b[0],z=b[3],u=p.screenSpan;
+  const dx=e.rawShoulder!.x-p.rawShoulder!.x,wx=e.rawWrist!.x-p.rawWrist!.x;
+  return a.every(x=>x.segments!.confidence>=.68&&x.segments!.confidence<=.88&&x.image.y>=.74&&x.reach>=.85&&x.reach<=1.25)&&
+    b.every(x=>x.segments!.confidence>=.84&&x.projectedElbow>=35&&x.projectedElbow<=60&&x.metric.z<=-.84&&Math.abs(x.image.x)>=.45)&&
+    p.projectedElbow>=125&&e.projectedElbow>=78&&e.projectedElbow<=125&&m.projectedElbow<=85&&
+    e.metric.z-p.metric.z>=.52&&e.metric.z>=-.23&&e.metric.y-p.metric.y>=.19&&e.reach>=m.reach+.10&&Math.abs(e.reach-p.reach)<=.12&&
+    Math.abs(dx)>=.51*u&&dx*wx>0&&Math.abs(wx)<=.48*u&&Math.abs(dx-wx)>=.20*u&&
+    Math.abs(z.rawShoulder!.x-q.rawShoulder!.x)>=.60*u&&
+    e.rawWrist!.y-p.rawWrist!.y>=.63*u&&z.rawWrist!.y-q.rawWrist!.y>=.80*u&&
+    e.screenSpan<=.94*u&&e.screenSpan>=.78*u;
+}
 /** A pair of extended outward arms can trace ordinary lateral circles.
  * Bilateral visible sweep, a long projected arm throughout, and late depth
  * retreat distinguish this particular false straight from a real launch.
@@ -6406,7 +6505,7 @@ export class ArmMotionEvidence {
     if(this.closeMode||this.teacher||this.currentSourceInvalid||this.used[side])return false;
     const f=this.history;
     if(!observedSparseBalanceArm(f.slice(-4),side,kind)&&!observedSparseBalanceArm(f.slice(-5),side,kind)&&
-      !(kind==='uppercut'&&observedFoldedBalanceLift(f.slice(-4),side)))return false;
+      !(kind==='uppercut'&&(observedFoldedBalanceLift(f.slice(-4),side)||observedRearwardSquatRelease(f.slice(-4),side))))return false;
     const rest=this.references[side]??f.find(h=>!!h.arms[side])?.arms[side],strike=f[f.length-1]?.arms[side];
     if(!rest||!strike)return false;
     this.used[side]={at:now,rest,strike};delete this.pending[side];delete this.references[side];delete this.strikePeaks[side];this.arms[side]=empty();return true;
@@ -6419,8 +6518,8 @@ export class ArmMotionEvidence {
     const complementaryReturn=kind==='punch'&&!this.closeCandidate&&!this.closeMode&&opposite?.ordinaryTransport===true&&
       now>opposite.at&&now-opposite.at<=150&&observedPairedOutwardReturn(f.slice(-4),side);
     const proof=kind==='hook'
-      ?this.closeCandidate&&!this.closeMode&&observedSparseCrossedDescent(f.slice(-3),side)||transport||this.distantFoldedPlacementHook(side)||!this.closeMode&&observedHipPinnedTrunkHook(f.slice(-4),side)||!this.closeMode&&observedPairedFoldedBalanceHook(f.slice(-4),side)
-      :!this.closeCandidate&&!this.closeMode&&(observedDistantTorsoLiftReturn(f.slice(-4),side)||observedUnpairedScaleCollapse(f.slice(-6),side)||observedSparseOverheadPairedMotion(f.slice(-4),side)||observedLowBalanceArmDrop(f.slice(-5),side)||observedWeakPairedLowTransport(f.slice(-7),side)||observedDistantOutwardCircle(f.slice(-4),side))||!this.closeMode&&observedWeakCrossSweepPunch(f.slice(-4),side)||observedPairedBandOpening(f.slice(-4),side)||!this.closeMode&&observedReciprocalMarchArm(f.slice(-4),side)||
+      ?this.closeCandidate&&!this.closeMode&&observedSparseCrossedDescent(f.slice(-3),side)||transport||this.distantFoldedPlacementHook(side)||!this.closeMode&&observedHipPinnedTrunkHook(f.slice(-4),side)||!this.closeMode&&(observedPairedFoldedBalanceHook(f.slice(-4),side)||observedLateralRetreatHook(f.slice(-4),side))
+      :!this.closeCandidate&&!this.closeMode&&(observedDistantTorsoLiftReturn(f.slice(-4),side)||observedUnpairedScaleCollapse(f.slice(-6),side)||observedSparseOverheadPairedMotion(f.slice(-4),side)||observedLowBalanceArmDrop(f.slice(-5),side)||observedWeakPairedLowTransport(f.slice(-7),side)||observedDistantOutwardCircle(f.slice(-4),side))||!this.closeMode&&observedWeakCrossSweepPunch(f.slice(-4),side)||observedPairedBandOpening(f.slice(-4),side)||!this.closeMode&&(observedReciprocalMarchArm(f.slice(-4),side)||observedLongReciprocalSwing(f.slice(-4),side)||observedLateralRearwardReturn(f.slice(-4),side)||observedLateralCompactReassociation(f.slice(-4),side))||
         observedUncorroboratedWristAssociation(f.slice(-8),side)||complementaryReturn||this.closeCandidate&&!this.closeMode&&observedSparseFoldedBalance(f.slice(-4),side);
     const handleTransport=!this.closeCandidate&&!this.closeMode&&observedDistantPairedHandleTransport(f.slice(-4),side);
     const seatedSlide=kind==='hook'&&this.closeCandidate&&!this.closeMode&&observedSparseSeatedHandleSlide(f.slice(-4),side);
