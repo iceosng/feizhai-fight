@@ -62,3 +62,16 @@
 
 ## V100：单摄像头固定取景与准入（暂不默认）
 实际同源裁剪相比原图可能换到另一个人。新 `audit-pose-crop.py` 用相同视频SHA、实际PTS和原始图像坐标衡量肩中心、大小、双腕及四腿观察。885677右裁剪253个对应可见肩时刻，肩跨度约2.3倍、中心明显换到前景，但该前景仅上半身完整，原图腿可见而裁剪腿不可见。不要把不同目标的接触数当成同一人体识别提升。新增 `PoseInputCrop` 固定取景变换和 `FullCropAcquisition`（三个真实有序腿链才准入；不影响攻击过程），实验URL参数 `poseCrop=left|center|right`，保持原图默认且不与其它实验混合，源变动及时清证据。四个此前裁剪划船实际误攻日志112HP，同输入准入反事实检查0，实际视频新捕捉不准入；两个全身站立对照可正确进入，半身独立。直接实际像素传入3D游戏的低帧率仍可能没有命中。下一步优先修复实测普通burpee全身16HP、半身8HP误伤和默认多人关联，不使用ROI作为掩盖默认错误的方法。详见 REAL-VIDEO-PHASE112.md / -ZH.md。
+
+### V101 / phase 113: support and body-translation evidence
+
+- Preserve distinct actual observation timestamps and separate upper/full
+  recognition. When both hands visibly anchor an inverted torso during
+  ordinary floor exercise, a phantom leg extension is not strike proof.
+- After top-edge tracking loss, check actual independent wrist travel
+  instead of the body-relative phantom strike caused by shoulders and
+  arms moving together. Clear only the invalid pending association;
+  never manufacture a cooldown or contact.
+- Scope repair to the attack candidate (initial broad reservation caused
+  a one-frame dodge timing change). Keep standard kick, punch and
+  defensive timing protections, and the 95% independent release gate.

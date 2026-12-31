@@ -1,3 +1,4 @@
+import {OrdinarySupportEvidence} from './OrdinarySupportEvidence';
 import {SupineKneeEvidence} from './SupineKneeEvidence';
 import {SplitStepJumpEvidence} from './SplitStepJumpEvidence';
 import {BilateralTuckEvidence} from './BilateralTuckEvidence';
@@ -718,7 +719,9 @@ export class BodyLegs {
   private readonly crescent=new CrescentSweepEvidence();
   private support: Record<Side, { from: number; y: number; x: number; z: number } | undefined> = { left: undefined, right: undefined };
 
+  private readonly ordinarySupport=new OrdinarySupportEvidence();
   reset(): void {
+    this.ordinarySupport.reset();
     this.supineKnee.reset();
     this.floor = undefined;
     this.standingSince = -Infinity;
@@ -735,6 +738,8 @@ export class BodyLegs {
     const j = sample.joints;
     this.supineKnee.update(sample,now);
     if(sample.metricExpected&&!sample.worldJoints){this.reset();return {status:'stand'};}
+    this.ordinarySupport.update(sample,now);
+    const floorSupported=this.ordinarySupport.floorSupported();
     const launch=this.launch.update(sample,now);
     const tuck=this.tuck.update(sample,now);
     const split=this.split.update(sample,now);
@@ -747,7 +752,8 @@ export class BodyLegs {
       this.phases={};this.metricLeg.reset();this.launch.reset();this.tuck.reset();this.split.reset();this.crescent.reset();this.jumps=[];
       return {status:'ready',active:true,event:{type:'jump',name:'jump',timestamp:now,humanId:'human-0',confidence:.85,payload:{}}};
     }
-    if(crescent&&now>=this.nextAt&&now>=this.landingUntil){
+    if(crescent&&floorSupported)this.crescent.reset();
+    if(crescent&&!floorSupported&&now>=this.nextAt&&now>=this.landingUntil){
       this.nextAt=now+360;this.highLegUntil=now+160;this.phases={};this.metricLeg.reset();this.crescent.reset();this.launch.reset();this.tuck.reset();this.split.reset();
       return {status:'ready',active:true,fastSide:true,reserveReturn:true,event:{type:'attack',name:'kick_'+crescent,
         timestamp:now,humanId:'human-0',confidence:.85,payload:{side:crescent,subtype:'kick'}}};
@@ -781,6 +787,12 @@ export class BodyLegs {
     const croppedHigh=now<this.croppedHighUntil;
     const highReserved=now<this.highLegUntil||croppedHigh;
     const metricCue=now>=this.landingUntil?this.metricLeg.update(sample,now):{active:false};
+    if(metricCue.side&&metricCue.kind&&floorSupported){
+      // Reject the contact, while retaining ordinary balance reservation
+      // and the existing global attack timer. Clear the bad chamber.
+      this.metricLeg.reset();this.phases={};
+      return {status:'ready',active:true,croppedHigh};
+    }
     if(metricCue.side&&metricCue.kind&&now>=this.nextAt){
       if(metricCue.fast)this.highLegUntil=Math.max(this.highLegUntil,now+160);
       this.nextAt=now+360;this.phases={};
@@ -946,6 +958,7 @@ export class BodyLegs {
       const kick = depth > .38 && shinForward > .19;
       // A lift becomes a knee attack only after a brief hold, giving extension priority.
       if (kick || !metric && now - phase.at >= 230) {
+        if(floorSupported){delete this.phases[side];continue;}
         phase.fired = true;
         this.nextAt = now + 330;
         return { status: 'ready', event: send(`${kick ? 'kick' : 'knee'}_${side}`, side), active, croppedHigh };

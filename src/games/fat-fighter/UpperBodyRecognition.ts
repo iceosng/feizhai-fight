@@ -1,3 +1,4 @@
+import {OrdinarySupportEvidence} from './OrdinarySupportEvidence';
 import {ReclinedStillArm} from './ReclinedStillArm';
 import {ProneArmTransport} from './ProneArmTransport';
 import { UpperRearwardArmEvidence } from './UpperRearwardArmEvidence';
@@ -154,6 +155,7 @@ export class UpperBodyRecognition {
   private readonly pinnedHand=new UpperPinnedHandTransport();
   private readonly staticPalm=new UpperStaticPalmCorrection();
   private readonly proneArm=new ProneArmTransport();
+  private readonly ordinarySupport=new OrdinarySupportEvidence();
   private readonly reclinedArm=new ReclinedStillArm();
   private readonly slip=new UpperSlip();
   private readonly guard=new BlockRecognizer({raise:.035,speed:1.65,settleMs:115});
@@ -235,6 +237,7 @@ export class UpperBodyRecognition {
       return frame();
     }
     const {joints:raw}=sample;
+    this.ordinarySupport.update(sample,now);
     this.pinnedHand.update(sample,now);this.staticPalm.update(sample,now);this.proneArm.update(sample,now);this.reclinedArm.update(sample,now);
     if(heldGap&&visible(raw.nose,.55))this.slip.resumeHeld(heldGap,raw.nose.raw,ref,now);
     this.evidence.update(sample,now,{left:this.arms.left.returnRequired,right:this.arms.right.returnRequired});
@@ -367,6 +370,13 @@ export class UpperBodyRecognition {
       const repeatOf=this.evidence.fastRepeatOf(side);
       if(now<this.arms[side].next&&(repeatOf===undefined||repeatOf!==this.arms[side].next-205))continue;
       const observedCandidate=events.find(e=>e.type==='attack'&&e.payload.side===side&&/^(hook|punch)_/.test(e.name));
+      if(observedCandidate&&this.ordinarySupport.croppedDescent(side)){
+        // New evidence of an ordinary excursion invalidates only this
+        // arm's pending association, without an attack/cooldown.
+        this.evidence.discardPinnedScaleAssociation(side);
+        this.arms[side].returnRequired=true;
+        this.sweeps[side].reset();for(const r of this.cues[side])r.reset();continue;
+      }
       if(observedCandidate&&this.evidence.reserveObservedNonStrike(side,observedCandidate.name.startsWith('hook_')?'hook':'punch',now)){
         this.sweeps[side].reset();for(const r of this.cues[side])r.reset();continue;
       }
@@ -421,7 +431,7 @@ export class UpperBodyRecognition {
   }
 
   private reset(preserveRepeat=false){
-    this.lateralTransport.reset();this.rearwardSwing.reset();this.pinnedHand.reset();this.staticPalm.reset();this.proneArm.reset();this.reclinedArm.reset();
+    this.lateralTransport.reset();this.rearwardSwing.reset();this.pinnedHand.reset();this.staticPalm.reset();this.proneArm.reset();this.ordinarySupport.reset();this.reclinedArm.reset();
     if(!preserveRepeat)this.repeatRecovery=undefined;
     if(!this.count)return;
     this.count=0;this.faceFrames=0;this.previous=undefined;this.reference=undefined;
