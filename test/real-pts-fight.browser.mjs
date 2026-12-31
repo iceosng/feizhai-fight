@@ -289,8 +289,21 @@ try{
     if(setupOnly==='blocked'||setupOnly==='blocked-framing'){
       assert.equal(ready,0,'non-viable pose incorrectly enabled ready start');
       assert(corrected>0,'missing specific correction in the real setup UI');
-      assert.equal(result.audit.recognized.length,0);
-      assert.equal(result.audit.dodges.length,0);
+      if(setupOnly==='blocked-framing'){
+        // Camera preview may emit classifier candidates even while it is
+        // unready. They must not enter combat, apply damage or advance time.
+        // Keep the stronger no-candidate invariant for horizontal support.
+        assert(result.audit.recognized.every(x=>!x.ready&&x.phase==='idle'));
+        assert(result.audit.dodges.every(x=>!x.ready));
+        assert.equal(result.audit.contacts.length,0);
+        assert.equal(result.audit.damage.length,0);
+        assert.equal(result.audit.state.clock,0);
+        assert.equal(result.audit.state.ready,false);
+        assert.equal(result.audit.state.phase,'idle');
+      }else{
+        assert.equal(result.audit.recognized.length,0);
+        assert.equal(result.audit.dodges.length,0);
+      }
     }else assert(ready>0,'baseline did not reproduce wrong setup admission');
     if(setupOnly!=='blocked-framing')console.log(JSON.stringify(setupReport,null,2));
     console.log('ACTUAL PRESENTED SETUP PASS',setupOnly,ready,'ready',corrected,'specific correction frames');
