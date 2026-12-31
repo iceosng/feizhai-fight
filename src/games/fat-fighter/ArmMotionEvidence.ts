@@ -38,6 +38,49 @@ function measuredPair(frames:readonly Observation[],side:Side){
   return a.every(measuredArmGeometry)&&b.every(measuredArmGeometry)?{a:a as Arm[],b:b as Arm[],sign:side==='left'?1:-1}:undefined;
 }
 const measuredRange=(a:number[])=>Math.max(...a)-Math.min(...a);
+/** A distant ordinary overhead reach can be measured as a transient
+ * folded "guard" while the active wrist rises. The opposite long arm
+ * is independently observed throughout. Reject only the verified rising
+ * uppercut candidate, retaining the arm return lifecycle. Two measured
+ * delivery patterns distinguish weak active association and a tightly
+ * collapsed projected arm with no late forward impulse. */
+export function observedDistantHangingOverheadRise(frames:readonly Observation[],side:Side){
+  const n=frames.length;
+  if(n<4||n>8||!measuredDelivery(frames,n,27,75,150,285,55))return false;
+  const pair=measuredPair(frames,side);if(!pair)return false;
+  const {a,b}=pair,p=a[0],e=a[n-1],u=p.screenSpan,q=b[0],z=b[n-1];
+  if(u<.05||u>.09||a.some(x=>x.screenSpan<.05||x.screenSpan>.09||x.rearmQuality)||
+    measuredRange(a.map(x=>x.screenSpan))>.18*u||
+    !b.every(x=>x.elbow>=138&&x.projectedElbow>=160&&x.image.y>=2.35&&x.metric.z>=-.45&&x.segments!.confidence>=.58)||
+    measuredRange(b.map(x=>x.rawWrist!.x))>.22*u||measuredRange(b.map(x=>x.rawWrist!.y))>.24*u||
+    measuredRange(a.map(x=>x.rawShoulder!.x))>.18*u||measuredRange(a.map(x=>x.rawShoulder!.y))>.25*u||
+    p.rawWrist!.y-e.rawWrist!.y<1.65*u||p.image.y-e.image.y<2.0||
+    e.image.y>-.45||e.elbow>124||e.metric.y>-.20||e.projectedElbow>75||
+    a.slice(1).some((x,i)=>x.rawWrist!.y>a[i].rawWrist!.y+.018*u))return false;
+  // An initially long, descending-confidence arm reacquires during a
+  // near vertical lift, then folds and opens slightly. Opposite glove
+  // remains a long, high-confidence hanging arm, not a fighting guard.
+  const weak=p.segments!.confidence<.58&&p.projectedElbow>=125&&p.image.y>=1.9&&
+    e.segments!.confidence<=.70&&e.projectedElbow>=48&&
+    a.slice(1).some(x=>x.projectedElbow<=90&&x.segments!.confidence<=.60)&&
+    e.segments!.confidence-p.segments!.confidence>=.055&&
+    b.every(x=>x.segments!.confidence>=.89)&&
+    Math.abs(p.rawWrist!.x-e.rawWrist!.x)<=.12*u&&
+    Math.abs(q.rawWrist!.x-z.rawWrist!.x)<=.10*u&&
+    Math.abs(q.rawWrist!.y-z.rawWrist!.y)<=.12*u;
+  // In a fully visible reaching arm, the last projection collapses
+  // while the wrist ascends almost vertically; both late depth and
+  // shoulder-relative lateral travel are small. The opposite limb stays
+  // long and low. Do not veto a genuinely opening or advancing fist.
+  const late=a[n-2],compact=p.projectedElbow>=88&&p.image.y>=1.55&&
+    a.every(x=>x.segments!.confidence>=.95)&&b.every(x=>x.segments!.confidence<=.73)&&
+    e.projectedElbow<=18&&late.projectedElbow<=18&&
+    e.elbow<=108&&Math.abs(p.rawWrist!.x-e.rawWrist!.x)<=.23*u&&
+    Math.abs(e.rawWrist!.x-late.rawWrist!.x)<=.08*u&&
+    late.metric.z-e.metric.z<=.055&&Math.abs(e.metric.x-late.metric.x)<=.15&&
+    p.metric.y-e.metric.y>=.88;
+  return weak||compact;
+}
 /** A close low crossed wrist glides laterally while the other hand lifts
  * nearly vertically and the active elbow never straightens. A plausible
  * hook peak from earlier above-waist movement must not fire after the
@@ -5728,6 +5771,8 @@ export class ArmMotionEvidence {
         continuedBilateralLoweringVeto(sideStepWindow,{at:now,sourceAt:this.currentSourceAt,arms}));
       const translatedGuard=(kind:'punch'|'uppercut')=>!this.closeMode&&!this.currentSourceInvalid&&[4,5,6].some(n=>torsoTranslatedGuardVeto(
         [...this.history.slice(-(n-1)),{at:now,sourceAt:this.currentSourceAt,arms}],s,kind));
+      const overheadFrames=[...sideStepWindow.filter(f=>!this.history.includes(f)),...this.history.slice(-7),{at:now,sourceAt:this.currentSourceAt,arms}];
+      const hangingOverhead=!this.closeMode&&!this.teacher&&!this.currentSourceInvalid&&[4,5,6,7,8].some(n=>observedDistantHangingOverheadRise(overheadFrames.slice(-n),s));
       const bouncedUpper=translatedGuard('uppercut')||!this.closeMode&&!this.currentSourceInvalid&&(observedBilateralGuardRaiseVeto([...this.history.slice(-3),{at:now,sourceAt:this.currentSourceAt,arms}],s)||observedTorsoTurnUppercutVeto([...this.history.slice(-3),{at:now,sourceAt:this.currentSourceAt,arms}],s))||!this.closeMode&&!this.currentSourceInvalid&&guardedBilateralBounceVeto(
         [...this.history.slice(-3),{at:now,sourceAt:this.currentSourceAt,arms}],s,'uppercut');
       const associationLow=!this.closeMode&&!this.currentSourceInvalid&&[4,5,6].some(n=>lowGuardOutwardAssociationVeto(
@@ -5829,7 +5874,7 @@ export class ArmMotionEvidence {
         const confirmedStraightNonStrike=!this.closeMode&&kind==='punch'&&(bouncedStraight||highGuardTurn||loneGuardPan||staticFoldedPulse||recenteredFolded||lowOutwardOpening||lowEdgeTranslation||pairedLowRetreat||bottomEdgeSpread||claspRise||overheadHeldLow||torsoBoundGlove||lowTurningPlateau||occludedSideStep||compactParryStraightVeto(a,old,recent,
           other,oldOther,lastObservation?.arms[s],gap)||waistNonStrike||
           bilateralLowRestSpreadVeto(a,old,recent,other,oldOther,s,Math.sign(ls.x-rs.x)));
-        if(kind==='uppercut'&&(lowGuardReturn||turnedLowGuard)){
+        if(kind==='uppercut'&&(lowGuardReturn||turnedLowGuard||hangingOverhead)){
           if(!rejectedNonStrike||nonStrikeScore>rejectedNonStrike.score)rejectedNonStrike={rest:old,score:nonStrikeScore};
           continue;
         }
