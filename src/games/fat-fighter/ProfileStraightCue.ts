@@ -3,7 +3,7 @@ import {BODY_SIDES,bodyPointVisible} from './BodyLegs';
 import type {Vec3} from '../../core/types';
 type Side=typeof BODY_SIDES[number];
 type ProfileArm={elbow:number;projected:number;reach:number;forward:number;x:number;y:number};
-type Obs={at:number;arms:Partial<Record<Side,ProfileArm>>};
+type Obs={at:number;sourceAt?:number;sourceInvalid?:boolean;arms:Partial<Record<Side,ProfileArm>>;foldedSupport:Partial<Record<Side,boolean>>};
 const sub=(a:Vec3,b:Vec3)=>({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z});
 const len=(a:Vec3)=>Math.hypot(a.x,a.y,a.z);
 function angle(a:Vec3,b:Vec3,c:Vec3){
@@ -38,6 +38,32 @@ export function profileStandingProof(left:PoseSample['joints']['left_knee']|unde
   bodyPointVisible(left,.48)&&bodyPointVisible(right,.48)&&
   left.raw.y-hipY>.22*torso&&right.raw.y-hipY>.22*torso&&
   Math.abs(left.raw.y-right.raw.y)<.45*torso;
+}
+/** A real raised thigh can make a low, nearly side-on handle pull look like
+ * an opening arm. Establish the support geometry only from the candidate
+ * side's measured hip, knee, shoulder and wrist. Never infer the opposite
+ * knee from a missing landmark or reject a standing player for cropping. */
+export function profileFoldedSupportProof(sample:PoseSample,side:Side,hipY:number,torso:number){
+ const j=sample.joints,w=sample.worldJoints;
+ if(!w||!Number.isFinite(hipY)||!Number.isFinite(torso)||torso<.09)return false;
+ const keys=[`${side}_shoulder`,`${side}_hip`,`${side}_knee`,`${side}_wrist`] as const;
+ if(!keys.every(k=>j[k]&&w[k]&&bodyPointVisible(j[k],.55)&&w[k].confidence>=.55&&Object.values(w[k].raw).every(Number.isFinite)))return false;
+ const [sh,hip,knee]=keys.map(k=>w[k].raw),a=sub(knee,hip),b=sub(sh,hip),ratio=len(a)/len(b);
+ const raised=angle(knee,hip,sh);
+ return Number.isFinite(ratio)&&ratio>=.45&&ratio<=1.30&&raised<=72&&
+   (hipY-j[keys[2]].raw.y)/torso>=.18&&
+   (j[keys[3]].raw.y-j[keys[0]].raw.y)/torso>=.38;
+}
+/** Four genuinely delivered adjacent samples of the same low arm and
+ * folded thigh, not a single camera glitch or a synthetic inferred pose. */
+export function profileFoldedSupportWindow(frames:readonly Obs[],side:Side){
+ if(frames.length!==4)return false;
+ const dt=frames[3].sourceAt!-frames[0].sourceAt!;
+ return Number.isFinite(dt)&&dt>=86&&dt<=145&&Math.abs(frames[3].at-frames[0].at-dt)<=45&&
+  frames.every((f,i)=>f.foldedSupport[side]===true&&!!f.arms[side]&&!f.sourceInvalid&&Number.isFinite(f.sourceAt)&&Number.isFinite(f.at)&&
+   (!i||(f.sourceAt!-frames[i-1].sourceAt!>=26&&f.sourceAt!-frames[i-1].sourceAt!<=50&&
+     f.at-frames[i-1].at>=12&&f.at-frames[i-1].at<=75&&
+     Math.abs(f.at-frames[i-1].at-(f.sourceAt!-frames[i-1].sourceAt!))<=32)));
 }
 /** Independent evidence stream, activated ONLY when original shoulder
  * denominator is too narrow. No inferred confidence, no frame bridging. */
@@ -76,6 +102,7 @@ export class ProfileStraightCue{
     if(latch.returned>=2)delete this.latched[s];
    }
   }
+  const current:Obs={at:now,sourceAt:sample.observationTime,sourceInvalid:sample.observationTimeInvalid,arms,foldedSupport:{left:profileFoldedSupportProof(sample,'left',midHip,scale),right:profileFoldedSupportProof(sample,'right',midHip,scale)}};
   let side:Side|undefined;
   const prior=this.history[this.history.length-1];
   // The moderate-angle proof is meant for a standing profile. During a
@@ -86,15 +113,16 @@ export class ProfileStraightCue{
   if(narrow&&prior&&now-prior.at<=85){
    const qualified=BODY_SIDES.filter(s=>{
     const a=arms[s],p=prior.arms[s];if(!a||!p||this.latched[s])return false;
+    const foldedSupport=profileFoldedSupportWindow([...this.history.slice(-3),current],s);
     return this.history.some(f=>{const r=f.arms[s];return r&&now-f.at>=100&&now-f.at<=260&&
-      (p.elbow>=125&&p.projected>=125&&profileStraightProof(a,r)||
+      (!foldedSupport&&p.elbow>=125&&p.projected>=125&&profileStraightProof(a,r)||
       kneesDown&&now-prior.at<=65&&compactProfileStraightProof(a,p,r));});
    });
    if(qualified.length===1){
     side=qualified[0];this.latched[side]={peak:arms[side]!,returned:0};
    }
   }
-  this.history.push({at:now,arms});
+  this.history.push(current);
   return side;
  }
 }

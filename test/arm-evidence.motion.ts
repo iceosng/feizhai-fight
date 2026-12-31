@@ -1997,3 +1997,6 @@ import {runPhase72Plateau} from './phase72-close-plateau-proof';
 runPhase72Plateau(assert);
 import {runPhase72Fresh} from './phase72-fresh-proof';
 runPhase72Fresh(assert);
+
+import {runPhase110FoldedSupport} from './phase110-folded-support-proof';
+runPhase110FoldedSupport(assert);
