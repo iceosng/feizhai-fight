@@ -1,0 +1,14 @@
+# Phase 121 V110: paired ordinary-arm false damage removed and full regression verified
+
+After the V109 true side-kick recovery, the separate V110 candidate was promoted only after exact verification.
+
+- Cross-jacks full 58 actual observations: false punch_left467 8HP -> no recognition/contact/damage. Upper 59 observations: unaccepted phantom punch_left534 -> zero recognition (no leg visibility required).
+- Trunk circle upper72 observations: hook_left4204 14HP -> zero; short full36 observations hook_left1668 14HP -> zero. Four exact prepared browser inputs 225 observations, 36HP false damage -> 0, same source, model, preflight, complete delivered inputs and decoded clock; target actors repeated rather than independent.
+- Two explicit candidate-stage proofs in ArmMotionEvidence: weak cross-body sweep with low active limb confidence, long opposite arm, measured scale increase and rising shoulders; and bilateral hip-pinned low trunk circle when actual hips are visible, hands remain close to hips with limited reach/depth travel. Preserve true punch and hook, do not reject all low confidence or require hips for seated mode. Each accepted ordinary excursion uses only that arm's measured return lifecycle.
+- 2,000 matched small-scale/mirror actual windows and 18,000 adverse perturbations pass.
+- Full historical 1,472 reports/6,764 valid raw replays: 6,761 unchanged, 3 intended raw deletions at467/4204/1668; ready unchanged. Actual upper preflight-conditioned attack534 differs from raw timing and is separately verified.
+- 1,372 native/133,062 observations +144 thin/9,898 SHA-identical; 7,700 random outputs identical; motion/solo/continuity/lab/Python/arm, production build, 10 browser features passed (one initial startup retry). All 259 V109 actual cases/28,022 observations unchanged in exact source, decoded timing, events, readiness, framing, defense, avatar, contacts and damage, plus the 4 corrected cases/225 observations =263 actual cases/28,247 observations. Startup timeouts re-run on immutable report SHA inputs, not downgraded results.
+
+V111 follow-on experimental proof for resistance band/towel non-strikes (154447) is independent: 41 full observations (2 old false punches 16HP), 44 upper (1 old false punch 8HP), all zero recognition/contact on exact V110 comparison. It verifies bilateral outward opening and limited depth/extension, does not require an object classifier or force common punch threshold changes. Matched 1,200 small transforms/mirror and 12,000 adverse controls. Not present in V110; V111 must complete full raw and actual regressions before promotion.
+
+Remaining confirmed real issues: ordinary marching false punch8HP plus unaccepted hooks, another upper side-kick balancing pair30HP, conventional bent-kick missed or misclassified, and physical single-camera Windows validation. Independent per-mode per-action precision/recall/F1 >=95% with >=5 people and >=100 exact events remains unmet.
