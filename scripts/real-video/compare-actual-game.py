@@ -26,7 +26,8 @@ def load_evidence(path):
         if not isinstance(obj, dict):
             continue
         required = ('browserPresented', 'sourceHash', 'browserObservations', 'preflight', 'frames',
-                    'decoded', 'sourceContacts', 'recognized', 'readiness', 'framing', 'errors')
+                    'decoded', 'sourceContacts', 'recognized', 'readiness', 'framing', 'errors',
+                    'sourceJumps', 'dodges', 'jumps', 'guards', 'admission', 'contacts', 'damage', 'avatar', 'state')
         if any(k not in obj for k in required):
             continue
         if (not obj['browserPresented'] or obj.get('synthetic') or obj['errors'] or
@@ -42,7 +43,8 @@ def load_evidence(path):
 
 
 INPUT_KEYS = ('sourceHash', 'browserObservations', 'preflight', 'frames', 'decoded')
-OUTCOME_KEYS = ('recognized', 'sourceContacts', 'readiness', 'framing')
+OUTCOME_KEYS = ('recognized', 'sourceContacts', 'readiness', 'framing', 'sourceJumps',
+                'dodges', 'jumps', 'guards', 'admission', 'contacts', 'damage', 'avatar', 'state')
 
 
 def compare_row(case, directory):
