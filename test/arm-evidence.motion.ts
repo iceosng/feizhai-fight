@@ -2000,3 +2000,6 @@ runPhase72Fresh(assert);
 
 import {runPhase110FoldedSupport} from './phase110-folded-support-proof';
 runPhase110FoldedSupport(assert);
+
+import {runPhase111ArmAssociation} from './phase111-arm-association-proof';
+runPhase111ArmAssociation(assert);

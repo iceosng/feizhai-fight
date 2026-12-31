@@ -2464,6 +2464,70 @@ export function collapsedArmAssociation(current:Arm,previous:Arm|undefined,other
     o.upper+o.fore>1.22&&b.upper+b.fore>=.98;
 }
 
+/** A previously measured arm can be attached to another person or limb
+ * during a crowded view. Reject a contradictory association only when
+ * independent image translation, two model-estimated bone lengths and
+ * actual source timing agree. Do not infer identity from speed alone. */
+export function observedDistantArmIdentityBreak(frames:readonly Observation[],side:Side){
+  if(frames.length!==3)return false;
+  const a=frames.map(f=>f.arms[side]),other=side==='left'?'right':'left',b=frames.map(f=>f.arms[other]);
+  if(!a.every(measuredArmGeometry))return false;
+  const [p,m,e]=a as Arm[],u=m.screenSpan;
+  if(u<.10||u>.24||e.screenSpan/u<.85||e.screenSpan/u>1.25)return false;
+  const step=(x:Arm,y:Arm,key:'rawWrist'|'rawShoulder')=>Math.hypot(x[key]!.x-y[key]!.x,x[key]!.y-y[key]!.y)/u;
+  const inflation=measuredDelivery(frames,3,36,48,72,96,45)&&
+    p.elbow>=145&&m.elbow>=145&&e.elbow>=145&&p.projectedElbow>=155&&m.projectedElbow>=155&&e.projectedElbow>=140&&
+    [p,m,e].every(x=>x.image.y>=1.20&&x.segments!.confidence>=.68&&x.segments!.confidence<=.88)&&
+    !b[0]&&!b[1]&&measuredArmGeometry(b[2])&&b[2].segments!.confidence<=.55&&
+    e.segments!.upper>=m.segments!.upper*1.65&&e.segments!.fore>=m.segments!.fore*1.60&&
+    e.segments!.upper>=p.segments!.upper*1.35&&e.segments!.fore>=p.segments!.fore*1.45&&
+    step(m,e,'rawWrist')>=2.1&&step(m,e,'rawShoulder')>=.70&&step(p,m,'rawWrist')<=.45&&
+    e.metric.z<=m.metric.z-1.0&&e.reach>=m.reach+.65&&e.seatedThigh===true;
+  // Adjacent sparse observations can expose a different contradiction:
+  // previously measured raised thighs and two long low arm observations,
+  // then an abrupt folded reassignment with bone/torso inconsistency, not
+  // just a quick voluntary retraction. This breaks the arm observation;
+  // it does not consume a punch or invent a missing counterpart.
+  const collapse=measuredDelivery(frames,3,75,95,150,190,55)&&b.every(x=>!x)&&
+    p.seatedThigh===true&&m.seatedThigh===true&&
+    p.elbow>=145&&m.elbow>=145&&p.projectedElbow>=140&&m.projectedElbow>=140&&
+    p.reach>=1.9&&m.reach>=2.4&&p.image.y>=1.25&&m.image.y>=1.25&&
+    e.elbow<=85&&e.projectedElbow<=85&&e.reach<=m.reach*.55&&
+    e.segments!.upper<=m.segments!.upper*.65&&e.segments!.fore<=m.segments!.fore*.94&&
+    [p,m,e].every(x=>x.segments!.confidence>=.72&&x.segments!.confidence<=.90)&&
+    step(m,e,'rawWrist')>=2.05&&step(m,e,'rawShoulder')>=.82&&
+    m.metric.z< -1.8&&e.metric.z>=m.metric.z+1.0&&
+    Math.abs(m.image.x)-Math.abs(e.image.x)>=1.0&&
+    !!m.hipImage&&!!e.hipImage&&Math.abs(m.hipImage.x-e.hipImage.x)>=2.5;
+  return !!(inflation||collapse);
+}
+
+/** A low seated handle track has already collapsed into a different
+ * folded association. Reopening it immediately while the shoulder and
+ * wrist translate together is not evidence for an independent rising
+ * strike. Use a measured earlier raised thigh, the actual sparse source
+ * sequence and the endpoint's lack of reach/depth gain. */
+export function observedDistantSeatedAssociationRise(frames:readonly Observation[],side:Side){
+  if(frames.length!==4||frames.some(f=>f.sourceInvalid||!Number.isFinite(f.sourceAt)||!Number.isFinite(f.at)))return false;
+  const src=frames.slice(1).map((f,i)=>f.sourceAt!-frames[i].sourceAt!),wall=frames.slice(1).map((f,i)=>f.at-frames[i].at);
+  if(src[0]<75||src[0]>95||src[1]<35||src[1]>50||src[2]<110||src[2]>140||
+    wall.some(v=>v<12||v>160)||Math.abs(wall.reduce((a,b)=>a+b,0)-src.reduce((a,b)=>a+b,0))>50)return false;
+  const other=side==='left'?'right':'left',track=frames.map(f=>f.arms[side]);
+  if(!track.every(measuredArmGeometry)||frames.some(f=>f.arms[other]))return false;
+  const [p,m,n,e]=track as Arm[],u=m.screenSpan;
+  if(u<.09||u>.19||p.screenSpan/u<.85||p.screenSpan/u>1.20||e.screenSpan/u<.95||e.screenSpan/u>1.25)return false;
+  const ds=(x:Arm,y:Arm)=>y.rawShoulder!.x-x.rawShoulder!.x,dx=(x:Arm,y:Arm)=>y.rawWrist!.x-x.rawWrist!.x;
+  return p.seatedThigh===true&&p.elbow>=145&&p.projectedElbow>=140&&p.reach>=2.4&&p.image.y>=1.25&&
+    m.elbow<=85&&m.projectedElbow<=85&&m.reach<=p.reach*.55&&m.segments!.upper<=p.segments!.upper*.65&&
+    p.metric.z<=-1.8&&m.metric.z>=p.metric.z+1.0&&Math.abs(dx(p,m))>=1.8*u&&Math.abs(ds(p,m))>=.60*u&&
+    [p,m,n,e].every(x=>x.segments!.confidence>=.72&&x.segments!.confidence<=.9)&&
+    n.elbow>=85&&n.elbow<=115&&n.projectedElbow<=90&&e.elbow>=85&&e.elbow<=115&&e.projectedElbow<=90&&
+    e.image.y>=.45&&e.image.y<=.95&&e.image.y<n.image.y-.15&&
+    Math.abs(dx(n,e))>=.40*u&&Math.abs(dx(n,e)-ds(n,e))<=.16*u&&
+    e.reach<=n.reach+.04&&e.metric.z>=n.metric.z-.13&&
+    e.rawWrist!.y<n.rawWrist!.y-.40*u&&e.rawShoulder!.y<n.rawShoulder!.y-.12*u;
+}
+
 /** In a near-side-profile view the shoulder denominator shrinks while
  * the glove remains by the face. Verify the actual unnormalized screen
  * displacement and depth, rather than treating the scale change as a hook. */
@@ -5175,6 +5239,15 @@ export class ArmMotionEvidence {
       const anchor=this.closeMode?this.anchors[s]:a;
       const used=this.used[s];
       if(tetherReserved.has(s))continue;
+      if(!this.closeCandidate&&!this.teacher&&!this.currentSourceInvalid&&
+        (observedDistantArmIdentityBreak(frontalFrames.slice(-3),s)||
+          observedDistantSeatedAssociationRise([...sideStepWindow.slice(-3),
+          {at:now,sourceAt:this.currentSourceAt,sourceInvalid:this.currentSourceInvalid,arms}],s))){
+        // A proved association contradiction also interrupts a pending
+        // return reservation; do not let that old identity rearm a strike.
+        this.used[s]={at:now,rest:frontalFrames[frontalFrames.length-3].arms[s]!,strike:a};
+        delete this.pending[s];delete this.anchors[s];delete this.compactRestart[s];continue;
+      }
       if(!used&&!this.teacher&&!this.currentSourceInvalid&&(observedRapidArmAssociationVeto(frontalFrames.slice(-3),s)||observedAssociationCollapse(frontalFrames,s)||observedWeakAssociationDiscontinuity(frontalFrames,s)||observedWeakSparseReassignment(frontalFrames,s)||observedUnstableForegroundArm(frontalFrames,s))){
         // Occupied unreliable excursion, not an accepted hit. Require an
         // observed return before reusing the same arm.
