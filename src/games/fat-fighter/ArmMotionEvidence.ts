@@ -1238,6 +1238,49 @@ export function observedSparseSeatedHandleSlide(frames:readonly Observation[],si
     e.rawWrist!.y<=p.rawWrist!.y-.15*u&&e.hipImage!.y<=p.hipImage!.y-.80;
 }
 
+/** Real sparse source delivery may contain only a compact guard, a launch
+ * and a single elongated peak before the next return. This proves an
+ * independently classified straight at a still-latched return gate; never
+ * creates an attack, substitutes a joint, or clears an already used strike. */
+export function observedSparseTrackingReturnPulse(frames:readonly Observation[],side:Side,allowObliqueFar=false):boolean{
+  const n=frames.length;
+  if(n===3?!measuredDelivery(frames,3,105,135,228,252,40):n===4&&allowObliqueFar?!measuredDelivery(frames,4,72,95,235,265,40):true)return false;
+  const pair=measuredPair(frames,side);if(!pair)return false;
+  const {a,b,sign}=pair,p=a[0],m=a[n-2],e=a[n-1],q=b[0],z=b[n-1],u=p.screenSpan;
+  const x=(v:Arm)=>v.image.x*sign, mx=(v:Arm)=>v.metric.x*sign;
+  const independent=((e.rawWrist!.x-m.rawWrist!.x)-(e.rawShoulder!.x-m.rawShoulder!.x))*sign/u;
+  if(n===3){
+    if(u<.096||u>.125||a.some(t=>t.segments!.confidence<.75||t.segments!.confidence>.97||t.rearmQuality||t.metric.z>-.68||t.image.y<-.32||t.image.y>.16)||
+      b.some(t=>t.segments!.confidence<.97)||p.elbow<84||p.elbow>110||m.elbow<99||m.elbow>113||
+      p.projectedElbow>37||m.projectedElbow>85||e.elbow<135||e.elbow>153||e.projectedElbow<153||
+      e.projectedElbow-m.projectedElbow<80||e.reach-m.reach<.17||e.reach-m.reach>.36||
+      e.reach<1.15||e.reach>1.28||mx(p)>-.22||mx(p)<-.39||mx(m)<-.32||mx(m)>.10||mx(e)<.75||mx(e)>1.04||
+      x(p)<.12||x(p)>.52||x(m)<.28||x(m)>.95||x(e)<1.18||x(e)>1.41||x(e)-x(m)<.40||
+      independent<.49||independent>1.15||e.rawWrist!.y-m.rawWrist!.y<-.42*u||e.rawWrist!.y-m.rawWrist!.y>.10*u||
+      e.screenSpan<1.01*u||e.screenSpan>1.17*u||z.image.x*sign>q.image.x*sign-.58||
+      z.metric.x*sign>q.metric.x*sign-.36||e.headScreen-p.headScreen<.61)return false;
+    // Either the high-confidence other glove folds/retracts into the
+    // horizontal guard, or it visibly lowers away from the active strike.
+    return z.projectedElbow<=24&&z.elbow<=126&&z.metric.z<-.90&&z.image.y<=.15||
+      z.elbow>=146&&z.projectedElbow>=151&&z.metric.y>=.9&&z.image.y>=1.25&&z.metric.z>-.17;
+  }
+  // Separate 83ms oblique far glove — actual four observed samples.
+  // Although far wrist confidence is modest, the raw independent travel,
+  // true projected elbow opening and depth agree, and the other arm is
+  // continuously visible but never independently launches a straight.
+  const v=a[1];
+  return u>=.058&&u<=.069&&a.every(t=>t.segments!.confidence>=.46&&t.segments!.confidence<=.57&&!t.rearmQuality)&&
+    b.every(t=>t.segments!.confidence>=.92&&t.projectedElbow>=62&&t.projectedElbow<=86&&t.metric.z<=-.80)&&
+    p.elbow>=96&&p.elbow<=107&&v.elbow>=109&&v.elbow<=122&&m.elbow>=103&&m.elbow<=116&&
+    p.projectedElbow<=10&&v.projectedElbow<=12&&m.projectedElbow<=24&&e.projectedElbow>=158&&e.elbow>=129&&e.elbow<=143&&
+    p.metric.z<=-.95&&v.metric.z<=-1.02&&m.metric.z>=-.80&&m.metric.z<=-.64&&e.metric.z<=-1.08&&e.metric.z>=-1.24&&
+    m.metric.z-e.metric.z>=.36&&mx(m)<=-.42&&mx(e)>=.05&&mx(e)<=.19&&
+    x(m)>=-.02&&x(m)<=.15&&x(e)>=.96&&x(e)<=1.14&&e.image.y>=.36&&e.image.y<=.54&&
+    e.reach-m.reach>=.15&&e.reach-m.reach<=.25&&independent>=.95&&independent<=1.30&&
+    (e.rawWrist!.x-m.rawWrist!.x)*sign>=1.58*u&&
+    Math.abs(e.rawWrist!.y-m.rawWrist!.y)<=.65*u&&e.screenSpan>=1.06*u&&e.screenSpan<=1.17*u&&
+    z.image.y<=.65&&z.elbow>=122&&z.elbow<=135&&Math.abs(z.reach-q.reach)<=.12;
+}
 /** An already-warmed distant full-camera guard can survive a camera
  * watchdog with raw wrist depth permanently forward of both shoulders.
  * Admit only an actual independent, outward, folded-to-extended pulse:
@@ -6639,10 +6682,15 @@ export class ArmMotionEvidence {
   }
   fastRepeatOf(side:Side){return this.canHit(side)?this.arms[side].fastRepeatOf:undefined;}
   recoveredStraight(side:Side){return this.arms[side].recoveredFrontal===true&&this.canHit(side);}
+  confirmsSparseTrackingReturnPulse(side:Side,allowObliqueFar=false){
+    return !this.closeMode&&!this.teacher&&!this.currentSourceInvalid&&!this.used[side]&&
+      this.arms[side].kind==='punch'&&!this.canPush()&&this.canHit(side)&&
+      (observedSparseTrackingReturnPulse(this.history.slice(-3),side)||allowObliqueFar&&observedSparseTrackingReturnPulse(this.history.slice(-4),side,true));
+  }
   confirmsFullTrackingReturnPulse(side:Side){
     return !this.closeCandidate&&!this.teacher&&!this.currentSourceInvalid&&!this.used[side]&&
       this.arms[side].kind==='punch'&&!this.canPush()&&this.canHit(side)&&
-      (observedFullTrackingReturnPulse(this.history.slice(-3),side)||!!observedMidCadenceSideStraight(this.history.slice(-3),side));
+      (observedFullTrackingReturnPulse(this.history.slice(-3),side)||!!observedMidCadenceSideStraight(this.history.slice(-3),side)||this.confirmsSparseTrackingReturnPulse(side,true));
   }
   confirmsShortVisiblePulse(side:Side){return this.arms[side].shortVisiblePulse===true&&this.canHit(side);}
   confirmsStraight(side:Side){return this.arms[side].straightConfirmed===true&&this.canHit(side);}
