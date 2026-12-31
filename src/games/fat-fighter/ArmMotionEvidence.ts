@@ -38,6 +38,32 @@ function measuredPair(frames:readonly Observation[],side:Side){
   return a.every(measuredArmGeometry)&&b.every(measuredArmGeometry)?{a:a as Arm[],b:b as Arm[],sign:side==='left'?1:-1}:undefined;
 }
 const measuredRange=(a:number[])=>Math.max(...a)-Math.min(...a);
+/** A pair of extended outward arms can trace ordinary lateral circles.
+ * Bilateral visible sweep, a long projected arm throughout, and late depth
+ * retreat distinguish this particular false straight from a real launch.
+ * Only use actual contiguous observations and the final candidate's side.
+ * Do not suppress isolated lateral motion or a genuinely advancing fist. */
+export function observedDistantOutwardCircle(frames:readonly Observation[],side:Side){
+  if(!measuredDelivery(frames,4,50,82,175,225,55))return false;
+  const pair=measuredPair(frames,side);if(!pair)return false;
+  const {a,b,sign}=pair,p=a[0],e=a[3],q=b[0],z=b[3],u=p.screenSpan;
+  const imageSign=Math.sign(p.rawShoulder!.x-q.rawShoulder!.x);
+  if(!imageSign||u<.055||u>.105||a.some(x=>x.screenSpan<.05||x.screenSpan>.11||
+    x.segments!.confidence<.80||x.projectedElbow<140||x.elbow<115||x.image.x*imageSign<1.12||
+    x.metric.x*sign<.80||x.reach<1.04||x.metric.z<-.75)||
+    b.some(x=>x.segments!.confidence<.92||x.projectedElbow<135||x.elbow<135||x.image.x*imageSign>-.96||
+      x.metric.x*sign> -1.1||x.reach<1.25)||
+    measuredRange(a.map(x=>x.screenSpan))>.12*u||
+    measuredRange(a.map(x=>x.rawShoulder!.x))>.16*u||measuredRange(a.map(x=>x.rawShoulder!.y))>.14*u||
+    measuredRange(a.map(x=>x.rawWrist!.x))>.20*u||
+    e.metric.z-p.metric.z<.065||a.some(x=>x.metric.z<p.metric.z-.06)||
+    e.elbow-p.elbow<11||e.reach-p.reach<.06||
+    p.rawWrist!.y-e.rawWrist!.y<.16*u||q.rawWrist!.y-z.rawWrist!.y<.22*u||
+    e.image.y<-.24||e.image.y>.18||z.image.y>-.55||
+    (z.image.x-q.image.x)*imageSign<.30||
+    z.metric.z-q.metric.z>-.30)return false;
+  return true;
+}
 /** A distant ordinary overhead reach can be measured as a transient
  * folded "guard" while the active wrist rises. The opposite long arm
  * is independently observed throughout. Reject only the verified rising
@@ -6180,7 +6206,7 @@ export class ArmMotionEvidence {
       now>opposite.at&&now-opposite.at<=150&&observedPairedOutwardReturn(f.slice(-4),side);
     const proof=kind==='hook'
       ?this.closeCandidate&&!this.closeMode&&observedSparseCrossedDescent(f.slice(-3),side)||transport||this.distantFoldedPlacementHook(side)
-      :!this.closeCandidate&&!this.closeMode&&(observedDistantTorsoLiftReturn(f.slice(-4),side)||observedUnpairedScaleCollapse(f.slice(-6),side)||observedSparseOverheadPairedMotion(f.slice(-4),side)||observedLowBalanceArmDrop(f.slice(-5),side)||observedWeakPairedLowTransport(f.slice(-7),side))||
+      :!this.closeCandidate&&!this.closeMode&&(observedDistantTorsoLiftReturn(f.slice(-4),side)||observedUnpairedScaleCollapse(f.slice(-6),side)||observedSparseOverheadPairedMotion(f.slice(-4),side)||observedLowBalanceArmDrop(f.slice(-5),side)||observedWeakPairedLowTransport(f.slice(-7),side)||observedDistantOutwardCircle(f.slice(-4),side))||
         observedUncorroboratedWristAssociation(f.slice(-8),side)||complementaryReturn||this.closeCandidate&&!this.closeMode&&observedSparseFoldedBalance(f.slice(-4),side);
     const handleTransport=!this.closeCandidate&&!this.closeMode&&observedDistantPairedHandleTransport(f.slice(-4),side);
     const seatedSlide=kind==='hook'&&this.closeCandidate&&!this.closeMode&&observedSparseSeatedHandleSlide(f.slice(-4),side);
