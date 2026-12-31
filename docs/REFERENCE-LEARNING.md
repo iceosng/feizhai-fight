@@ -34,3 +34,14 @@
 - `npm run test:training`：原动作教学、移动布局和旧存档回归。
 - `npm run test:journal-browser`：原事件复盘和JSON导出。
 - `npm run test:campaign` 与 `npm run test:campaign-bot`：现有21关伤害、技能与机器人验证。
+
+## V97：单摄像头 Pose + Hand Landmarker 局部补证
+
+参考：[Google AI Edge Hand Landmarker 官方文档](https://developers.google.com/edge/mediapipe/solutions/vision/hand_landmarker?tab=Web)。Hand Landmarker 提供21个手部关键点、坐标与左右手分类；图片及视频运行模式不同。官方设备性能数据不是本游戏实际帧率。
+
+本次不改变正式摄像头识别器。新增可重现本地诊断：整幅图直接检测，或依据当前真实Pose的手腕、指尖和肩宽动态裁剪手部局部像素，再运行Hand Landmarker。通过同源SHA、确切视频PTS和唯一近端Pose腕位置关联，不直接采用手模型左右手标签，不补帧、不猜不可见手部。局部ROI仍来自同一台摄像头，并非双镜头。
+
+- 五个真人素材共181个可比较PTS，整幅图识别到唯一可关联手部41帧，局部ROI达到57帧；裸手111帧由41提高至56。戴拳套70帧由0到1，仍不可靠。
+- 这只是可见手关键点的覆盖/关联实验，不是拳击动作准确率；两个模型分别进行浏览器回放，不能当作同时运行的端到端延迟。
+- 后续可把可信ROI手证据作为单摄像头Pose的补充，使用异步、有界资源、精确时钟和身份关联；只有在独立正面拳素材及普通手动作反例均通过后才加到游戏。尤其不能用掌部面积变大直接判拳，不用不可靠的拳套手测量强行补动作。
+- 诊断入口：scripts/real-video/browser-hand-probe.mjs、browser-hand-probe.ts、score-hand-probe.py。当前实测记录及详细限制见 REAL-VIDEO-PHASE109.md / REAL-VIDEO-PHASE109-ZH.md。
