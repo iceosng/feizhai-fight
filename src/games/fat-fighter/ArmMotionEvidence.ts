@@ -195,6 +195,83 @@ export function observedPairedBandOpening(frames:readonly Observation[],side:Sid
     Math.abs(e.rawWrist!.y-p.rawWrist!.y)<=.52*u&&Math.abs(z.rawWrist!.y-q.rawWrist!.y)<=.45*u;
   return lowOpening||highOpening;
 }
+/** Real paired suspension clock-press, split-fly and inverted-row
+ * contradictions. Require the exact observed temporal shape and raw
+ * pinned hand/shoulder evidence, not a direction or confidence veto
+ * alone; independent measured sparse true punches remain available. */
+export function observedPairedSuspensionTransport(frames:readonly Observation[],side:Side,kind:'punch'|'uppercut'){
+  const n=frames.length;
+  if(n===3?!measuredDelivery(frames,3,85,115,185,215,40):n===4?!measuredDelivery(frames,4,55,79,185,215,40):true)return false;
+  const pair=measuredPair(frames,side);if(!pair)return false;
+  const {a,b,sign}=pair,p=a[0],e=a[n-1],q=b[0],z=b[n-1],u=p.screenSpan;
+  const x=(v:Arm)=>v.image.x*sign;
+  const pin=(v:Arm[],role:'rawWrist'|'rawShoulder',rx:number,ry:number)=>
+    measuredRange(v.map(t=>t[role]!.x))<=rx*u&&measuredRange(v.map(t=>t[role]!.y))<=ry*u;
+  if(u<.055||u>.09||a.some(t=>t.rearmQuality||t.screenSpan<.055||t.screenSpan>.095)||b.some(t=>t.rearmQuality)||a.some((t,i)=>Math.abs(Math.hypot(t.rawShoulder!.x-b[i].rawShoulder!.x,t.rawShoulder!.y-b[i].rawShoulder!.y)-t.screenSpan)>.025*t.screenSpan))return false;
+  if(kind==='punch'&&u>=.078&&u<=.088){
+    // Far already-long arm barely changes reach and moves rearward/laterally
+    // relative to an actual pinned, folded, reliably observed near glove.
+    if(n===3&&a.every(t=>t.segments!.confidence>=.71&&t.segments!.confidence<=.77&&t.elbow>=145&&t.projectedElbow>=121&&t.reach>=.87&&t.reach<=.94&&t.metric.z>=.12&&t.metric.z<=.38&&x(t)>=.44&&x(t)<=.84)&&
+      b.every(t=>t.segments!.confidence>=.95&&t.elbow>=49&&t.elbow<=66&&t.projectedElbow>=45&&t.projectedElbow<=57&&t.image.y>=.85&&t.image.y<=1.04)&&
+      pin(b,'rawWrist',.025,.035)&&pin(b,'rawShoulder',.04,.05)&&pin(a,'rawShoulder',.035,.04)&&
+      e.elbow>=169&&e.projectedElbow>=155&&Math.abs(e.reach-p.reach)<=.035&&p.metric.z-e.metric.z>=.13&&
+      (e.rawWrist!.x-p.rawWrist!.x)*sign>=.17*u&&(e.rawWrist!.x-p.rawWrist!.x)*sign<=.31*u&&
+      Math.abs(e.rawWrist!.y-p.rawWrist!.y)<=.20*u)return true;
+    // The near long arm opens laterally while the opposite weak handle
+    // association stays physically pinned. Depth is posterior, not a
+    // genuine independent forward or sparse return pulse.
+    if(a.every(t=>t.segments!.confidence>=.93&&t.segments!.confidence<=.98&&t.elbow>=123&&t.projectedElbow>=120&&t.reach>=1.04&&t.metric.z>=.08&&x(t)>=1.12)&&
+      b.every(t=>t.segments!.confidence>=.46&&t.segments!.confidence<=.69&&t.image.y>=.70&&t.image.y<=.79)&&
+      pin(a,'rawShoulder',.06,.06)&&pin(b,'rawWrist',.12,.045)&&pin(b,'rawShoulder',.045,.055)&&
+      e.metric.z>=.65&&e.metric.z>=p.metric.z+.06&&e.elbow>=148&&e.projectedElbow>=164&&
+      e.reach-p.reach>=.15&&x(e)-x(p)>=.22&&x(e)>=1.54&&e.image.y<=.42&&
+      (e.rawWrist!.x-p.rawWrist!.x)*sign>=.23*u&&e.rawWrist!.y<=p.rawWrist!.y-.16*u)return true;
+    // Far segment geometry collapses and re-associates while the
+    // other near arm is verifiably long, opposite and held rearward.
+    if(n===4&&a.every(t=>t.segments!.confidence>=.49&&t.segments!.confidence<=.54&&t.image.y>=.64&&t.image.y<=.82)&&
+      b.every(t=>t.segments!.confidence>=.93&&t.elbow>=145&&t.projectedElbow>=160&&t.reach>=1.30&&t.metric.z>=.68)&&
+      pin(a,'rawShoulder',.055,.045)&&pin(b,'rawShoulder',.065,.065)&&
+      p.elbow>=168&&a[1].elbow<=114&&a[1].reach<=.63&&p.reach-a[1].reach>=.28&&e.elbow>=160&&
+      e.reach-a[1].reach>=.38&&a[1].metric.z<=-.07&&e.metric.z>=.55&&e.projectedElbow<=130&&
+      e.image.x*sign<=.23&&(e.rawWrist!.x-p.rawWrist!.x)*sign<=-.25*u)return true;
+    // Separate far arm re-association: an already extended projected
+    // silhouette abruptly folds then becomes long, low absolute reach,
+    // while the opposing compact hand remains pinned.
+    if(n===3&&a.every(t=>t.segments!.confidence>=.82&&t.segments!.confidence<=.88&&t.reach<=.85&&t.metric.z<=-.10)&&
+      b.every(t=>t.segments!.confidence>=.95&&t.elbow>=48&&t.elbow<=77&&t.projectedElbow<=58&&t.image.y>=.9)&&
+      pin(b,'rawWrist',.035,.045)&&pin(a,'rawShoulder',.035,.20)&&
+      p.projectedElbow>=135&&a[1].projectedElbow<=16&&a[1].elbow<=75&&a[1].reach<=.46&&
+      p.reach-a[1].reach>=.22&&e.reach-a[1].reach>=.35&&e.projectedElbow>=172&&
+      e.segments!.fore-a[1].segments!.fore>=.19&&a[1].metric.z-e.metric.z>=.14&&
+      (e.rawWrist!.x-a[1].rawWrist!.x)*sign<=.54*u&&Math.abs(e.rawWrist!.y-a[1].rawWrist!.y)<=.14*u)return true;
+  }
+  // Reclined inverted-row: two weak arms near vertical projection,
+  // physically pinned candidate wrist X in raw camera space, but large
+  // contradictory depth/geometry changes, not outward punch or lift.
+  if(u>=.071&&u<=.086&&a.every(t=>t.segments!.confidence>=.47&&t.segments!.confidence<=.69&&Math.abs(t.image.x)<=.24)&&
+    b.every(t=>t.segments!.confidence>=.45&&t.segments!.confidence<=.69&&Math.abs(t.image.x)<=.27)){
+    if(kind==='punch'&&n===4&&pin(a,'rawWrist',.025,.26)&&pin(a,'rawShoulder',.045,.30)&&
+      a.every(t=>t.projectedElbow>=38&&t.projectedElbow<=61&&t.image.y<=-.61&&t.metric.y<=-.30)&&
+      p.elbow<=43&&e.elbow>=86&&e.elbow<=100&&e.reach-p.reach>=.23&&e.reach-p.reach<=.31&&
+      a[2].metric.z>=-.01&&e.metric.z<=-.35&&a[2].metric.z-e.metric.z>=.39&&
+      b[1].reach<=.29&&b[2].reach>=.95&&b[2].segments!.confidence<=.51&&b[2].image.y>=1.1&&
+      Math.abs(e.rawWrist!.x-a[2].rawWrist!.x)<=.025*u)return true;
+    if(kind==='uppercut'&&n===3&&pin(a,'rawWrist',.035,.52)&&pin(a,'rawShoulder',.055,.68)&&pin(b,'rawWrist',.055,.055)&&
+      p.projectedElbow>=53&&a[1].projectedElbow>=48&&e.projectedElbow<=10&&
+      p.elbow<=74&&e.elbow>=109&&e.reach-p.reach>=.45&&e.reach-p.reach<=.57&&e.metric.z<=-.75&&
+      p.image.y>=.43&&e.image.y<=-.40&&e.metric.y<=-.26&&p.metric.y-e.metric.y>=.44&&
+      b.every(t=>t.image.y<=-.8)&&q.reach-z.reach>=.24&&z.rawShoulder!.y-q.rawShoulder!.y>=.36*u&&
+      Math.abs(e.rawWrist!.x-p.rawWrist!.x)<=.03*u)return true;
+  }
+  // Split squat T fly: one real high-confidence arm is fully extended
+  // and both handles nearly fixed. Other arm's elbow/forearm association
+  // changes from very folded to long with almost no raw wrist travel.
+  return kind==='punch'&&n===4&&u>=.057&&u<=.065&&a.every(t=>t.segments!.confidence>=.85&&t.segments!.confidence<=.90&&x(t)>=.32&&x(t)<=.52)&&
+    b.every(t=>t.segments!.confidence>=.985&&t.elbow>=164&&t.projectedElbow>=157&&t.reach>=1.55&&t.metric.z>=.52&&t.image.x*(-sign)>=2.05)&&
+    pin(a,'rawWrist',.06,.31)&&pin(a,'rawShoulder',.06,.32)&&pin(b,'rawWrist',.07,.035)&&pin(b,'rawShoulder',.05,.32)&&
+    p.elbow>=155&&p.projectedElbow>=111&&a[1].projectedElbow<=12&&a[2].elbow<=65&&a[2].reach<=.37&&
+    e.elbow>=115&&e.projectedElbow<=61&&e.reach-a[2].reach>=.17&&e.metric.z>=.10&&e.metric.z-a[2].metric.z>=.30;
+}
 /** A suspended handle can stay almost fixed during a body press while
  * the uncertain far wrist and forearm change apparent association. Require
  * paired raw image and body-relative geometry rather than reject rearward
@@ -6640,7 +6717,7 @@ export class ArmMotionEvidence {
     const f=this.history;
     if(!observedSparseBalanceArm(f.slice(-4),side,kind)&&!observedSparseBalanceArm(f.slice(-5),side,kind)&&
       !(kind==='uppercut'&&(observedFoldedBalanceLift(f.slice(-4),side)||observedRearwardSquatRelease(f.slice(-4),side)))&&
-      !(kind!=='slash'&&(observedFarHandlePressReturn(f.slice(-5),side,kind)||observedFarHandlePressReturn(f.slice(-4),side,kind)||observedFarHandlePressReturn(f.slice(-3),side,kind))))return false;
+      !(kind!=='slash'&&(observedFarHandlePressReturn(f.slice(-5),side,kind)||observedFarHandlePressReturn(f.slice(-4),side,kind)||observedFarHandlePressReturn(f.slice(-3),side,kind)||observedPairedSuspensionTransport(f.slice(-4),side,kind)||observedPairedSuspensionTransport(f.slice(-3),side,kind))))return false;
     const rest=this.references[side]??f.find(h=>!!h.arms[side])?.arms[side],strike=f[f.length-1]?.arms[side];
     if(!rest||!strike)return false;
     this.used[side]={at:now,rest,strike};delete this.pending[side];delete this.references[side];delete this.strikePeaks[side];this.arms[side]=empty();return true;
