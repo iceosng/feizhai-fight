@@ -261,7 +261,7 @@ try{
   await page.waitForFunction(()=>window.ptsPending()>0,{timeout:15000,polling:50});
   const setupOnly=process.env.PTS_SETUP_ONLY;
   if(setupOnly){
-    assert(browserPresented&&!synthetic&&['blocked','ready'].includes(setupOnly),'setup-only needs genuine delivered browser observations');
+    assert(browserPresented&&!synthetic&&['blocked','ready','blocked-framing'].includes(setupOnly),'setup-only needs genuine delivered browser observations');
     const baseline=await page.evaluate(()=>{window.ptsPlaying=true;return performance.now()});
     const rows=trace.frames.map((f,i)=>({i,t:f.t,sourceTime:f.sourceTime??f.t,presented:f.presented,delta:i?f.t-trace.frames[i-1].t:0}));
     const result=await page.evaluate(rows=>{
@@ -275,17 +275,24 @@ try{
       return {setup,audit:window.ptsAudit};
     },rows);
     const ready=result.setup.filter(q=>q.state==='ready'&&q.enabled).length;
-    const corrected=result.setup.filter(q=>q.status?.includes('横向支撑姿势')).length;
+    const expectedStatus=setupOnly==='blocked-framing'?process.env.PTS_EXPECT_SETUP_STATUS:undefined;
+    if(setupOnly==='blocked-framing')assert(expectedStatus,'specific framing correction expression required');
+    const correction=expectedStatus?new RegExp(expectedStatus):null;
+    const corrected=result.setup.filter(q=>correction?correction.test(q.status??''):q.status?.includes('横向支撑姿势')).length;
+    const setupReport={mode:setupOnly,trace:trace.name,frames:rows.length,ready,corrected,...result,errors};
+    // A framing failure must retain actual observations and UI text, even
+    // when the expected condition is not met. Do not alter other assertions.
+    if(setupOnly==='blocked-framing')console.log(JSON.stringify(setupReport,null,2));
     assert.equal(result.audit.decoded.length,rows.length);
     assert(result.audit.decoded.every((q,i)=>q.i===i&&Math.abs(q.at-baseline-rows[i].t)<1e-6));
     assert.deepEqual(errors,[]);
-    if(setupOnly==='blocked'){
-      assert.equal(ready,0,'horizontal pose incorrectly enabled start');
+    if(setupOnly==='blocked'||setupOnly==='blocked-framing'){
+      assert.equal(ready,0,'non-viable pose incorrectly enabled ready start');
       assert(corrected>0,'missing specific correction in the real setup UI');
       assert.equal(result.audit.recognized.length,0);
       assert.equal(result.audit.dodges.length,0);
     }else assert(ready>0,'baseline did not reproduce wrong setup admission');
-    console.log(JSON.stringify({mode:setupOnly,trace:trace.name,frames:rows.length,ready,corrected,...result,errors},null,2));
+    if(setupOnly!=='blocked-framing')console.log(JSON.stringify(setupReport,null,2));
     console.log('ACTUAL PRESENTED SETUP PASS',setupOnly,ready,'ready',corrected,'specific correction frames');
   }else{
   // Hold a single actual initial pose for synthetic preflight only. Then
