@@ -46,3 +46,21 @@ Six measured end windows in `test/fixtures/measured-supported-arm-transition.jso
 are checked with 3,600 small translations/scales/mirrors and 18,000 adverse
 clock, confidence, visibility or palm controls. These are regression checks,
 not independent video accuracy.
+
+## Exact regression against V101
+
+- 1,398 historical raw-browser report files / 6,622 valid deliveries:
+  6,618 identical, four targeted changes, exactly six attack candidates
+  removed, zero new events and readiness unchanged.
+- Native replay: 1,372 traces / 133,062 observations; source-time thinning:
+  144 traces / 9,898 observations; all candidate output hashes identical
+  to V101 in both modes.
+- Prior actual game protections: 166/166, 18,758 observations; all exact
+  source digests, preflight, observation lists and contacts preserved.
+  Two startup-timeout attempts retained, then both retried successfully.
+  Four new ordinary-motion fixes add 344 observations, for 170 exact
+  real-video game replays / 19,102 observations so far.
+- 7,700 seeded randomized recognizer/game scenarios, byte-identical
+  reports (seed 5361728; full 3900, upper 3800).
+- Typecheck, build, motion, arm evidence, pose continuity, pose lab,
+  solo game and Python audit suites passed. Actual browser tests below.
