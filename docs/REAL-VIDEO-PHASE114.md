@@ -45,4 +45,4 @@ attacks without a new event or changing readiness.
 Six measured end windows in `test/fixtures/measured-supported-arm-transition.json`
 are checked with 3,600 small translations/scales/mirrors and 18,000 adverse
 clock, confidence, visibility or palm controls. These are regression checks,
-not independent video accuracy. 
+not independent video accuracy.
