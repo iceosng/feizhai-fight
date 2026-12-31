@@ -198,7 +198,7 @@ export function observedDistantHangingOverheadRise(frames:readonly Observation[]
 export function observedDistantProjectedGuardStraight(frames:readonly Observation[],side:Side){
   if(!measuredDelivery(frames,6,30,55,195,235,55))return undefined;
   const pair=measuredPair(frames,side);if(!pair)return undefined;
-  const {a,b}=pair,p=a[0],r=a[2],mid=a[3],q=a[4],e=a[5],u=r.screenSpan;
+  const {a,b}=pair,r=a[2],mid=a[3],q=a[4],e=a[5],u=r.screenSpan;
   if(u<.055||u>.085||a.some(x=>x.segments!.confidence<.95||x.screenSpan<.05||x.screenSpan>.085)||
     b.some(x=>x.segments!.confidence<.94||x.projectedElbow>24||x.elbow<87||x.elbow>113||
       x.image.y>-.20)||a.slice(0,3).some(x=>x.projectedElbow>18||x.elbow<90||x.elbow>112||x.metric.z>-.90)||
