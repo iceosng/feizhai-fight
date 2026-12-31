@@ -170,7 +170,33 @@ export function foreshortenedKickProof(a:{bend:number;projected:number;knee:numb
 type FastSideLeg={bend:number;projected:number;knee:number;ankle:number;screenKnee:number;screenAnkle:number;lateral:number;trusted:boolean};
 type FastSideFrame={at:number;wallAt?:number;fromSource?:boolean;torso:number;profile:number;feet:Record<Side,{x:number;y:number}>;
   legs:Record<Side,FastSideLeg>;supportVisible:Record<Side,boolean>;
-  supportPoints?:Record<Side,{heel:{x:number;y:number};toe:{x:number;y:number}}>;compactGuard?:boolean};
+  supportPoints?:Record<Side,{heel:{x:number;y:number};toe:{x:number;y:number}}>;compactGuard?:boolean;
+  suspension?:{depth:number;hands:Record<Side,{x:number;y:number;offsetX:number;offsetY:number;depth:number;confidence:number}>}};
+/** A supported sprinter-row raises a deeply folded leg toward the
+ * chest. Metric knee opening alone can arise from monocular reassociation;
+ * both projected shins and paired measured handle posture distinguish it
+ * from a true extension. No missing wrist or floor contact is inferred. */
+export function observedSuspendedKneeFold(frames:readonly FastSideFrame[],side:Side):boolean{
+  if(frames.length!==4)return false;
+  const [p,m,n,e]=frames,o=side==='left'?'right':'left',u=p.torso,a=frames.map(f=>f.legs[side]),b=frames.map(f=>f.legs[o]);
+  if(e.at-p.at<185||e.at-p.at>215||frames.some((f,i)=>!f.fromSource||!Number.isFinite(f.wallAt)||!Number.isFinite(f.at)||
+      i>0&&(f.at-frames[i-1].at<55||f.at-frames[i-1].at>79||Math.abs(f.wallAt!-frames[i-1].wallAt!-(f.at-frames[i-1].at))>35)||
+      !f.suspension||![f.torso,f.profile,f.suspension.depth].every(Number.isFinite)||f.torso<.108||f.torso>.137||f.profile<.87||f.profile>1.06||!f.supportVisible[o]||!f.supportPoints||
+      f.suspension.depth<.45||f.suspension.depth>.72||
+      BODY_SIDES.some(s=>{const h=f.suspension!.hands[s];return ![h.x,h.y,h.confidence,h.offsetX,h.offsetY,h.depth].every(Number.isFinite)||h.confidence<.62||h.confidence>.82||
+        Math.abs(h.offsetX)>.43||h.offsetY<-.36||h.offsetY>.13||h.depth>-.55||h.depth<-1.17;})))return false;
+  if(a.some(t=>!t.trusted||![t.bend,t.projected,t.knee,t.ankle,t.screenKnee,t.screenAnkle].every(Number.isFinite)||t.projected<17||t.projected>57||t.screenKnee>-.75||t.knee>-.75)||
+      b.some(t=>!t.trusted||![t.bend,t.projected,t.screenAnkle].every(Number.isFinite)||t.bend<142||t.projected<150||t.screenAnkle<1.9)||
+      frames.some(f=>!BODY_SIDES.every(s=>[f.feet[s].x,f.feet[s].y,f.supportPoints![s].heel.x,f.supportPoints![s].heel.y,f.supportPoints![s].toe.x,f.supportPoints![s].toe.y].every(Number.isFinite))||Math.abs(f.feet[o].x-p.feet[o].x)>.055*u||Math.abs(f.feet[o].y-p.feet[o].y)>.055*u))return false;
+  const hp=p.suspension!.hands,he=e.suspension!.hands;
+  const pinned=BODY_SIDES.every(s=>Math.abs(he[s].x-hp[s].x)<=.19*u);
+  return pinned&&a[0].bend<91&&a[1].bend<98&&a[2].bend<103&&a[3].bend>=117&&a[3].bend<=130&&
+    a[3].projected<=55&&a[3].projected-a[0].projected<=32&&
+    a[3].screenAnkle-a[3].screenKnee>=0&&a[3].screenAnkle-a[3].screenKnee<=.19&&
+    a[0].screenAnkle-a[0].screenKnee>=.62&&a[0].screenAnkle-a[3].screenAnkle>=.85&&
+    a[0].ankle-a[3].ankle>=.65&&a[3].ankle<-.95&&
+    m.feet[side].y<p.feet[side].y&&n.feet[side].y<m.feet[side].y&&e.feet[side].y<n.feet[side].y;
+}
 /** Experimental high long-leg cardio kick. No synthetic chamber: the
  * observed active leg is already long while rising from a compact real
  * fist guard. Two high extension observations and planted opposing shoe
@@ -641,6 +667,12 @@ class MetricLegCue {
         const x=(h.x-b.x)*aspect,y=h.y-b.y,u=(p.x-b.x)*aspect,v=p.y-b.y,den=Math.hypot(x,y)*Math.hypot(u,v);
         return den>1e-4&&Math.acos(Math.max(-1,Math.min(1,(x*u+y*v)/den)))*180/Math.PI<=40&&p.y-h.y<=.30*torso;
       });
+      if(BODY_SIDES.every(s=>{const k=(s+'_wrist') as JointName;return bodyPointVisible(j[k],.60)&&!!w[k]&&w[k].confidence>=.60&&Object.values(w[k].raw).every(Number.isFinite);})){
+        const hand=(s:Side)=>{const sk=(s+'_shoulder') as JointName,wk=(s+'_wrist') as JointName,js=j[sk].raw,jw=j[wk].raw,ws=w[sk].raw,ww=w[wk].raw;
+          return {x:jw.x,y:jw.y,offsetX:(jw.x-js.x)*aspect/torso,offsetY:(jw.y-js.y)/torso,
+            depth:(ww.z-ws.z)/span,confidence:Math.min(j[wk].confidence,w[wk].confidence)};};
+        observation.suspension={depth:BODY_SIDES.reduce((v,s)=>v+w[(s+'_shoulder') as JointName].raw.z-w[(s+'_hip') as JointName].raw.z,0)/(2*span),hands:{left:hand('left'),right:hand('right')}};
+      }
       this.fastHistory.push(observation);
       const sweepPrior=this.sweepHistory[this.sweepHistory.length-1];
       if(!fromSource||sweepPrior&&(observationAt<=sweepPrior.at||observationAt-sweepPrior.at>90||now-(sweepPrior.wallAt??sweepPrior.at)>110))this.sweepHistory=[];
@@ -762,6 +794,10 @@ class MetricLegCue {
     const observedPivot=extend&&p.minAngle<=65&&p.minProjected<=65&&plantedPivotKickProof(this.fastHistory.slice(-5),side);
     const observedLateral=stableSupport[side]&&p.samples>=3&&sameMeasuredSide&&p.measuredSide===p.side&&
       (this.fastHistory.some((_,i)=>lateralSweepKickProof(this.fastHistory.slice(i),side))||this.sweepHistory.some((_,i)=>lateralSweepKickProof(this.sweepHistory.slice(i),side,true))||cadenceSweepProof(this.cadenceHistory.slice(-4),side)||observedObliqueCadenceKick(this.cadenceHistory.slice(-4),side)||cadenceReturnSweepProof(this.cadenceHistory.slice(-5),side));
+    if(extend&&!dual&&!observedLateral&&observedSuspendedKneeFold(this.sweepHistory.slice(-4),side)){
+      // Reserve this physical chamber, but do not charge hit cooldown.
+      p.fired=true;p.kicked=undefined;return {active:true};
+    }
     if(now>=this.next&&p.samples>=2&&((extend||p.dualExtensionSamples>=2)&&(stableSupport[side]||observedPivot)||observedLateral)){
       p.fired=true;p.kicked={at:now,bend:a.bend,projected:a.projected,ankle:a.ankle,screenY:feet[side].y};this.next=now+360;return {active:true,side:this.strikeSide(p,side,feet[other],torso),kind:'kick'};
     }

@@ -290,7 +290,7 @@ export class UpperBodyRecognition {
         // Only a measured compact three-observation pulse may admit a first
         // visible strike before ordinary warm-up; this is not general per-arm readiness.
         const shortPulse=a.count>=3&&now-a.since>=45&&this.evidence.confirmsShortVisiblePulse(side);
-        ready[side]=(tracking[side]&&(!a.returnRequired||this.evidence.recoveredStraight(side)||this.evidence.confirmsSparseTrackingReturnPulse(side)))||shortPulse;
+        ready[side]=(tracking[side]&&(!a.returnRequired||this.evidence.recoveredStraight(side)||this.evidence.confirmsSparseTrackingReturnPulse(side)||this.evidence.confirmsNearCadenceGuardPulse(side)))||shortPulse;
       }else{
         if(a.count>=3)a.returnRequired=true;
         a.count=0;
