@@ -308,6 +308,9 @@ export class BodyRecognition {
         const side = event.payload.side;
         if (side === 'left' || side === 'right') {
           if (now < this.nextArmAt[side]) continue;
+          if(/^(hook|punch)_/.test(event.name)&&this.evidence.reserveObservedNonStrike(side,event.name.startsWith('hook_')?'hook':'punch',now)){
+            this.sweeps[side].reset();for(const rule of this.armRules[side])rule.reset();continue;
+          }
           if(event.name.startsWith('punch_')&&this.evidence.distantLowPairedVerticalFold(side)){
             this.evidence.discardPinnedScaleAssociation(side);
             this.sweeps[side].reset();for(const rule of this.armRules[side])rule.reset();
