@@ -38,6 +38,90 @@ function measuredPair(frames:readonly Observation[],side:Side){
   return a.every(measuredArmGeometry)&&b.every(measuredArmGeometry)?{a:a as Arm[],b:b as Arm[],sign:side==='left'?1:-1}:undefined;
 }
 const measuredRange=(a:number[])=>Math.max(...a)-Math.min(...a);
+/** A sparse observed balancing excursion may produce phantom arm extension.
+ * Require actual paired observations and a physical contradiction, rather
+ * than infer legs or reject every lateral movement. No future frames. */
+export function observedSparseBalanceArm(frames:readonly Observation[],side:Side,kind:'punch'|'slash'|'uppercut'){
+  const n=frames.length;
+  if(n===5){
+    if(kind!=='punch'||!measuredDelivery(frames,5,50,82,245,285,45))return false;
+    const pair=measuredPair(frames,side);if(!pair)return false;
+    const {a,b}=pair,p=a[0],e=a[4],u=p.screenSpan,q=b[0],z=b[4];
+    const dx=e.rawShoulder!.x-p.rawShoulder!.x,wx=e.rawWrist!.x-p.rawWrist!.x;
+    // Both compact arms translate together, while projected shoulder
+    // scale collapses. Weak depth expansion alone is not a forward launch.
+    const complementary=u>=.09&&u<=.12&&e.screenSpan<=.86*u&&e.screenSpan>=.70*u&&
+      a.every(x=>x.segments!.confidence>=.92&&x.projectedElbow<=22&&x.elbow<=100)&&
+      b.every(x=>x.segments!.confidence>=.87&&x.projectedElbow<=30&&x.elbow<=108)&&
+      p.elbow<=80&&e.elbow>=91&&e.elbow-p.elbow>=16&&e.projectedElbow<=8&&
+      p.metric.z-e.metric.z>=.16&&p.metric.z-e.metric.z<=.30&&e.reach-p.reach>=.19&&
+      Math.abs(dx)>=.55*u&&dx*wx>0&&Math.abs(wx-dx)<=.20*u&&
+      Math.abs(z.rawShoulder!.x-q.rawShoulder!.x-dx)<=.18*u&&
+      Math.abs(z.rawWrist!.x-q.rawWrist!.x-dx)<=.24*u&&Math.abs(e.metric.x-p.metric.x)<=.25;
+    return complementary||u>=.105&&u<=.15&&e.screenSpan<=.80*u&&e.screenSpan>=.65*u&&
+      a.every(x=>x.segments!.confidence>=.87&&x.projectedElbow<=30&&x.elbow<=100)&&
+      b.every(x=>x.segments!.confidence>=.91&&x.projectedElbow<=22&&x.elbow<=92)&&
+      p.projectedElbow<=14&&p.elbow<=85&&e.elbow>=91&&e.elbow-p.elbow>=15&&
+      p.metric.z-e.metric.z>=.23&&p.metric.z-e.metric.z<=.39&&e.reach-p.reach>=.23&&
+      Math.abs(dx)>=.40*u&&dx*wx>0&&Math.abs(wx-dx)<=.20*u&&
+      Math.abs(z.rawShoulder!.x-q.rawShoulder!.x-dx)<=.18*u&&
+      Math.abs(z.rawWrist!.x-q.rawWrist!.x-dx)<=.18*u&&
+      Math.abs(e.metric.x-p.metric.x)<=.12&&Math.abs(e.metric.y-p.metric.y)<=.10;
+  }
+  if(!measuredDelivery(frames,4,50,82,180,225,45))return false;
+  const pair=measuredPair(frames,side);if(!pair)return false;
+  const {a,b}=pair,p=a[0],m=a[1],q=a[2],e=a[3],u=p.screenSpan;
+  if(a.some(x=>x.screenSpan<.045||x.screenSpan>.16||x.segments!.confidence<.65))return false;
+  if(kind==='uppercut'){
+    return u>=.08&&u<=.11&&m.screenSpan<=.70*u&&e.screenSpan>=1.0*u&&
+      p.projectedElbow>=155&&m.projectedElbow>=120&&q.projectedElbow>=90&&e.projectedElbow>=150&&
+      a.every(x=>x.elbow>=130&&x.segments!.confidence>=.72&&x.segments!.confidence<=.86)&&
+      b.every(x=>x.projectedElbow>=140&&x.elbow>=155&&x.metric.z>=.85&&x.segments!.confidence>=.83)&&
+      m.metric.z>=.85&&q.metric.z>=.25&&e.metric.z>=.3&&e.metric.z>=q.metric.z-.08&&
+      p.image.y>=1.5&&e.image.y>=.4&&e.image.y<=.8&&e.reach<=p.reach-.25&&
+      Math.abs(e.rawWrist!.x-m.rawWrist!.x)>=1.5*u;
+  }
+  if(kind==='slash'){
+    // No true slash: an already long arm retreats through depth, the
+    // final projected opening comes from an abrupt association change.
+    return u>=.082&&u<=.12&&a.every(x=>x.segments!.confidence>=.82)&&
+      b.every(x=>x.projectedElbow>=155&&x.elbow>=130&&x.image.y>=1.75&&x.segments!.confidence>=.79)&&
+      p.projectedElbow<=90&&p.elbow>=122&&p.reach>=1.10&&p.metric.z<=-.50&&
+      m.metric.z-p.metric.z>=.15&&q.metric.z-m.metric.z>=.12&&e.metric.z-q.metric.z>=.85&&
+      e.metric.z>=.65&&e.projectedElbow>=140&&e.elbow>=158&&e.reach<=p.reach-.08&&
+      Math.abs(e.rawShoulder!.x-p.rawShoulder!.x)<=.20*u&&
+      e.rawWrist!.y-p.rawWrist!.y>=.32*u;
+  }
+  const dx=e.rawShoulder!.x-p.rawShoulder!.x,wx=e.rawWrist!.x-p.rawWrist!.x;
+  const compactContinuation=u>=.085&&u<=.105&&e.screenSpan>=.86*u&&e.screenSpan<=1.0*u&&
+    a.every(x=>x.segments!.confidence>=.93&&x.projectedElbow<=18&&x.elbow<=100)&&
+    b.every(x=>x.segments!.confidence>=.89&&x.projectedElbow<=28&&x.elbow<=108)&&
+    p.elbow<=80&&e.elbow>=91&&e.projectedElbow<=8&&p.metric.z-e.metric.z>=.12&&p.metric.z-e.metric.z<=.30&&
+    e.reach-p.reach>=.15&&Math.abs(dx)>=.55*u&&dx*wx>0&&Math.abs(wx-dx)<=.18*u&&
+    Math.abs(b[3].rawShoulder!.x-b[0].rawShoulder!.x-dx)<=.15*u&&
+    Math.abs(b[3].rawWrist!.x-b[0].rawWrist!.x-dx)<=.21*u&&
+    Math.abs(e.metric.x-p.metric.x)<=.23;
+  const pairedRetreat=u>=.105&&u<=.135&&e.screenSpan<=.82*u&&
+    b.every(x=>x.projectedElbow>=150&&x.elbow>=130&&x.image.y>=1.0&&x.segments!.confidence>=.79)&&
+    a.every(x=>x.segments!.confidence>=.88)&&p.projectedElbow<=65&&p.elbow>=110&&p.metric.z<=-.5&&
+    m.metric.z-p.metric.z>=.35&&q.metric.z-m.metric.z>=.35&&e.metric.z-q.metric.z>=.5&&
+    e.metric.z>=.85&&e.projectedElbow>=150&&e.elbow>=160&&e.image.y>=.05&&
+    e.rawWrist!.y-p.rawWrist!.y>=.30*u;
+  const retreat=u>=.10&&u<=.14&&e.screenSpan<=.80*u&&e.screenSpan>=.60*u&&
+    a.every(x=>x.segments!.confidence>=.87)&&p.projectedElbow>=115&&p.elbow>=125&&p.metric.z>=-.35&&
+    m.projectedElbow>=125&&q.projectedElbow<=55&&q.metric.z<=-.40&&
+    e.projectedElbow>=105&&e.elbow>=150&&e.metric.z>=.95&&e.metric.z-q.metric.z>=1.3&&
+    e.reach>=1.55&&e.segments!.upper>=.88&&e.segments!.fore>=.70&&
+    b[0].projectedElbow>=145&&b[1].reach<=.35&&b[1].projectedElbow<=20&&b[2].projectedElbow>=120;
+  const collapse=u>=.058&&u<=.085&&p.projectedElbow>=150&&p.reach>=1.85&&p.metric.z>=.85&&
+    m.reach<=.13&&m.elbow<=35&&m.segments!.upper<=.24&&m.segments!.fore<=.23&&
+    m.segments!.confidence>=.65&&m.segments!.confidence<=.85&&
+    q.projectedElbow>=145&&e.projectedElbow>=150&&q.elbow>=140&&e.elbow>=145&&
+    q.reach>=1.25&&e.reach>=1.45&&q.image.y>=.75&&e.image.y>=1.40&&
+    e.rawWrist!.y-q.rawWrist!.y>=.85*q.screenSpan&&e.metric.z>=q.metric.z-.13&&
+    e.screenSpan>=1.55*u&&b[2].projectedElbow<=15&&b[3].projectedElbow<=50;
+  return compactContinuation||pairedRetreat||retreat||collapse;
+}
 /** A pair of extended outward arms can trace ordinary lateral circles.
  * Bilateral visible sweep, a long projected arm throughout, and late depth
  * retreat distinguish this particular false straight from a real launch.
@@ -6197,6 +6281,14 @@ export class ArmMotionEvidence {
    * that a game hit occurred. Preserve observations and the opposite
    * association. Reuse the existing observed-return lifecycle; no attack
    * cooldown is set in either recognition profile. */
+  reserveObservedBalanceArm(side:Side,kind:'punch'|'slash'|'uppercut',now:number){
+    if(this.closeMode||this.teacher||this.currentSourceInvalid||this.used[side])return false;
+    const f=this.history;
+    if(!observedSparseBalanceArm(f.slice(-4),side,kind)&&!observedSparseBalanceArm(f.slice(-5),side,kind))return false;
+    const rest=this.references[side]??f.find(h=>!!h.arms[side])?.arms[side],strike=f[f.length-1]?.arms[side];
+    if(!rest||!strike)return false;
+    this.used[side]={at:now,rest,strike};delete this.pending[side];delete this.references[side];delete this.strikePeaks[side];this.arms[side]=empty();return true;
+  }
   reserveObservedNonStrike(side:Side,kind:'punch'|'hook',now:number){
     if(this.teacher||this.currentSourceInvalid||this.used[side])return false;
     const f=this.history;

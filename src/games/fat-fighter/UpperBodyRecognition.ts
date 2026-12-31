@@ -371,6 +371,10 @@ export class UpperBodyRecognition {
       // attacks retain 205ms, and both-arm moves never use the exception.
       const repeatOf=this.evidence.fastRepeatOf(side);
       if(now<this.arms[side].next&&(repeatOf===undefined||repeatOf!==this.arms[side].next-205))continue;
+      const balanceCandidate=events.find(e=>e.type==='attack'&&e.payload.side===side&&/^(slash|punch|uppercut)_/.test(e.name));
+      if(balanceCandidate&&this.evidence.reserveObservedBalanceArm(side,balanceCandidate.name.startsWith('slash_')?'slash':balanceCandidate.name.startsWith('uppercut_')?'uppercut':'punch',now)){
+        this.sweeps[side].reset();for(const r of this.cues[side])r.reset();continue;
+      }
       const observedCandidate=events.find(e=>e.type==='attack'&&e.payload.side===side&&/^(hook|punch)_/.test(e.name));
       if(observedCandidate&&this.ordinarySupport.croppedDescent(side)){
         // New evidence of an ordinary excursion invalidates only this

@@ -313,6 +313,9 @@ export class BodyRecognition {
           if(/^(punch|uppercut)_/.test(event.name)&&this.supportTransition.blocks(side,event.name.startsWith('uppercut_')?'uppercut':'punch')){
             this.evidence.discardPinnedScaleAssociation(side);this.sweeps[side].reset();for(const rule of this.armRules[side])rule.reset();continue;
           }
+          if(/^(slash|punch|uppercut)_/.test(event.name)&&this.evidence.reserveObservedBalanceArm(side,event.name.startsWith('slash_')?'slash':event.name.startsWith('uppercut_')?'uppercut':'punch',now)){
+            this.sweeps[side].reset();for(const rule of this.armRules[side])rule.reset();continue;
+          }
           if(/^(hook|punch)_/.test(event.name)&&this.evidence.reserveObservedNonStrike(side,event.name.startsWith('hook_')?'hook':'punch',now)){
             this.sweeps[side].reset();for(const rule of this.armRules[side])rule.reset();continue;
           }
