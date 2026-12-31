@@ -549,6 +549,94 @@ export function observedMidCadenceSideReturn(frames:readonly Observation[],side:
     Math.abs(o.image.x-q.image.x)<=.15&&Math.abs(o.image.y-q.image.y)<=.12&&m.reach<=p.reach+.035;
 }
 
+/** In a far seated/standing view a folded, weak wrist can acquire a
+ * large world-depth jump while its observed image barely moves. The
+ * opposite bent arm lowers as the body balances. Reject only that
+ * incoherent paired trajectory, not a legitimate independently opened fist. */
+export function observedSparseFoldedBalance(frames:readonly Observation[],side:Side){
+  if(!measuredDelivery(frames,4,60,75,180,215,55))return false;
+  const pair=measuredPair(frames,side);if(!pair)return false;
+  const {a,b}=pair,[p,m,n,e]=a,[q,v,w,o]=b,u=p.screenSpan;
+  if(!(u>=.065&&u<=.13&&a.every(x=>x.elbow<=102&&x.projectedElbow<=43)&&
+     b.every(x=>x.elbow<=110&&x.projectedElbow<=55)))return false;
+  const weakSwap=a.every(x=>x.segments!.confidence>=.50&&x.segments!.confidence<=.77)&&
+    b.every(x=>x.segments!.confidence>=.92)&&p.reach<.55&&m.reach<.55&&n.reach>=m.reach+.28&&
+    n.metric.z<=m.metric.z-.30&&e.metric.z<=p.metric.z-.32&&
+    measuredRange(a.map(x=>x.rawWrist!.x))<=.11*u&&Math.abs(e.rawWrist!.y-n.rawWrist!.y)<=.10*u&&
+    m.rawWrist!.y-p.rawWrist!.y>=.18*u&&q.image.y>=.70&&v.image.y>=.95&&o.image.y<v.image.y-.18&&
+    o.rawWrist!.y<v.rawWrist!.y-.20*u;
+  const foldedCarry=a.every(x=>x.segments!.confidence>=.93&&x.image.y>=.68)&&
+    b.every(x=>x.segments!.confidence>=.60&&x.segments!.confidence<=.79&&x.image.y>=.38)&&
+    p.reach<=.79&&e.reach>=p.reach+.20&&e.metric.z<=p.metric.z-.15&&
+    measuredRange(a.map(x=>x.rawWrist!.y))<=.12*u&&measuredRange(a.map(x=>x.rawWrist!.x))<=.16*u&&
+    Math.abs(e.image.x-p.image.x)<=.20&&o.rawWrist!.y<=w.rawWrist!.y-.02*u&&
+    measuredRange(b.map(x=>x.rawWrist!.x))<=.12*u;
+  return weakSwap||foldedCarry;
+}
+/** A close seated object-transport sequence produces an apparent
+ * extended peak on one limb, then that landmark abruptly collapses while
+ * the other hand moves toward it. The peak has no independent depth drive.
+ * Reserve the observed trajectory, without treating the false hit as used. */
+export function observedReciprocalRowCollapse(frames:readonly Observation[],side:Side,peak:Arm,rest:Arm){
+  if(!measuredDelivery(frames,4,36,48,120,140,55)||!measuredArmGeometry(peak)||!measuredArmGeometry(rest))return false;
+  const pair=measuredPair(frames,side);if(!pair)return false;
+  const {a,b,sign}=pair,[p,,n,e]=a,[,,w,o]=b,u=p.screenSpan;
+  return u>=.30&&u<=.49&&a.every(x=>x.segments!.confidence>=.75)&&b.every(x=>x.segments!.confidence>=.80)&&
+    rest.image.y>=.42&&rest.elbow>=100&&peak.elbow>=128&&peak.projectedElbow>=145&&peak.reach>=1.23&&
+    peak.image.x*sign>=1.05&&peak.metric.x*sign>=.80&&peak.metric.z>=rest.metric.z-.10&&
+    (n.rawWrist!.x-p.rawWrist!.x)*sign>=.45*u&&
+    (n.rawWrist!.x-e.rawWrist!.x)*sign>=.28*u&&n.reach-e.reach>=.30&&
+    (n.metric.x-e.metric.x)*sign>=.58&&e.elbow<n.elbow-15&&
+    (o.rawWrist!.x-w.rawWrist!.x)*sign>=.24*u&&(o.metric.x-w.metric.x)*sign>=.19&&
+    o.projectedElbow>=w.projectedElbow+20&&w.projectedElbow<=40&&
+    o.image.x*sign>=.43&&Math.abs(o.rawWrist!.y-e.rawWrist!.y)<=.24*u;
+}
+/** The paired object episode is already reserved on the opposite limb.
+ * This subsequent hook candidate is the same weak inward/low transport:
+ * observe the second hand's own peak and retreat plus the fading opposite
+ * hand. It is not enough to reject merely because the other hand was used. */
+export function observedReciprocalRowFinish(frames:readonly Observation[],side:Side,peak:Arm,rest:Arm){
+  if(!measuredDelivery(frames,4,36,48,120,140,55)||!measuredArmGeometry(peak)||!measuredArmGeometry(rest))return false;
+  const a=frames.map(f=>f.arms[side]),other=side==='left'?'right':'left',b=frames.map(f=>f.arms[other]);
+  if(!a.every(measuredArmGeometry)||!b.slice(0,3).every(measuredArmGeometry)||b[3])return false;
+  const [p,m,,e]=a as Arm[],[q,v,w]=b as Arm[],u=p.screenSpan,sign=side==='left'?1:-1;
+  return u>=.34&&u<=.52&&rest.segments!.confidence>=.88&&peak.segments!.confidence<=.86&&peak.segments!.confidence>=.65&&
+    rest.projectedElbow<=45&&peak.projectedElbow>=115&&peak.reach>=1.23&&peak.metric.z>=rest.metric.z-.19&&
+    a.every(x=>x!.segments!.confidence>=.60&&x!.segments!.confidence<=.88&&x!.image.x*sign<=-.95&&x!.image.y>=.55)&&
+    [q,v,w].every(x=>x.segments!.confidence<=.85&&x.segments!.confidence>=.50&&x.projectedElbow>=150&&x.image.y>=.55)&&
+    w.segments!.confidence<=q.segments!.confidence-.06&&w.image.y>=q.image.y+.22&&
+    e.metric.z>=m.metric.z+.15&&e.reach<m.reach-.12&&e.screenSpan>=m.screenSpan*1.08&&
+    (e.rawWrist!.x-m.rawWrist!.x)*sign>=.08*u&&e.rawWrist!.y-m.rawWrist!.y>=.19*u;
+}
+
+/** A low crossed object handle can look like a hook if shoulder-relative
+ * rotation is mistaken for an independent wrist excursion. Require an
+ * observed paired low trajectory and no independent peak depth drive:
+ * either both hands and shoulders co-translate, or the opposite landmark
+ * suddenly collapses/re-expands while the candidate wrist stays pinned. */
+export function observedLowRowHandleTransport(frames:readonly Observation[],side:Side,peak:Arm,rest:Arm){
+  if(!measuredDelivery(frames,4,29,70,97,170,55)||!measuredArmGeometry(peak)||!measuredArmGeometry(rest))return false;
+  const pair=measuredPair(frames,side);if(!pair)return false;
+  const {a,b,sign}=pair,[p,,,e]=a,[q,,w,o]=b,u=p.screenSpan;
+  if(!(u>=.27&&u<=.39&&a.every(x=>x.image.y>=.80&&x.image.x*sign<=-.57&&x.metric.y>=.65)&&
+    b.every(x=>x.image.y>=.84&&x.image.x*sign<=-.49&&x.metric.y>=.76)&&rest.image.y>=.80&&
+    peak.image.y>=.88&&peak.metric.z>=rest.metric.z-.04&&peak.reach<=rest.reach+.21))return false;
+  const dx=(x:Arm,y:Arm)=>(y.rawWrist!.x-x.rawWrist!.x)*-sign;
+  const offset=(x:Arm)=>(x.rawWrist!.x-x.rawShoulder!.x)*-sign;
+  const coTranslation=a.every(x=>x.segments!.confidence>=.94&&x.projectedElbow>=95&&x.projectedElbow<=120)&&
+    b.every(x=>x.segments!.confidence>=.90&&x.projectedElbow>=162)&&rest.projectedElbow<=86&&
+    dx(p,e)>=.09*u&&dx(q,o)>=.19*u&&
+    measuredRange(a.map(offset))<=.12*u&&measuredRange(b.map(offset))<=.13*u&&
+    measuredRange(a.map((x,i)=>dx(x,b[i])))<=.14*u&&
+    e.rawWrist!.y>=p.rawWrist!.y+.04*u&&o.rawWrist!.y>=q.rawWrist!.y+.025*u;
+  const association=a.every(x=>x.segments!.confidence>=.76&&x.segments!.confidence<=.89&&x.projectedElbow>=110&&x.projectedElbow<=140)&&
+    b.every(x=>x.segments!.confidence>=.75&&x.segments!.confidence<=.88)&&rest.projectedElbow>=115&&
+    measuredRange(a.map(x=>x.rawWrist!.x))<=.12*u&&measuredRange(a.map(offset))<=.13*u&&
+    dx(q,w)<=-.60*u&&dx(w,o)>=.40*u&&o.reach>=w.reach+.25&&o.projectedElbow>=w.projectedElbow+22&&
+    e.reach<=peak.reach&&e.metric.z<peak.metric.z-.14;
+  return coTranslation||association;
+}
+
 /** An already-warmed distant full-camera guard can survive a camera
  * watchdog with raw wrist depth permanently forward of both shoulders.
  * Admit only an actual independent, outward, folded-to-extended pulse:
@@ -4748,7 +4836,7 @@ export class ArmMotionEvidence {
   private history:Observation[]=[];
   private transportHistory:Observation[]=[];
   private readonly profileStraight=new ProfileStraightCue();
-  private used: Partial<Record<Side,{at:number;rest:Arm;strike?:Arm;quietSince?:number;returnPeak?:Arm;returnPeakLast?:number;returnPeakSourceLast?:number;mediumReturn?:boolean;fastClose?:true;fastCloseSourceAt?:number;pairedParry?:true;observedReciprocal?:true;observedFrontal?:true;acceptedSingle?:true;ordinaryTransport?:true}>>={};
+  private used: Partial<Record<Side,{at:number;rest:Arm;strike?:Arm;quietSince?:number;returnPeak?:Arm;returnPeakLast?:number;returnPeakSourceLast?:number;mediumReturn?:boolean;fastClose?:true;fastCloseSourceAt?:number;pairedParry?:true;observedReciprocal?:true;observedFrontal?:true;acceptedSingle?:true;ordinaryTransport?:true;rowTransport?:true}>>={};
   private start=-Infinity;
   private lastHit?:{side:Side;at:number;score:number;single?:boolean;kind?:string;sourceAt?:number};
   private shieldUntil=-Infinity;
@@ -4946,6 +5034,11 @@ export class ArmMotionEvidence {
     // bilateral exercise or face-cover veto would intercept it.
     const frontalFrames=[...this.history.slice(-3),{at:now,sourceAt:this.currentSourceAt,arms}];
     const dailyFrames=[...this.history.slice(-4),{at:now,sourceAt:this.currentSourceAt,arms}];
+    // Preserve only the already-observed counterpart samples for an
+    // active non-strike object episode. The ordinary recognition history
+    // still clears an unobserved limb below. No missing limb is invented.
+    const rowFrames=BODY_SIDES.some(side=>this.used[side]?.rowTransport===true)?
+      frontalFrames.map(f=>({...f,arms:{...f.arms}})):[];
     const crossedDown=!this.teacher&&!this.currentSourceInvalid&&[3,4].some(n=>observedCrossedDownVeto(dailyFrames.slice(-n))||observedLowCrossedRelease(dailyFrames.slice(-n)));
     const bilateralDaily=!this.teacher&&!this.currentSourceInvalid&&[3,4].some(n=>{
       const f=dailyFrames.slice(-n);
@@ -5361,7 +5454,10 @@ export class ArmMotionEvidence {
             closeBilateralLoweringVeto(pk,rest,otherPending?.arm,otherPending?.rest)||closeSingleLoweringVeto(pk,rest,otherArm)||closeCompressedGuardPlateau(pk,rest,otherArm,
               this.history.filter(f=>f.at>=pending.start).map(f=>({at:f.at,arm:f.arms[s]})).concat({at:now,arm:a}),now,pending.start));
           const turnedRise=kind==='uppercut'&&(closeTurningRiseVeto(pk,rest,otherArm)||closeOutwardParryVeto(pk,rest,otherArm,s,Math.sign(ls.x-rs.x)));
-          const badAssociation=!this.currentSourceInvalid&&!this.teacher&&(observedPendingAssociationOrLowGlove(kind,pk,rest,a,otherArm,s)||kind==='punch'&&observedLowOutwardReassociation(frontalFrames,s,pk,rest)||observedPendingAssociationFinish(frontalFrames,s,kind,pk,rest)||observedForegroundFinishContradiction(frontalFrames,s,kind,pk,rest)||observedOrdinaryClosePlateau(frontalFrames,s,kind,pk,rest)||kind==='hook'&&observedSettledCrossedGesture(this.transportHistory.slice(-7),s,pk,rest)||kind==='hook'&&observedSparseTurningGuardFinish(frontalFrames.slice(-4),s,pk,rest)||kind==='punch'&&observedSparsePairedLoweringFinish(frontalFrames.slice(-4),s,pk,rest)||kind==='hook'&&(observedSettledLowLoweringFinish([...this.history.slice(-6),{at:now,sourceAt:this.currentSourceAt,arms}],s,pk,rest)||observedWeakPairedHookFinish([...this.history.slice(-6),{at:now,sourceAt:this.currentSourceAt,arms}],s,pk,rest)));
+          const observedRowCollapse=kind==='punch'&&!this.currentSourceInvalid&&!this.teacher&&observedReciprocalRowCollapse(frontalFrames,s,pk,rest);
+          const rowOpp=this.used[otherSide];
+          const observedRowFinish=kind==='hook'&&!this.currentSourceInvalid&&!this.teacher&&rowOpp?.rowTransport===true&&now-rowOpp.at<=300&&observedReciprocalRowFinish(rowFrames,s,pk,rest);
+          const badAssociation=!this.currentSourceInvalid&&!this.teacher&&(observedRowCollapse||observedRowFinish||kind==='hook'&&observedLowRowHandleTransport(frontalFrames,s,pk,rest)||observedPendingAssociationOrLowGlove(kind,pk,rest,a,otherArm,s)||kind==='punch'&&observedLowOutwardReassociation(frontalFrames,s,pk,rest)||observedPendingAssociationFinish(frontalFrames,s,kind,pk,rest)||observedForegroundFinishContradiction(frontalFrames,s,kind,pk,rest)||observedOrdinaryClosePlateau(frontalFrames,s,kind,pk,rest)||kind==='hook'&&observedSettledCrossedGesture(this.transportHistory.slice(-7),s,pk,rest)||kind==='hook'&&observedSparseTurningGuardFinish(frontalFrames.slice(-4),s,pk,rest)||kind==='punch'&&observedSparsePairedLoweringFinish(frontalFrames.slice(-4),s,pk,rest)||kind==='hook'&&(observedSettledLowLoweringFinish([...this.history.slice(-6),{at:now,sourceAt:this.currentSourceAt,arms}],s,pk,rest)||observedWeakPairedHookFinish([...this.history.slice(-6),{at:now,sourceAt:this.currentSourceAt,arms}],s,pk,rest)));
           const ruleAllowed=!badAssociation&&!reciprocalReturn&&!scaleReturn&&!collapsedGuard&&!ropeReturn&&!compactClose&&!turnedRise&&!loweredGuard&&!passiveOpposite&&!weakReturnRise&&!foldedStrikeVeto(kind,pk.elbow,pk.projectedElbow,pk.headScreen,true)&&(kind!=='punch'||straightProof&&!nearFaceCover);
           // Optional calibration only sees already tracked, confirmed excursions.
           // The default recognizer and bilateral/presence guards remain unchanged.
@@ -5377,7 +5473,7 @@ export class ArmMotionEvidence {
             // the same glove to start a fresh candidate. No hit or game
             // cooldown is produced and the other arm remains independent.
             if(weakReturnRise)this.used[s]={at:now,rest,strike:pending.openDrive!.arm};
-            else if(passiveOpposite||compactClose||turnedRise||ropeReturn||collapsedGuard||scaleReturn||reciprocalReturn||badAssociation)this.used[s]={at:now,rest,strike:pk,observedReciprocal:observedReturn?true:undefined};
+            else if(passiveOpposite||compactClose||turnedRise||ropeReturn||collapsedGuard||scaleReturn||reciprocalReturn||badAssociation)this.used[s]={at:now,rest,strike:pk,observedReciprocal:observedReturn?true:undefined,...(observedRowCollapse?{rowTransport:true as const}:{})};
             delete this.pending[s];continue;
           }
           if(learned!==undefined)kind=learned;
@@ -5802,7 +5898,7 @@ export class ArmMotionEvidence {
     const proof=kind==='hook'
       ?this.closeCandidate&&!this.closeMode&&observedSparseCrossedDescent(f.slice(-3),side)||transport
       :!this.closeCandidate&&!this.closeMode&&(observedDistantTorsoLiftReturn(f.slice(-4),side)||observedUnpairedScaleCollapse(f.slice(-6),side)||observedSparseOverheadPairedMotion(f.slice(-4),side)||observedLowBalanceArmDrop(f.slice(-5),side)||observedWeakPairedLowTransport(f.slice(-7),side))||
-        observedUncorroboratedWristAssociation(f.slice(-8),side)||complementaryReturn;
+        observedUncorroboratedWristAssociation(f.slice(-8),side)||complementaryReturn||this.closeCandidate&&!this.closeMode&&observedSparseFoldedBalance(f.slice(-4),side);
     if(!proof)return false;
     const rest=this.references[side]??f.find(h=>!!h.arms[side])?.arms[side],strike=f[f.length-1]?.arms[side];
     if(!rest||!strike)return false;
