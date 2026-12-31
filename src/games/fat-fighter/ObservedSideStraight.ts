@@ -14,7 +14,7 @@ export type SideObs={at:number;source:number;side:Side;direction:number;cx:numbe
 /** A measured profile with a near arm and reliable face/shoulders. Not a
  * general side-view readiness exception: it is an independently evidenced
  * straight pulse, including genuine opposite-arm uncertainty. */
-export function observeProfileStraight(sample:PoseSample,now:number):SideObs|undefined{
+export function observeProfileStraight(sample:PoseSample,now:number,contactOnly=false):SideObs|undefined{
  const j=sample.joints,w=sample.worldJoints,a=sample.imageAspect,source=sample.observationTime;
  if(!sample.metricExpected||!w||!a||!Number.isFinite(a)||!Number.isFinite(source)||sample.observationTimeInvalid||
     !BODY_SIDES.every(s=>visible(j[`${s}_shoulder`],.86)&&trusted(w[`${s}_shoulder`],.86))||
@@ -26,7 +26,7 @@ export function observeProfileStraight(sample:PoseSample,now:number):SideObs|und
  if(!direction||!Number.isFinite(worldSpan)||worldSpan<.18||worldSpan>.48||horizontal<.16||Math.abs(wx.x)/horizontal>.68||
     Math.abs(wx.z)/worldSpan<.72||faceHeight<.026||faceHeight>.085||n.x<.15||n.x>.85||
     (cx+n.x)/2<.16||(cx+n.x)/2>.84||Math.abs(cx-n.x)*a<.085||Math.abs(cx-n.x)*a>.36||
-    (n.x-cx)*direction<=0||cy-n.y<.012||cy-n.y>.19||span>.14||bodyFacingAway(j,.22))return;
+    (n.x-cx)*direction<=0||cy-n.y<(contactOnly ? .001 : .012)||cy-n.y>.19||span>.14||bodyFacingAway(j,.22))return;
  const side:Side=wx.z<0?'left':'right',other:Side=side==='left'?'right':'left';
  const keys=[`${side}_shoulder`,`${side}_elbow`,`${side}_wrist`] as const;
  if(!keys.every(k=>visible(j[k],.75)&&trusted(w[k],.75)))return;
@@ -45,6 +45,23 @@ export function profileContinuous(p:SideObs,q:SideObs){
  return gap>=20&&gap<=105&&src>=20&&src<=90&&Math.abs(gap-src)<=35&&p.side===q.side&&p.direction===q.direction&&
   Math.hypot(q.cx-p.cx,q.cy-p.cy)<.075&&Math.hypot(q.nx-p.nx,q.ny-p.ny)<.053&&
   ratio(q.faceHeight,p.faceHeight,.72,1.38)&&ratio(q.worldSpan,p.worldSpan,.76,1.30);
+}
+/** Only an already-issued, observed profile punch can bridge a very short
+ * compressed head/shoulder projection or wall scheduling jitter. This is
+ * not an attack detector: all actual near-glove/head/shoulder measurements
+ * still pass the original observer, with only the compressed vertical gap
+ * relaxed. The same anatomical extended arm must remain visible. */
+export function observedProfileContactContinuous(start:SideObs,last:SideObs,current:SideObs){
+ const elapsed=current.at-start.at,sourceElapsed=current.source-start.source,gap=current.at-last.at,src=current.source-last.source;
+ return [start,last,current].every(o=>Object.values(o).every(v=>typeof v==='string'||Number.isFinite(v)))&&
+  elapsed>0&&elapsed<=150&&sourceElapsed>0&&sourceElapsed<=150&&gap>=12&&gap<=105&&src>=20&&src<=90&&Math.abs(gap-src)<=35&&
+  start.side===last.side&&last.side===current.side&&start.direction===last.direction&&last.direction===current.direction&&
+  Math.hypot(current.cx-last.cx,current.cy-last.cy)<.044&&Math.hypot(current.nx-last.nx,current.ny-last.ny)<.035&&
+  Math.hypot(current.cx-start.cx,current.cy-start.cy)<.065&&Math.hypot(current.nx-start.nx,current.ny-start.ny)<.05&&
+  ratio(current.worldSpan,start.worldSpan,.80,1.25)&&ratio(current.faceHeight,start.faceHeight,.76,1.32)&&
+  ratio(current.worldSpan,last.worldSpan,.80,1.25)&&ratio(current.faceHeight,last.faceHeight,.76,1.32)&&
+  current.span<=.055&&current.nearDepth>=.83&&current.confidence>=.85&&current.elbow>=108&&current.projected>=95&&
+  current.reach>=.70*start.reach&&current.worldForward>=.68*start.worldForward&&current.imageForward>=.70*start.imageForward;
 }
 export function observedSidePulse(f:readonly SideObs[]){
  if(f.length!==4&&f.length!==5||!f.every((q,i)=>Object.values(q).every(v=>typeof v==='string'||Number.isFinite(v))&&(!i||profileContinuous(f[i-1],q)))||
@@ -66,6 +83,12 @@ export class ObservedSideStraight {
  reset(){this.history=[];this.active=undefined;this.used=-Infinity;}
  update(sample:PoseSample|null,now:number,allow:boolean):{active:boolean;attack?:Side}{
   const o=sample?observeProfileStraight(sample,now):undefined;
+  // The original onset/normal hold proof stays byte-for-byte unchanged
+  // when valid. A contact-only bridge never enters recognition history.
+  if(this.active&&sample&&(!o||!profileContinuous(this.active.last,o))){
+   const a=this.active,c=o??observeProfileStraight(sample,now,true);
+   if(c&&observedProfileContactContinuous(a.start,a.last,c)){a.last=c;this.history=[];return {active:true};}
+  }
   const p=this.history[this.history.length-1];
   if(!o){this.history=[];this.active=undefined;return {active:false};}
   if(p&&!profileContinuous(p,o)){this.history=[];this.active=undefined;}
