@@ -49,6 +49,11 @@ export function cameraFraming(profile:PoseProfile, sample:PoseSample|null, frame
         return result('distance','画面边上的人体太小，可能是旁人或镜中倒影。请让玩家回到中央，避开镜面，让脸和双肩拍清。');
       }
     }
+    // Do not treat an independently corroborated profile strike as a
+    // generic near-edge or side-view error. The pose recognizer has already
+    // checked fresh face/shoulder/near arm geometry and source time. Only
+    // the measured strike/contact interval can use the exception.
+    if(upper&&frame.observedProfileStrike&&frame.ready&&frame.visible)return result('one-arm','已确认侧身直拳；另一只手请保持入镜。',true);
     const world=sample.worldJoints;
     if(world&&bodyPointVisible(j.nose,.42)){
       const wl=world.left_shoulder,wr=world.right_shoulder;

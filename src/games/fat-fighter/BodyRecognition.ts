@@ -37,6 +37,8 @@ export interface BodyFrame {
   supportedHorizontal?: boolean;
   /** Hard full-camera admission failure, not an ordinary dropped observation. */
   invalidFullGeometry?: boolean;
+  /** Upper mode only: an independently measured same-subject profile strike/short contact hold. */
+  observedProfileStrike?:boolean;
   /** Optional advisory for upper mode; never controls battle readiness. */
   upperArms?: Record<'left'|'right',{tracking:boolean;returnRequired:boolean}>;
   legs: 'feet' | 'stand' | 'ready' | 'disabled';

@@ -20,6 +20,7 @@ import { BODY_SIDES as SIDES, bodyPointVisible as visible } from './BodyLegs';
 import type { MotionTeacher } from './PersonalMotionModel';
 import { ArmMotionEvidence } from './ArmMotionEvidence';
 import { UpperProfileStraight } from './UpperProfileStraight';
+import { ObservedSideStraight } from './ObservedSideStraight';
 import { UpperTorso, UPPER_JOINTS, type UpperReference } from './PoseProfile';
 
 type Side = typeof SIDES[number];
@@ -147,6 +148,7 @@ export class UpperBodyRecognition {
   private readonly torso=new UpperTorso();
   private readonly rearwardSwing=new UpperRearwardArmEvidence();
   private readonly profileStraight=new UpperProfileStraight();
+  private readonly observedSide=new ObservedSideStraight();
   private readonly useProfileStraight:boolean;
   private profileUnit?:number;
   private profileRenderUnit?:number;
@@ -212,7 +214,7 @@ export class UpperBodyRecognition {
       }
     }
     if(!sample||ref&&!facing){
-      this.profileStraight.reset();this.profileUnit=this.profileRenderUnit=undefined;this.profileUnitAt=this.lastNormalReady=-Infinity;
+      this.profileStraight.reset();this.observedSide.reset();this.profileUnit=this.profileRenderUnit=undefined;this.profileUnitAt=this.lastNormalReady=-Infinity;
     }
     if(ref&&facing){this.profileUnit=ref.unit;this.profileUnitAt=now;}
     // A briefly turned, one-glove close profile can have real visible
@@ -232,6 +234,15 @@ export class UpperBodyRecognition {
           confidence:.84,payload:{side:profile.attack,power:.84,subtype:'punch'}}]};
       }
       return frame(true,true);
+    }
+    const sidePulse=this.useProfileStraight?this.observedSide.update(ref&&!facing?null:sample,now,
+      !ref&&this.profileUnit!==undefined&&now-this.profileUnitAt<=600&&now-this.lastNormalReady<=600&&SIDES.every(side=>now>=this.arms[side].next)):{active:false,attack:undefined};
+    if(sample&&sidePulse.active&&this.profileUnit!==undefined){
+      this.reset();
+      const l=sample.joints.left_shoulder.raw,r=sample.joints.right_shoulder.raw;
+      this.reference={center:{x:(l.x+r.x)*.5,y:(l.y+r.y)*.5,z:(l.z+r.z)*.5},unit:this.profileUnit};
+      if(sidePulse.attack){this.arms[sidePulse.attack].next=now+205;return {...frame(true,true),observedProfileStrike:true,events:[{type:'attack',name:'punch_'+sidePulse.attack,timestamp:now,humanId:'human-0',confidence:.84,payload:{side:sidePulse.attack,power:.84,subtype:'punch'}}]};}
+      return {...frame(true,true),observedProfileStrike:true};
     }
     this.profileRenderUnit=undefined;
     if(!sample||!ref||!facing){
