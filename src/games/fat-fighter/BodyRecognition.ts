@@ -313,6 +313,7 @@ export class BodyRecognition {
             this.sweeps[side].reset();for(const rule of this.armRules[side])rule.reset();
             continue;
           }
+          if(event.name.startsWith('hook_')&&this.evidence.distantOrdinaryHook(side))continue;
           this.nextArmAt[side] = now + 205;
           if(returnPulse(side)&&event.name===`punch_${side}`)this.armReturn[side]=false;
           this.evidence.consume(side,now);

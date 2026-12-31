@@ -24,10 +24,10 @@ function measuredArmGeometry(a:Arm|undefined):a is Arm {
       a.segments.upper,a.segments.fore,a.segments.confidence].every(Number.isFinite);
 }
 
-function measuredDelivery(frames:readonly Observation[],count:number,minGap:number,maxGap:number,minTotal:number,maxTotal:number){
+function measuredDelivery(frames:readonly Observation[],count:number,minGap:number,maxGap:number,minTotal:number,maxTotal:number,wallTotalTolerance=40){
   if(frames.length!==count)return false;
   const dt=frames[count-1].sourceAt!-frames[0].sourceAt!;
-  return Number.isFinite(dt)&&dt>=minTotal&&dt<=maxTotal&&Math.abs(frames[count-1].at-frames[0].at-dt)<=40&&
+  return Number.isFinite(dt)&&dt>=minTotal&&dt<=maxTotal&&Math.abs(frames[count-1].at-frames[0].at-dt)<=wallTotalTolerance&&
     frames.every((f,i)=>!f.sourceInvalid&&Number.isFinite(f.at)&&Number.isFinite(f.sourceAt)&&
       (!i||(f.sourceAt!-frames[i-1].sourceAt!>=minGap&&f.sourceAt!-frames[i-1].sourceAt!<=maxGap&&
       f.at-frames[i-1].at>=12&&f.at-frames[i-1].at<=maxGap+35&&
@@ -112,6 +112,74 @@ export function observedLateCompactGuardReturn(frames:readonly Observation[],sid
     Math.abs(o.rawWrist!.x-q.rawWrist!.x)<=.06*u&&o.segments!.confidence>=q.segments!.confidence+.07;
 }
 
+
+/** A slower actual delivery still shows a compact hand held in place
+ * through opposite-wrist loss/reacquisition. The candidate has settled
+ * by the endpoint and the active wrist retreats with its shoulder. */
+export function observedSparseLateGuardSettle(frames:readonly Observation[],side:Side){
+  if(!measuredDelivery(frames,6,35,65,222,255))return false;
+  const pair=measuredPair(frames,side);if(!pair)return false;
+  const {a,b,sign}=pair,[p,m,n,,,e]=a,[q,w,,,v,o]=b,u=p.screenSpan;
+  return u>=.25&&u<=.38&&a.every(x=>x.segments!.confidence>=.95&&x.elbow>=58&&x.elbow<=85&&
+    x.projectedElbow<=39&&x.image.x*sign<=-.29&&x.image.y>=.35&&x.image.y<=.67)&&
+    b.every(x=>x.segments!.confidence>=.62&&x.segments!.confidence<=.84)&&
+    measuredRange(a.map(x=>x.rawWrist!.x))<=.065*u&&Math.abs(e.rawWrist!.y-n.rawWrist!.y)<=.06*u&&
+    m.rawWrist!.y-p.rawWrist!.y>=.21*u&&e.rawWrist!.y<a[3].rawWrist!.y-.025*u&&
+    e.rawWrist!.x*sign<=a[3].rawWrist!.x*sign-.018*u&&e.reach<=a[3].reach-.025&&
+    Math.abs(e.metric.z-a[3].metric.z)<=.05&&q.projectedElbow>=92&&w.projectedElbow<=58&&o.projectedElbow<=20&&
+    q.rawWrist!.y-w.rawWrist!.y>=.49*u&&o.rawWrist!.y-w.rawWrist!.y>=.22*u&&
+    o.segments!.confidence>=q.segments!.confidence+.07&&e.screenSpan>=1.10*u&&
+    (q.rawShoulder!.x-o.rawShoulder!.x)*sign>=.12*u&&o.image.y>=v.image.y+.09;
+}
+/** A bent torso rises while the low hand is lifted toward the body,
+ * not driven away. Opposite arm remains hanging, torso width changes
+ * sharply, and positive metric depth does not corroborate a punch. */
+export function observedDistantRisingLowHand(frames:readonly Observation[],side:Side){
+  // The producer may deliver four real frames at a regular wall cadence
+  // despite alternating source gaps. Keep every per-frame bound; only
+  // the cumulative wall/source skew allowance is widened to 75 ms.
+  if(!measuredDelivery(frames,4,29,72,120,150,75))return false;
+  const pair=measuredPair(frames,side);if(!pair)return false;
+  const {a,b,sign}=pair,[p,m,n,e]=a,[q,,,o]=b,u=p.screenSpan;
+  return u>=.10&&u<=.17&&a.every(x=>x.segments!.confidence>=.88&&x.image.x*sign>=.12&&x.metric.z>=.10)&&
+    b.every(x=>x.segments!.confidence>=.52&&x.segments!.confidence<=.66&&x.image.y>=1.23&&x.projectedElbow>=135)&&
+    p.image.y>=1.5&&m.image.y>=1.6&&n.image.y<=.95&&e.image.y<=.55&&
+    e.screenSpan>=1.29*u&&a.every((x,i)=>!i||x.screenSpan>a[i-1].screenSpan)&&
+    m.rawWrist!.y-e.rawWrist!.y>=1.60*u&&Math.abs(e.rawWrist!.x-m.rawWrist!.x)<=.65*u&&
+    m.rawWrist!.y-p.rawWrist!.y>=.25*u&&q.image.y-o.image.y>=.65&&
+    p.rawShoulder!.y-e.rawShoulder!.y>=.32*u&&e.reach<=m.reach+.025&&
+    e.metric.z>=p.metric.z+.035&&e.projectedElbow>=125&&e.metric.y<=.40;
+}
+/** A distant, hanging hand slides across the waist while the other
+ * hand stays compact almost pinned. Sparse source intervals still show
+ * the same continuous lateral path and no upward/forward extension. */
+export function observedSparseHangingPairSlide(frames:readonly Observation[],side:Side){
+  if(!measuredDelivery(frames,4,60,105,220,250))return false;
+  const pair=measuredPair(frames,side);if(!pair)return false;
+  const {a,b,sign}=pair,p=a[0],e=a[3],q=b[0],o=b[3],u=p.screenSpan;
+  return u>=.13&&u<=.23&&a.every(x=>x.segments!.confidence>=.965&&x.image.y>=1.96&&x.projectedElbow>=98&&x.projectedElbow<=125&&x.metric.y>=.95&&x.image.x*sign<=-.18)&&
+    b.every(x=>x.segments!.confidence>=.94&&x.image.y>=.46&&x.image.y<=.78&&x.projectedElbow<=30)&&
+    measuredRange(a.map(x=>x.screenSpan))<=.09*u&&
+    [1,2,3].every(i=>(a[i-1].rawWrist!.x-a[i].rawWrist!.x)*sign>=.06*u&&a[i].metric.z<a[i-1].metric.z-.06)&&
+    (p.rawWrist!.x-e.rawWrist!.x)*sign>=.42*u&&measuredRange(a.map(x=>x.rawWrist!.y))<=.19*u&&
+    measuredRange(a.map(x=>x.rawShoulder!.x))<=.06*u&&p.metric.z-e.metric.z>=.28&&
+    measuredRange(b.map(x=>x.rawWrist!.x))<=.10*u&&Math.abs(o.rawWrist!.y-q.rawWrist!.y)<=.20*u;
+}
+/** A long low arm moves diagonally down to an object while the other
+ * very low long arm is almost static. A folded settling hook
+ * candidate cannot represent that continuous measured placement. */
+export function observedDistantDownwardPlacementHook(frames:readonly Observation[],side:Side){
+  if(!measuredDelivery(frames,7,29,72,220,250))return false;
+  const pair=measuredPair(frames,side);if(!pair)return false;
+  const {a,b,sign}=pair,p=a[0],e=a[6],q=b[0],o=b[6],u=p.screenSpan;
+  return u>=.10&&u<=.17&&a.every(x=>x.segments!.confidence>=.89&&x.image.y>=1.75&&x.projectedElbow>=114&&x.elbow>=116&&x.reach>=1.25)&&
+    b.every(x=>x.segments!.confidence>=.42&&x.segments!.confidence<=.61&&x.image.y>=2.50&&x.projectedElbow>=145)&&
+    p.image.x*sign>=1.1&&Math.abs(e.image.x)<=.13&&e.image.y>=3.2&&
+    a.every((x,i)=>!i||(a[i-1].rawWrist!.x-x.rawWrist!.x)*sign>=.055*u&&x.rawWrist!.y-a[i-1].rawWrist!.y>=.07*u)&&
+    e.rawWrist!.y-p.rawWrist!.y>=1.65*u&&(p.rawWrist!.x-e.rawWrist!.x)*sign>=.85*u&&
+    e.projectedElbow<=p.projectedElbow-35&&e.metric.z>=-.03&&a[2].metric.z-e.metric.z>=.38&&
+    measuredRange(b.map(x=>x.rawWrist!.y))<=.09*u&&Math.abs(o.image.y-q.image.y)<=.20;
+}
 /** Four genuine consecutive 24 Hz observations. Never infer a wrist
  * trajectory from the metric skeleton if the delivered source clock broke. */
 function measured24HzWindow(frames:readonly Observation[]){
@@ -5378,14 +5446,17 @@ export class ArmMotionEvidence {
    * Keep the other arm's history and clocks intact; do not allow the
    * same bad geometry to fire on the very next observation. */
   distantCrossedWristHook(side:Side){
-    return this.closeCandidate&&!this.closeMode&&!this.teacher&&!this.currentSourceInvalid&&observedDistantCrossedWristJumpHook(this.history.slice(-4),side);
+    return this.closeCandidate&&!this.closeMode&&!this.teacher&&!this.currentSourceInvalid&&(observedDistantCrossedWristJumpHook(this.history.slice(-4),side));
   }
   distantLowPairedVerticalFold(side:Side){
-    return !this.closeCandidate&&!this.closeMode&&!this.teacher&&!this.currentSourceInvalid&&observedDistantLowPairedVerticalFold(this.history.slice(-9),side);
+    return !this.closeCandidate&&!this.closeMode&&!this.teacher&&!this.currentSourceInvalid&&(observedDistantLowPairedVerticalFold(this.history.slice(-9),side)||observedDistantRisingLowHand(this.history.slice(-4),side)||observedSparseHangingPairSlide(this.history.slice(-4),side));
+  }
+  distantOrdinaryHook(side:Side){
+    return !this.closeCandidate&&!this.closeMode&&!this.teacher&&!this.currentSourceInvalid&&observedDistantDownwardPlacementHook(this.history.slice(-7),side);
   }
   oppositeReacquisitionGuardDrop(side:Side){
     return this.closeCandidate&&!this.teacher&&!this.currentSourceInvalid&&
-      (observedOppositeReacquisitionGuardDrop(this.history.slice(-4),side)||observedLateCompactGuardReturn(this.history.slice(-6),side));
+      (observedOppositeReacquisitionGuardDrop(this.history.slice(-4),side)||observedLateCompactGuardReturn(this.history.slice(-6),side)||observedSparseLateGuardSettle(this.history.slice(-6),side));
   }
   discardPinnedScaleAssociation(side:Side){
     for(const f of this.history)delete f.arms[side];
