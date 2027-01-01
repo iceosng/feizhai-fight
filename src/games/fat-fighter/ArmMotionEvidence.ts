@@ -5938,6 +5938,48 @@ function measuredCloseSource(frames:readonly Observation[],confidence=.94){
  * approach with a near-collinear projection, then observed world elbow
  * and reach open. An almost stationary other glove can have a correlated
  * model-depth change; physical movement is the arbiter. */
+/** A close oblique pad-like straight has a partially folded guard,
+ * then a measured independent outward extension. Four real paired frames
+ * must agree in the projected and metric streams; the opposing wrist stays
+ * in place. This is not a generic range or confidence relaxation. */
+/** The accepted same-hand oblique strike has returned to a visibly
+ * shorter, folded guard on three actual paired observations. Require
+ * the measured strike reference and independent shoulder-relative
+ * withdrawal; this only releases the existing accepted-hit reservation. */
+export function observedCloseObliquePadReturn(hit:Arm,frames:readonly Observation[],side:Side):boolean{
+ if(!measuredArmGeometry(hit)||!measuredDelivery(frames,3,60,105,155,180,35)||
+   frames.slice(1).filter((v,i)=>v.sourceAt!-frames[i].sourceAt!>85).length!==1)return false;
+ const pair=measuredPair(frames,side);if(!pair)return false;
+ const {a,b}=pair,p=a[0],e=a[2],u=p.screenSpan,dir=Math.sign(hit.image.x);
+ if(!dir||u<.275||u>.325||hit.projectedElbow<150||hit.elbow<130||hit.reach<1.35||
+   ![...a,...b].every(v=>v.screenSpan>=.92*u&&v.screenSpan<=1.08*u)||
+   !a.every(v=>v.segments!.confidence>=.82&&v.projectedElbow<=114&&v.elbow<=117&&v.reach<=.97&&v.image.x*dir>=.60&&v.image.y>=.21&&v.image.y<=.40)||
+   !b.every(v=>v.segments!.confidence>=.93&&v.projectedElbow<=51&&Math.abs(v.image.x)<=.50&&v.image.y>=.39&&v.image.y<=.55)||
+   hit.reach-e.reach<.42||hit.projectedElbow-e.projectedElbow<45||hit.elbow-e.elbow<18)return false;
+ const rel=(v:Arm)=>v.rawWrist!.x-v.rawShoulder!.x;
+ return (rel(hit)-rel(e))*dir>=.65*u&&(rel(p)-rel(e))*dir>=.17*u&&
+  (hit.rawWrist!.x-e.rawWrist!.x)*dir>=.70*u&&
+  Math.abs(e.rawShoulder!.x-p.rawShoulder!.x)<=.04*u;
+}
+export function observedCloseObliquePadOpening(frames:readonly Observation[],side:Side){
+ if(!measuredDelivery(frames,4,29,105,190,215,35)||
+   frames.slice(1).filter((f,i)=>f.sourceAt!-frames[i].sourceAt!>85).length!==1||
+   frames.slice(1).filter((f,i)=>f.sourceAt!-frames[i].sourceAt!<45).length!==1)return;
+ const pair=measuredPair(frames,side);if(!pair)return;
+ const {a,b}=pair,[p,m,k,e]=a,[q,,,z]=b,u=p.screenSpan,dir=Math.sign(e.image.x);
+ if(!dir||u<.27||u>.32||![...a,...b].every(v=>v.screenSpan>=.92*u&&v.screenSpan<=1.08*u)||
+   !a.every(v=>v.segments!.confidence>=.82&&v.image.x*dir>=.65&&v.image.y>=.10&&v.image.y<=.40)||
+   !b.every(v=>v.segments!.confidence>=.93&&v.projectedElbow<=51&&Math.abs(v.image.x)<=.48&&v.image.y>=.38&&v.image.y<=.56)||
+   [p,m].some(v=>v.projectedElbow<90||v.projectedElbow>120||v.elbow>120||v.reach>.98)||
+   k.projectedElbow<135||k.elbow<130||k.reach<1.10||e.projectedElbow<163||e.elbow<143||e.reach<1.27||
+   e.reach-p.reach<.36||e.metric.z>-.73||p.metric.z-e.metric.z<.20||m.metric.z-e.metric.z<.06)return;
+ const ds=e.rawShoulder!.x-p.rawShoulder!.x,dx=e.rawWrist!.x-p.rawWrist!.x;
+ if(Math.abs(ds)>.06*u||Math.abs(e.rawShoulder!.y-p.rawShoulder!.y)>.05*u||
+   (dx-ds)*dir<.43*u||Math.abs(e.rawWrist!.y-p.rawWrist!.y)>.11*u||
+   Math.abs(z.rawWrist!.x-q.rawWrist!.x)>.10*u||Math.abs(z.rawWrist!.y-q.rawWrist!.y)>.09*u||
+   Math.abs(z.rawShoulder!.x-q.rawShoulder!.x)>.08*u)return;
+ return {rest:p,score:Math.hypot((dx-ds)/u,e.reach-p.reach,p.metric.z-e.metric.z)};
+}
 export function observedCloseStagedStraight(frames:readonly Observation[],side:Side){
   if(frames.length!==4||!measuredCloseSource(frames))return;
   const other=side==='left'?'right':'left',first=frames[0].arms,mid=frames[2].arms,last=frames[3].arms;
@@ -7232,7 +7274,7 @@ export class ArmMotionEvidence {
         if(release){this.used[s]={at:now,rest:release,strike:a};delete this.pending[s];continue;}
       }
       if(used?.acceptedSingle&&used.strike&&this.closeMode&&!this.teacher&&!this.currentSourceInvalid&&now-used.at>=240&&
-        (this.lastHit?.side===s&&this.lastHit.at===used.at&&this.lastHit.kind==='punch'&&observedCloseShallowGuardReturn(used.strike,frontalFrames.slice(-4),s,this.lastHit.sourceAt)||observedCloseImageReturn(used.strike,frontalFrames,s)||observedCloseImageReturn(used.strike,frontalFrames.slice(-3),s)||observedCloseTransverseReturn(used.strike,frontalFrames,s))){
+        (this.lastHit?.side===s&&this.lastHit.at===used.at&&this.lastHit.kind==='punch'&&observedCloseShallowGuardReturn(used.strike,frontalFrames.slice(-4),s,this.lastHit.sourceAt)||observedCloseImageReturn(used.strike,frontalFrames,s)||observedCloseImageReturn(used.strike,frontalFrames.slice(-3),s)||observedCloseTransverseReturn(used.strike,frontalFrames,s)||observedCloseObliquePadReturn(used.strike,frontalFrames.slice(-3),s))){
         delete this.used[s];this.anchors[s]=a;delete this.pending[s];continue;
       }
       if(used?.observedFrontal&&used.strike&&now-used.at>=240&&!this.currentSourceInvalid&&
@@ -7396,7 +7438,7 @@ export class ArmMotionEvidence {
           observedFrontalOpeningWithGuardLift(frontalFrames,s)??observedFrontalOpeningWithGuardLift(frontalFrames.slice(-3),s)??
           observedFrontalLineOpening(frontalFrames,s)??observedFrontalLineOpening(frontalFrames.slice(-3),s)??
           (!this.closeMode?observedDistantStagedReciprocal(frontalFrames,s,this.lastHit?.side!==s&&this.lastHit?.single&&this.lastHit?.kind==='punch'?this.lastHit.sourceAt:undefined):undefined)??
-          (this.closeMode?(observedCloseLowGuardPulse(frontalFrames.slice(-3),s)??observedCloseStagedStraight(frontalFrames,s)??observedCloseOpeningFromHang(frontalFrames,s)??observedCloseOpeningFromHang(frontalFrames.slice(-3),s)??
+          (this.closeMode?(observedCloseObliquePadOpening(frontalFrames.slice(-4),s)??observedCloseLowGuardPulse(frontalFrames.slice(-3),s)??observedCloseStagedStraight(frontalFrames,s)??observedCloseOpeningFromHang(frontalFrames,s)??observedCloseOpeningFromHang(frontalFrames.slice(-3),s)??
             observedCloseReciprocalOpening(frontalFrames,s)??observedCloseReciprocalOpening(frontalFrames.slice(-3),s)??
             observedCloseImageDominantStraight(frontalFrames,s)??observedCloseImageDominantStraight(frontalFrames.slice(-3),s)??
             observedCloseGapReciprocal(frontalFrames.slice(-3),s)??
