@@ -171,11 +171,37 @@ type FastSideLeg={bend:number;projected:number;knee:number;ankle:number;screenKn
 type FastSideFrame={at:number;wallAt?:number;fromSource?:boolean;torso:number;profile:number;feet:Record<Side,{x:number;y:number}>;
   legs:Record<Side,FastSideLeg>;supportVisible:Record<Side,boolean>;
   supportPoints?:Record<Side,{heel:{x:number;y:number};toe:{x:number;y:number}}>;compactGuard?:boolean;
+  frontDepth?:Partial<Record<Side,{rawShin:number;rawToe:number;worldShin:number;confidence:number}>>;
   suspension?:{depth:number;hands:Record<Side,{x:number;y:number;offsetX:number;offsetY:number;depth:number;confidence:number}>}};
 /** A supported sprinter-row raises a deeply folded leg toward the
  * chest. Metric knee opening alone can arise from monocular reassociation;
  * both projected shins and paired measured handle posture distinguish it
  * from a true extension. No missing wrist or floor contact is inferred. */
+/** Resolve an already accepted knee as a frontal kick only with genuine toe and shin drive, never create an additional hit. */
+export function observedFrontalToeDriveSubtype(frames:readonly FastSideFrame[],side:Side):boolean{
+ if(frames.length!==4||!frames.every(f=>f.fromSource))return false;
+ const [p,m,k,e]=frames,other=side==='left'?'right':'left',u=p.torso;
+ if(!Number.isFinite(u)||u<.16||u>.23||frames.some((f,i)=>!Number.isFinite(f.at)||!Number.isFinite(f.wallAt)||!Number.isFinite(f.torso)||!Number.isFinite(f.profile)||f.torso<.94*u||f.torso>1.07*u||
+   f.profile<.55||f.profile>.68||i>0&&(f.at-frames[i-1].at<78||f.at-frames[i-1].at>90||
+   Math.abs(f.wallAt!-frames[i-1].wallAt!-(f.at-frames[i-1].at))>25)))return false;
+ const shoe=p.supportPoints?.[other],foot=p.feet[other];if(!shoe)return false;
+ if(!frames.every(f=>{
+   const a=f.legs[side],b=f.legs[other],q=f.supportPoints?.[other],z=f.frontDepth?.[side];
+   return !!q&&!!z&&a.trusted&&b.trusted&&f.supportVisible[side]&&f.supportVisible[other]&&
+    [z.rawShin,z.rawToe,z.worldShin,z.confidence,a.bend,a.projected,a.knee,a.ankle,a.screenKnee,a.screenAnkle,b.bend,b.projected,b.screenAnkle].every(Number.isFinite)&&
+    z.confidence>=.80&&b.bend>=145&&b.projected>=145&&b.screenAnkle>=1.48&&
+    Math.hypot(f.feet[other].x-foot.x,f.feet[other].y-foot.y)<=.045*u&&
+    Math.hypot(q.heel.x-shoe.heel.x,q.heel.y-shoe.heel.y)<=.10*u&&Math.hypot(q.toe.x-shoe.toe.x,q.toe.y-shoe.toe.y)<=.10*u;
+ }))return false;
+ const a=p.legs[side],b=m.legs[side],c=k.legs[side],d=e.legs[side],z=p.frontDepth![side]!,mid=k.frontDepth![side]!,end=e.frontDepth![side]!;
+ return a.bend<=76&&a.projected<=38&&a.knee<=-.30&&a.screenKnee<=-.29&&a.screenAnkle<.74&&
+   b.projected>=80&&b.projected-a.projected>=48&&b.bend>=83&&
+   c.projected>=98&&c.projected-a.projected>=66&&c.bend-a.bend>=23&&
+   d.projected>=85&&d.projected-a.projected>=54&&d.bend>=88&&d.bend<=105&&d.knee<=.05&&
+   c.screenKnee<=.08&&d.screenKnee<=.04&&d.screenKnee>=-.12&&d.screenAnkle>=.87&&d.screenAnkle<=1.08&&
+   mid.rawShin>=.24&&mid.worldShin>=.18&&mid.rawToe-z.rawToe>=.32&&mid.worldShin-z.worldShin>=.14&&
+   end.rawShin>=.10&&end.worldShin>=.09&&end.rawToe-z.rawToe>=.15;
+}
 export function observedSuspendedKneeFold(frames:readonly FastSideFrame[],side:Side):boolean{
   if(frames.length!==4)return false;
   const [p,m,n,e]=frames,o=side==='left'?'right':'left',u=p.torso,a=frames.map(f=>f.legs[side]),b=frames.map(f=>f.legs[o]);
@@ -982,6 +1008,13 @@ class MetricLegCue {
           right:bodyPointVisible(j.right_heel,.60)&&bodyPointVisible(j.right_foot,.60)},
         supportPoints:BODY_SIDES.every(s=>bodyPointVisible(j[`${s}_heel`],.60)&&bodyPointVisible(j[`${s}_foot`],.60))?
           {left:{heel:j.left_heel.raw,toe:j.left_foot.raw},right:{heel:j.right_heel.raw,toe:j.right_foot.raw}}:undefined};
+      observation.frontDepth={};
+      for(const s of BODY_SIDES){
+        const k=j[`${s}_knee`],a=j[`${s}_ankle`],toe=j[`${s}_foot`],wk=w[`${s}_knee`],wa=w[`${s}_ankle`];
+        if(k&&a&&toe&&wk&&wa&&[k.raw.z,a.raw.z,toe.raw.z,wk.raw.z,wa.raw.z].every(Number.isFinite))
+          observation.frontDepth[s]={rawShin:(k.raw.z-a.raw.z)/torso,rawToe:(k.raw.z-toe.raw.z)/torso,worldShin:(wk.raw.z-wa.raw.z)/span,
+            confidence:Math.min(k.confidence,a.confidence,toe.confidence,wk.confidence,wa.confidence)};
+      }
       observation.compactGuard=BODY_SIDES.every(s=>{
         const ws=(s+'_wrist') as JointName,es=(s+'_elbow') as JointName,ss=(s+'_shoulder') as JointName;
         if(!bodyPointVisible(j[ws],.85)||!bodyPointVisible(j[es],.85))return false;
@@ -1146,11 +1179,13 @@ class MetricLegCue {
     const shortKnee=sameMeasuredSide&&p.measuredSide===p.side&&stableSupport[side]&&
       (this.kneeDriveHistory.some((_,i)=>shortKneeDriveProof(this.kneeDriveHistory.slice(i),side))||observedSparseCompactKnee(this.plantedHistory.slice(-6),side));
     if(!p.repeatOnly&&now>=this.next&&p.samples>=4&&shortKnee){
-      p.fired=true;this.next=now+360;return {active:true,side,kind:'knee'};
+      const front=observedFrontalToeDriveSubtype(this.cadenceHistory.slice(-4),side);
+      p.fired=true;this.next=now+360;return {active:true,side,kind:front?'kick':'knee'};
     }
     if(!p.repeatOnly&&now>=this.next&&p.samples>=4&&(stableSupport[side]||translatedKneeSupport)&&p.highSince!==undefined&&now-p.highSince>=200&&now-p.at>=320){
       if(sameMeasuredSide&&p.measuredSide===p.side&&(observedPlantedLungeKnee(this.cadenceHistory.slice(-5),side,p.before)||observedSparsePlantedLungeLoad(this.cadenceHistory.slice(-5),side,p.before)||observedPhasePlantedLunge(this.plantedHistory.slice(-4),side,p.before)||observedGridPlantedLunge(this.plantedHistory.slice(-5),side,p.before)||observedMidCadencePlantedLunge(this.sweepHistory.slice(-4),side,p.before))){p.fired=true;return {active:true};}
-      p.fired=true;this.next=now+360;return {active:true,side:this.strikeSide(p,side,feet[other],torso),kind:'knee',reserveReturn:translatedKneeSupport&&!stableSupport[side]};
+      const front=sameMeasuredSide&&p.measuredSide===p.side&&stableSupport[side]&&observedFrontalToeDriveSubtype(this.cadenceHistory.slice(-4),side);
+      p.fired=true;this.next=now+360;return {active:true,side:this.strikeSide(p,side,feet[other],torso),kind:front?'kick':'knee',reserveReturn:translatedKneeSupport&&!stableSupport[side]};
     }
     return {active:true};
   }
