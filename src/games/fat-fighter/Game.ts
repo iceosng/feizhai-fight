@@ -553,14 +553,15 @@ export class Game {
   }
 
   // ── GIE event entry points (called from main.ts) ──────────────────────────
-  onPlayerAttack(event: GameEvent): void {
+  onPlayerAttack(event: GameEvent): boolean {
     this.lastActionAt = performance.now();
-    if (this.state !== 'fighting' || !this.inputReady || this.audioPaused) return;
-    if (!this.player.onAttack(event)) return;
+    if (this.state !== 'fighting' || !this.inputReady || this.audioPaused) return false;
+    if (!this.player.onAttack(event)) return false;
     this.dailyActionUsed = true;
     const label = INPUT_LABELS[event.name];
     this.log('action',label ?? event.name,event.name,undefined,this.inputTime(event.timestamp));
     if (label) this.onAction?.(label, event.name.startsWith('punch_') ? 'punch' : 'heavy');
+    return true;
   }
 
   onPlayerDodge(event: GameEvent): void {

@@ -18,7 +18,7 @@ export async function startBodyCamera(
   const ctx=canvas.getContext('2d')!;
   let tracked=false,guarding=false,legStatus:BodyFrame['legs']|undefined,framingKey='';
   const cadence=new CaptureCadence();
-  let pendingKey="",pendingAt=-Infinity;
+  let pendingKey="",pendingAt=-Infinity,rearTurnAdmission=false;
   const setGuard=(active:boolean)=>{
     if(guarding!==active)onGuard(active);
     guarding=active;
@@ -30,10 +30,16 @@ export async function startBodyCamera(
       // A subject cut or watchdog must not carry the initial framing release
       // over to a different/reflected person. Clear before any new callbacks.
       onHardReset?.();
-      framingKey='';pendingKey='';pendingAt=-Infinity;
+      framingKey='';pendingKey='';pendingAt=-Infinity;rearTurnAdmission=false;
     }
-    if(onFraming){
-      const frame=withCaptureCadence(cameraFraming(profile,sample,output,width/Math.max(1,height),fullCropWaiting),cadence.update(now,fresh,!!interrupted));
+    // Only an already admitted game may retain its current input release
+    // briefly to finish a proven leg contact. Never acquire readiness on a
+    // rear-facing observation; hard cuts and missing samples still cancel.
+    if(!output.rearTurnContactHold||fullCropWaiting||output.rearTurnStrike)rearTurnAdmission=false;
+    const retainingTurn=profile==='full'&&rearTurnAdmission&&!!output.rearTurnContactHold&&!fullCropWaiting&&!interrupted&&!output.discontinuity&&!output.invalidFullGeometry&&tracked&&canUseInput();
+    const cadenceState=onFraming?cadence.update(now,fresh,!!interrupted):undefined;
+    if(onFraming&&!retainingTurn){
+      const frame=withCaptureCadence(cameraFraming(profile,sample,output,width/Math.max(1,height),fullCropWaiting),cadenceState!);
       const key=frame.reason+':'+frame.ready+':'+frame.text;
       // Preserve the brief shoulder-turn distance/side advisory debounce.
       // Wrist/face loss and one-arm recovery report immediately so setup
@@ -44,20 +50,24 @@ export async function startBodyCamera(
     }
     // Publish current framing before the readiness transition; otherwise
     // stale framing from the previous subject could briefly release combat.
-    if(output.ready!==tracked){tracked=output.ready;onTracking(tracked);}
+    if(!retainingTurn&&output.ready!==tracked){tracked=output.ready;onTracking(tracked);}
     // While entry/re-entry is pending, keep the preview for correction but
     // never let an unaccepted subject hold guard or drive the player's rig.
     // Recompute after callbacks so a held guard can activate on the first
     // genuinely admitted sample, rather than needing an extra hand twitch.
     const admitted=canUseInput();
-    setGuard(admitted&&output.guard);
-    game.setCameraWalk(admitted?output.walk:0);
+    setGuard(admitted&&!retainingTurn&&output.guard);
+    game.setCameraWalk(admitted&&!retainingTurn?output.walk:0);
     if(legStatus!==output.legs){legStatus=output.legs;onLegs?.(legStatus);}
-    game.observeBody(admitted?output.pose:null,width/Math.max(1,height),admitted&&output.legs==='ready');
+    game.observeBody(admitted&&!retainingTurn?output.pose:null,width/Math.max(1,height),admitted&&!retainingTurn&&output.legs==='ready');
     drawPoseSkeleton(canvas,ctx,sample,width,height,output.legs,output.visible);
     for(const event of output.events){
+      if(retainingTurn&&(!output.rearTurnStrike||!event.name.startsWith('kick_')))continue;
       if(onPractice?.(event))continue;
-      if(event.type==='attack')game.onPlayerAttack({...event,payload:{...event.payload,input:'body'}});
+      if(event.type==='attack'){
+        const accepted=game.onPlayerAttack({...event,payload:{...event.payload,input:'body'}});
+        if(output.rearTurnStrike&&event.name.startsWith('kick_'))rearTurnAdmission=accepted===true&&admitted&&!fullCropWaiting;
+      }
       if(event.name==='dodge')game.onPlayerDodge(event);
       if(event.name==='jump')game.onPlayerJump(event.timestamp);
     }

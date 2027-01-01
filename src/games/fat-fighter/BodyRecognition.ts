@@ -1,3 +1,4 @@
+import {ObservedRearTurnKick} from './ObservedRearTurnKick';
 import {SupportedArmTransition} from './SupportedArmTransition';
 import {ReclinedStillArm} from './ReclinedStillArm';
 import {ProneArmTransport} from './ProneArmTransport';
@@ -41,6 +42,9 @@ export interface BodyFrame {
   closeFullCrop?: boolean;
   /** Upper mode only: an independently measured same-subject profile strike/short contact hold. */
   observedProfileStrike?:boolean;
+  /** Full-only: bounded observed follow-through of a measured, already committed turn kick. */
+  rearTurnContactHold?:boolean;
+  rearTurnStrike?:boolean;
   /** Optional advisory for upper mode; never controls battle readiness. */
   upperArms?: Record<'left'|'right',{tracking:boolean;returnRequired:boolean}>;
   legs: 'feet' | 'stand' | 'ready' | 'disabled';
@@ -61,6 +65,7 @@ export class BodyRecognition {
   private runtime = new HumanRuntime('human-0');
   private motion = new MotionAnalyzer();
   private legs = new BodyLegs();
+  private readonly rearTurnKick=new ObservedRearTurnKick();
   // Accept a steady forehead/shoulder-height guard even if torso-normalized
   // points are noisy. The SDK defaults and the hands-only mode are unchanged.
   private block = new BlockRecognizer({ raise: .035, speed: 1.65, settleMs: 115 });
@@ -97,6 +102,7 @@ export class BodyRecognition {
   }
 
   interrupt():void {
+    this.rearTurnKick.reset();
     this.supportedHorizontal.reset();
     this.closeHorizontalAt=-Infinity;
     this.announced=false;
@@ -106,11 +112,15 @@ export class BodyRecognition {
 
   update(sample: PoseSample | null, now: number): BodyFrame {
     if (now - this.lastGood >= PAUSE_GAP_MS) this.announced = false;
+    const rearKick=this.rearTurnKick.update(sample,now,this.announced&&this.frames>=4&&now-this.since>=WARMUP_MS);
     if (!sample || !TORSO.every(name => visible(sample.joints[name], 0.36)) || bodyFacingAway(sample.joints)) {
       this.supportedHorizontal.reset();
       this.closeHorizontalAt=-Infinity;
       this.resetObservation(now-this.lastGood<PAUSE_GAP_MS);
-      return { visible: false, ready: this.announced, guard: false, legs: 'feet', events: [] };
+      const acceptedGeometry=!!(rearKick&&this.announced&&sample&&TORSO.every(name=>visible(sample.joints[name],.85))&&!unsupportedInvertedTorso(sample)&&!unsupportedCloseHorizontalTorso(sample)&&!unsupportedCloseFootCrop(sample));
+      if(rearKick&&!acceptedGeometry)this.rearTurnKick.cancelContactHold();
+      return { visible: false, ready: this.announced, guard: false, legs: 'feet', ...(this.rearTurnKick.contactHold()?{rearTurnContactHold:true}:{}),...(acceptedGeometry?{rearTurnStrike:true}:{}),
+        events: acceptedGeometry&&rearKick?[{type:'attack',name:'kick_'+rearKick,timestamp:now,humanId:'human-0',confidence:.85,payload:{side:rearKick,subtype:'kick'}}]:[] };
     }
 
     const closeHorizontal=unsupportedCloseHorizontalTorso(sample)||
@@ -143,6 +153,7 @@ export class BodyRecognition {
     const lowRhythm=this.lowArmRhythm.update(sample,now);
     const hanging=this.lowArmTranslation.update(sample,now);
     const legs = this.legs.update(sample, now);
+    if(legs.event?.type==='attack'){if(this.rearTurnKick.suppressNormal(now))legs.event=undefined;else this.rearTurnKick.normalLeg(now);}
     const splitLanding=this.splitLanding.update(sample,now);
     // Once an actual high leg has been observed with a cropped support,
     // don't let the next out-of-frame lower-body swing become a punch.
@@ -211,7 +222,7 @@ export class BodyRecognition {
     // Build clean baselines first, without consuming gesture triggers.
     if (this.frames < 4 || now - this.since < WARMUP_MS) {
       this.dodge.update(sample.joints,now,false);
-      return { visible: true, ready: this.announced, guard: false, legs: legs.status, events: [] };
+      return { visible: true, ready: this.announced, guard: false, legs: legs.status, ...(this.rearTurnKick.contactHold()?{rearTurnContactHold:true}:{}),events: [] };
     }
 
     this.announced = true;

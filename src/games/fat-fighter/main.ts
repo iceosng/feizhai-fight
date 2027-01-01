@@ -872,7 +872,7 @@ async function startCamera(cameraMode: Exclude<Mode,'touch'>, stillActive = () =
     setCameraWalk:(...args:Parameters<Game['setCameraWalk']>)=>{if(isCurrent())game.setCameraWalk(...args);},
     observeBody:(...args:Parameters<Game['observeBody']>)=>{if(isCurrent())game.observeBody(...args);},
     clearBodyCamera:()=>{if(isCurrent())game.clearBodyCamera();},
-    onPlayerAttack:(...args:Parameters<Game['onPlayerAttack']>)=>{if(isCurrent())game.onPlayerAttack(...args);},
+    onPlayerAttack:(...args:Parameters<Game['onPlayerAttack']>)=>isCurrent()?game.onPlayerAttack(...args):false,
     onPlayerDodge:(...args:Parameters<Game['onPlayerDodge']>)=>{if(isCurrent())game.onPlayerDodge(...args);},
     onPlayerJump:(...args:Parameters<Game['onPlayerJump']>)=>{if(isCurrent())game.onPlayerJump(...args);}
   };
