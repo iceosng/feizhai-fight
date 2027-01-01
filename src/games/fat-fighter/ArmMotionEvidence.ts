@@ -1452,6 +1452,61 @@ export function observedObliqueReciprocalWave(frames:readonly Observation[],side
  return true;
 }
 
+/** Dense 30Hz and sparse 10Hz evidence of the same non-strike
+ * reciprocal vertical exercise. Require the measured opposite wrist to
+ * travel from near the shoulder to far below it, not merely a guard shift.
+ * Only actual frames and pre-existing attack candidates can use this veto. */
+export function observedCadenceReciprocalWave(frames:readonly Observation[],side:Side):boolean{
+ const n=frames.length,dense=n===9;
+ if(!dense&&n!==4||!(dense?measuredDelivery(frames,9,30,39,255,280,35):measuredDelivery(frames,4,90,110,285,315,35)))return false;
+ const pair=measuredPair(frames,side);if(!pair)return false;
+ const {a,b}=pair,p=a[0],e=a[n-1],q=b[0],z=b[n-1],u=Math.min(...a.map(x=>x.screenSpan)),dir=Math.sign(z.image.x);
+ if(!dir||u<(dense?.057:.070)||u>(dense?.064:.077)||Math.max(...a.map(x=>x.screenSpan))>1.12*u||
+   [...a,...b].some(x=>x.rearmQuality)||a.some(x=>x.segments!.confidence<.89||x.image.x*dir<.41)||
+   b.some(x=>x.segments!.confidence<(dense?.60:.81)||x.image.x*dir<.15)||
+   p.image.y<2.95||p.elbow<140||p.projectedElbow<140||e.image.y>.12||e.image.y<-.24||
+   e.projectedElbow>105||e.metric.y>.25||p.metric.y-e.metric.y<1.05||p.metric.z-e.metric.z<.85||
+   q.image.y>.4||q.image.y<-.5||z.image.y<2.85||z.metric.y<1.4||z.elbow<150||z.projectedElbow<165||
+   z.metric.y-q.metric.y<1.12||z.metric.z-q.metric.z<.30)return false;
+ const d=(x:Arm,y:Arm,k:'x'|'y')=>((y.rawWrist![k]-y.rawShoulder![k])-(x.rawWrist![k]-x.rawShoulder![k]))/u;
+ if(d(p,e,'y')>(dense?-3.6:-3.0)||d(q,z,'y')<(dense?4.0:2.5)||
+   a.some(x=>Math.abs(d(p,x,'x'))>.71)||b.some(x=>Math.abs(d(q,x,'x'))>.82)||
+   a.some((x,i)=>i>0&&d(a[i-1],x,'y')>.035))return false;
+ const dips=b.slice(1).filter((x,i)=>d(b[i],x,'y')<-.06);
+ if(dips.length>1||dips.some(x=>d(q,x,'y')<(dense?2.1:-.42)))return false;
+ // Endpoints must both continue the observed directions instead of a
+ // one-frame association jump following a missing or contradictory wrist.
+ return d(a[n-2],e,'y')<-.12&&d(b[n-2],z,'y')>.10&&
+   z.image.y-q.image.y>=2.6&&p.image.y-e.image.y>=2.9;
+}
+/** An already eligible sparse uppercut can begin directly from a high
+ * guard after camera warmup/reacquisition. Four true 12Hz observations
+ * show measured preparation (lowered hand), then independently rising
+ * wrist and elbow reopening. The other wrist stays near guard and rises
+ * far less. This does not infer a missing strike, nor enable any other kind. */
+export function observedSparseUppercutReturn(frames:readonly Observation[],side:Side):boolean{
+ if(!measuredDelivery(frames,4,78,90,240,260,30))return false;
+ const pair=measuredPair(frames,side);if(!pair)return false;
+ const {a,b}=pair,[p,m,k,e]=a,[q,v,w,z]=b,u=e.screenSpan,dir=Math.sign(e.image.x);
+ if(!dir||!Number.isFinite(e.headScreen)||!Number.isFinite(z.headScreen)||u<.082||u>.087||p.screenSpan<1.21*u||p.screenSpan>1.28*u||
+   m.screenSpan<1.15*u||m.screenSpan>1.23*u||k.screenSpan<1.04*u||k.screenSpan>1.09*u||
+   [...a,...b].some(x=>x.rearmQuality||x.segments!.confidence<.94)||
+   p.image.x*dir>-.20||m.image.x*dir>-.22||Math.abs(k.image.x)>.05||e.image.x*dir<.07||e.image.x*dir>.12||
+   p.image.y<.10||p.image.y>.16||m.image.y<.58||k.image.y<.71||k.image.y>.82||
+   e.image.y>-.74||e.image.y<-.83||e.metric.y>-.44||e.metric.y<-.54||
+   k.metric.y<.35||k.metric.y>.50||k.metric.y-e.metric.y<.81||k.metric.z-e.metric.z<.24||
+   e.metric.z> -1.12||k.elbow<87||k.elbow>99||k.projectedElbow>14||e.elbow-k.elbow<25||
+   e.projectedElbow-k.projectedElbow<14||e.headScreen>.27||
+   q.image.y<.05||q.image.y>.16||Math.abs(v.image.y)>.07||w.image.y>-.16||w.image.y<-.21||
+   z.image.y>-.51||z.image.y<-.58||z.headScreen<.49||z.headScreen>.63||
+   z.elbow-w.elbow>21||z.metric.y>-.23||z.metric.y<-.29)return false;
+ const d=(x:Arm,y:Arm,j:'x'|'y')=>((y.rawWrist![j]-y.rawShoulder![j])-(x.rawWrist![j]-x.rawShoulder![j]))/u;
+ return d(p,k,'y')>=.60&&d(p,k,'y')<=.70&&d(k,e,'y')<=-1.50&&
+   d(w,z,'y')>=-.39&&d(w,z,'y')<=-.31&&d(k,e,'y')-d(w,z,'y')<=-1.12&&
+   Math.abs(d(k,e,'x'))<=.16&&Math.abs(d(w,z,'x'))<=.08&&
+   (e.rawWrist!.y-k.rawWrist!.y)/u<=-1.68&&
+   Math.abs(e.rawShoulder!.y-k.rawShoulder!.y)/u<=.17;
+}
 /** A small hook-like rebound after a measured reciprocal vertical wave
  * remains ordinary transport: the other glove is still low, and the
  * raised hand folds and reverses by a short distance. Only a hook
@@ -6954,7 +7009,7 @@ export class ArmMotionEvidence {
   reserveObservedReciprocalWave(side:Side,now:number,hook=false){
     if(this.closeMode||this.teacher||this.currentSourceInvalid)return false;
     const f=this.waveHistory;
-    if(![4,5].some(n=>observedObliqueReciprocalWave(f.slice(-n),side))&&!(hook&&observedObliqueWaveSettledReturn(f.slice(-5),side)))return false;
+    if(![4,5].some(n=>observedObliqueReciprocalWave(f.slice(-n),side))&&![4,9].some(n=>observedCadenceReciprocalWave(f.slice(-n),side))&&!(hook&&observedObliqueWaveSettledReturn(f.slice(-5),side)))return false;
     const rest=this.references[side]??f.find(h=>!!h.arms[side])?.arms[side],strike=f[f.length-1]?.arms[side];
     if(!rest||!strike)return false;
     this.used[side]={at:now,rest,strike};delete this.pending[side];delete this.references[side];delete this.strikePeaks[side];this.arms[side]=empty();return true;
@@ -7008,6 +7063,11 @@ export class ArmMotionEvidence {
   }
   fastRepeatOf(side:Side){return this.canHit(side)?this.arms[side].fastRepeatOf:undefined;}
   recoveredStraight(side:Side){return this.arms[side].recoveredFrontal===true&&this.canHit(side);}
+  confirmsSparseUppercutReturn(side:Side){
+    return !this.closeMode&&!this.teacher&&!this.currentSourceInvalid&&!this.used[side]&&
+      this.arms[side].kind==='uppercut'&&!this.canPush()&&this.canHit(side)&&
+      observedSparseUppercutReturn(this.history.slice(-4),side);
+  }
   confirmsSparseTrackingReturnPulse(side:Side,allowObliqueFar=false){
     return !this.closeMode&&!this.teacher&&!this.currentSourceInvalid&&!this.used[side]&&
       this.arms[side].kind==='punch'&&!this.canPush()&&this.canHit(side)&&
