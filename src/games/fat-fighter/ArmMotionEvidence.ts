@@ -524,6 +524,31 @@ export function observedSparseReciprocalLongRetreat(frames:readonly Observation[
  q.rawWrist!.y-z.rawWrist!.y>=2.6*u&&p.rawWrist!.y-e.rawWrist!.y>=1.3*u&&
  Math.abs(e.rawShoulder!.x-p.rawShoulder!.x)>=.75*u;
 }
+/** Experimental reciprocal skip observed at a real 15Hz delivery.
+ * Veto only: the low long candidate travels backward or along the
+ * common shoulder transport while the other observed glove rises. */
+export function observedCadenceReciprocalLowArmTransport(frames:readonly Observation[],side:Side){
+ const n=frames.length;
+ if(n===4?!measuredDelivery(frames,4,60,75,185,215,45):n===5?!measuredDelivery(frames,5,60,75,250,282,45):true)return false;
+ const pair=measuredPair(frames,side);if(!pair)return false;
+ const {a,b}=pair,p=a[0],e=a[n-1],q=b[0],z=b[n-1],u=p.screenSpan;
+ if(u<.050||u>.085||[...a,...b].some(v=>v.screenSpan<.80*u||v.screenSpan>1.33*u)||e.elbow<145||e.image.y<2.0||e.metric.z<.035||z.image.y>-.24)return false;
+ if(n===4){
+  // Lower-confidence other arm must nevertheless be actually observed
+  // rising in successive frames, not guessed from disappearance.
+  return u<=.060&&a.every(v=>v.segments!.confidence>=.94&&v.elbow>=105&&v.image.y>=1.85)&&
+    b.every(v=>v.segments!.confidence>=.49)&&b.slice(1).every((v,i)=>v.rawWrist!.y<b[i].rawWrist!.y)&&
+    p.metric.z<=-.60&&e.metric.z-p.metric.z>=.70&&e.projectedElbow>=125&&e.reach-p.reach>=.25&&
+    q.projectedElbow>=135&&q.image.y>=2.5&&z.projectedElbow<=36&&z.metric.z<=-.85&&q.rawWrist!.y-z.rawWrist!.y>=3.8*u&&
+    Math.abs(e.rawWrist!.x-p.rawWrist!.x)>=1.9*u&&Math.abs(e.rawWrist!.y-p.rawWrist!.y)<=.35*u;
+ }
+ const ds=e.rawShoulder!.x-p.rawShoulder!.x,os=z.rawShoulder!.x-q.rawShoulder!.x;
+ return u>=.065&&a.every(v=>v.segments!.confidence>=.73&&v.projectedElbow>=155&&v.elbow>=125&&v.image.y>=1.95)&&
+   b.every(v=>v.segments!.confidence>=.95)&&p.metric.z<=-.06&&e.metric.z-p.metric.z>=.13&&p.reach-e.reach>=.07&&
+   q.projectedElbow>=95&&q.image.y>=1.5&&z.projectedElbow<=45&&z.metric.z<=-.95&&q.rawWrist!.y-z.rawWrist!.y>=2.8*u&&
+   ds*os>0&&Math.abs(ds)>=.55*u&&Math.abs(ds-os)<=.22*u&&
+   Math.abs((e.rawWrist!.x-p.rawWrist!.x)-ds)<=.35*u&&p.rawWrist!.y-e.rawWrist!.y>=.95*u;
+}
 /** A paired low folded arm retreat plus a phantom depth expansion.
  * A real hook swings the glove independently; here its screen movement
  * is down while the shoulder follows and both compact arms regain depth. */
@@ -1973,6 +1998,23 @@ export function observedCloseLowGuardPulse(frames:readonly Observation[],side:Si
  Math.abs(d(q,z,'rawShoulder','y'))<.10&&
  Math.hypot(e.rawWrist!.x-z.rawWrist!.x,e.rawWrist!.y-z.rawWrist!.y)>.50*u?
  {rest:p,score:Math.hypot(e.image.x-p.image.x,e.image.y-p.image.y)+.32}:undefined;
+}
+
+/** First close-guard launch after tracking warmup. Four actual 15Hz
+ * observations preserve the initial low folded glove, then the same
+ * observed three-frame pulse used by ordinary close guard. This may
+ * clear initial return-required only when the other arm stays visible. */
+export function observedCloseInitialLowGuardLaunch(frames:readonly Observation[],side:Side){
+ if(!measuredDelivery(frames,4,60,75,185,215,35))return undefined;
+ const pair=measuredPair(frames,side);if(!pair)return undefined;
+ const {a,b}=pair,p=a[0],m=a[1],e=a[3],q=b[0],z=b[3],u=p.screenSpan;
+ const proof=observedCloseLowGuardPulse(frames.slice(-3),side);if(!proof)return undefined;
+ if(u<.235||u>.315||[...a,...b].some(v=>!v.rearmQuality||v.segments!.confidence<.98||v.rawWrist!.x<=.025||v.rawWrist!.x>=.975||v.rawWrist!.y<=.025||v.rawWrist!.y>=.975))return undefined;
+ if(p.projectedElbow>35||p.elbow>82||p.image.y<.40||p.image.y>.58||p.headScreen<1.0||m.image.y>p.image.y-.10||e.projectedElbow>24||e.elbow<106||e.elbow-p.elbow<35||e.reach-m.reach<.25||e.metric.z-m.metric.z>-.31||e.metric.z>-.99)return undefined;
+ const dx=(e.rawWrist!.x-p.rawWrist!.x)/u,dy=(e.rawWrist!.y-p.rawWrist!.y)/u,sh=(e.rawShoulder!.y-p.rawShoulder!.y)/u;
+ if(Math.abs(dx)>.22||dy>-.76||dy-sh>-.51||Math.abs((e.rawShoulder!.x-p.rawShoulder!.x)/u)>.19||Math.abs(sh)>.32)return undefined;
+ if(b.some(v=>v.projectedElbow>30||v.image.y<.12||v.image.y>.42)||Math.hypot(z.rawWrist!.x-q.rawWrist!.x,z.rawWrist!.y-q.rawWrist!.y)>.24*u)return undefined;
+ return proof;
 }
 
 /** After a proven opposite-hand straight, a folded glove near the
@@ -7186,7 +7228,8 @@ export class ArmMotionEvidence {
         if(!this.closeMode&&observedMidCadenceSidePreparation(frontalFrames.slice(-3),s)){delete this.pending[s];continue;}
         const recovered=this.closeMode&&trackingReturn?.[s]?observedCloseReacquiredOutwardPunch(frontalFrames.slice(-3),s):undefined;
         const shortPulse=this.closeMode&&this.closeCandidate&&trackingReturn?.[s]!==undefined?observedCloseShortVisiblePulse(frontalFrames.slice(-3),s):undefined;
-        const proof=shortPulse??recovered??(!this.closeMode?(observedSparseScaleGuardStraight(this.waveHistory.slice(-4),s)??observedNativeGuardOpening(this.waveHistory.slice(-5),s)??observedVerySparseGuardOpening(this.waveHistory.slice(-3),s)??observedNativeForwardGuardOpening(this.waveHistory.slice(-5),s)??observedVerySparseForwardGuardOpening(this.waveHistory.slice(-3),s)??observedCadenceGuardOpening(this.waveHistory.slice(-5),s)??observedCadenceGuardOpening(this.waveHistory.slice(-3),s)??observedMovingCameraCompactStraight(this.waveHistory.slice(-4),s)):undefined)??(!this.closeMode&&this.closeCandidate?(observedDistantProjectedGuardStraight([...this.history.slice(-5),{at:now,sourceAt:this.currentSourceAt,arms}],s)??observedDistantDepthFinishStraight(frontalFrames.slice(-4),s)):undefined)??observedFrontalStraightProof(frontalFrames,s)??observedFrontalStraightProof(frontalFrames.slice(-3),s)??
+        const initialLowGuard=this.closeMode&&trackingReturn?.[s]&&!this.lastHit?observedCloseInitialLowGuardLaunch(frontalFrames,s):undefined;
+        const proof=shortPulse??recovered??initialLowGuard??(!this.closeMode?(observedSparseScaleGuardStraight(this.waveHistory.slice(-4),s)??observedNativeGuardOpening(this.waveHistory.slice(-5),s)??observedVerySparseGuardOpening(this.waveHistory.slice(-3),s)??observedNativeForwardGuardOpening(this.waveHistory.slice(-5),s)??observedVerySparseForwardGuardOpening(this.waveHistory.slice(-3),s)??observedCadenceGuardOpening(this.waveHistory.slice(-5),s)??observedCadenceGuardOpening(this.waveHistory.slice(-3),s)??observedMovingCameraCompactStraight(this.waveHistory.slice(-4),s)):undefined)??(!this.closeMode&&this.closeCandidate?(observedDistantProjectedGuardStraight([...this.history.slice(-5),{at:now,sourceAt:this.currentSourceAt,arms}],s)??observedDistantDepthFinishStraight(frontalFrames.slice(-4),s)):undefined)??observedFrontalStraightProof(frontalFrames,s)??observedFrontalStraightProof(frontalFrames.slice(-3),s)??
           observedReciprocalFrontalStraight(frontalFrames,s)??observedReciprocalFrontalStraight(frontalFrames.slice(-3),s)??
           observedFrontalOpeningWithGuardLift(frontalFrames,s)??observedFrontalOpeningWithGuardLift(frontalFrames.slice(-3),s)??
           observedFrontalLineOpening(frontalFrames,s)??observedFrontalLineOpening(frontalFrames.slice(-3),s)??
@@ -7202,7 +7245,7 @@ export class ArmMotionEvidence {
             observedCloseOutwardLineOpening(frontalFrames,s)):undefined);
         if(proof){
           if(this.closeMode&&observedCloseEarlyFoldReserve(proof.rest,a)){delete this.pending[s];continue;}
-          this.arms[s]={eligible:true,forward:false,depth:0,score:proof.score,kind:'punch',straightConfirmed:true,sparseKindConfirmed:true,observedFrontal:true,...(recovered?{recoveredFrontal:true as const}:{}),...(shortPulse?{shortVisiblePulse:true as const}:{})};
+          this.arms[s]={eligible:true,forward:false,depth:0,score:proof.score,kind:'punch',straightConfirmed:true,sparseKindConfirmed:true,observedFrontal:true,...((recovered||initialLowGuard)?{recoveredFrontal:true as const}:{}),...(shortPulse?{shortVisiblePulse:true as const}:{})};
           this.references[s]=proof.rest;this.strikePeaks[s]=shortPulse?.peak??a;delete this.pending[s];continue;
         }
       }
@@ -7815,7 +7858,7 @@ export class ArmMotionEvidence {
     const f=this.history;
     if(!(kind==='slash'&&observedWeakRearRowSlash(f.slice(-4),side))&&!observedSparseBalanceArm(f.slice(-4),side,kind)&&!observedSparseBalanceArm(f.slice(-5),side,kind)&&
       !(kind==='uppercut'&&(observedFoldedBalanceLift(f.slice(-4),side)||observedRearwardSquatRelease(f.slice(-4),side)||observedNativeReciprocalSkipLift(f.slice(-7),side)))&&
-      !(kind==='punch'&&observedNativeSkipHangingTransport(f.slice(-6),side))&&
+      !(kind==='punch'&&(observedNativeSkipHangingTransport(f.slice(-6),side)||observedCadenceReciprocalLowArmTransport(this.skipProofHistory.slice(-4),side)||observedCadenceReciprocalLowArmTransport(this.skipProofHistory.slice(-5),side)))&&
       !(kind!=='slash'&&(observedReciprocalLocomotionLift(f.slice(-8),side)||observedReciprocalLocomotionLift(f.slice(-3),side)))&&
       !(kind!=='slash'&&observedPriorReciprocalBorderLift(this.skipProofHistory.slice(-8),side))&&
       !(kind==='uppercut'&&observedSparseReciprocalLongRetreat(this.skipProofHistory.slice(-4),side))&&

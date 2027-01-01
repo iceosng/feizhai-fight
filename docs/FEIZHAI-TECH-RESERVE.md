@@ -649,3 +649,6 @@ New 725446 / 695515 / 825278 ordinary fitness samples are cross-person/occlusion
 
 ## Phase 148: camera-local vs fight-world transform
 Separate preview mirroring, anatomical skeletal coordinates, fighter root facing and actual hit/FX world coordinates. The production candidate uses opponent-facing ±90° for the lateral arena, preserves pose twist and anatomical limb side, and locks the intended target depth for the duration of each attack. Keep guard/dodge/contact and a fixed target-at-telegraph test; don't chase a dodging player with an already-launched fist. If later arena geometry becomes free 3D, calculate heading from opponent position only at appropriate state boundaries; keep camera visuals independent of skeletal and combat authority. Do not change the current input model or thresholds just to adjust rendering.
+
+## Phase 149: actual-game evidence versus raw detector
+Compare recognition, readiness, attack admission and contact separately. A source-window partial recovery is not population precision or recall. Keep strict independent actor holdouts and source rights/provenance; retain fixed labels and separate same-actor crop/cadence variants. Do not infer missing joints from interpolation for attack admission.
