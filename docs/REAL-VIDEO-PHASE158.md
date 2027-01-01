@@ -1,0 +1,3 @@
+# Phase 158 — V149 inward guard cross recovery
+
+Formal V149: 742/742 retained actual cases exact; one named prior centered four-contact partial explicitly replaced by strict five-contact, with new right straight at 2920 ms +8HP. 7470 historical raw, only one expected change, readiness unchanged. 1516 native/thin exact, 7700 random exact, 108 arm entries, 10 browser and 20 synthetic. Camera-local 90-degree mapping retained. New genuine-video modes: 16 valid, 826 observations; majority-ready ordinary negatives 9/10 clear, 16 false HP; 15 new protections. Not independent release metric. Cumulative 758/65517. Independent >=95% and physical Windows camera unverified.

@@ -118,6 +118,28 @@ export function observedCloseHighDiagonalOpening(frames:readonly Observation[],s
  * while the other glove visibly drops back towards the chest. A compact-to-
  * extended world elbow and successive projected opening corroborate the
  * independent stroke; never infer a missing wrist or reopen a used glove. */
+/** Measured inward glove crossover after a real opposite punch. A close
+ * camera can foreshorten the elbow; require coherent raw wrist/shoulder
+ * crossing + rising elbow, a genuine local folded rest, and reciprocal
+ * opposite guard lowering. Never infer a hidden hand or use rhythm alone. */
+export function observedCloseInwardGuardCross(frames:readonly Observation[],side:Side,acceptedOtherSourceAt:number|undefined){
+ if(acceptedOtherSourceAt===undefined||!Number.isFinite(acceptedOtherSourceAt)||!measuredDelivery(frames,6,38,46,198,222,38))return;
+ const pair=measuredPair(frames,side);if(!pair)return;const {a,b,sign}=pair,p=a[0],e=a[5],q=b[0],w=b[5],u=p.screenSpan;
+ const gap=frames[0].sourceAt!-acceptedOtherSourceAt,elapsed=frames[5].sourceAt!-acceptedOtherSourceAt;
+ if(gap<30||gap>70||elapsed<230||elapsed>285||u<.29||u>.36||
+    ![...a,...b].every(v=>v.screenSpan>=.90*u&&v.screenSpan<=1.09*u&&v.segments!.confidence>=.97))return;
+ const dx=(v:Arm)=>-sign*(v.rawWrist!.x-v.rawShoulder!.x)/u,dy=(v:Arm)=>(v.rawWrist!.y-v.rawShoulder!.y)/u;
+ if(p.elbow<62||p.elbow>80||p.projectedElbow>18||p.reach>.76||p.reach<.60||
+    p.image.y<.27||p.image.y>.42||p.headScreen<.94||p.headScreen>1.14||dx(p)<0||dx(p)>.12||dy(p)<.27||
+    e.elbow<93||e.elbow>106||e.projectedElbow<20||e.projectedElbow>32||e.elbow-p.elbow<21||e.reach-p.reach<.14||
+    e.metric.z-p.metric.z>-.05||e.image.y>-.29||e.image.y<-.43||e.headScreen>.32||
+    dx(e)-dx(p)<.40||dy(p)-dy(e)<.64||p.elbowImage.y-e.elbowImage.y<.82||
+    a.some((v,i)=>i>0&&(dx(v)-dx(a[i-1])<.015||dy(a[i-1])-dy(v)<.010))||
+    q.projectedElbow<24||q.projectedElbow>40||w.projectedElbow>10||
+    dy(w)-dy(q)<.65||w.image.y-q.image.y<.48||w.headScreen-q.headScreen<.26||
+    b.some((v,i)=>i>0&&dy(v)<dy(b[i-1])-.015))return;
+ return {rest:p,score:Math.hypot(e.image.x-p.image.x,e.image.y-p.image.y,e.reach-p.reach)+.25};
+}
 export function observedCloseReciprocalDepthReacquire(frames:readonly Observation[],side:Side){
  const n=frames.length;if(n!==3&&n!==4||!measuredDelivery(frames,n,38,46,n===3?78:118,n===3?90:134,36))return undefined;
  const pair=measuredPair(frames,side);if(!pair)return undefined;
@@ -7609,7 +7631,8 @@ export class ArmMotionEvidence {
         const recovered=this.closeMode&&trackingReturn?.[s]?(observedCloseReacquiredOutwardPunch(frontalFrames.slice(-3),s)??observedCloseReciprocalDepthReacquire(frontalFrames,s)??observedCloseReciprocalDepthReacquire(frontalFrames.slice(-3),s)):undefined;
         const shortPulse=this.closeMode&&this.closeCandidate&&trackingReturn?.[s]!==undefined?(observedCloseShortVisiblePulse(frontalFrames.slice(-3),s)??(trackingReturn?.[s]?observedCloseReciprocalDepthReacquire(frontalFrames.slice(-3),s):undefined)):undefined;
         const initialLowGuard=this.closeMode&&trackingReturn?.[s]&&!this.lastHit?observedCloseInitialLowGuardLaunch(frontalFrames,s):undefined;
-        const proof=shortPulse??recovered??initialLowGuard??(!this.closeMode?(observedSparseScaleGuardStraight(this.waveHistory.slice(-4),s)??observedNativeGuardOpening(this.waveHistory.slice(-5),s)??observedVerySparseGuardOpening(this.waveHistory.slice(-3),s)??observedNativeForwardGuardOpening(this.waveHistory.slice(-5),s)??observedVerySparseForwardGuardOpening(this.waveHistory.slice(-3),s)??observedCadenceGuardOpening(this.waveHistory.slice(-5),s)??observedCadenceGuardOpening(this.waveHistory.slice(-3),s)??observedMovingCameraCompactStraight(this.waveHistory.slice(-4),s)):undefined)??(!this.closeMode&&this.closeCandidate?(observedDistantProjectedGuardStraight([...this.history.slice(-5),{at:now,sourceAt:this.currentSourceAt,arms}],s)??observedDistantDepthFinishStraight(frontalFrames.slice(-4),s)):undefined)??observedFrontalStraightProof(frontalFrames,s)??observedFrontalStraightProof(frontalFrames.slice(-3),s)??
+        const inwardCross=this.closeMode&&this.pending[s]?observedCloseInwardGuardCross([...this.history.slice(-5),{at:now,sourceAt:this.currentSourceAt,sourceInvalid:this.currentSourceInvalid,arms}],s,this.lastHit?.side!==s&&this.lastHit?.single&&this.lastHit?.kind==='punch'?this.lastHit.sourceAt:undefined):undefined;
+        const proof=shortPulse??recovered??initialLowGuard??inwardCross??(!this.closeMode?(observedSparseScaleGuardStraight(this.waveHistory.slice(-4),s)??observedNativeGuardOpening(this.waveHistory.slice(-5),s)??observedVerySparseGuardOpening(this.waveHistory.slice(-3),s)??observedNativeForwardGuardOpening(this.waveHistory.slice(-5),s)??observedVerySparseForwardGuardOpening(this.waveHistory.slice(-3),s)??observedCadenceGuardOpening(this.waveHistory.slice(-5),s)??observedCadenceGuardOpening(this.waveHistory.slice(-3),s)??observedMovingCameraCompactStraight(this.waveHistory.slice(-4),s)):undefined)??(!this.closeMode&&this.closeCandidate?(observedDistantProjectedGuardStraight([...this.history.slice(-5),{at:now,sourceAt:this.currentSourceAt,arms}],s)??observedDistantDepthFinishStraight(frontalFrames.slice(-4),s)):undefined)??observedFrontalStraightProof(frontalFrames,s)??observedFrontalStraightProof(frontalFrames.slice(-3),s)??
           observedReciprocalFrontalStraight(frontalFrames,s)??observedReciprocalFrontalStraight(frontalFrames.slice(-3),s)??
           observedFrontalOpeningWithGuardLift(frontalFrames,s)??observedFrontalOpeningWithGuardLift(frontalFrames.slice(-3),s)??
           observedFrontalLineOpening(frontalFrames,s)??observedFrontalLineOpening(frontalFrames.slice(-3),s)??
