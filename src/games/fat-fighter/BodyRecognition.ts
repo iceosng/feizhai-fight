@@ -315,6 +315,9 @@ export class BodyRecognition {
         const side = event.payload.side;
         if (side === 'left' || side === 'right') {
           if (now < this.nextArmAt[side]) continue;
+          if(/^(punch|uppercut|hook)_/.test(event.name)&&this.evidence.reserveObservedReciprocalWave(side,now,event.name.startsWith('hook_'))){
+            this.sweeps[side].reset();for(const rule of this.armRules[side])rule.reset();continue;
+          }
           if(/^(punch|uppercut)_/.test(event.name)&&this.supportTransition.blocks(side,event.name.startsWith('uppercut_')?'uppercut':'punch')){
             this.evidence.discardPinnedScaleAssociation(side);this.sweeps[side].reset();for(const rule of this.armRules[side])rule.reset();continue;
           }

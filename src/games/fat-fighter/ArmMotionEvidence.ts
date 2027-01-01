@@ -1416,6 +1416,65 @@ export function observedSparseTrackingReturnPulse(frames:readonly Observation[],
     Math.abs(e.rawWrist!.y-m.rawWrist!.y)<=.65*u&&e.screenSpan>=1.06*u&&e.screenSpan<=1.17*u&&
     z.image.y<=.65&&z.elbow>=122&&z.elbow<=135&&Math.abs(z.reach-q.reach)<=.12;
 }
+/** A side-on alternating vertical handle wave is not an uppercut or
+ * straight. Both independently observed wrists travel oppositely through
+ * long low-to-high / high-to-low arcs almost entirely vertically relative
+ * to their own shoulders. Only veto an existing candidate, never infer
+ * the object, the hands, or an attack. */
+export function observedObliqueReciprocalWave(frames:readonly Observation[],side:Side):boolean{
+ const n=frames.length;
+ if(n!==4&&n!==5||!measuredDelivery(frames,n,60,75,n===4?190:250,n===4?215:280,45))return false;
+ const pair=measuredPair(frames,side);if(!pair)return false;
+ const {a,b}=pair,p=a[0],e=a[n-1],q=b[0],z=b[n-1],u=Math.min(...a.map(x=>x.screenSpan)),dir=Math.sign(z.image.x);
+ if(!dir||u<.050||u>.075||Math.max(...a.map(x=>x.screenSpan))>.087||Math.max(...a.map(x=>x.screenSpan))>1.42*u||
+    [...a,...b].some(x=>x.rearmQuality||x.segments!.confidence<.59)||
+    !(a.every(x=>x.segments!.confidence>=.89)||b.every(x=>x.segments!.confidence>=.89))||
+    p.image.x*dir<.25||e.image.x*dir<.60||b.some(x=>x.image.x*dir<.12)||
+    p.image.y<1.70||e.image.y>.85||e.image.y<-.48||p.image.y-e.image.y<1.45||
+    q.image.y>1.05||z.image.y<2.40||z.image.y-q.image.y<1.65||
+    p.elbow<130||p.projectedElbow<118||e.projectedElbow>126||p.metric.y-e.metric.y<.70||e.metric.y>.48||
+    z.elbow<135||z.projectedElbow<130||z.metric.y-q.metric.y<.86||z.metric.y<1.12||
+    p.metric.z-e.metric.z<.16||z.metric.z-q.metric.z<.25)return false;
+ const delta=(v:Arm[],k:'x'|'y')=>((v[n-1].rawWrist![k]-v[n-1].rawShoulder![k])-(v[0].rawWrist![k]-v[0].rawShoulder![k]))/u;
+ if(delta(a,'y')> -2.18||delta(b,'y')<2.25||Math.abs(delta(a,'x'))>.83||Math.abs(delta(b,'x'))>.76)return false;
+ const exceptions=a.slice(1,-1).map((x,i)=>({x,i:i+1})).filter(v=>v.x.image.x*dir<.10);
+ if(exceptions.length){
+   if(exceptions.length!==1)return false;
+   const {x,i}=exceptions[0];
+   // One contradictory internal association must reverse immediately,
+   // while the paired low arm continues independently. Never bridge an
+   // invisible wrist or accept an actual sustained horizontal stroke.
+   if(x.image.x*dir>-.80||a[i-1].image.x*dir<.40||a[i+1].image.x*dir<.40||
+     Math.abs(x.rawWrist!.x-a[i-1].rawWrist!.x)<1.6*u||
+     Math.abs(x.rawWrist!.x-a[i+1].rawWrist!.x)<1.6*u||
+     x.metric.z<-.20||a[i+1].metric.z>-.90)return false;
+ }
+ return true;
+}
+
+/** A small hook-like rebound after a measured reciprocal vertical wave
+ * remains ordinary transport: the other glove is still low, and the
+ * raised hand folds and reverses by a short distance. Only a hook
+ * candidate can use this corroborated return veto. */
+export function observedObliqueWaveSettledReturn(frames:readonly Observation[],side:Side):boolean{
+ if(!measuredDelivery(frames,5,60,75,250,280,45))return false;
+ const pair=measuredPair(frames,side);if(!pair)return false;
+ const {a,b}=pair,[p,m,,k,e]=a,[q,,,v,z]=b,u=Math.min(...a.map(x=>x.screenSpan)),dir=Math.sign(z.image.x);
+ if(!dir||u<.054||u>.061||Math.max(...a.map(x=>x.screenSpan))>1.30*u||
+   a.some(x=>x.rearmQuality||x.segments!.confidence<.79||x.segments!.confidence>.88||x.image.x*dir<.25)||
+   b.some(x=>x.rearmQuality||x.segments!.confidence<.87||x.segments!.confidence>.94||x.image.x*dir<.65)||
+   p.image.y<2.55||p.metric.y<1.30||p.projectedElbow<165||p.elbow<135||
+   m.image.y<.65||m.image.y>1.05||a[2].image.y>-.12||k.image.y>-.20||e.image.y<.15||e.image.y>.40||
+   e.metric.y>.40||e.metric.y-k.metric.y<.20||k.projectedElbow>100||e.projectedElbow>65||
+   q.image.y>.55||v.image.y<3.35||z.image.y<2.65||z.image.y>3.15||z.metric.y<1.0||
+   z.elbow<130||z.projectedElbow<125)return false;
+ const delta=(x:Arm,y:Arm,key:'x'|'y')=>((y.rawWrist![key]-y.rawShoulder![key])-(x.rawWrist![key]-x.rawShoulder![key]))/u;
+ return delta(p,k,'y')<=-3.25&&delta(q,v,'y')>=3.1&&Math.abs(delta(p,e,'x'))<=.43&&
+   delta(k,e,'y')>=.45&&delta(k,e,'y')<=.72&&Math.abs(delta(k,e,'x'))<=.43&&
+   delta(v,z,'y')<-.45&&Math.abs(delta(v,z,'x'))<=.43&&delta(q,z,'y')>=2.0&&
+   k.metric.z<=-.85&&e.metric.z<=-.85&&z.metric.z>=-.65;
+}
+
 /** A measured, already-classified far glove can be briefly hidden by the
  * near glove in a strongly oblique upper view. The subsequent visible
  * low-to-compact lift and two small outward openings are corroborated by
@@ -5811,6 +5870,7 @@ export function observedCloseClapFinish(frames:readonly Observation[]){
 export class ArmMotionEvidence {
   private history:Observation[]=[];
   private transportHistory:Observation[]=[];
+  private waveHistory:Observation[]=[];
   private readonly profileStraight=new ProfileStraightCue();
   private used: Partial<Record<Side,{at:number;rest:Arm;strike?:Arm;quietSince?:number;returnPeak?:Arm;returnPeakLast?:number;returnPeakSourceLast?:number;mediumReturn?:boolean;fastClose?:true;fastCloseSourceAt?:number;pairedParry?:true;observedReciprocal?:true;observedFrontal?:true;acceptedSingle?:true;ordinaryTransport?:true;rowTransport?:true;nearCadenceSourceAt?:number}>>={};
   private start=-Infinity;
@@ -5837,18 +5897,18 @@ export class ArmMotionEvidence {
   private modeDecided=false;
   get usesCloseRest(){return this.closeMode;}
   constructor(private readonly closeCandidate=false,private readonly teacher?:MotionTeacher){}
-  reset(){this.profileStraight.reset();this.history=[];this.transportHistory=[];this.used={};this.arms={left:empty(),right:empty()};this.references={};this.strikePeaks={};this.anchors={};this.compactRestart={};this.pending={};this.closeMode=false;this.modeSamples=[];this.modeDecided=false;this.available=false;this.start=-Infinity;this.lastHit=undefined;this.shieldUntil=-Infinity;this.exerciseUntil=-Infinity;this.lowExerciseUntil=-Infinity;this.lowVerticalHistory=[];this.partialLiftHistory=[];this.partialLiftUntil={};this.pushAligned=false;this.observedPush=false;}
+  reset(){this.profileStraight.reset();this.history=[];this.transportHistory=[];this.waveHistory=[];this.used={};this.arms={left:empty(),right:empty()};this.references={};this.strikePeaks={};this.anchors={};this.compactRestart={};this.pending={};this.closeMode=false;this.modeSamples=[];this.modeDecided=false;this.available=false;this.start=-Infinity;this.lastHit=undefined;this.shieldUntil=-Infinity;this.exerciseUntil=-Infinity;this.lowExerciseUntil=-Infinity;this.lowVerticalHistory=[];this.partialLiftHistory=[];this.partialLiftUntil={};this.pushAligned=false;this.observedPush=false;}
   update(sample:PoseSample,now:number,trackingReturn?:Record<Side,boolean>){
     this.arms={left:empty(),right:empty()};this.references={};this.strikePeaks={};this.pushAligned=false;this.observedPush=false;
     this.currentSourceAt=typeof sample.observationTime==='number'&&Number.isFinite(sample.observationTime)?sample.observationTime:undefined;this.currentSourceInvalid=!!sample.observationTimeInvalid||sample.observationTime!==undefined&&!Number.isFinite(sample.observationTime);
     if(this.currentSourceInvalid)for(const side of BODY_SIDES)if(this.used[side]){delete this.used[side]!.fastClose;delete this.used[side]!.nearCadenceSourceAt;}
     this.available=!!sample.worldJoints||!!sample.metricExpected||this.available;
     const metric=sample.worldJoints, image=sample.joints;
-    if(!metric){this.clearReturnPeaks();this.profileStraight.reset();this.lowVerticalHistory=[];this.partialLiftHistory=[];this.partialLiftUntil={};this.history=[];this.transportHistory=[];this.anchors={};this.pending={};this.start=-Infinity;return;}
+    if(!metric){this.clearReturnPeaks();this.profileStraight.reset();this.lowVerticalHistory=[];this.partialLiftHistory=[];this.partialLiftUntil={};this.history=[];this.transportHistory=[];this.waveHistory=[];this.anchors={};this.pending={};this.start=-Infinity;return;}
     const reliable=(n:keyof typeof metric)=>Number.isFinite(metric[n]?.confidence)&&metric[n].confidence>=.45
       &&Object.values(metric[n].raw).every(Number.isFinite);
     if(!BODY_SIDES.every(s=>reliable(`${s}_shoulder`)&&bodyPointVisible(image[`${s}_shoulder`],.5))){
-      this.clearReturnPeaks();this.profileStraight.reset();this.lowVerticalHistory=[];this.partialLiftHistory=[];this.partialLiftUntil={};this.history=[];this.transportHistory=[];this.anchors={};this.pending={};this.start=-Infinity;return;
+      this.clearReturnPeaks();this.profileStraight.reset();this.lowVerticalHistory=[];this.partialLiftHistory=[];this.partialLiftUntil={};this.history=[];this.transportHistory=[];this.waveHistory=[];this.anchors={};this.pending={};this.start=-Infinity;return;
     }
     const span=dist(metric.left_shoulder.raw,metric.right_shoulder.raw);
     const physicalAspect=sample.imageAspect&&Number.isFinite(sample.imageAspect)?Math.max(.3,Math.min(3.5,sample.imageAspect)):undefined;
@@ -5864,7 +5924,7 @@ export class ArmMotionEvidence {
       if(this.modeSamples.length>=3){
         this.closeMode=this.modeSamples.filter(Boolean).length>=2;this.modeDecided=true;
         // Do not mix normalized samples from the two coordinate strategies.
-        if(this.closeMode){this.lowVerticalHistory=[];this.partialLiftHistory=[];this.partialLiftUntil={};this.history=[];this.transportHistory=[];this.start=-Infinity;this.anchors={};this.pending={};}
+        if(this.closeMode){this.lowVerticalHistory=[];this.partialLiftHistory=[];this.partialLiftUntil={};this.history=[];this.transportHistory=[];this.waveHistory=[];this.start=-Infinity;this.anchors={};this.pending={};}
       }
     }
     const aspect=this.closeMode?(physicalAspect??1):1;
@@ -5881,12 +5941,12 @@ export class ArmMotionEvidence {
     if(span<.12||span>.8||screenSpan<.045){
       this.clearReturnPeaks();
       if(profileSide&&span>=.12&&span<=.8)this.arms[profileSide]={eligible:true,forward:false,depth:0,score:1,kind:'punch',straightConfirmed:true};
-      this.lowVerticalHistory=[];this.partialLiftHistory=[];this.partialLiftUntil={};this.history=[];this.transportHistory=[];this.anchors={};this.pending={};this.start=-Infinity;return;
+      this.lowVerticalHistory=[];this.partialLiftHistory=[];this.partialLiftUntil={};this.history=[];this.transportHistory=[];this.waveHistory=[];this.anchors={};this.pending={};this.start=-Infinity;return;
     }
     const arms={} as Record<Side,Arm>;
     const axis=sub(metric.left_shoulder.raw,metric.right_shoulder.raw);
     const h=Math.hypot(axis.x,axis.z);
-    if(h<.10){this.clearReturnPeaks();this.lowVerticalHistory=[];this.partialLiftHistory=[];this.partialLiftUntil={};this.history=[];this.transportHistory=[];this.anchors={};this.pending={};this.start=-Infinity;return;}
+    if(h<.10){this.clearReturnPeaks();this.lowVerticalHistory=[];this.partialLiftHistory=[];this.partialLiftUntil={};this.history=[];this.transportHistory=[];this.waveHistory=[];this.anchors={};this.pending={};this.start=-Infinity;return;}
     const ax=axis.x/h,az=axis.z/h;
 
     for(const s of BODY_SIDES){
@@ -5930,6 +5990,11 @@ export class ArmMotionEvidence {
       this.transportHistory=this.transportHistory.filter(h=>now-h.at<=315);
       this.transportHistory.push({at:now,sourceAt:this.currentSourceInvalid?undefined:this.currentSourceAt,sourceInvalid:this.currentSourceInvalid,arms});
     }else this.transportHistory=[];
+    // A short, exclusively measured non-close reciprocal-wave history.
+    if(!this.closeMode&&!this.teacher&&!this.currentSourceInvalid&&this.currentSourceAt!==undefined&&arms.left&&arms.right){
+      this.waveHistory=this.waveHistory.filter(h=>now-h.at<=325);
+      this.waveHistory.push({at:now,sourceAt:this.currentSourceAt,arms});
+    }else this.waveHistory=[];
     // A separate bounded window covers slower bilateral conditioning
     // cycles. Only genuine consecutive bilateral observations are retained.
     if(!arms.left||!arms.right)this.lowVerticalHistory=[];
@@ -6743,7 +6808,7 @@ export class ArmMotionEvidence {
    * Preserve hand-use/cooldown state, but restart the measured trajectory. */
   discardLegMotion(now:number){
     this.clearReturnPeaks();
-    this.history=[];this.transportHistory=[];this.pending={};this.anchors={};this.references={};this.strikePeaks={};
+    this.history=[];this.transportHistory=[];this.waveHistory=[];this.pending={};this.anchors={};this.references={};this.strikePeaks={};
     this.arms={left:empty(),right:empty()};this.lowVerticalHistory=[];this.partialLiftHistory=[];this.partialLiftUntil={};this.profileStraight.reset();
     this.start=now-200;this.pushAligned=false;
   }
@@ -6886,6 +6951,14 @@ export class ArmMotionEvidence {
    * that a game hit occurred. Preserve observations and the opposite
    * association. Reuse the existing observed-return lifecycle; no attack
    * cooldown is set in either recognition profile. */
+  reserveObservedReciprocalWave(side:Side,now:number,hook=false){
+    if(this.closeMode||this.teacher||this.currentSourceInvalid)return false;
+    const f=this.waveHistory;
+    if(![4,5].some(n=>observedObliqueReciprocalWave(f.slice(-n),side))&&!(hook&&observedObliqueWaveSettledReturn(f.slice(-5),side)))return false;
+    const rest=this.references[side]??f.find(h=>!!h.arms[side])?.arms[side],strike=f[f.length-1]?.arms[side];
+    if(!rest||!strike)return false;
+    this.used[side]={at:now,rest,strike};delete this.pending[side];delete this.references[side];delete this.strikePeaks[side];this.arms[side]=empty();return true;
+  }
   reserveObservedBalanceArm(side:Side,kind:'punch'|'slash'|'uppercut',now:number){
     if(this.closeMode||this.teacher||this.currentSourceInvalid||this.used[side])return false;
     const f=this.history;
@@ -6920,6 +6993,7 @@ export class ArmMotionEvidence {
   discardPinnedScaleAssociation(side:Side){
     for(const f of this.history)delete f.arms[side];
     for(const f of this.transportHistory)delete f.arms[side];
+    for(const f of this.waveHistory)delete f.arms[side];
     delete this.pending[side];delete this.references[side];delete this.strikePeaks[side];
     delete this.anchors[side];delete this.compactRestart[side];
     this.arms[side]=empty();

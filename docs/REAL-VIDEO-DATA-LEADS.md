@@ -31,3 +31,8 @@ Phase122 source audit: five new official public-domain pages [551378](https://ww
 - DVIDS948706 prior actual upper shadow clip: second measured short far glove punch at 1735ms recovered from already eligible candidate blocked by tracking return. Third window far wrist/elbow confidence .38–.42 and near arm actually down, do not infer; test fixed ROI and improved lighting as same actor, not an independent positive.
 - New DVIDS549353 standing side rope exercise adult, strong arm waves plus lateral lunge, useful negative stress; three intervals same person. DVIDS998490 new official paired pre-bout mittwork, dark/occlusion, only exploratory. 1032749 aerial/distant ring excluded. Wuhan gym footage marked unresolved license, not used.
 - Independent precise human validation still missing. Prioritize varied consented single-camera seated and standing frontal/oblique clips with visible target hand and repeated punches and kicks.
+
+### Phase 136 V127
+- The DVIDS549353 adult's alternating battle-rope and lateral-lunge footage revealed nonstrike errors in V126. Same source retained for targeted regression (both modes plus native 30Hz/true 10Hz variants); never treat cadence variants as new people.
+- DVIDS756817 solo uppercut, new short official source, potentially repeated actor from the exercise series. Native and center crop frozen broad action windows, not independent. 756604/756605/756750 partner counter demonstrations exploratory only; no reliable identity-specific action accuracy.
+- Next independent QA still requires consented/licensed distinct adult participants and precise labels, especially rapid punches and kicks at varied single-camera frame rates. Do not claim 95% from these repeated broad clips.
