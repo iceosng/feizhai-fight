@@ -26,3 +26,8 @@ Phase122 source audit: five new official public-domain pages [551378](https://ww
 - [Expert bag punching (1903)](https://commons.wikimedia.org/wiki/File:Expert_bag_punching_(1903).webm), Billy Bitzer/LOC US public domain, visual historical speedbag only exploratory; transfer cadence and compressed film not contemporary camera ground truth.
 - [DVIDS 296907](https://www.dvidshub.net/video/296907/turbo-kick-class), 16.85–20.75 s, new interval of earlier instructor source, crowded close-up exploratory.
 - No rights-cleared new adult single-person kicking video found in this source screen. Multi-person/distant ring footage excluded; commercial stock license uncertainty means not used. Seek independent consenting adults and freeze exact events; repeated subjects, mirrored variants, and historical video are supplemental regressions.
+
+### Phase 135 V126
+- DVIDS948706 prior actual upper shadow clip: second measured short far glove punch at 1735ms recovered from already eligible candidate blocked by tracking return. Third window far wrist/elbow confidence .38–.42 and near arm actually down, do not infer; test fixed ROI and improved lighting as same actor, not an independent positive.
+- New DVIDS549353 standing side rope exercise adult, strong arm waves plus lateral lunge, useful negative stress; three intervals same person. DVIDS998490 new official paired pre-bout mittwork, dark/occlusion, only exploratory. 1032749 aerial/distant ring excluded. Wuhan gym footage marked unresolved license, not used.
+- Independent precise human validation still missing. Prioritize varied consented single-camera seated and standing frontal/oblique clips with visible target hand and repeated punches and kicks.

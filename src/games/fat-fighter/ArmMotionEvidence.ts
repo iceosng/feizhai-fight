@@ -1416,6 +1416,44 @@ export function observedSparseTrackingReturnPulse(frames:readonly Observation[],
     Math.abs(e.rawWrist!.y-m.rawWrist!.y)<=.65*u&&e.screenSpan>=1.06*u&&e.screenSpan<=1.17*u&&
     z.image.y<=.65&&z.elbow>=122&&z.elbow<=135&&Math.abs(z.reach-q.reach)<=.12;
 }
+/** A measured, already-classified far glove can be briefly hidden by the
+ * near glove in a strongly oblique upper view. The subsequent visible
+ * low-to-compact lift and two small outward openings are corroborated by
+ * independent image travel and both shoulders. Admit only the existing
+ * candidate; never infer the less visible arm or revive an old peak. */
+export function observedFarObliqueCompactPulse(frames:readonly Observation[],side:Side):boolean{
+  if(!measuredDelivery(frames,4,60,75,190,215,35))return false;
+  const pair=measuredPair(frames,side);if(!pair)return false;
+  const {a,b}=pair,[l,p,m,e]=a,[q,v,w,z]=b,u=p.screenSpan;
+  const dir=Math.sign(e.image.x);
+  if(!dir||u<.054||u>.065||l.screenSpan<.045||l.screenSpan>u*.90||
+    m.screenSpan<1.14*u||m.screenSpan>1.30*u||e.screenSpan<1.10*u||e.screenSpan>1.27*u||
+    a.some(x=>x.rearmQuality||x.segments!.confidence<.46||x.segments!.confidence>.56)||
+    b.some(x=>x.rearmQuality||x.segments!.confidence<.88)||
+    a.some(x=>x.image.x*dir<1.35)||l.image.y<3.8||l.elbow<94||l.projectedElbow<92||
+    p.elbow<77||p.elbow>91||p.projectedElbow<52||p.projectedElbow>72||p.reach>.86||
+    m.elbow-p.elbow<12||m.projectedElbow-p.projectedElbow<17||m.reach-p.reach<.09||
+    e.elbow<102||e.elbow>113||e.projectedElbow<92||e.projectedElbow>108||
+    e.elbow-p.elbow<18||e.projectedElbow-p.projectedElbow<27||e.reach-p.reach<.14||
+    e.metric.z>p.metric.z-.10||e.image.y>.95||e.image.y<.55||
+    e.segments!.confidence-p.segments!.confidence<.025)return false;
+  const advance=(x:Arm,y:Arm)=>((y.rawWrist!.x-x.rawWrist!.x)-(y.rawShoulder!.x-x.rawShoulder!.x))*dir;
+  const dx=advance(p,e);
+  if(dx<.66*u||dx>.90*u||advance(p,m)<.58*u||advance(m,e)<.045*u||
+    l.rawWrist!.y-p.rawWrist!.y<2.15*u||
+    p.rawWrist!.y-e.rawWrist!.y<.26*u||p.rawWrist!.y-e.rawWrist!.y>.48*u||
+    Math.abs(e.rawShoulder!.x-p.rawShoulder!.x)>.11*u||
+    Math.abs(e.rawShoulder!.y-p.rawShoulder!.y)>.15*u||
+    (e.metric.x-p.metric.x)*dir<.30||(m.metric.x-p.metric.x)*dir<.12||
+    e.image.x*dir-p.image.x*dir<.35)return false;
+  // The other independently measured glove lowers far below the compact
+  // glove, then retreats slightly, without a concurrent forward launch.
+  return q.image.y<2.05&&v.image.y>4.9&&w.image.y>4.2&&z.image.y>3.7&&
+    v.rawWrist!.y-q.rawWrist!.y>3.25*u&&v.metric.y-q.metric.y>.60&&
+    z.rawWrist!.y>e.rawWrist!.y+3.0*u&&z.reach<=v.reach+.04&&
+    z.metric.z<=v.metric.z-.12&&z.projectedElbow>=110&&z.elbow>=112;
+}
+
 /** A close, already classified straight can begin at the face guard while
  * camera motion prevents the old depth-only return latch from clearing.
  * Verify three real 80ms observations: compact guard -> independent glove
@@ -6900,6 +6938,11 @@ export class ArmMotionEvidence {
     return !this.closeMode&&!this.teacher&&!this.currentSourceInvalid&&!this.used[side]&&
       this.arms[side].kind==='punch'&&!this.canPush()&&this.canHit(side)&&
       (observedSparseTrackingReturnPulse(this.history.slice(-3),side)||allowObliqueFar&&observedSparseTrackingReturnPulse(this.history.slice(-4),side,true));
+  }
+  confirmsFarObliqueCompactPulse(side:Side){
+    return this.closeCandidate&&!this.closeMode&&!this.teacher&&!this.currentSourceInvalid&&!this.used[side]&&
+      this.arms[side].kind==='punch'&&!this.canPush()&&this.canHit(side)&&
+      observedFarObliqueCompactPulse(this.history.slice(-4),side);
   }
   confirmsNearCadenceGuardPulse(side:Side){
     return !this.closeMode&&!this.teacher&&!this.currentSourceInvalid&&!this.used[side]&&
