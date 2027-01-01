@@ -142,8 +142,9 @@ export class Game {
     if (this.state !== 'idle' || this.demonstration) return;
     if (direction === 'guard') {
       this.player.onBlock();
+      this.npc?.setStrikeTargetDepth(this.player.model.position.z);
       this.npc?.onAttack();
-      this.arena.effects.spawn('block', this.playerPoint(1.55,0.43));
+      this.arena.effects.spawn('block', this.playerContactPoint(1.55,0.43));
     } else this.player.onDodge(direction);
   }
 
@@ -173,7 +174,7 @@ export class Game {
         this.signatureFx?.resolve('guard');
         this.player.onBlock();
         this.hud.hideTelegraph();
-        this.arena.effects.spawn('block', this.playerPoint(1.55, 0.43));
+        this.arena.effects.spawn('block', this.playerContactPoint(1.55, 0.43));
       },
       onNpcTelegraph: (text, duration, cast) => {
         this.log('warning',text);
@@ -183,7 +184,7 @@ export class Game {
           this.signatureFx.show(cast, this.npc.model.position, this.player.model.position);
           document.getElementById('game')!.dataset.signature = cast.skill.pattern;
         } else delete document.getElementById('game')!.dataset.signature;
-        this.npc?.onTelegraph(duration,cast);
+        this.cueNpcStrike(duration,cast);
         if (!cast?.phase.fake && !text.includes('假动作')) {
           const threat = cast?.phase.defense === 'side';
           this.audio?.play(threat ? 'unblockable' : 'windup', threat ? .94 : .64, .25, cast ? .92 : 1.08);
@@ -222,13 +223,20 @@ export class Game {
         this.player.onBlock();
         this.hud.hideTelegraph();
         this.hud.float('精准招架', 'crit', 0.28, 0.44);
-        this.arena.effects.spawn('parry', this.playerPoint(1.55, 0.43));
+        this.arena.effects.spawn('parry', this.playerContactPoint(1.55, 0.43));
       },
       onCombo: (count) => this.hud.setCombo(count),
       onKO: (who) => this.onKO(who),
       onDialogue: (text) => this.tip(text)
     });
     this.combat.enableAdaptivePlay();
+  }
+
+  private cueNpcStrike(duration: number, cast?: SignatureCast): void {
+    // Match the telegraph's existing target snapshot. The attack must not
+    // move laterally with the hero after the hero dodges the warning.
+    this.npc?.setStrikeTargetDepth(this.player.model.position.z);
+    this.npc?.onTelegraph(duration, cast);
   }
 
   private clearSignature(): void {
@@ -428,6 +436,7 @@ export class Game {
     const motionDt = this.demonstration ? dt * 0.72 : dt;
     this.player.setAutoFootworkTarget(this.state==='fighting'&&this.autoFootwork
       ?seatedFootworkTarget(this.fightClock,this.manualFootworkUntil,this.manualFootworkHeld):null);
+    this.player.setStrikeTargetDepth(this.npc?.model.position.z ?? 0);
     const contact = this.player.update(motionDt, follow, true, this.clockFrameAt);
     if (this.npc?.update(motionDt)) {
       const floor = this.npc.model.position.clone().setY(0.05);
@@ -511,7 +520,7 @@ export class Game {
     demo.frame(elapsed);
     if (before < trigger && elapsed >= trigger) {
       if (move === 'guard') {
-        this.npc?.onTelegraph(420);
+        this.cueNpcStrike(420);
         this.player.setGuard(true);
       } else if (move === 'walk-left' || move === 'walk-right') {
         this.player.setWalk(move === 'walk-left' ? -1 : 1);
@@ -530,7 +539,7 @@ export class Game {
       if (before < trigger + 0.59 && elapsed >= trigger + 0.59) {
         this.npc?.onAttack();
         this.player.onBlock();
-        this.arena.effects.spawn('block', this.playerPoint(1.55, 0.43));
+        this.arena.effects.spawn('block', this.playerContactPoint(1.55, 0.43));
       }
       if (elapsed >= demo.release) this.player.setGuard(false);
     }
@@ -760,7 +769,7 @@ export class Game {
     const defense=cast?.phase.defense;
     this.audio?.play(cast ? 'heavy' : 'hit', .79, -.36, defense === 'low' ? .79 : .91);
     const height=defense==='low'?.43:defense==='high'?1.81:cast?1.13:1.47;
-    const point = this.playerPoint(height,0.29);
+    const point = this.playerContactPoint(height,0.29);
     this.arena.effects.spawn(defense==='low'?'lowhit':defense==='high'?'face':cast?'belly':'hit',point,-1,cast?.skill.color);
     const [x,y] = this.arena.hudPoint(point, -1);
     this.hud.float(`-${dmg}`, 'damage', x,y);
@@ -927,6 +936,11 @@ export class Game {
     if (this.state !== 'defeat') return;
     document.getElementById('victory-screen')!.classList.add('hidden');
     await this.startRound(this.round, true);
+  }
+
+  private playerContactPoint(y: number, forward: number): Vector3 {
+    // The punch comes from the opposing X-lane, not the viewing camera.
+    return this.player.model.position.clone().add(new Vector3(forward, y, .09));
   }
 
   private playerPoint(y: number, x = 0): Vector3 {

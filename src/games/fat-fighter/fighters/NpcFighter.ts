@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { BoxerModel } from '../characters/BoxerModel';
-import { ease, gelRebound, recoilMotion, strikeMotion } from './fighterMotion';
+import { ease, gelRebound, recoilMotion, strikeMotion, combatLaneYaw, alignSocketDepth } from './fighterMotion';
 import { LAUNCH_SECONDS, type HitZone } from '../attackMoves';
 import { NPC_CHOREOGRAPHY, type Choreography } from './NpcChoreography';
 import type { Pattern, SignatureCast } from '../Signatures';
@@ -9,8 +9,12 @@ import { poseSupportLeg } from '../characters/HeroPose';
 export abstract class NpcFighter {
   model!: THREE.Object3D;
   protected basePos = new THREE.Vector3(1.65, 0, 0);
-  protected baseRotY = -0.78;
+  protected baseRotY = combatLaneYaw('opponent');
   protected boxer?: BoxerModel;
+  private strikeTargetDepth = 0;
+  private readonly strikeSocket = new THREE.Vector3();
+  private readonly strikeSocketOffset = new THREE.Vector3(0, .07, .17);
+  setStrikeTargetDepth(z: number): void { this.strikeTargetDepth = Number.isFinite(z) ? z : 0; }
   private materials = new Set<THREE.MeshStandardMaterial>();
   private bodyScale = new THREE.Vector3(1, 1, 1);
   private contact = 0;
@@ -44,7 +48,7 @@ export abstract class NpcFighter {
   setChoreography(pattern:Pattern) { this.profile=NPC_CHOREOGRAPHY[pattern]; return this; }
   protected attackHand():THREE.Object3D|undefined { return this.boxer?.gloves[this.activeSide<0?0:1]; }
   strikePoint() {
-    return this.attackHand()?.localToWorld(new THREE.Vector3(0,.07,.17)) ??
+    return this.attackHand()?.localToWorld(this.strikeSocketOffset.clone()) ??
       this.model.localToWorld(new THREE.Vector3(0,1.3,.61));
   }
 
@@ -66,6 +70,9 @@ export abstract class NpcFighter {
       home.z + punch*(.81+(send[2]-.81)*useSignature)+load*(-.18+(cock[2]+.18)*useSignature)+guard*.18-this.recoil*.13-celebrate*.16+adv*.11);
     glove.rotation.set(-punch*(1.03+send[1]*useSignature*.38)-celebrate*.66-guard*.27+.16*load,
       side*(guard*.16+useSignature*punch*send[0]*1.1), -side*(.26+.26*punch+.37*this.fall+.25*celebrate));
+    if (powered && together < .8) {
+      alignSocketDepth(glove, this.strikeSocketOffset, this.strikeSocket, this.strikeTargetDepth, punch, .75);
+    }
   }
 
   abstract readonly displayName: string;
@@ -132,13 +139,13 @@ export abstract class NpcFighter {
       this.basePos.z + curve(2)*signed*threat - this.reach*.023 + ko*.34 + trip*.14
     );
     this.model.rotation.set(curve(3)*threat-this.recoil*.16-tumble*.55-lift*.27-flat*.32+this.guard*.10,
-      this.baseRotY+(signal?curve(4)*signed*threat:-this.reach*.28+this.windup*.17)-lift*.24+flat*.53-this.triumph*.11,
+      this.baseRotY+(signal?curve(4)*signed*threat*.66:signed*(this.reach*.10-this.windup*.14))-lift*.24+flat*.53-this.triumph*.11,
       (signal?curve(5)*threat:this.reach*.17-this.windup*.18)-this.recoil*.20-tumble*1.46-lift*.31-trip*.19+flat*1.48+this.triumph*.07);
     this.model.scale.set(this.bodyScale.x * width, this.bodyScale.y * height, this.bodyScale.z * width);
 
     if (this.boxer) {
       const headGel = gelRebound(this.hurtTime - 0.032) * (belly ? 0.46 : 0.81);
-      this.boxer.head.rotation.set(this.recoil * -0.15 - headGel * 0.18, 0.14 + this.windup * 0.09, -this.recoil * 0.17 - headGel * 0.13 + bob * 0.7);
+      this.boxer.head.rotation.set(this.recoil * -0.15 - headGel * 0.18, 0.075 + this.windup * 0.09, -this.recoil * 0.17 - headGel * 0.13 + bob * 0.7);
       this.boxer.expression(this.time + 1.4, Math.max(this.recoil, ko),this.triumph>.45,Math.max(this.windup,this.reach)*.71);
       this.boxer.body.rotation.set(.11*this.guard,curve(4)*-.29,.07*curve(5));
       this.boxer.deform(this.wobble * 0.69 + this.windup * 0.19, headGel * 0.68);

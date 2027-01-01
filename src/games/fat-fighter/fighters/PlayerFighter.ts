@@ -7,7 +7,7 @@ import { poseSupportLeg } from '../characters/HeroPose';
 import { type Look } from '../Campaign';
 import { heroAppearance } from '../HeroGrowth';
 import { specialMove } from '../attackMoves';
-import { ease, gelRebound, recoilMotion, playerStrikeMotion } from './fighterMotion';
+import { ease, gelRebound, recoilMotion, playerStrikeMotion, combatLaneYaw, alignSocketDepth } from './fighterMotion';
 
 type StrikeKind = 'jab' | 'hook' | 'slash' | 'belly' | 'uppercut' | 'kick' | 'knee' | 'clap' | 'spread' | 'circle' | 'push';
 interface Strike {
@@ -17,6 +17,7 @@ interface Strike {
   time: number;
   contact: number;
   duration: number;
+  targetDepth: number;
 }
 
 interface BufferedBodyCombo {
@@ -59,7 +60,7 @@ export class PlayerFighter {
   private autoFootworkTarget:number|null=null;
   private stepPhase = 0;
   private stepBlend = 0;
-  private readonly facing = 0.78;
+  private readonly facing = combatLaneYaw('player');
   private time = 0;
   private strike: Strike | null = null;
   private queued: GameEvent | null = null;
@@ -82,10 +83,15 @@ export class PlayerFighter {
   private seat: SeatFinish | null = null;
   private portrait = false;
   private readonly live = new LiveBody();
+  private strikeTargetDepth = 0;
+  private readonly strikeSocket = new THREE.Vector3();
+  private readonly punchSocketOffset = new THREE.Vector3(0, .06, .22);
+  private readonly kneeSocketOffset = new THREE.Vector3(0, -.34, .055);
   liveWeight = 0;
   observeBody(sample: PoseSample | null, aspect?: number, legs?: boolean): void {
     this.live.observe(sample, aspect, legs);
   }
+  setStrikeTargetDepth(z: number): void { this.strikeTargetDepth = Number.isFinite(z) ? z : 0; }
   clearBody(): void { this.live.clear(); this.liveWeight = 0; }
 
   private growth = 0;
@@ -234,13 +240,14 @@ export class PlayerFighter {
     this.model.position.set(
       this.groundX + reach * (kick ? 1.42 : knee ? 1.56 : uppercut ? 1.21 : 1.08) - windup * 0.18 - hurt * 0.43 + lateralSlip * 0.48 - ko * 0.42,
       (0.026 + bounce * 0.028) * (1 - ko) + joy * 0.135 + Math.sin(ko * Math.PI) * 0.21 + (spread ? reach * 0.22 : 0)
-        + (uppercut ? reach * 0.22 - windup * 0.17 : 0) - duck * 0.16 + hop * 0.25 + Math.abs(stride) * 0.07
+        + (uppercut ? reach * 0.12 - windup * 0.17 : 0) - duck * 0.16 + hop * 0.25 + Math.abs(stride) * 0.07
         - braced*.048 - finishDip - (bodyShot?reach*.09:0),
       -lateralSlip * 0.65 + ko * 0.27
     );
     this.model.rotation.set(hurt * -0.09 - ko * 0.62 - (legStrike ? reach * 0.18 : 0) + duck * 0.15 + (uppercut ? windup * 0.14 - reach * 0.15 : 0),
-      this.facing + spin + reach * 0.20 + direction * (reach * 0.16 - windup * (uppercut ? 0.31 : 0.18)) + (hookStrike ? -direction * (reach * .16 - windup * .14) : 0) - ready * 0.10,
-      ko * 1.33 - reach * (uppercut ? 0.22 : 0.13) + lateralSlip * 0.31 + hurt * 0.19);
+      this.facing + spin + direction * (reach * (armSweep ? 0.08 : legStrike ? 0.06 : 0.10)
+        - windup * (uppercut ? 0.24 : 0.14)) - ready * 0.10,
+      ko * 1.33 - reach * (uppercut ? 0.11 : 0.075) + lateralSlip * 0.31 + hurt * 0.19);
     this.rig.body.scale.set(widthScale * v.silhouette, heightScale * v.posture, widthScale * v.depth);
     // Visible weight transfer without moving the actual combat lane or contact clock.
     const ownsPose=mapped&&(!!strike||slip>.015||this.guard||this.guardPulse>0);
@@ -252,7 +259,7 @@ export class PlayerFighter {
         +(legStrike?direction*(reach*.14-windup*.10):0)),
       torsoBias*(stride*.05-lateralSlip*.12+(twin?0:direction*salute*.07)-ko*.15));
     this.rig.head.rotation.set(v.slouch - reach * 0.09 - hurt * 0.18 - headGel * 0.12 - duck*.18 - braced*.12 - salute*.11,
-      -0.14 + direction * (windup * 0.12 - reach * 0.13) - lateralSlip*.15 + salute*.13,
+      -0.075 + direction * (windup * 0.10 - reach * 0.08) - lateralSlip*.15 + salute*.13,
       bounce * 0.028 + hurt * 0.20 + headGel * 0.11 - lateralSlip*.16 - ko*.24);
     this.rig.expression(this.time, Math.max(hurt, ko), this.victory, Math.max(reach*.82,windup*.76,braced*.75,slip*.45));
     this.rig.head.scale.x *= v.face;
@@ -278,7 +285,7 @@ export class PlayerFighter {
         rest.x - side * (handGuard * 0.22 + tucked) + hit * (index === 0 ? 0.57 : 0.19) + side * (load * 0.16 + arc * hook * 0.42 + preparing * 0.11
           +saluteArm*.25+knockOutArm*.45+(legStrike?reach*.13:0)),
         rest.y + bounce * 0.03 + handGuard * 0.33 + tucked * 0.55 + joy * 0.12 + saluteArm * .94 - (index===raisedFist?0:celebrate*.14) + preparing * 0.16
-          + hit * (low ? -0.30 : jab ? 0.23 : 0.32) + upper * (hit * (upperHand ? 0.47 : 0.33) - load * (upperHand ? 0.48 : 0.40))
+          + hit * (low ? -0.30 : jab ? 0.23 : 0.32) + upper * (hit * (upperHand ? 0.30 : 0.33) - load * (upperHand ? 0.48 : 0.40))
           - hurt * 0.20 - knockOutArm*.63 + (!punching?braced*side*.068+duck*.12+tuckHop*.12:0),
         rest.z + handGuard * 0.13 + hit * (upperHand ? 0.82 : jab ? 0.95 : 0.78 + upper * 0.05) - load * (upperHand ? 0.34 : 0.25)
           - hurt * 0.18 - preparing * 0.20-saluteArm*.37+(!punching?braced*.10+duck*.07:0)
@@ -354,6 +361,12 @@ export class PlayerFighter {
         this.model.quaternion.slerp(recover.rootRotation,weight);
       }else this.comboRecovery=null;
     }
+    if (sourcePose && !twin && !circle && !knee && reach > .5) {
+      const side = sourcePose.side;
+      const object = kick ? this.rig.feet[side] : this.rig.gloves[side];
+      alignSocketDepth(object, this.punchSocketOffset, this.strikeSocket,
+        sourcePose.targetDepth, reach, kick ? .85 : 1.22);
+    }
     if(ownsPose)this.live.yieldToAction();
     this.liveWeight = usesLive
       ? this.live.apply(this.rig,dt,this.groundX,this.facing,hurt,v.slouch,[v.silhouette,v.posture,v.depth],this.stepBlend) : 0;
@@ -366,8 +379,8 @@ export class PlayerFighter {
       beforeFrameEnd: Math.max(0, before + dt - strike.contact),
       point: strike.kind === 'clap' || strike.kind === 'spread' || strike.kind === 'push'
         ? this.rig.gloves[0].getWorldPosition(new THREE.Vector3()).lerp(this.rig.gloves[1].getWorldPosition(new THREE.Vector3()), 0.5)
-        : strike.kind === 'knee' ? this.rig.legs[strike.side].localToWorld(new THREE.Vector3(0, -.34, .055))
-        : striker.localToWorld(new THREE.Vector3(0, .06, .22))
+        : strike.kind === 'knee' ? this.rig.legs[strike.side].localToWorld(this.kneeSocketOffset.clone())
+        : striker.localToWorld(this.punchSocketOffset.clone())
     } : null;
     // A separately recognized, very fast opposite-hand strike may arrive
     // before this animation can deliver its first contact. Promote exactly
@@ -449,7 +462,9 @@ export class PlayerFighter {
     const special=specialMove(event.name);
     this.lastSide = side;
     const contact = kind === 'jab' ? 0.104 : kind === 'circle' ? 0.38 : kind === 'clap' || kind === 'spread' ? 0.23 : kind === 'kick' ? .23 : kind === 'knee' ? .19 : 0.15;
-    this.strike = { event, kind, side, time: 0, contact, duration: contact + (special || kind === 'kick' || kind === 'knee' ? 0.27 : 0.17) };
+    // Each wind-up commits to its own target; the next queued strike can aim anew.
+    this.strike = { event, kind, side, time: 0, contact, targetDepth: this.strikeTargetDepth,
+      duration: contact + (special || kind === 'kick' || kind === 'knee' ? 0.27 : 0.17) };
   }
 
   onDodge(direction: unknown): void {

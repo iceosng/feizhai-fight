@@ -1,3 +1,4 @@
+import { type Object3D, type Vector3 } from 'three';
 export function ease(from: number, to: number, time: number): number {
   const t = Math.max(0, Math.min(1, (time - from) / (to - from)));
   return t * t * (3 - 2 * t);
@@ -32,4 +33,23 @@ export function gelRebound(time: number): number {
   const decay = Math.max(0, time - 0.042);
   return ease(0, 0.042, time) * Math.exp(-decay * 6.1) * Math.cos(decay * 25)
     * (1 - ease(0.59, 0.72, time));
+}
+
+/** The arena is a fixed X-axis lane. Character-local forward is +Z;
+ * turn the whole rig once; do not remap camera or handedness axes. */
+export function combatLaneYaw(side: 'player' | 'opponent'): number {
+  return side === 'player' ? Math.PI / 2 : -Math.PI / 2;
+}
+
+/** Align a contact socket toward the opponent's depth at peak extension.
+ * Transform the depth correction back into the same limb's parent space.
+ * Contact times, input sides, and depth of the rest stance stay unchanged. */
+export function alignSocketDepth(limb: Object3D, local: Vector3, scratch: Vector3,
+  targetZ: number, extension: number, limit = 1.22): void {
+  if (extension <= .52) return;
+  limb.localToWorld(scratch.copy(local));
+  const depthPerLocalX = limb.parent?.matrixWorld.elements[2] ?? 0;
+  if (Math.abs(depthPerLocalX) < .5) return;
+  const shift = Math.max(-limit, Math.min(limit, (targetZ - scratch.z) / depthPerLocalX));
+  limb.position.x += shift * ease(.52, 1, extension);
 }
