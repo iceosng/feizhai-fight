@@ -454,6 +454,38 @@ export function observedFoldedBalanceLift(frames:readonly Observation[],side:Sid
     e.reach-p.reach<=.12&&e.reach<=m.reach-.07&&e.metric.z>=m.metric.z+.03&&
     e.screenSpan>=.83*u&&e.screenSpan<=1.06*u;
 }
+/** A reciprocal lateral running arm exchange: the rising arm folds
+ * rather than extends while the other arm unfolds downward. Require the
+ * observed depth exchange and both actual shoulders translating together. */
+export function observedNativeReciprocalSkipLift(frames:readonly Observation[],side:Side){
+  if(!measuredDelivery(frames,7,29,40,190,210,35))return false;
+  const pair=measuredPair(frames,side);if(!pair)return false;
+  const {a,b}=pair,p=a[0],m=a[2],e=a[6],q=b[0],z=b[6],u=p.screenSpan;
+  if(u<.062||u>.076||!a.every(x=>x.segments!.confidence>=.94&&x.screenSpan>=.82*u&&x.screenSpan<=1.08*u&&x.elbow>=78&&x.elbow<=120)||
+      !b.every(x=>x.segments!.confidence>=.76&&x.screenSpan>=.82*u&&x.screenSpan<=1.08*u))return false;
+  const ds=e.rawShoulder!.x-p.rawShoulder!.x,os=z.rawShoulder!.x-q.rawShoulder!.x;
+  return Math.abs(ds)>=.46*u&&ds*os>0&&Math.abs(ds-os)<=.20*u&&e.screenSpan<=.94*u&&
+    p.projectedElbow>=87&&m.projectedElbow>=85&&e.projectedElbow<=43&&p.elbow-e.elbow>=12&&
+    p.reach-e.reach>=.075&&p.image.y>=1.45&&m.image.y>=1.75&&e.image.y<=-.26&&
+    p.metric.z>=.32&&e.metric.z<=-.93&&m.rawWrist!.y-e.rawWrist!.y>=2.15*u&&
+    q.projectedElbow<=48&&q.metric.z<=-.95&&z.projectedElbow>=165&&z.elbow>=140&&z.image.y>=2.15&&z.metric.z>=-.16&&
+    z.rawWrist!.y-q.rawWrist!.y>=1.65*u&&Math.abs(z.rawWrist!.x-q.rawWrist!.x-os)>=.21*u;
+}
+/** A long low arm is carried downward with the torso while its opposing
+ * arm remains folded by the face. Its depth retreats, not a punch. */
+export function observedNativeSkipHangingTransport(frames:readonly Observation[],side:Side){
+  if(!measuredDelivery(frames,6,29,40,157,179,38))return false;
+  const pair=measuredPair(frames,side);if(!pair)return false;
+  const {a,b}=pair,p=a[0],e=a[5],q=b[0],z=b[5],u=p.screenSpan;
+  const ds=e.rawShoulder!.x-p.rawShoulder!.x,os=z.rawShoulder!.x-q.rawShoulder!.x;
+  if(u<.058||u>.073||!a.every(x=>x.segments!.confidence>=.66&&x.segments!.confidence<=.85&&
+    x.projectedElbow>=150&&x.elbow>=138&&x.image.y>=1.78&&x.metric.z>=-.04&&Math.abs(x.rawWrist!.x-x.rawShoulder!.x)<=.12*x.screenSpan)||
+    !b.every(x=>x.segments!.confidence>=.95&&x.projectedElbow<=49&&x.elbow>=93&&x.elbow<=113&&x.image.y<=-.35&&x.metric.z<=-.98))return false;
+  return e.screenSpan>=1.14*u&&e.screenSpan<=1.28*u&&Math.abs(ds)>=.44*u&&ds*os>0&&Math.abs(ds-os)<=.30*u&&
+    Math.abs(e.rawWrist!.x-p.rawWrist!.x-ds)<=.12*u&&z.rawWrist!.y-q.rawWrist!.y>=.58*u&&
+    e.rawWrist!.y-p.rawWrist!.y>=1.15*u&&e.metric.z-p.metric.z>=.13&&e.reach-p.reach>=.15&&
+    e.projectedElbow>=170&&e.elbow>=154&&e.segments!.confidence<=p.segments!.confidence-.075;
+}
 /** A paired low folded arm retreat plus a phantom depth expansion.
  * A real hook swings the glove independently; here its screen movement
  * is down while the shoulder follows and both compact arms regain depth. */
@@ -1914,11 +1946,15 @@ export function observedCloseBorderGuardRetreat(frames:readonly Observation[],si
  const {a,b}=pair,[p,,e]=a,[q,v,z]=b,u=p.screenSpan;
  if(u<.17||u>.36||[...a,...b].some(x=>x.rearmQuality||x.segments!.confidence<.95)||
  a.some(x=>x.projectedElbow>25||x.image.y<.24||Math.min(x.rawWrist!.x,1-x.rawWrist!.x)>.055)||
- p.elbow<100||e.elbow>100||p.elbow-e.elbow<12||e.reach-p.reach>-.10||e.metric.z-p.metric.z<.10||
+ p.elbow<100||e.elbow>100||e.reach-p.reach>-.10||e.metric.z-p.metric.z<.10||
  q.image.y>-.15||z.image.y<.15||q.elbow-z.elbow<25||z.metric.z-q.metric.z<.10||
  q.headScreen>.85||z.headScreen-q.headScreen<.10)return false;
  const d=(x:Arm,y:Arm,part:'rawWrist'|'rawShoulder',key:'x'|'y')=>(y[part]![key]-x[part]![key])/u;
- return Math.abs(d(p,e,'rawWrist','x'))<.08&&d(p,e,'rawWrist','y')>.16&&
+ const compactRetreat=p.elbow-e.elbow>=8&&a.every(x=>x.projectedElbow<=10&&x.segments!.confidence>=.98)&&
+   p.screenSpan>=.21&&p.screenSpan<=.25&&e.screenSpan>=1.04*u&&e.screenSpan<=1.12*u&&
+   e.metric.z-p.metric.z>=.115&&q.elbow-z.elbow>=29&&z.metric.z-q.metric.z>=.14&&
+   Math.abs(d(p,e,'rawWrist','x'))<.105&&d(q,z,'rawWrist','y')>.51;
+ return (p.elbow-e.elbow>=12&&Math.abs(d(p,e,'rawWrist','x'))<.08||compactRetreat)&&d(p,e,'rawWrist','y')>.16&&
  d(p,e,'rawWrist','y')-d(p,e,'rawShoulder','y')>.12&&
  d(q,z,'rawWrist','y')>.46&&d(q,v,'rawWrist','y')>.17&&d(v,z,'rawWrist','y')>.22;
 }
@@ -7730,7 +7766,8 @@ export class ArmMotionEvidence {
     if(this.closeMode||this.teacher||this.currentSourceInvalid||this.used[side])return false;
     const f=this.history;
     if(!(kind==='slash'&&observedWeakRearRowSlash(f.slice(-4),side))&&!observedSparseBalanceArm(f.slice(-4),side,kind)&&!observedSparseBalanceArm(f.slice(-5),side,kind)&&
-      !(kind==='uppercut'&&(observedFoldedBalanceLift(f.slice(-4),side)||observedRearwardSquatRelease(f.slice(-4),side)))&&
+      !(kind==='uppercut'&&(observedFoldedBalanceLift(f.slice(-4),side)||observedRearwardSquatRelease(f.slice(-4),side)||observedNativeReciprocalSkipLift(f.slice(-7),side)))&&
+      !(kind==='punch'&&observedNativeSkipHangingTransport(f.slice(-6),side))&&
       !(kind!=='slash'&&(observedFarHandlePressReturn(f.slice(-5),side,kind)||observedFarHandlePressReturn(f.slice(-4),side,kind)||observedFarHandlePressReturn(f.slice(-3),side,kind)||observedPairedSuspensionTransport(f.slice(-4),side,kind)||observedPairedSuspensionTransport(f.slice(-3),side,kind))))return false;
     const rest=this.references[side]??f.find(h=>!!h.arms[side])?.arms[side],strike=f[f.length-1]?.arms[side];
     if(!rest||!strike)return false;
