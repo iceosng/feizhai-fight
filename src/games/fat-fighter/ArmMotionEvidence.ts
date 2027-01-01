@@ -514,6 +514,22 @@ export function observedPriorReciprocalBorderLift(frames:readonly Observation[],
   oneGap&&p.elbow-e.elbow>=11&&e.reach-p.reach<=-.15&&p.projectedElbow>=125&&e.projectedElbow<=35&&e.metric.z-p.metric.z>=-.65)&&p.rawWrist!.y-e.rawWrist!.y>=2.2*u&&
  Math.abs(e.rawShoulder!.x-p.rawShoulder!.x)>=.38*u&&Math.abs(e.rawWrist!.x-p.rawWrist!.x)>=.55*u;
 }
+/** Experimental measured 10Hz reciprocal locomotion phase. Require
+ * four actual visible arms, candidate folds/retracts strongly as the
+ * counterpart drops into a long low rear arm during shared shoulder
+ * translation. Veto only, never an inferred hit or blanket locomotion rule. */
+export function observedSparseReciprocalLowGuardSwing(frames:readonly Observation[],side:Side){
+ if(!measuredDelivery(frames,4,85,115,285,315,35))return false;
+ const pair=measuredPair(frames,side);if(!pair)return false;
+ const {a,b}=pair,p=a[0],e=a[3],q=b[0],z=b[3],u=p.screenSpan;
+ if(u<.060||u>.080||a.some(v=>v.segments!.confidence<.94||v.screenSpan<.80*u||v.screenSpan>1.10*u)||b.some(v=>v.segments!.confidence<.60||v.screenSpan<.80*u||v.screenSpan>1.10*u))return false;
+ const ds=e.rawShoulder!.x-p.rawShoulder!.x,os=z.rawShoulder!.x-q.rawShoulder!.x;
+ return ds*os>0&&Math.abs(ds)>=.65*u&&Math.abs(ds-os)<=.25*u&&
+  p.projectedElbow>=90&&e.projectedElbow<=65&&p.elbow>=115&&e.elbow<=110&&p.elbow-e.elbow>=12&&p.reach-e.reach>=.10&&
+  p.image.y>=1.50&&e.image.y<=-.55&&p.metric.z>=.40&&e.metric.z<=-.85&&e.metric.z-p.metric.z<=-1.25&&p.rawWrist!.y-e.rawWrist!.y>=2.2*u&&
+  q.projectedElbow<=50&&q.metric.z<=-.95&&z.projectedElbow>=165&&z.elbow>=145&&z.image.y>=2.4&&z.metric.z>=.10&&z.metric.z-q.metric.z>=1.0&&
+  z.rawWrist!.y-q.rawWrist!.y>=1.0*u&&Math.abs((z.rawWrist!.x-q.rawWrist!.x)-os)<=.45*u;
+}
 export function observedSparseReciprocalLongRetreat(frames:readonly Observation[],side:Side){
  if(!measuredDelivery(frames,4,85,115,285,315,35))return false;
  const pair=measuredPair(frames,side);if(!pair)return false;
@@ -527,6 +543,23 @@ export function observedSparseReciprocalLongRetreat(frames:readonly Observation[
 /** Experimental reciprocal skip observed at a real 15Hz delivery.
  * Veto only: the low long candidate travels backward or along the
  * common shoulder transport while the other observed glove rises. */
+/** Measured low rearward arm sweep while the opposite wrist rises.
+ * At regular 15 Hz the candidate is consistently hanging and finishes
+ * behind the body; the opposite arm, not this arm, supplies the lift.
+ * Veto only, with three real paired observations. */
+export function observedRearwardHangingCross15Hz(frames:readonly Observation[],side:Side):boolean{
+ if(!measuredDelivery(frames,3,60,75,125,145,35))return false;
+ const pair=measuredPair(frames,side);if(!pair)return false;
+ const {a,b}=pair,[p,,e]=a,[q,,z]=b,u=p.screenSpan;
+ if(u<.055||u>.085||![...a,...b].every(v=>v.screenSpan>=.93*u&&v.screenSpan<=1.20*u&&v.rawWrist!.x>.03&&v.rawWrist!.x<.97&&v.rawWrist!.y>.03&&v.rawWrist!.y<.97)||
+   !a.every(v=>v.segments!.confidence>=.93&&v.metric.y>=1.13&&v.image.y>=1.98&&v.reach>=1.24&&v.projectedElbow>=115)||
+   !b.every(v=>v.segments!.confidence>=.48)||e.elbow<145||e.projectedElbow<130||e.metric.z<.10||e.metric.z<p.metric.z-.04||
+   z.elbow>100||z.metric.z>-.90||z.image.y>.25||q.image.y-z.image.y<1.40)return false;
+ const relativeX=(v:Arm)=>v.rawWrist!.x-v.rawShoulder!.x;
+ return Math.abs(relativeX(e)-relativeX(p))>=.72*u&&Math.abs(relativeX(e))>=.65*u&&
+  Math.abs((e.rawWrist!.y-e.rawShoulder!.y)-(p.rawWrist!.y-p.rawShoulder!.y))<=.23*u&&
+  q.rawWrist!.y-z.rawWrist!.y-Math.abs(q.rawShoulder!.y-z.rawShoulder!.y)>=1.40*u;
+}
 export function observedCadenceReciprocalLowArmTransport(frames:readonly Observation[],side:Side){
  const n=frames.length;
  if(n===4?!measuredDelivery(frames,4,60,75,185,215,45):n===5?!measuredDelivery(frames,5,60,75,250,282,45):true)return false;
@@ -775,6 +808,27 @@ export function observedDistantDepthFinishStraight(frames:readonly Observation[]
     Math.abs(e.rawWrist!.x-e.rawShoulder!.x)>.28*u||
     Math.abs(e.rawWrist!.x-p.rawWrist!.x)-Math.abs(e.rawShoulder!.x-p.rawShoulder!.x)<.25*u)return undefined;
   return {rest:p,score:Math.hypot(e.image.x-p.image.x,e.image.y-p.image.y)+.30};
+}
+/** Experimental close paired hand-wrap transport. The observed candidate
+ * hand glides beside a nearly stationary counterpart at the image border,
+ * then retracts in actual measured depth. Reject only a hook endpoint.
+ * The counterpart's out-of-frame coordinate is never used to authorize
+ * any strike; this is a veto based on the visible hand's own geometry. */
+export function observedCloseWrapCrossContactTransport(frames:readonly Observation[],side:Side){
+ if(!measuredDelivery(frames,7,29,72,250,282,45))return false;
+ const pair=measuredPair(frames,side);if(!pair)return false;
+ const {a,b,sign}=pair,p=a[0],e=a[6],q=b[0],z=b[6],u=p.screenSpan;
+ const dir=-sign,edge=(x:Arm)=>dir*(x.rawWrist!.x-.5),peak=a[4];
+ return u>=.36&&u<=.44&&a.every(x=>x.segments!.confidence>=.98&&x.projectedElbow>=60&&x.projectedElbow<=95&&x.elbow>=105&&x.elbow<=132&&x.image.y>=.40&&x.image.y<=.70&&x.image.x*sign<=-.90&&x.reach>=1.22&&x.metric.z<=-.78&&x.rawWrist!.x>.025&&x.rawWrist!.x<.975)&&
+ b.every(x=>x.segments!.confidence>=.94&&x.image.y>=.45&&x.image.y<=.64&&x.reach>=1.0&&x.reach<=1.20&&edge(x)>=.45)&&
+ edge(q)>=.47&&edge(b[5])>=.505&&edge(z)>=.505&&
+ measuredRange(a.map(x=>x.screenSpan))<=.08*u&&
+ measuredRange(a.map(x=>x.rawShoulder!.x))<=.035*u&&measuredRange(a.map(x=>x.rawShoulder!.y))<=.06*u&&
+ measuredRange(b.map(x=>x.rawShoulder!.x))<=.04*u&&
+ measuredRange(a.map(x=>x.rawWrist!.y))<=.15*u&&measuredRange(b.map(x=>x.rawWrist!.x))<=.12*u&&measuredRange(b.map(x=>x.rawWrist!.y))<=.10*u&&
+ dir*(e.rawWrist!.x-p.rawWrist!.x)>=.20*u&&dir*(peak.rawWrist!.x-e.rawWrist!.x)>=.04*u&&
+ Math.abs(e.rawWrist!.x-z.rawWrist!.x)<=.32*u&&Math.abs(e.rawWrist!.y-z.rawWrist!.y)<=.30*u&&
+ e.metric.z-p.metric.z>=.075&&e.metric.z-a[3].metric.z>=.10&&a[3].reach-e.reach>=.035;
 }
 /** A close low crossed wrist glides laterally while the other hand lifts
  * nearly vertically and the active elbow never straightens. A plausible
@@ -2240,6 +2294,24 @@ export function observedCompactGuardStraightSubtype(frames:readonly Observation[
  * current measured observations actually cover low preparation, then
  * an independent wrist lift and elbow reopening near the head. The
  * other arm moves much less; no replay of an old candidate. */
+/** First rising strike at a measured mixed-cadence low-angle delivery.
+ * Both arms are actually visible, only one wrist rises independently,
+ * and a missed observation is never filled by synthetic geometry. */
+export function observedLowAngleFirstRisingArm(frames:readonly Observation[],side:Side):boolean{
+ if(!measuredDelivery(frames,3,38,88,115,140,35))return false;
+ if(frames.slice(1).filter((v,i)=>v.sourceAt!-frames[i].sourceAt!>65).length!==1)return false;
+ const pair=measuredPair(frames,side);if(!pair)return false;
+ const {a,b}=pair,[p,,e]=a,[q,,z]=b,u=p.screenSpan,all=[...a,...b];
+ if(u<.085||u>.115||
+   !all.every(v=>v.screenSpan>=.86*u&&v.screenSpan<=1.10*u&&v.rawWrist!.x>.03&&v.rawWrist!.x<.97&&v.rawWrist!.y>.03&&v.rawWrist!.y<.97)||
+   !a.every(v=>v.segments!.confidence>=.92)||!b.every(v=>v.segments!.confidence>=.96&&v.projectedElbow<=12)||
+   p.projectedElbow>35||e.projectedElbow<110||p.elbow>105||e.elbow<130||e.elbow-p.elbow<30||
+   p.image.y<-.60||e.image.y> -1.30||e.reach-p.reach<.38||e.metric.z>-.90||e.metric.z>p.metric.z-.04)return false;
+ const rise=p.rawWrist!.y-e.rawWrist!.y,sy=Math.abs(e.rawShoulder!.y-p.rawShoulder!.y);
+ return rise>=u&&rise-sy>=.90*u&&Math.abs(e.rawShoulder!.x-p.rawShoulder!.x)<=.16*u&&sy<=.22*u&&
+  Math.abs(e.rawWrist!.x-p.rawWrist!.x)<=.60*u&&Math.abs(z.rawWrist!.x-q.rawWrist!.x)<=.11*u&&
+  Math.abs(z.rawWrist!.y-q.rawWrist!.y)<=.42*u&&z.metric.z<=-1.05;
+}
 export function observedWidePhaseUppercutReturn(frames:readonly Observation[],side:Side):boolean{
  if(!measuredDelivery(frames,3,78,90,160,175,35))return false;
  const pair=measuredPair(frames,side);if(!pair)return false;
@@ -7815,7 +7887,8 @@ export class ArmMotionEvidence {
       observedCloseSparseLowHookSway(this.transportHistory.slice(-6),side)||
       observedCloseLowGuardLiftHook(this.transportHistory.slice(-8),side)||
       observedClosePinnedShoulderHook(this.transportHistory.slice(-4),side)||
-      observedCloseCrossedLowSlideHook(this.transportHistory.slice(-8),side);
+      observedCloseCrossedLowSlideHook(this.transportHistory.slice(-8),side)||
+      observedCloseWrapCrossContactTransport(this.transportHistory.slice(-7),side);
   }
   oppositePinnedScalePunch(side:Side){
     if(!this.closeCandidate||this.teacher||this.currentSourceInvalid||this.lastHit?.side===side||
@@ -7858,10 +7931,10 @@ export class ArmMotionEvidence {
     const f=this.history;
     if(!(kind==='slash'&&observedWeakRearRowSlash(f.slice(-4),side))&&!observedSparseBalanceArm(f.slice(-4),side,kind)&&!observedSparseBalanceArm(f.slice(-5),side,kind)&&
       !(kind==='uppercut'&&(observedFoldedBalanceLift(f.slice(-4),side)||observedRearwardSquatRelease(f.slice(-4),side)||observedNativeReciprocalSkipLift(f.slice(-7),side)))&&
-      !(kind==='punch'&&(observedNativeSkipHangingTransport(f.slice(-6),side)||observedCadenceReciprocalLowArmTransport(this.skipProofHistory.slice(-4),side)||observedCadenceReciprocalLowArmTransport(this.skipProofHistory.slice(-5),side)))&&
+      !(kind==='punch'&&(observedNativeSkipHangingTransport(f.slice(-6),side)||observedCadenceReciprocalLowArmTransport(this.skipProofHistory.slice(-4),side)||observedCadenceReciprocalLowArmTransport(this.skipProofHistory.slice(-5),side)||observedRearwardHangingCross15Hz(f.slice(-3),side)))&&
       !(kind!=='slash'&&(observedReciprocalLocomotionLift(f.slice(-8),side)||observedReciprocalLocomotionLift(f.slice(-3),side)))&&
       !(kind!=='slash'&&observedPriorReciprocalBorderLift(this.skipProofHistory.slice(-8),side))&&
-      !(kind==='uppercut'&&observedSparseReciprocalLongRetreat(this.skipProofHistory.slice(-4),side))&&
+      !(kind==='uppercut'&&(observedSparseReciprocalLongRetreat(this.skipProofHistory.slice(-4),side)||observedSparseReciprocalLowGuardSwing(this.skipProofHistory.slice(-4),side)))&&
       !(kind!=='slash'&&(observedFarHandlePressReturn(f.slice(-5),side,kind)||observedFarHandlePressReturn(f.slice(-4),side,kind)||observedFarHandlePressReturn(f.slice(-3),side,kind)||observedPairedSuspensionTransport(f.slice(-4),side,kind)||observedPairedSuspensionTransport(f.slice(-3),side,kind))))return false;
     const rest=this.references[side]??f.find(h=>!!h.arms[side])?.arms[side],strike=f[f.length-1]?.arms[side];
     if(!rest||!strike)return false;
@@ -7924,7 +7997,7 @@ export class ArmMotionEvidence {
   confirmsSparseUppercutReturn(side:Side){
     return !this.closeMode&&!this.teacher&&!this.currentSourceInvalid&&!this.used[side]&&
       this.arms[side].kind==='uppercut'&&!this.canPush()&&this.canHit(side)&&
-      (observedSparseUppercutReturn(this.history.slice(-4),side)||observedWidePhaseUppercutReturn(this.history.slice(-3),side));
+      (observedSparseUppercutReturn(this.history.slice(-4),side)||observedWidePhaseUppercutReturn(this.history.slice(-3),side)||(!this.lastHit&&observedLowAngleFirstRisingArm(this.history.slice(-3),side)));
   }
   confirmsSparseTrackingReturnPulse(side:Side,allowObliqueFar=false){
     return !this.closeMode&&!this.teacher&&!this.currentSourceInvalid&&!this.used[side]&&

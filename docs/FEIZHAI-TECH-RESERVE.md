@@ -652,3 +652,6 @@ Separate preview mirroring, anatomical skeletal coordinates, fighter root facing
 
 ## Phase 149: actual-game evidence versus raw detector
 Compare recognition, readiness, attack admission and contact separately. A source-window partial recovery is not population precision or recall. Keep strict independent actor holdouts and source rights/provenance; retain fixed labels and separate same-actor crop/cadence variants. Do not infer missing joints from interpolation for attack admission.
+
+## Phase 150: data selection and sparse positive/negative separation
+Distinct adult participants, frontal/side/crop variants and full/upper modes must retain actor group assignments. Search for rights-cleared adult sport video; exclude noncommercial youth collections and datasets with unclear media provenance. Freeze broad times and family before inference; separate visually exact labels from multiperson exploratory tracking. At irregular cadence do not create synthetic observations or lower the global return safety; any experimental earlier-geometry veto must use genuine previous measured frames only and must not grant an attack. A future learned temporal model must be evaluated on actor-disjoint held-out, time-localized real labels, not clip-mixed splits or training accuracy.
