@@ -1,0 +1,3 @@
+# Sources
+
+UW IOM: Parsa et al., Mendeley v3 DOI 10.17632/xwzzkxtf9s.3, CC BY 4.0, adult development IDs 07–10; labels and stored AVI frame counts differ. Visual broad ordinary intervals frozen before inference. KARD: Gaglio, Lo Re, Morana, Mendeley v1 DOI 10.17632/k28dtm7tr6.1 CC BY 4.0, 04–05 e01 development IDs, held-out 06–10 not read. DVIDS331978: Sgt. David Greeson, 27th Public Affairs Detachment via DVIDS, https://www.dvidshub.net/video/331978/punching-clock, public domain visual-only, no DoD endorsement. One actor, pre-frozen broad arm action windows and portrait ordinary, no exact combat label. All original footage local only, no redistribution/audio. See finite source manifests and SHA evidence.
