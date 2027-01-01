@@ -657,6 +657,35 @@ export function observedSparseRoundSweepApproach(frames:readonly FastSideFrame[]
  * itself pass the ordinary chamber admission. Require an observed
  * near-ground preparation, a folded outward excursion, then independently
  * measured inward foot lift and projected opening. Never fill gaps. */
+/** A full-body side extension can clear the old chamber threshold
+ * between sparse real observations. The support shoe must stay planted
+ * while a visible folded active leg lifts, opens and travels laterally.
+ * Require both image and metric knee evidence and no assumed frame. */
+export function observedSparseSideLeanExtension(frames:readonly FastSideFrame[],side:Side):boolean{
+ if(frames.length!==4||!frames.every(f=>f.fromSource))return false;
+ const [p,m,k,e]=frames,o=side==='left'?'right':'left',u=p.torso;
+ if(!Number.isFinite(u)||u<.14||u>.19||frames.some((f,i)=>!Number.isFinite(f.at)||!Number.isFinite(f.wallAt)||!Number.isFinite(f.torso)||!Number.isFinite(f.profile)||
+  f.torso<.65*u||f.torso>1.08*u||i>0&&(f.at-frames[i-1].at<75||f.at-frames[i-1].at>86||Math.abs(f.wallAt!-frames[i-1].wallAt!-(f.at-frames[i-1].at))>26)))return false;
+ if(p.profile<.64||p.profile>.80||m.profile<.64||m.profile>.81||k.profile<.76||k.profile>.95||e.profile<.85||e.profile>1.06||
+  e.torso/u<.68||e.torso/u>.82||k.torso/u<.80||k.torso/u>.93)return false;
+ const shoe=p.supportPoints?.[o],foot=p.feet[o];
+ if(!shoe||!frames.every(f=>{
+  const a=f.legs[side],b=f.legs[o],z=f.supportPoints?.[o],s=f.supportPoints?.[side],da=f.frontDepth?.[side],db=f.frontDepth?.[o];
+  return !!z&&!!s&&!!da&&!!db&&da.confidence>=.93&&db.confidence>=.93&&a.trusted&&b.trusted&&f.supportVisible[side]&&f.supportVisible[o]&&
+   [a.bend,a.projected,a.knee,a.ankle,a.screenKnee,a.screenAnkle,a.lateral,b.bend,b.projected,b.screenAnkle,
+   f.feet[side].x,f.feet[side].y,f.feet[o].x,f.feet[o].y].every(Number.isFinite)&&b.bend>=140&&b.projected>=160&&b.screenAnkle>=1.25&&
+   Math.hypot(f.feet[o].x-foot.x,f.feet[o].y-foot.y)<=.225*u&&
+   Math.hypot(z.heel.x-shoe.heel.x,z.heel.y-shoe.heel.y)<=.225*u&&Math.hypot(z.toe.x-shoe.toe.x,z.toe.y-shoe.toe.y)<=.12*u;
+ }))return false;
+ const [a,b,c,d]=frames.map(f=>f.legs[side]),dir=Math.sign(e.feet[side].x-e.feet[o].x);
+ if(!dir)return false;
+ return a.bend>=130&&a.projected>=140&&Math.abs(p.feet[side].y-p.feet[o].y)<=.12*u&&
+  b.bend<=94&&b.projected>=125&&b.projected<=155&&p.feet[side].y-m.feet[side].y>=.53*u&&
+  c.bend-b.bend>=35&&d.bend-b.bend>=39&&c.projected>=143&&d.projected>=155&&c.screenKnee<=-.23&&d.screenKnee<=-.35&&d.screenAnkle<=-.35&&
+  p.feet[side].y-k.feet[side].y>=1.35*u&&p.feet[side].y-e.feet[side].y>=1.60*u&&
+  dir*(e.feet[side].x-p.feet[side].x)>=1.35*u&&dir*(e.feet[side].x-e.feet[o].x)>=1.0*u&&
+  Math.abs(b.lateral)<=.30&&dir*c.lateral>=1.35&&dir*d.lateral>=1.9;
+}
 export function observedVerySparseRoundSweep(frames:readonly FastSideFrame[],side:Side):boolean{
  if(frames.length!==4||!frames.every(f=>f.fromSource))return false;
  const [p,,k,e]=frames,other=side==='left'?'right':'left',u=Math.min(...frames.map(f=>f.torso));
@@ -1101,6 +1130,11 @@ class MetricLegCue {
     // Keep the anatomical side decided in the chamber while the same
     // support foot stays planted, even if the detector's labels swap.
     if(!previous||(!samePhysicalSupport&&previous.measuredSide!==side)){
+      if(!previous&&now>=this.next&&observedSparseSideLeanExtension(this.cadenceHistory.slice(-4),side)){
+        this.phase={side,measuredSide:side,at:now,minAngle:a.bend,minProjected:a.projected,dualExtensionSamples:0,flexFootY:a.ankle,samples:4,fired:true,support:{...feet[other]},before:[],
+          kicked:{at:now,bend:a.bend,projected:a.projected,ankle:a.ankle,screenY:feet[side].y}};
+        this.next=now+360;return {active:true,side,kind:'kick'};
+      }
       if(a.bend>125)return {active:false};
       this.phase={side,measuredSide:side,at:now,minAngle:a.bend,minProjected:a.projected,dualExtensionSamples:0,flexFootY:a.ankle,samples:1,fired:false,support:{...feet[other]},before:this.history.filter(f=>f.at<now&&now-f.at<=185)};
       // An actual sparse preparatory fold and opening can precede the

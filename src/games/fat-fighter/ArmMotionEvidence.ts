@@ -160,6 +160,73 @@ export function observedSeatedVerticalFoldLift(frames:readonly Observation[],sid
    e.reach-p.reach<=.14&&Math.abs(peak.metric.z-rest.metric.z)<=.12&&dist(peak.metric,q.metric)<.045&&
    u.projectedElbow<=50&&u.image.y>=.32&&u.image.y<=.55&&v.image.y-u.image.y>=.47&&z.metric.z-u.metric.z>=.34&&z.image.y-u.image.y>=.65;
 }
+/** Measured coordinated body lean and paired balance-arm transport
+ * in upper-only tracking. The extended arm moves sideways while its
+ * measured depth retreats, both hip-relative axes shift and the opposite
+ * folded wrist rises. This is a veto, not a leg action. */
+/** Earlier observed stage of the same visible upper-only side-balance
+ * motion. A real folded arm unfolds laterally without forward depth
+ * while the opposite arm rises during a measured shoulder tilt. The
+ * decision uses only the four already delivered observations. */
+export function observedDistantEarlySideLeanBalance(frames:readonly Observation[],side:Side){
+ if(!measuredDelivery(frames,4,76,90,228,265,48))return false;
+ const pair=measuredPair(frames,side);if(!pair)return false;
+ const {a,b,sign}=pair,[p,m,k,e]=a,[u,v,w,z]=b,span=p.screenSpan;
+ if(span<.077||span>.113||![...a,...b].every(q=>q.screenSpan>=.94*span&&q.screenSpan<=1.14*span&&q.segments!.confidence>=.88&&!!q.hipImage&&[q.hipImage.x,q.hipImage.y].every(Number.isFinite))||
+  !b.every(q=>q.segments!.confidence>=.94&&q.image.x*sign>=.43&&q.image.x*sign<=1.08&&q.projectedElbow>=45&&q.projectedElbow<=93))return false;
+ return p.elbow<=108&&m.elbow<=100&&k.elbow<=101&&p.projectedElbow<=25&&m.projectedElbow<=22&&k.projectedElbow<=18&&
+  p.image.x*sign>=.30&&p.image.x*sign<=.49&&m.image.x*sign>=.20&&m.image.x*sign<=.41&&k.image.x*sign<=.51&&e.image.x*sign>=1.04&&
+  e.projectedElbow>=145&&e.elbow>=140&&m.reach<=1.02&&e.reach-m.reach>=.40&&Math.abs(e.metric.z-m.metric.z)<=.06&&
+  u.image.y>=.70&&v.image.y<=.38&&w.image.y<=.10&&z.image.y<=-.08&&u.image.y-z.image.y>=.80&&u.metric.z-z.metric.z>=.27&&
+  z.rawShoulder!.y-u.rawShoulder!.y>=.035&&Math.abs(e.rawShoulder!.y-p.rawShoulder!.y)<=.012&&
+  e.hipImage!.y-p.hipImage!.y>=.30&&e.hipImage!.x*sign-m.hipImage!.x*sign>=.55;
+}
+export function observedDistantSideLeanBalance(frames:readonly Observation[],side:Side){
+ if(!measuredDelivery(frames,4,76,90,228,265,48))return false;
+ const pair=measuredPair(frames,side);if(!pair)return false;
+ const {a,b,sign}=pair,[p,m,k,e]=a,[u,,w,z]=b,span=p.screenSpan;
+ if(span<.077||span>.113||![...a,...b].every(q=>q.screenSpan>=.94*span&&q.screenSpan<=1.14*span&&q.segments!.confidence>=.84&&!!q.hipImage&&[q.hipImage.x,q.hipImage.y].every(Number.isFinite))||
+  !b.every(q=>q.segments!.confidence>=.94&&q.image.x*sign>=.52&&q.image.x*sign<=1.07&&q.projectedElbow>=45&&q.projectedElbow<=92))return false;
+ return p.elbow<=100&&p.projectedElbow<=25&&m.elbow<=101&&m.projectedElbow<=15&&
+  p.image.x*sign>=.20&&p.image.x*sign<=.41&&m.image.x*sign<=.51&&k.image.x*sign>=.95&&e.image.x*sign>=1.1&&
+  k.projectedElbow>=145&&e.projectedElbow>=161&&k.elbow>=140&&e.elbow>=145&&p.reach<=1.02&&e.reach-p.reach>=.40&&
+  e.metric.z-p.metric.z>=.20&&e.metric.z-k.metric.z>=.18&&
+  u.image.y-w.image.y>=.37&&z.image.y-w.image.y>=.23&&w.reach-u.reach>=.18&&u.metric.z-w.metric.z>=.23&&
+  z.rawShoulder!.y-u.rawShoulder!.y>=.045&&Math.abs(e.rawShoulder!.y-p.rawShoulder!.y)<=.012&&
+  e.hipImage!.y-p.hipImage!.y>=.36&&z.hipImage!.y-u.hipImage!.y>=.35;
+}
+/** Both hands open low and retreat together, then remain in a measured
+ * stable paired pose. No independent forward hook is supported. */
+export function observedPairedLowPalmRelease(frames:readonly Observation[],side:Side,peak:Arm,rest:Arm){
+ if(!measuredDelivery(frames,5,61,74,248,282,40))return false;
+ const pair=measuredPair(frames,side);if(!pair||!measuredArmGeometry(peak)||!measuredArmGeometry(rest))return false;
+ const {a,b,sign}=pair,[p,,,q,e]=a,span=p.screenSpan;
+ if(span<.36||span>.45||![...a,...b].every(v=>v.screenSpan>=.97*span&&v.screenSpan<=1.04*span&&v.segments!.confidence>=.97&&
+  v.elbow>=85&&v.elbow<=110&&v.projectedElbow>=59&&v.projectedElbow<=85&&v.image.y>=.72&&v.headScreen>=1.25)||
+  !a.every(v=>v.image.x*sign<=-.15)||!b.every(v=>v.image.x*sign>=.13)||
+  measuredRange(a.map(v=>v.image.x))>.16||measuredRange(b.map(v=>v.image.x))>.14||measuredRange(a.map(v=>v.image.y))>.16||measuredRange(b.map(v=>v.image.y))>.16)return false;
+ return rest.projectedElbow<=16&&rest.elbow<=95&&rest.image.x*sign>=.18&&rest.image.y>=.40&&rest.image.y<=.60&&
+  peak.projectedElbow>=60&&peak.projectedElbow<=85&&peak.image.y>=.76&&peak.image.y-rest.image.y>=.25&&
+  peak.metric.z-rest.metric.z>=.12&&e.metric.z-rest.metric.z>=.14&&peak.reach-rest.reach<=.13&&dist(peak.metric,q.metric)<.05;
+}
+/** A compact hand lowers from the face to the chest and settles
+ * for five actual observations; the opposite compact wrist remains low.
+ * Require a known folded high rest and no independent forward drive,
+ * not a blanket low-arm veto. */
+export function observedSparseFaceToChestSettle(frames:readonly Observation[],side:Side,peak:Arm,rest:Arm){
+ if(!measuredDelivery(frames,5,61,74,248,282,40))return false;
+ const pair=measuredPair(frames,side);if(!pair||!measuredArmGeometry(peak)||!measuredArmGeometry(rest))return false;
+ const {a,b,sign}=pair,[p,,k,,e]=a,span=p.screenSpan;
+ if(span<.18||span>.23||![...a,...b].every(x=>x.screenSpan>=.96*span&&x.screenSpan<=1.07*span&&x.segments!.confidence>=.98)||
+  !a.every(x=>x.elbow>=98&&x.elbow<=115&&x.projectedElbow>=37&&x.projectedElbow<=55&&x.image.y>=.37&&x.image.y<=.58&&x.image.x*sign<=-.24)||
+  !b.every(x=>x.elbow>=87&&x.elbow<=108&&x.projectedElbow<=29&&x.image.y>=.44&&x.image.y<=.64&&x.headScreen>=1.10)||
+  measuredRange(a.map(x=>x.image.x))>.10||measuredRange(a.map(x=>x.image.y))>.14||measuredRange(a.map(x=>x.metric.z))>.12||
+  measuredRange(b.map(x=>x.image.y))>.09||measuredRange(b.map(x=>x.metric.z))>.07)return false;
+ return rest.projectedElbow<=12&&rest.elbow<=110&&rest.image.y<=-.30&&rest.headScreen<=.45&&
+  peak.projectedElbow>=40&&peak.projectedElbow<=55&&peak.image.y>=.45&&peak.headScreen>=.95&&peak.image.y-rest.image.y>=.80&&
+  Math.abs(peak.metric.z-rest.metric.z)<=.07&&peak.reach-rest.reach<=.23&&
+  e.image.y>=.44&&e.metric.y>=.48&&dist(k.metric,peak.metric)<.045;
+}
 export function observedCloseHighDiagonalOpening(frames:readonly Observation[],side:Side){
  if(!measuredDelivery(frames,4,38,46,118,134,36))return undefined;
  const pair=measuredPair(frames,side);if(!pair)return undefined;
@@ -7531,8 +7598,14 @@ export class ArmMotionEvidence {
           delete this.pending[s];continue;
         }
       }
+      if(!used&&this.closeCandidate&&!this.closeMode&&!this.teacher&&!this.currentSourceInvalid&&(observedDistantSideLeanBalance(frontalFrames,s)||observedDistantEarlySideLeanBalance(frontalFrames,s)||observedDistantEarlySideLeanBalance(frontalFrames,s==='left'?'right':'left'))){
+        this.used[s]={at:now,rest:frontalFrames[0].arms[s]!,strike:a};delete this.pending[s];continue;
+      }
       if(!used&&this.closeMode&&!this.currentSourceInvalid){
         const arc=this.pending[s];
+        if(!this.teacher&&arc&&(arc.best.kind==='hook'&&observedPairedLowPalmRelease([...sideStepWindow.slice(-4),{at:now,sourceAt:this.currentSourceAt,arms}],s,arc.arm,arc.rest)||arc.best.kind==='punch'&&observedSparseFaceToChestSettle([...sideStepWindow.slice(-4),{at:now,sourceAt:this.currentSourceAt,arms}],s,arc.arm,arc.rest))){
+          this.used[s]={at:now,rest:arc.rest,strike:arc.arm};delete this.pending[s];continue;
+        }
         if(!this.teacher&&arc&&(observedSparseOuterArcReturn([...sideStepWindow.slice(-3),{at:now,sourceAt:this.currentSourceAt,arms}],s,arc.arm,arc.rest)||arc.best.kind==='uppercut'&&observedSeatedVerticalFoldLift([...sideStepWindow.slice(-4),{at:now,sourceAt:this.currentSourceAt,arms}],s,arc.arm,arc.rest))){
           this.used[s]={at:now,rest:arc.rest,strike:arc.arm};delete this.pending[s];continue;
         }
@@ -7886,7 +7959,7 @@ export class ArmMotionEvidence {
           const observedRowCollapse=kind==='punch'&&!this.currentSourceInvalid&&!this.teacher&&observedReciprocalRowCollapse(frontalFrames,s,pk,rest);
           const rowOpp=this.used[otherSide];
           const observedRowFinish=kind==='hook'&&!this.currentSourceInvalid&&!this.teacher&&rowOpp?.rowTransport===true&&now-rowOpp.at<=300&&observedReciprocalRowFinish(rowFrames,s,pk,rest);
-          const badAssociation=!this.currentSourceInvalid&&!this.teacher&&(kind==='uppercut'&&(observedSparseOuterArcReturn([...sideStepWindow.slice(-3),{at:now,sourceAt:this.currentSourceAt,arms}],s,pk,rest)||observedSeatedVerticalFoldLift([...sideStepWindow.slice(-4),{at:now,sourceAt:this.currentSourceAt,arms}],s,pk,rest))||kind==='hook'&&observedSparseCompactCrossDown(frontalFrames,s,pk,rest)||observedRowCollapse||observedRowFinish||kind==='hook'&&observedLowRowHandleTransport(frontalFrames,s,pk,rest)||observedPendingAssociationOrLowGlove(kind,pk,rest,a,otherArm,s)||kind==='punch'&&observedLowOutwardReassociation(frontalFrames,s,pk,rest)||observedPendingAssociationFinish(frontalFrames,s,kind,pk,rest)||observedForegroundFinishContradiction(frontalFrames,s,kind,pk,rest)||observedOrdinaryClosePlateau(frontalFrames,s,kind,pk,rest)||kind==='hook'&&observedSettledCrossedGesture(this.transportHistory.slice(-7),s,pk,rest)||kind==='hook'&&observedSparseTurningGuardFinish(frontalFrames.slice(-4),s,pk,rest)||kind==='punch'&&observedSparsePairedLoweringFinish(frontalFrames.slice(-4),s,pk,rest)||kind==='hook'&&(observedSettledLowLoweringFinish([...this.history.slice(-6),{at:now,sourceAt:this.currentSourceAt,arms}],s,pk,rest)||observedWeakPairedHookFinish([...this.history.slice(-6),{at:now,sourceAt:this.currentSourceAt,arms}],s,pk,rest)));
+          const badAssociation=!this.currentSourceInvalid&&!this.teacher&&(kind==='uppercut'&&(observedSparseOuterArcReturn([...sideStepWindow.slice(-3),{at:now,sourceAt:this.currentSourceAt,arms}],s,pk,rest)||observedSeatedVerticalFoldLift([...sideStepWindow.slice(-4),{at:now,sourceAt:this.currentSourceAt,arms}],s,pk,rest))||kind==='hook'&&(observedSparseCompactCrossDown(frontalFrames,s,pk,rest)||this.closeMode&&observedPairedLowPalmRelease([...sideStepWindow.slice(-4),{at:now,sourceAt:this.currentSourceAt,arms}],s,pk,rest))||observedRowCollapse||observedRowFinish||kind==='hook'&&observedLowRowHandleTransport(frontalFrames,s,pk,rest)||observedPendingAssociationOrLowGlove(kind,pk,rest,a,otherArm,s)||kind==='punch'&&(observedLowOutwardReassociation(frontalFrames,s,pk,rest)||this.closeMode&&observedSparseFaceToChestSettle([...sideStepWindow.slice(-4),{at:now,sourceAt:this.currentSourceAt,arms}],s,pk,rest))||observedPendingAssociationFinish(frontalFrames,s,kind,pk,rest)||observedForegroundFinishContradiction(frontalFrames,s,kind,pk,rest)||observedOrdinaryClosePlateau(frontalFrames,s,kind,pk,rest)||kind==='hook'&&observedSettledCrossedGesture(this.transportHistory.slice(-7),s,pk,rest)||kind==='hook'&&observedSparseTurningGuardFinish(frontalFrames.slice(-4),s,pk,rest)||kind==='punch'&&observedSparsePairedLoweringFinish(frontalFrames.slice(-4),s,pk,rest)||kind==='hook'&&(observedSettledLowLoweringFinish([...this.history.slice(-6),{at:now,sourceAt:this.currentSourceAt,arms}],s,pk,rest)||observedWeakPairedHookFinish([...this.history.slice(-6),{at:now,sourceAt:this.currentSourceAt,arms}],s,pk,rest)));
           const ruleAllowed=!badAssociation&&!reciprocalReturn&&!scaleReturn&&!collapsedGuard&&!ropeReturn&&!compactClose&&!turnedRise&&!loweredGuard&&!passiveOpposite&&!weakReturnRise&&!foldedStrikeVeto(kind,pk.elbow,pk.projectedElbow,pk.headScreen,true)&&(kind!=='punch'||straightProof&&!nearFaceCover);
           // Optional calibration only sees already tracked, confirmed excursions.
           // The default recognizer and bilateral/presence guards remain unchanged.
