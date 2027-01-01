@@ -1,0 +1,7 @@
+# Phase 143 visual QA sources
+Official public-domain DVIDS sources screened before silent video stream retrieval; neither soundtrack nor source video/stills archived.
+- [551830 split jack forward](https://www.dvidshub.net/video/551830/split-jack-forward), [558593 speed skaters](https://www.dvidshub.net/video/558593/speed-skaters), [551387 Highland Flings](https://www.dvidshub.net/video/551387/highland-flings), CPT Matthew Holfinger. Same exercise series, may overlap previous athletes. New intervals/crop/cadences do not by themselves count as independent.
+- [756778 lead hand punch](https://www.dvidshub.net/video/756778/lead-hand-punch), Bruce Hardcastle. Earlier actual physical event, new tighter crop and cadence.
+- [154522 Simple Chair Workout](https://www.dvidshub.net/video/154522/fit-duty-simple-chair-workout), War.gov, Temeria Sandifer; adult seated exercise. [851370 Kickboxing Class](https://www.dvidshub.net/video/851370/kickboxing-class), PO2 Tristan Labuguen; previously screened adult foreground boxer. Broad upper-arm labels only, full frames exploratory due cropping; same prior source groups.
+- [1018795 Heritage Workout](https://www.dvidshub.net/video/1018795/air-university-takes-heritage-workout-1-birth-air-force), SSgt Mikayla Cardona, screened but excluded due fast edits, group shots, text overlays.
+See [DVIDS restrictions](https://www.dvidshub.net/about/copyright). No endorsement implied.
