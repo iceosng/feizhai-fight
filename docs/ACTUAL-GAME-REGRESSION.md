@@ -25,3 +25,5 @@
 首次探索性视频尚未形成正确的攻击预期时，PTS_OBSERVE_ONLY=1 可在实际浏览器交付模式记录完整识别、接触、伤害与时间轴，保留所有输入/接触/时钟/健康一致性断言，只不假定必定有攻击或必定无攻击。日志明确标记 observation only。随后必须使用捕捉前冻结的真实标签独立评分；不能把完整证据日志 PASS 当正确识别。已审核的回归用例不启用此模式。
 
 Phase139 V130: 505 previous cases/45217 actual observations complete, identical. Three strict targets (two false contacts removed, one true short knee restored) and ten new ordinary clean behavior cases added to the protection set, total 518/46728. Of ten new ordinary cases nine were majority ready; one was unready and not part of independent negative precision. The capture integrity gate excludes actual stale interruptions and incompatible display-size preflight before looking at outcome; never choose a sampling variant based on damage.
+
+Phase140 V131 explicitly replaces one earlier broad arm case (756778 lead straight upper at 417ms was incorrectly an uppercut16HP; now punch8HP). 517 unchanged historical cases/46698 observations passed exactly, two targeted strict cases and ten fresh clean behavior cases added, total 529/47713. Independent ready negative/positive gate is separate.

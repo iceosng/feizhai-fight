@@ -1523,6 +1523,54 @@ export function observedMixedReciprocalWave(frames:readonly Observation[],side:S
  return d(m,e,'y')<=-3.20&&d(k,v,'y')<=-1.0&&d(v,e,'y')<=-1.8&&d(j,z,'y')>=2.65&&
   d(h,z,'y')>=1.75&&Math.abs(d(m,e,'x'))<=.70&&Math.abs(d(j,z,'x'))<=.50;
 }
+/** Lateral locomotion with both arms already extended outward.
+ * Each wrist travels with its own shoulder; the candidate's depth
+ * withdraws rather than drives forward. Do not count a change in
+ * estimated elbow angle caused by the shifting torso as a straight. */
+export function observedExtendedLateralTransport(frames:readonly Observation[],side:Side){
+ if(!measuredDelivery(frames,4,63,72,195,205,25))return false;
+ const pair=measuredPair(frames,side);if(!pair)return false;
+ const {a,b}=pair,p=a[0],e=a[3],q=b[0],z=b[3],u=Math.min(...a.map(x=>x.screenSpan)),dir=Math.sign(p.image.x);
+ if(!dir||u<.054||u>.075||Math.max(...a.map(x=>x.screenSpan))>1.18*u||
+  [...a,...b].some(x=>x.rearmQuality||x.segments!.confidence<.95||x.projectedElbow<164||x.headScreen<1.60)||
+  a.some(x=>x.image.x*dir<1.06||x.metric.x*dir<.99||Math.abs(x.image.y)>.24||x.metric.z<-.47||x.elbow<132)||
+  b.some(x=>x.image.x*dir> -1.04||x.metric.x*dir>-.95||x.image.y>-.78||x.image.y<-1.25||x.elbow<142)||
+  e.elbow-p.elbow<30||e.elbow<168||e.metric.z-p.metric.z<.20||e.metric.z<-.25||
+  e.reach-p.reach>.10||Math.abs(e.metric.y-p.metric.y)>.20)return false;
+ const raw=(x:Arm,y:Arm,key:'x'|'y')=>((y.rawWrist![key]-y.rawShoulder![key])-(x.rawWrist![key]-x.rawShoulder![key]))/u;
+ const shift=(x:Arm,y:Arm,key:'x'|'y')=>(y.rawShoulder![key]-x.rawShoulder![key])/u;
+ const w=(x:Arm,y:Arm)=>(y.rawWrist!.x-x.rawWrist!.x)/u;
+ const t=Math.sign(shift(p,e,'x'));
+ return !!t&&shift(p,e,'x')*t>=.61&&shift(q,z,'x')*t>=.61&&w(p,e)*t>=.45&&w(q,z)*t>=.81&&
+  Math.abs(raw(p,e,'x'))<=.25&&Math.abs(raw(q,z,'x'))<=.30&&
+  a.every(x=>Math.abs(raw(p,x,'y'))<=.28&&Math.abs(raw(p,x,'x'))<=.27)&&
+  b.every(x=>Math.abs(raw(q,x,'x'))<=.32&&Math.abs(raw(q,x,'y'))<=.31)&&
+  a.every((x,i)=>i===0||shift(a[i-1],x,'x')*t>0)&&b.every((x,i)=>i===0||shift(b[i-1],x,'x')*t>0);
+}
+/** A straight from an already high compact guard. The terminal
+ * projected forearm opens while the wrist approaches the head's screen
+ * position; the opposite guard remains compact. A low rising chamber
+ * is absent. This only resolves a disagreement with an already eligible
+ * metric punch, not a new hit or a general uppercut veto. */
+export function observedCompactGuardStraightSubtype(frames:readonly Observation[],side:Side){
+ if(!measuredDelivery(frames,6,38,46,200,213,35))return false;
+ const pair=measuredPair(frames,side);if(!pair)return false;
+ const {a,b}=pair,p=a[0],e=a[5],u=Math.min(...a.map(x=>x.screenSpan)),dir=Math.sign(e.image.x);
+ if(!dir||u<.060||u>.073||Math.max(...a.map(x=>x.screenSpan))>1.12*u||
+  [...a,...b].some(x=>x.rearmQuality||x.segments!.confidence<.95)||
+  a.some(x=>x.image.x*dir<.18||x.metric.y>.04||x.metric.z>-.92||x.image.y>.01)||
+  a.slice(0,-1).some(x=>x.elbow<87||x.elbow>112||x.projectedElbow>16)||
+  b.some(x=>x.elbow<85||x.elbow>112||x.projectedElbow>15||x.image.y>-.24||x.image.y<-.46)||
+  p.headScreen<.80||p.headScreen>.97||e.headScreen>.29||e.headScreen<.12||
+  e.elbow<117||e.elbow>131||e.elbow-p.elbow<25||e.projectedElbow<115||
+  e.projectedElbow-a[4].projectedElbow<100||e.metric.y>-.25||e.metric.y<-.35||
+  p.image.y<-.22||e.image.y>-.55||e.image.y<-.76)return false;
+ const d=(x:Arm,y:Arm,key:'x'|'y')=>((y.rawWrist![key]-y.rawShoulder![key])-(x.rawWrist![key]-x.rawShoulder![key]))/u;
+ return d(p,e,'y')<=-.47&&d(p,e,'y')>=-.62&&Math.abs(d(p,e,'x'))<=.20&&
+  Math.abs(d(b[0],b[5],'y'))<=.10&&Math.abs(d(b[0],b[5],'x'))<=.12&&
+  (e.rawWrist!.y-p.rawWrist!.y)/u<=-.75&&Math.abs(e.rawShoulder!.y-p.rawShoulder!.y)/u<=.36&&
+  e.image.y-p.image.y<=-.43&&a[4].headScreen-e.headScreen>=.08;
+}
 /** A wider framing phase of the already eligible 12Hz uppercut. Three
  * current measured observations actually cover low preparation, then
  * an independent wrist lift and elbow reopening near the head. The
@@ -7122,7 +7170,7 @@ export class ArmMotionEvidence {
   reserveObservedReciprocalWave(side:Side,now:number,hook=false){
     if(this.closeMode||this.teacher||this.currentSourceInvalid)return false;
     const f=this.waveHistory;
-    if(![4,5].some(n=>observedObliqueReciprocalWave(f.slice(-n),side))&&![4,9].some(n=>observedCadenceReciprocalWave(f.slice(-n),side))&&![3,4].some(n=>observedPhaseReciprocalWave(f.slice(-n),side))&&!observedMixedReciprocalWave(f.slice(-5),side)&&!(hook&&observedObliqueWaveSettledReturn(f.slice(-5),side)))return false;
+    if(![4,5].some(n=>observedObliqueReciprocalWave(f.slice(-n),side))&&![4,9].some(n=>observedCadenceReciprocalWave(f.slice(-n),side))&&![3,4].some(n=>observedPhaseReciprocalWave(f.slice(-n),side))&&!observedMixedReciprocalWave(f.slice(-5),side)&&!observedExtendedLateralTransport(f.slice(-4),side)&&!(hook&&observedObliqueWaveSettledReturn(f.slice(-5),side)))return false;
     const rest=this.references[side]??f.find(h=>!!h.arms[side])?.arms[side],strike=f[f.length-1]?.arms[side];
     if(!rest||!strike)return false;
     this.used[side]={at:now,rest,strike};delete this.pending[side];delete this.references[side];delete this.strikePeaks[side];this.arms[side]=empty();return true;
@@ -7217,6 +7265,10 @@ export class ArmMotionEvidence {
   }
   confirmsShortVisiblePulse(side:Side){return this.arms[side].shortVisiblePulse===true&&this.canHit(side);}
   confirmsStraight(side:Side){return this.arms[side].straightConfirmed===true&&this.canHit(side);}
+  confirmsCompactGuardStraightSubtype(side:Side){
+    return this.closeCandidate&&!this.closeMode&&!this.teacher&&!this.currentSourceInvalid&&!this.used[side]&&
+      this.arms[side].kind==='punch'&&!this.canPush()&&this.canHit(side)&&observedCompactGuardStraightSubtype(this.history.slice(-6),side);
+  }
   confirmedSparseKind(side:Side){return this.arms[side].sparseKindConfirmed===true&&this.canHit(side)?this.arms[side].kind:undefined;}
   hasObservedFrontalPush(){return this.observedPush&&this.canPush();}
   hasObservedSeparatedGuardLift(side:Side){
