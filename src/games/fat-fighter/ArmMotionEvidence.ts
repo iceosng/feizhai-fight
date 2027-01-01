@@ -5961,6 +5961,34 @@ export function observedCloseObliquePadReturn(hit:Arm,frames:readonly Observatio
   (hit.rawWrist!.x-e.rawWrist!.x)*dir>=.70*u&&
   Math.abs(e.rawShoulder!.x-p.rawShoulder!.x)<=.04*u;
 }
+/** Close side-oriented camera can shorten the projected fist excursion.
+ * Four actual paired observations must show an independently unfolding
+ * compact arm while the opposite visible, deeply folded guard retracts.
+ * The two raw shoulder-relative wrist trajectories are decisive; correlated
+ * depth noise alone cannot create this proof. No new attack from a return. */
+export function observedCloseCompactObliquePulse(frames:readonly Observation[],side:Side){
+ if(!measuredDelivery(frames,4,63,71,193,213,55))return;
+ const pair=measuredPair(frames,side);if(!pair)return;
+ const {a,b}=pair,[p,m,k,e]=a,[q,,,z]=b,u=p.screenSpan,dir=Math.sign(e.image.x);
+ if(!dir||u<.335||u>.385||![...a,...b].every(v=>v.screenSpan>=.90*u&&v.screenSpan<=1.08*u)||
+   !a.every(v=>v.segments!.confidence>=.985&&v.image.x*dir>=.50&&v.image.y>=.08&&v.image.y<=.27)||
+   !b.every(v=>v.segments!.confidence>=.92&&v.projectedElbow<=28&&v.elbow<=75&&v.reach<=.83&&v.image.x*dir>=.05&&v.image.x*dir<=.47&&v.image.y>=-.015&&v.image.y<=.20)||
+   p.elbow<69||p.elbow>83||p.projectedElbow<35||p.projectedElbow>53||p.reach<.84||p.reach>.98||
+   m.elbow>89||m.projectedElbow>58||m.reach>1.02||
+   k.elbow<98||k.projectedElbow<73||k.reach<1.02||
+   e.elbow<109||e.elbow>120||e.projectedElbow<89||e.projectedElbow>100||e.reach<1.02||e.reach>1.16||
+   e.elbow-p.elbow<30||e.projectedElbow-p.projectedElbow<39||e.reach-p.reach<.14||
+   (e.metric.x-p.metric.x)*dir<.22||p.metric.z-e.metric.z<.024||
+   p.segments!.upper-e.segments!.upper<.085)return;
+ const rel=(v:Arm)=>v.rawWrist!.x-v.rawShoulder!.x;
+ const ds=e.rawShoulder!.x-p.rawShoulder!.x,dx=e.rawWrist!.x-p.rawWrist!.x;
+ if(Math.abs(ds)>.07*u||Math.abs(e.rawShoulder!.y-p.rawShoulder!.y)>.07*u||
+   (rel(e)-rel(p))*dir<.21*u||(rel(k)-rel(p))*dir<.21*u||
+   dx*dir<.23*u||Math.abs(e.rawWrist!.y-p.rawWrist!.y)>.12*u||
+   (rel(q)-rel(z))*dir<.13*u||Math.abs(z.rawShoulder!.x-q.rawShoulder!.x)>.07*u||
+   Math.abs(q.rawWrist!.x-p.rawWrist!.x)-Math.abs(z.rawWrist!.x-e.rawWrist!.x)<.30*u)return;
+ return {rest:p,score:Math.hypot((dx-ds)/u,e.reach-p.reach,e.metric.x-p.metric.x)};
+}
 export function observedCloseObliquePadOpening(frames:readonly Observation[],side:Side){
  if(!measuredDelivery(frames,4,29,105,190,215,35)||
    frames.slice(1).filter((f,i)=>f.sourceAt!-frames[i].sourceAt!>85).length!==1||
@@ -7438,7 +7466,7 @@ export class ArmMotionEvidence {
           observedFrontalOpeningWithGuardLift(frontalFrames,s)??observedFrontalOpeningWithGuardLift(frontalFrames.slice(-3),s)??
           observedFrontalLineOpening(frontalFrames,s)??observedFrontalLineOpening(frontalFrames.slice(-3),s)??
           (!this.closeMode?observedDistantStagedReciprocal(frontalFrames,s,this.lastHit?.side!==s&&this.lastHit?.single&&this.lastHit?.kind==='punch'?this.lastHit.sourceAt:undefined):undefined)??
-          (this.closeMode?(observedCloseObliquePadOpening(frontalFrames.slice(-4),s)??observedCloseLowGuardPulse(frontalFrames.slice(-3),s)??observedCloseStagedStraight(frontalFrames,s)??observedCloseOpeningFromHang(frontalFrames,s)??observedCloseOpeningFromHang(frontalFrames.slice(-3),s)??
+          (this.closeMode?(observedCloseCompactObliquePulse(frontalFrames.slice(-4),s)??observedCloseObliquePadOpening(frontalFrames.slice(-4),s)??observedCloseLowGuardPulse(frontalFrames.slice(-3),s)??observedCloseStagedStraight(frontalFrames,s)??observedCloseOpeningFromHang(frontalFrames,s)??observedCloseOpeningFromHang(frontalFrames.slice(-3),s)??
             observedCloseReciprocalOpening(frontalFrames,s)??observedCloseReciprocalOpening(frontalFrames.slice(-3),s)??
             observedCloseImageDominantStraight(frontalFrames,s)??observedCloseImageDominantStraight(frontalFrames.slice(-3),s)??
             observedCloseGapReciprocal(frontalFrames.slice(-3),s)??

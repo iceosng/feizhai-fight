@@ -143,3 +143,31 @@ export function unsupportedCloseFootCrop(sample:PoseSample):boolean{
       x.confidence<.33&&y.confidence<.33&&x.raw.y>=(part==='foot'?.94:part==='heel'?.83:.85);
   }));
 }
+
+/** A genuine deep bent posture may remain visible and the player may still
+ * evade, but a weak, single forearm crossing the apparent shoulder line
+ * while the torso and head are inverted in both observed coordinate
+ * streams is not credible uppercut evidence. Three native sparse frames
+ * establish the prior fold. This veto is attack-side-only, not a hard
+ * readiness/leg/guard change. */
+export function observedInvertedWeakArmLift(frames:readonly PoseSample[],side:'left'|'right'):boolean{
+ if(frames.length!==3)return false;
+ const other=side==='left'?'right':'left';
+ for(let i=0;i<frames.length;i++){
+  const f=frames[i],j=f.joints,w=f.worldJoints,a=f.imageAspect;
+  if(!f.metricExpected||!w||!a||a<1.2||a>1.5||f.observationTimeInvalid||!Number.isFinite(f.observationTime))return false;
+  if(i){const dt=f.observationTime!-frames[i-1].observationTime!,wall=f.timestamp-frames[i-1].timestamp;
+   if(dt<119||dt>131||wall<95||wall>155||Math.abs(wall-dt)>32)return false;}
+  const trust=(n:JointName)=>{const p=j[n],q=w[n];return !!p&&!!q&&finite(p.raw)&&finite(q.raw)&&p.confidence>=.90&&q.confidence>=.90&&p.raw.x>.015&&p.raw.x<.985&&p.raw.y>.015&&p.raw.y<.985;};
+  if(!torso.every(trust)||!trust('nose'))return false;
+  const weak=(n:JointName,lo:number,hi:number)=>{const p=j[n],q=w[n];return !!p&&!!q&&finite(p.raw)&&finite(q.raw)&&Number.isFinite(p.confidence)&&Number.isFinite(q.confidence)&&p.confidence>=lo&&q.confidence>=lo&&p.confidence<=hi&&q.confidence<=hi;};
+  if(!weak(`${side}_wrist`,.43,.66)||!weak(`${side}_elbow`,.43,.66)||!weak(`${other}_wrist`,0,.35)||!weak(`${other}_elbow`,0,.35))return false;
+  const s=midpoint(j.left_shoulder.raw,j.right_shoulder.raw),h=midpoint(j.left_hip.raw,j.right_hip.raw);
+  const sm=midpoint(w.left_shoulder.raw,w.right_shoulder.raw),hm=midpoint(w.left_hip.raw,w.right_hip.raw);
+  const span=Math.hypot((j.left_shoulder.raw.x-j.right_shoulder.raw.x)*a,j.left_shoulder.raw.y-j.right_shoulder.raw.y);
+  if(span<.052||span>.095||s.y-h.y<.082||s.y-h.y>.16||j.nose.raw.y-h.y<.105||j.nose.raw.y-s.y<.012||
+     sm.y-hm.y<.24||sm.y-hm.y>.48||w.nose.raw.y-hm.y<.27||w.nose.raw.y-sm.y<.012)return false;
+ }
+ const rel=(f:PoseSample)=>f.joints[`${side}_wrist`].raw.y-f.joints[`${side}_shoulder`].raw.y;
+ return rel(frames[0])>=.035&&rel(frames[1])>=.045&&rel(frames[2])<=-.025&&rel(frames[1])-rel(frames[2])>=.09;
+}

@@ -1,7 +1,7 @@
 import {SupportedArmTransition} from './SupportedArmTransition';
 import {ReclinedStillArm} from './ReclinedStillArm';
 import {ProneArmTransport} from './ProneArmTransport';
-import {unsupportedInvertedTorso,unsupportedCloseHorizontalTorso,unsupportedCloseFootCrop} from './FullGeometryAdmission';
+import {unsupportedInvertedTorso,unsupportedCloseHorizontalTorso,unsupportedCloseFootCrop,observedInvertedWeakArmLift} from './FullGeometryAdmission';
 import {SplitLandingArmEvidence} from './SplitLandingArmEvidence';
 import {RearwardPairedArmEvidence} from './RearwardPairedArmEvidence';
 import {PairedGuardEvidence} from './PairedGuardEvidence';
@@ -50,6 +50,7 @@ export interface BodyFrame {
 /** Fighter-only observation gate; GIE's public SDK and other demos remain unchanged. */
 export class BodyRecognition {
   private readonly proneArm=new ProneArmTransport();
+  private invertedArmFrames:PoseSample[]=[];
   private readonly supportTransition=new SupportedArmTransition();
   private readonly reclinedArm=new ReclinedStillArm();
   private readonly splitLanding=new SplitLandingArmEvidence();
@@ -131,6 +132,7 @@ export class BodyRecognition {
       return {visible:true,ready:false,guard:false,legs:'stand',events:[],supportedHorizontal:true};
     }
     if (now - this.lastGood >= MAX_CAPTURE_GAP_MS) this.resetObservation(now-this.lastGood<PAUSE_GAP_MS);
+    this.invertedArmFrames.push(sample);if(this.invertedArmFrames.length>3)this.invertedArmFrames.shift();
     this.proneArm.update(sample,now);this.supportTransition.update(sample,now);this.reclinedArm.update(sample,now);
     if (!this.frames) this.since = now;
     this.foundTrack=true;
@@ -315,6 +317,9 @@ export class BodyRecognition {
         const side = event.payload.side;
         if (side === 'left' || side === 'right') {
           if (now < this.nextArmAt[side]) continue;
+          if(event.name.startsWith('uppercut_')&&observedInvertedWeakArmLift(this.invertedArmFrames,side)){
+            this.evidence.discardPinnedScaleAssociation(side);this.sweeps[side].reset();for(const rule of this.armRules[side])rule.reset();continue;
+          }
           if(event.name.startsWith('punch_')&&this.evidence.reserveOppositeGuardScaleRebound(side,now)){
             this.sweeps[side].reset();for(const rule of this.armRules[side])rule.reset();continue;
           }
@@ -364,6 +369,7 @@ export class BodyRecognition {
   }
 
   private resetObservation(shortGap:boolean): void {
+    this.invertedArmFrames=[];
     // Do not reinterpret a held side slip's return as a new opposite dodge
     // when one slow camera interval interrupted tracking.
     if(shortGap)this.dodge.interrupt();else this.dodge.reset();
