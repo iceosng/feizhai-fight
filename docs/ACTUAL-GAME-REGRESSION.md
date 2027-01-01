@@ -23,3 +23,5 @@
 每个识别模式/动作，招募至少5位独立、同意测试的人，冻结至少100条有精确左右、动作类别及时间的事件。训练/调参和验证按人隔离；精确率、召回率、F1均达到95%以上。另有至少20位独立就绪普通运动/静止/遮挡的负例，并通过实际 Windows 摄像头测试。镜像、尺寸变化、同一人的不同片段、降帧及合成压力用例都是回归证据，不增加独立样本人数。
 
 首次探索性视频尚未形成正确的攻击预期时，PTS_OBSERVE_ONLY=1 可在实际浏览器交付模式记录完整识别、接触、伤害与时间轴，保留所有输入/接触/时钟/健康一致性断言，只不假定必定有攻击或必定无攻击。日志明确标记 observation only。随后必须使用捕捉前冻结的真实标签独立评分；不能把完整证据日志 PASS 当正确识别。已审核的回归用例不启用此模式。
+
+Phase139 V130: 505 previous cases/45217 actual observations complete, identical. Three strict targets (two false contacts removed, one true short knee restored) and ten new ordinary clean behavior cases added to the protection set, total 518/46728. Of ten new ordinary cases nine were majority ready; one was unready and not part of independent negative precision. The capture integrity gate excludes actual stale interruptions and incompatible display-size preflight before looking at outcome; never choose a sampling variant based on damage.

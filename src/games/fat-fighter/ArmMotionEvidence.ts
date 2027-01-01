@@ -1501,6 +1501,28 @@ export function observedPhaseReciprocalWave(frames:readonly Observation[],side:S
  return dips.length<=(slow?0:1)&&dips.every(x=>x.d>=-.85&&x.v>=1.2)&&d(b[n-2],z,'y')>=1.10&&
    d(a[n-2],e,'y')<=-.6&&z.image.y-q.image.y>=3.5;
 }
+/** Reciprocal rope motion with a single missing 15Hz observation.
+ * The source/wall clocks corroborate the gap; both arms are actually
+ * visible before and after it. Reversal into an extended low opposite
+ * hand distinguishes it from a guarded straight punch. */
+export function observedMixedReciprocalWave(frames:readonly Observation[],side:Side){
+ if(!measuredDelivery(frames,5,60,138,325,340,30))return false;
+ const gaps=frames.slice(1).map((f,i)=>f.sourceAt!-frames[i].sourceAt!);
+ if(!gaps.slice(0,3).every(x=>x>=63&&x<=72)||gaps[3]<128||gaps[3]>138)return false;
+ const pair=measuredPair(frames,side);if(!pair)return false;
+ const {a,b}=pair,[p,m,k,v,e]=a,[q,w,j,h,z]=b,u=Math.min(...a.map(x=>x.screenSpan)),dir=Math.sign(z.image.x);
+ if(!dir||u<.055||u>.067||Math.max(...a.map(x=>x.screenSpan))>1.10*u||
+  a.some(x=>x.rearmQuality||x.segments!.confidence<.94||x.image.x*dir<.50)||
+  b.some(x=>x.rearmQuality||x.segments!.confidence<.78||x.image.x*dir<.36)||
+  p.image.y<2.7||m.image.y<3.1||k.image.y<2.95||m.elbow<138||
+  v.image.y<1.7||v.image.y>2.2||e.image.y<-.15||e.image.y>.10||
+  e.projectedElbow>80||e.metric.y>.22||m.metric.y-e.metric.y<1.08||m.metric.z-e.metric.z<.72||
+  q.image.y<.5||q.image.y>.9||w.image.y>.85||j.image.y>.75||h.image.y<1.15||
+  z.image.y<3.0||z.elbow<140||z.projectedElbow<168||z.metric.y-j.metric.y<1.10)return false;
+ const d=(x:Arm,y:Arm,key:'x'|'y')=>((y.rawWrist![key]-y.rawShoulder![key])-(x.rawWrist![key]-x.rawShoulder![key]))/u;
+ return d(m,e,'y')<=-3.20&&d(k,v,'y')<=-1.0&&d(v,e,'y')<=-1.8&&d(j,z,'y')>=2.65&&
+  d(h,z,'y')>=1.75&&Math.abs(d(m,e,'x'))<=.70&&Math.abs(d(j,z,'x'))<=.50;
+}
 /** A wider framing phase of the already eligible 12Hz uppercut. Three
  * current measured observations actually cover low preparation, then
  * an independent wrist lift and elbow reopening near the head. The
@@ -7100,7 +7122,7 @@ export class ArmMotionEvidence {
   reserveObservedReciprocalWave(side:Side,now:number,hook=false){
     if(this.closeMode||this.teacher||this.currentSourceInvalid)return false;
     const f=this.waveHistory;
-    if(![4,5].some(n=>observedObliqueReciprocalWave(f.slice(-n),side))&&![4,9].some(n=>observedCadenceReciprocalWave(f.slice(-n),side))&&![3,4].some(n=>observedPhaseReciprocalWave(f.slice(-n),side))&&!(hook&&observedObliqueWaveSettledReturn(f.slice(-5),side)))return false;
+    if(![4,5].some(n=>observedObliqueReciprocalWave(f.slice(-n),side))&&![4,9].some(n=>observedCadenceReciprocalWave(f.slice(-n),side))&&![3,4].some(n=>observedPhaseReciprocalWave(f.slice(-n),side))&&!observedMixedReciprocalWave(f.slice(-5),side)&&!(hook&&observedObliqueWaveSettledReturn(f.slice(-5),side)))return false;
     const rest=this.references[side]??f.find(h=>!!h.arms[side])?.arms[side],strike=f[f.length-1]?.arms[side];
     if(!rest||!strike)return false;
     this.used[side]={at:now,rest,strike};delete this.pending[side];delete this.references[side];delete this.strikePeaks[side];this.arms[side]=empty();return true;

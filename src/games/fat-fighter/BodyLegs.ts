@@ -464,6 +464,66 @@ export function observedPhasePlantedLunge(frames:readonly FastSideFrame[],side:S
  }))return false;
  return before.some(f=>BODY_SIDES.every(s=>Math.hypot(f.feet[s].x-e.feet[s].x,f.feet[s].y-e.feet[s].y)<=.048*u));
 }
+/** A real 10Hz load transfer whose first chamber is still relatively
+ * extended. The visible shoes and pre-chamber ankles remain stationary
+ * while the pelvis descends; narrowing the leg angle is not a knee hit. */
+export function observedGridPlantedLunge(frames:readonly FastSideFrame[],side:Side,before:readonly MetricFootFrame[]){
+ if(frames.length!==5||!before.length||!frames.every(f=>f.fromSource))return false;
+ const p=frames[0],e=frames[4],other=side==='left'?'right':'left',u=Math.min(...frames.map(f=>f.torso));
+ if(!Number.isFinite(u)||u<.132||u>.141||Math.max(...frames.map(f=>f.torso))>1.25*u||
+   frames.some((f,i)=>!Number.isFinite(f.at)||!Number.isFinite(f.wallAt)||!Number.isFinite(f.profile)||f.profile<.46||f.profile>.75||
+      i>0&&(f.at-frames[i-1].at<97||f.at-frames[i-1].at>104||Math.abs(f.wallAt!-frames[i-1].wallAt!-(f.at-frames[i-1].at))>25)))return false;
+ const hip=(f:FastSideFrame)=>f.feet[side].y-f.legs[side].screenAnkle*f.torso;
+ if(!Number.isFinite(hip(e)-hip(p))||hip(e)-hip(p)<.24*u||hip(e)-hip(p)>.30*u||
+    p.legs[side].bend-e.legs[side].bend<27||p.legs[side].projected-e.legs[side].projected<30||
+    e.legs[side].bend>84||e.legs[side].projected>80)return false;
+ if(!frames.every((f,i)=>{const a=f.legs[side],b=f.legs[other],q=f.supportPoints;
+  return q&&a.trusted&&b.trusted&&f.supportVisible[side]&&f.supportVisible[other]&&
+   [a.bend,a.projected,a.knee,a.screenKnee,a.screenAnkle,a.lateral,b.bend,b.projected,b.screenAnkle,b.lateral,
+     ...BODY_SIDES.flatMap(s=>[f.feet[s].x,f.feet[s].y,q[s].heel.x,q[s].heel.y,q[s].toe.x,q[s].toe.y])].every(Number.isFinite)&&
+   a.bend>=72&&a.bend<=(i===0?119:94)&&a.projected>=69&&a.projected<=(i===0?119:92)&&
+   a.knee<=(i===0?.48:.18)&&a.screenKnee<=(i===0?.28:.03)&&a.screenAnkle>=.74&&a.screenAnkle<=.94&&
+   b.bend>=136&&b.projected>=163&&b.screenAnkle>=1.37&&b.screenAnkle<=1.61&&
+   a.lateral*b.lateral<0&&Math.abs(a.lateral)>=.49&&Math.abs(b.lateral)>=.33&&
+   Math.abs(f.feet[other].x-f.feet[side].x)>=.91*u&&f.feet[other].y-f.feet[side].y>=.65*u&&
+   BODY_SIDES.every(s=>{const z=q[s],v=p.supportPoints?.[s];return v&&
+     Math.hypot(f.feet[s].x-p.feet[s].x,f.feet[s].y-p.feet[s].y)<=.046*u&&
+     Math.hypot(z.heel.x-v.heel.x,z.heel.y-v.heel.y)<=.05*u&&
+     Math.hypot(z.toe.x-v.toe.x,z.toe.y-v.toe.y)<=.031*u;});
+ }))return false;
+ return before.some(f=>BODY_SIDES.every(s=>Math.hypot(f.feet[s].x-e.feet[s].x,f.feet[s].y-e.feet[s].y)<=.052*u));
+}
+/** A sparse short knee: the actual full-body source contains preparatory
+ * lift, compact apex, and first two lowering frames. The opposite shoe
+ * remains anchored and the lifted shoe visibly rises, unlike a lunge.
+ * No interpolation or inferred supporting foot is sufficient. */
+export function observedSparseCompactKnee(frames:readonly FastSideFrame[],side:Side){
+ if(frames.length!==6||!frames.every(f=>f.fromSource))return false;
+ const [p,m,k,a,b,e]=frames,other=side==='left'?'right':'left',u=p.torso;
+ if(!Number.isFinite(u)||u<.20||u>.22||
+  frames.some((f,i)=>!Number.isFinite(f.at)||!Number.isFinite(f.wallAt)||!Number.isFinite(f.torso)||f.torso<.83*u||f.torso>1.04*u||
+    !Number.isFinite(f.profile)||f.profile<.44||f.profile>.75||i>0&&(f.at-frames[i-1].at<78||f.at-frames[i-1].at>90||
+    Math.abs(f.wallAt!-frames[i-1].wallAt!-(f.at-frames[i-1].at))>22)))return false;
+ const shoe=p.supportPoints?.[other],support=p.feet[other];
+ if(!shoe||!frames.every(f=>{
+   const x=f.legs[side],y=f.legs[other],q=f.supportPoints?.[other],r=f.supportPoints?.[side];
+   return q&&r&&x.trusted&&y.trusted&&f.supportVisible[other]&&f.supportVisible[side]&&
+     [x.bend,x.projected,x.knee,x.ankle,x.screenKnee,x.screenAnkle,x.lateral,y.bend,y.projected,y.knee,y.screenKnee,y.screenAnkle,
+       ...BODY_SIDES.flatMap(s=>[f.feet[s].x,f.feet[s].y,f.supportPoints![s].heel.x,f.supportPoints![s].heel.y,f.supportPoints![s].toe.x,f.supportPoints![s].toe.y])].every(Number.isFinite)&&
+     y.bend>=143&&y.projected>=158&&y.knee>=1.10&&y.screenKnee>=.66&&y.screenAnkle>=1.36&&Math.abs(x.lateral)<=.22&&
+     Math.hypot(f.feet[other].x-support.x,f.feet[other].y-support.y)<=.05*u&&
+     Math.hypot(q.heel.x-shoe.heel.x,q.heel.y-shoe.heel.y)<=.05*u&&Math.hypot(q.toe.x-shoe.toe.x,q.toe.y-shoe.toe.y)<=.05*u;
+ }))return false;
+ const x=p.legs[side],v=m.legs[side],w=k.legs[side],h=a.legs[side],r=b.legs[side],z=e.legs[side];
+ return x.bend>=120&&x.projected>=135&&x.screenKnee>=.55&&v.bend<=105&&v.screenKnee>=.44&&
+  w.bend<=80&&w.screenKnee<=.25&&h.bend<=80&&h.projected>=75&&h.projected<=105&&h.knee<=-.07&&h.screenKnee>=-.05&&h.screenKnee<=.045&&
+  x.screenKnee-h.screenKnee>=.55&&x.bend-h.bend>=45&&h.ankle<=1.15&&h.screenAnkle<=.93&&
+  r.bend<=85&&z.bend<=92&&r.knee<=.10&&z.knee<=.25&&r.screenKnee>h.screenKnee&&z.screenKnee-r.screenKnee>=.09&&
+  p.feet[side].y-a.feet[side].y>=.45*u&&p.supportPoints![side].heel.y-a.supportPoints![side].heel.y>=.44*u&&
+  p.supportPoints![side].toe.y-a.supportPoints![side].toe.y>=.39*u&&
+  e.feet[side].y-a.feet[side].y>=.10*u&&e.feet[side].y-a.feet[side].y<=.16*u&&
+  e.supportPoints![side].toe.y-a.supportPoints![side].toe.y>=.08*u;
+}
 export function observedRoundSweepApproach(frames:readonly FastSideFrame[],side:Side):boolean{
   if(frames.length!==6||!frames.every(f=>f.fromSource))return false;
   const p=frames[0],e=frames[5],other=side==='left'?'right':'left',u=Math.min(...frames.map(f=>f.torso));
@@ -1057,12 +1117,12 @@ class MetricLegCue {
     const translatedKneeSupport=sameMeasuredSide&&p.measuredSide===p.side&&
       compactKneeTranslatedSupportProof(this.fastHistory.slice(-6),side);
     const shortKnee=sameMeasuredSide&&p.measuredSide===p.side&&stableSupport[side]&&
-      this.kneeDriveHistory.some((_,i)=>shortKneeDriveProof(this.kneeDriveHistory.slice(i),side));
+      (this.kneeDriveHistory.some((_,i)=>shortKneeDriveProof(this.kneeDriveHistory.slice(i),side))||observedSparseCompactKnee(this.plantedHistory.slice(-6),side));
     if(!p.repeatOnly&&now>=this.next&&p.samples>=4&&shortKnee){
       p.fired=true;this.next=now+360;return {active:true,side,kind:'knee'};
     }
     if(!p.repeatOnly&&now>=this.next&&p.samples>=4&&(stableSupport[side]||translatedKneeSupport)&&p.highSince!==undefined&&now-p.highSince>=200&&now-p.at>=320){
-      if(sameMeasuredSide&&p.measuredSide===p.side&&(observedPlantedLungeKnee(this.cadenceHistory.slice(-5),side,p.before)||observedSparsePlantedLungeLoad(this.cadenceHistory.slice(-5),side,p.before)||observedPhasePlantedLunge(this.plantedHistory.slice(-4),side,p.before)||observedMidCadencePlantedLunge(this.sweepHistory.slice(-4),side,p.before))){p.fired=true;return {active:true};}
+      if(sameMeasuredSide&&p.measuredSide===p.side&&(observedPlantedLungeKnee(this.cadenceHistory.slice(-5),side,p.before)||observedSparsePlantedLungeLoad(this.cadenceHistory.slice(-5),side,p.before)||observedPhasePlantedLunge(this.plantedHistory.slice(-4),side,p.before)||observedGridPlantedLunge(this.plantedHistory.slice(-5),side,p.before)||observedMidCadencePlantedLunge(this.sweepHistory.slice(-4),side,p.before))){p.fired=true;return {active:true};}
       p.fired=true;this.next=now+360;return {active:true,side:this.strikeSide(p,side,feet[other],torso),kind:'knee',reserveReturn:translatedKneeSupport&&!stableSupport[side]};
     }
     return {active:true};
