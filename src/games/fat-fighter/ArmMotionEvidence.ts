@@ -89,6 +89,31 @@ export function observedDistantPairedCarryRetreat(frames:readonly Observation[],
   measuredRange(a.map(dy))<=.012&&w.metric.z-u.metric.z>=.14&&r.metric.z-p.metric.z<=-.20;
 }
 
+/** A fully observed close high diagonal strike: the wrist rises independently
+ * out of a compact fold, makes a real depth-supported opening, and at the
+ * next contiguous observation the projected elbow opens sharply. The other
+ * glove stays folded near the chest. This protects an early strike when
+ * the pending peak is ambiguous across camera crops, never a hidden glove. */
+export function observedCloseHighDiagonalOpening(frames:readonly Observation[],side:Side){
+ if(!measuredDelivery(frames,4,38,46,118,134,36))return undefined;
+ const pair=measuredPair(frames,side);if(!pair)return undefined;
+ const {a,b}=pair,[p,q,k,e]=a,[u,,,w]=b;
+ const span=p.screenSpan,dir=Math.sign(e.image.x);
+ if(!dir||span<.25||span>.33||[...a,...b].some(v=>v.segments!.confidence<.96||!v.rearmQuality||v.screenSpan<.90*span||v.screenSpan>1.10*span)||
+   p.elbow<67||p.elbow>86||p.projectedElbow>22||p.image.y<-.28||p.image.y>.08||
+   q.elbow-p.elbow<15||k.elbow-q.elbow<8||k.projectedElbow<25||k.projectedElbow>65||
+   e.elbow<115||e.elbow-p.elbow<30||e.projectedElbow<130||e.projectedElbow-k.projectedElbow<75||
+   k.reach-p.reach<.32||e.reach-p.reach<.23||k.metric.z>p.metric.z-.17||
+   e.metric.y>p.metric.y-.35||e.image.y>-.64||e.image.y-p.image.y>-.48||e.headScreen<.32||e.headScreen>.62||
+   !a.every(v=>dir*v.image.x>.15)||dir*(e.image.x-p.image.x)<.43||
+   !b.every(v=>v.elbow>=70&&v.elbow<=96&&v.projectedElbow<=20&&v.image.y>-.12&&v.image.y<.35))return undefined;
+ const rel=(v:Arm,key:'x'|'y')=>(v.rawWrist![key]-v.rawShoulder![key])/span;
+ return dir*(rel(e,'x')-rel(p,'x'))>=.40&&rel(p,'y')-rel(e,'y')>=.47&&
+  rel(p,'y')-rel(q,'y')>=.20&&rel(q,'y')-rel(k,'y')>=.13&&
+  measuredRange(b.map(v=>rel(v,'y')))<=.33&&measuredRange(b.map(v=>rel(v,'x')))<=.23&&
+  Math.abs(w.metric.z-u.metric.z)<=.15?{rest:p,score:Math.hypot(e.image.x-p.image.x,e.image.y-p.image.y)+.32}:undefined;
+}
+
 /** Low box/shelf placement can open the projected elbow as both wrists
  * descend and the shoulder span expands, without forward reach. Require
  * three consecutive observed samples and both arms; do not reject a low
@@ -7655,6 +7680,11 @@ export class ArmMotionEvidence {
         edgeStraightProof(a,pending.rest,now-pending.start)){
         this.arms[s]={...pending.best,kind:'punch',straightConfirmed:true};this.references[s]=pending.rest;this.strikePeaks[s]=a;
         delete this.pending[s];continue;
+      }
+      if(this.closeMode&&!this.teacher&&!this.currentSourceInvalid&&pending&&!this.lastHit&&!this.used[s]){
+        const opening=observedCloseHighDiagonalOpening(frontalFrames.slice(-4),s);
+        if(opening){this.arms[s]={eligible:true,forward:false,depth:0,score:opening.score,kind:'uppercut',sparseKindConfirmed:true};
+          this.references[s]=opening.rest;this.strikePeaks[s]=a;delete this.pending[s];continue;}
       }
       const excursion=movement(a,pending?.rest??anchor);
       // Confirm a small turn/settle near peak before accepting an attack.

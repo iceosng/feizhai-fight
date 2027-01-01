@@ -25,6 +25,7 @@ import { drawGesture, gestureDemo } from './practiceHands';
 import type { HandSample } from './HandControls';
 import type { CameraFraming } from './CameraFraming';
 import { CameraEntryGate } from './CameraEntryGate';
+import {cameraEntryPresentation} from './CameraEntryPresentation';
 
 import { isPoseMode } from './PoseProfile';
 
@@ -723,6 +724,7 @@ const checkLegs=element('camera-check-legs');
 let cameraCancel: (()=>void)|undefined;
 let checkFraming:CameraFraming|undefined;
 let checkLegMessage='';
+let checkLegStatus:import('./BodyRecognition').BodyFrame['legs']|undefined;
 
 function showCheckTracking(ready:boolean):void {
   if(!cameraCheck.open||cameraCheck.dataset.state==='error'||cameraCheck.dataset.state==='loading')return;
@@ -731,12 +733,15 @@ function showCheckTracking(ready:boolean):void {
   // Once camera and model are initialized the player may always enter the
   // arena; the fight clock remains paused until actual framing is ready.
   checkGo.disabled=false;
-  checkGo.textContent=canStart?'准备好了，开打':'先进入擂台，识别后开打';
+  const entry=cameraEntryPresentation(cameraCheck.dataset.mode??'',canStart,checkLegStatus);
+  cameraCheck.dataset.capability=entry.capability;
+  checkGo.textContent=entry.label;
   cameraCheck.dataset.state=canStart?'ready':'waiting';
   const message=body
     ?checkFraming?.text??'等待第一个清楚的画面，先正对镜头。'
     :ready?'识别到手部，可以开打。':'举起一只张开的手，让手指和手腕完整入镜。';
-  if(checkStatus.textContent!==message)checkStatus.textContent=message;
+  const status=entry.prefix+message;
+  if(checkStatus.textContent!==status)checkStatus.textContent=status;
   const hideFullLegs=cameraCheck.dataset.mode==='body'&&(!checkFraming||['empty','shoulders','hips','distance','side-view'].includes(checkFraming.reason));
   const legs=body&&!hideFullLegs?checkLegMessage:'';
   if(checkLegs.textContent!==legs)checkLegs.textContent=legs;
@@ -751,6 +756,7 @@ function cameraErrorText(error:unknown):string {
 }
 function showCheckError(message:string):void {
   cameraCheck.dataset.state='error';
+  cameraCheck.dataset.capability='waiting';
   checkStatus.textContent=message;
   checkLegs.textContent='';
   checkGo.disabled=true;
@@ -800,7 +806,8 @@ function runCameraCheck(selected: Exclude<Mode,'touch'>):Promise<Mode|null> {
       checkRetry.hidden=true;
       checkLegs.textContent='';
       checkFraming=undefined;
-      checkLegMessage='';
+      checkLegMessage='';checkLegStatus=undefined;
+      cameraCheck.dataset.capability='waiting';
       cameraCheck.dataset.state='loading';
       checkStatus.textContent='正在打开摄像头，请留意浏览器的权限提示…';
       try {
@@ -1000,6 +1007,7 @@ async function startCamera(cameraMode: Exclude<Mode,'touch'>, stillActive = () =
         cameraHands.textContent = text;
         if (practice) trainingBodyStatus.textContent = text;
         if(cameraCheck.open&&isCurrent()&&cameraCheck.dataset.mode===cameraMode){
+          checkLegStatus=status;
           checkLegMessage=status==='disabled'?'不需要髋部或腿脚入镜。':status==='ready'?'双脚就绪：腿招和体感走动可用。'
             :status==='stand'?'已看到双脚，把双脚放回地面，站稳片刻。':'脚没入镜或没拍清：后退一步，让双膝和鞋都进入画面。也可直接开打，暂时不用腿招。';
           showCheckTracking(inputReady);

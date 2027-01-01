@@ -261,7 +261,7 @@ try{
   await page.waitForFunction(()=>window.ptsPending()>0,{timeout:15000,polling:50});
   const setupOnly=process.env.PTS_SETUP_ONLY;
   if(setupOnly){
-    assert(browserPresented&&!synthetic&&['blocked','ready','blocked-framing'].includes(setupOnly),'setup-only needs genuine delivered browser observations');
+    assert(browserPresented&&!synthetic&&['blocked','ready','blocked-framing','partial-ready','full-ready','upper-ready'].includes(setupOnly),'setup-only needs genuine delivered browser observations');
     const baseline=await page.evaluate(()=>{window.ptsPlaying=true;return performance.now()});
     const rows=trace.frames.map((f,i)=>({i,t:f.t,sourceTime:f.sourceTime??f.t,presented:f.presented,delta:i?f.t-trace.frames[i-1].t:0}));
     const result=await page.evaluate(rows=>{
@@ -270,7 +270,8 @@ try{
         window.advance(row.delta,row.i,row.sourceTime,false,row.presented);
         setup.push({sourceTime:row.sourceTime,state:document.querySelector('#camera-check')?.dataset.state,
           enabled:!document.querySelector('#camera-check-go')?.disabled,
-          status:document.querySelector('#camera-check-status')?.textContent});
+          status:document.querySelector('#camera-check-status')?.textContent,
+          button:document.querySelector('#camera-check-go')?.textContent,legs:document.querySelector('#camera-check-legs')?.textContent,capability:document.querySelector('#camera-check')?.dataset.capability});
       }
       return {setup,audit:window.ptsAudit};
     },rows);
@@ -304,6 +305,15 @@ try{
         assert.equal(result.audit.recognized.length,0);
         assert.equal(result.audit.dodges.length,0);
       }
+    }else if(setupOnly==='partial-ready'){
+      const partial=result.setup.filter(q=>q.state==='ready'&&q.enabled);
+      assert(partial.length>0,'cropped arm channel must remain a deliberate option');
+      assert(partial.every(q=>q.capability==='arm-only'&&q.button?.includes('仅用拳击')&&q.status?.includes('腿招和体感走动暂不可用')),'cropped full profile mislabeled as full-body ready');
+      assert.equal(result.audit.contacts.length,0);assert.equal(result.audit.damage.length,0);assert.equal(result.audit.state.clock,0);
+    }else if(setupOnly==='full-ready'||setupOnly==='upper-ready'){
+      const intended=setupOnly==='full-ready'?'full':'upper';
+      assert(result.setup.some(q=>q.state==='ready'&&q.enabled&&q.capability===intended&&q.button==='准备好了，开打'),'valid setup failed to expose the intended mode');
+      assert.equal(result.audit.contacts.length,0);assert.equal(result.audit.damage.length,0);assert.equal(result.audit.state.clock,0);
     }else assert(ready>0,'baseline did not reproduce wrong setup admission');
     if(setupOnly!=='blocked-framing')console.log(JSON.stringify(setupReport,null,2));
     console.log('ACTUAL PRESENTED SETUP PASS',setupOnly,ready,'ready',corrected,'specific correction frames');
@@ -382,6 +392,7 @@ try{
     console.log('OBSERVATION ONLY: no positive/negative label assertion; score separately');
   }else if(synthetic||process.env.PTS_NO_ATTACK==='1'){assert.equal(result.recognized.length,0,'negative source produced attack');assert.equal(result.contacts.length,0);assert.equal(result.damage.length,0)}
   else assert(result.recognized.length,'no real-source attacks reach the game');
+  if(process.env.PTS_EXPECT_ATTACKS)assert.deepEqual(result.recognized.map(e=>e.name),process.env.PTS_EXPECT_ATTACKS.split(','),'recognized attack sequence differs');
   if(process.env.PTS_EXPECT_STAY_WAITING==='1'){
     assert(result.readiness.every(r=>r.state==='waiting'),'a non-viable subject resumed combat');
     assert(result.recognized.every(e=>!e.ready),'game accepted recognition while non-viable subject was tracked');
