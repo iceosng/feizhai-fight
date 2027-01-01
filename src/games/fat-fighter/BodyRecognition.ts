@@ -1,3 +1,4 @@
+import {ObservedForeshortenedTurnStraight} from './ObservedForeshortenedTurnStraight';
 import {ObservedRearTurnKick} from './ObservedRearTurnKick';
 import {SupportedArmTransition} from './SupportedArmTransition';
 import {ReclinedStillArm} from './ReclinedStillArm';
@@ -42,6 +43,8 @@ export interface BodyFrame {
   closeFullCrop?: boolean;
   /** Upper mode only: an independently measured same-subject profile strike/short contact hold. */
   observedProfileStrike?:boolean;
+  cameraAxisTurnStrike?:boolean;
+  cameraAxisTurnContactHold?:boolean;
   /** Full-only: bounded observed follow-through of a measured, already committed turn kick. */
   rearTurnContactHold?:boolean;
   rearTurnStrike?:boolean;
@@ -81,6 +84,7 @@ export class BodyRecognition {
   private announced = false;
   private pushLatched = false;
   private evidence = new ArmMotionEvidence();
+  private readonly turnStraight=new ObservedForeshortenedTurnStraight(true);
   private readonly lowArmRhythm=new LowArmRhythmEvidence();
   private readonly lowArmTranslation=new LowArmTranslationEvidence();
   private wristSince = { left: -Infinity, right: -Infinity };
@@ -167,6 +171,7 @@ export class BodyRecognition {
       SIDES.every(side=>!visible(j0[`${side}_knee`],.48)&&!visible(j0[`${side}_ankle`],.51));
     if(lowerBodyLost)this.legArmReturn={left:true,right:true};
     this.evidence.update(sample,now);
+    const observedTurnStraight=this.turnStraight.update(sample,now);
     // Discard candidate arm trajectories from an actually measured leg
     // reservation; otherwise a delayed balancing-arm strike can leak
     // through immediately after the leg's recovery.
@@ -308,6 +313,12 @@ export class BodyRecognition {
     }
 
 
+    // A separately measured camera-axis straight has a legitimate compact
+    // return even while the ordinary image-relative arm gate is held.
+    if(observedTurnStraight&&wristReady(observedTurnStraight)&&!this.legArmReturn[observedTurnStraight]&&!this.pushLatched&&
+      !legs.active&&legs.status!=='feet'&&!lowerBodyLost&&!adjustingGuard&&!events.some(e=>e.type==='attack')){
+      events.push({type:'attack',name:'punch_'+observedTurnStraight,timestamp:now,humanId:'human-0',confidence:.86,payload:{side:observedTurnStraight,power:.86,subtype:'punch'}});
+    }
     // One rising forearm can satisfy both an outward punch and an uppercut.
     // Prefer the specific gesture for that limb; simultaneous different limbs stay valid.
     const isArm = (event: GameEvent) => event.type === 'attack';
@@ -381,6 +392,7 @@ export class BodyRecognition {
 
   private resetObservation(shortGap:boolean): void {
     this.invertedArmFrames=[];
+    this.turnStraight.reset();
     // Do not reinterpret a held side slip's return as a new opposite dodge
     // when one slow camera interval interrupted tracking.
     if(shortGap)this.dodge.interrupt();else this.dodge.reset();

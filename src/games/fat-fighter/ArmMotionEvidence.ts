@@ -38,6 +38,28 @@ function measuredPair(frames:readonly Observation[],side:Side){
   return a.every(measuredArmGeometry)&&b.every(measuredArmGeometry)?{a:a as Arm[],b:b as Arm[],sign:side==='left'?1:-1}:undefined;
 }
 const measuredRange=(a:number[])=>Math.max(...a)-Math.min(...a);
+/** A distant hand releases a low handle and hangs at its own hip during
+ * a body turn. Both arms are actually visible through the full window;
+ * the working wrist opens down/out while its anatomical depth retreats.
+ * This is a veto-only source window, not a way to generate an attack. */
+export function observedDistantLowHandleRelease(frames:readonly Observation[],side:Side){
+ if(frames.length!==4||frames.some((f,i)=>f.sourceInvalid||!Number.isFinite(f.sourceAt)||!Number.isFinite(f.at)||i>0&&(
+   f.sourceAt!-frames[i-1].sourceAt!<60||f.sourceAt!-frames[i-1].sourceAt!>75||f.at-frames[i-1].at<32||f.at-frames[i-1].at>124||
+   Math.abs(f.at-frames[i-1].at-(f.sourceAt!-frames[i-1].sourceAt!))>52)))return false;
+ const dt=frames[3].sourceAt!-frames[0].sourceAt!;
+ if(dt<180||dt>225||Math.abs(frames[3].at-frames[0].at-dt)>55)return false;
+ const pair=measuredPair(frames,side);if(!pair)return false;
+ const {a,b,sign}=pair,r=a[0],p=a[3],o=b[0],q=b[3];
+ if(!a.every(x=>x.segments!.confidence>=.91&&x.screenSpan>=.070&&x.screenSpan<=.106&&x.elbow>=119&&x.projectedElbow>=125&&x.image.y>=1.80&&x.metric.y>=1.08&&x.hipImage&&Number.isFinite(x.hipImage.x)&&Number.isFinite(x.hipImage.y))||
+   !b.every(x=>x.segments!.confidence>=.68&&x.screenSpan>=.070&&x.screenSpan<=.106&&x.elbow>=127&&x.projectedElbow>=160&&x.image.y>=1.48&&x.metric.y>=1.06&&x.image.x*sign<=-.65))return false;
+ return r.image.x*sign<=-.35&&p.image.x*sign>=.43&&p.metric.x*sign>=.43&&p.elbow>=145&&p.projectedElbow>=162&&p.projectedElbow-r.projectedElbow>=24&&
+  p.reach-r.reach>=.16&&p.metric.z>=-.16&&p.metric.z-r.metric.z>=.30&&a.slice(1).every((x,i)=>x.metric.z>=a[i].metric.z+.025)&&
+  p.rawWrist!.y-r.rawWrist!.y>=.014&&(p.rawWrist!.x-r.rawWrist!.x)*sign>=.044&&(p.rawShoulder!.x-r.rawShoulder!.x)*sign<=-.020&&
+  r.hipImage!.y<=-.34&&p.hipImage!.y>=-.25&&p.hipImage!.y<=.15&&p.hipImage!.y-r.hipImage!.y>=.22&&
+  r.hipImage!.x*sign<=-.25&&p.hipImage!.x*sign>=.70&&q.metric.z-o.metric.z>=.12&&
+  measuredRange(b.map(x=>x.reach))<=.07&&measuredRange(b.map(x=>x.metric.x))<=.08&&measuredRange(b.map(x=>x.rawWrist!.y))<=.014;
+}
+
 /** Distinguish a non-guarded shelf lift from an uppercut. The wrist travels
  * upward across its shoulder in the real image while the other arm is
  * visibly long below the trunk. Require observed elbow opening and a
@@ -8507,9 +8529,10 @@ export class ArmMotionEvidence {
     const handleTransport=!this.closeCandidate&&!this.closeMode&&observedDistantPairedHandleTransport(f.slice(-4),side);
     const seatedSlide=kind==='hook'&&this.closeCandidate&&!this.closeMode&&observedSparseSeatedHandleSlide(f.slice(-4),side);
     const seatedPaired=!this.closeMode&&observedBilateralSeatedHandleDrop(f.slice(-4),side);
+    const distantHandleRelease=kind==='punch'&&!this.closeCandidate&&!this.closeMode&&observedDistantLowHandleRelease(this.skipProofHistory.slice(-4),side);
     const lowPlacement=kind==='punch'&&!this.closeMode&&(observedSparseLowPlacementCross(f.slice(-3),side)||observedLowArmDuringOppositeLift(f.slice(-3),side)||observedLowHeldArmUnderShelfReach(f.slice(-3),side));
     const pairedLowPlacement=kind==='hook'&&(!this.closeMode&&(observedDistantPairedLowPlacement(f.slice(-4),side)||observedDistantPairedCarryRetreat(f.slice(-4),side))||observedPairedChestReleaseCross(f.slice(-4),side)||observedFoldedCrossDownRelease(f.slice(-4),side));
-    if(!proof&&!handleTransport&&!seatedSlide&&!seatedPaired&&!highFold&&!borderReturn&&!lowPlacement&&!pairedLowPlacement)return false;
+    if(!proof&&!handleTransport&&!seatedSlide&&!seatedPaired&&!highFold&&!borderReturn&&!lowPlacement&&!pairedLowPlacement&&!distantHandleRelease)return false;
     const rest=this.references[side]??f.find(h=>!!h.arms[side])?.arms[side],strike=f[f.length-1]?.arms[side];
     if(!rest||!strike)return false;
     this.used[side]={at:now,rest,strike,...(transport?{ordinaryTransport:true as const}:{})};delete this.pending[side];delete this.references[side];delete this.strikePeaks[side];

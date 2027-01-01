@@ -1,3 +1,4 @@
+import {ObservedForeshortenedTurnStraight} from './ObservedForeshortenedTurnStraight';
 import {SupportedArmTransition} from './SupportedArmTransition';
 import {OrdinarySupportEvidence} from './OrdinarySupportEvidence';
 import {ReclinedStillArm} from './ReclinedStillArm';
@@ -149,6 +150,7 @@ export class UpperBodyRecognition {
   private readonly rearwardSwing=new UpperRearwardArmEvidence();
   private readonly profileStraight=new UpperProfileStraight();
   private readonly observedSide=new ObservedSideStraight();
+  private readonly turnStraight=new ObservedForeshortenedTurnStraight();
   private readonly useProfileStraight:boolean;
   private profileUnit?:number;
   private profileRenderUnit?:number;
@@ -189,6 +191,7 @@ export class UpperBodyRecognition {
     for(const rule of [...this.cues.left,...this.cues.right,this.push])this.arbiter.add(rule);
   }
 
+  cameraAxisContactHold(){return this.turnStraight.contactHold();}
   prepareHeldGap(now:number){return this.slip.heldAcrossGap(now);}
   update(sample:PoseSample|null,now:number,observedHold?:HeldSlip):BodyFrame {
     const heldGap=observedHold??(sample&&now-this.lastGood>=WINDOW?this.slip.heldAcrossGap(now):undefined);
@@ -216,7 +219,20 @@ export class UpperBodyRecognition {
     if(!sample||ref&&!facing){
       this.profileStraight.reset();this.observedSide.reset();this.profileUnit=this.profileRenderUnit=undefined;this.profileUnitAt=this.lastNormalReady=-Infinity;
     }
+    if(!sample||ref&&!facing)this.turnStraight.reset();
     if(ref&&facing){this.profileUnit=ref.unit;this.profileUnitAt=now;}
+    const turnStraight=this.useProfileStraight?this.turnStraight.update(ref&&!facing?null:sample,now):undefined;
+    if(sample&&turnStraight&&this.profileUnit!==undefined&&now-this.lastNormalReady<=390&&now>=this.arms[turnStraight].next){
+      this.reset();
+      const l=sample.joints.left_shoulder.raw,r=sample.joints.right_shoulder.raw;
+      this.reference={center:{x:(l.x+r.x)*.5,y:(l.y+r.y)*.5,z:(l.z+r.z)*.5},unit:this.profileUnit};
+      this.arms[turnStraight].next=now+205;
+      return {...frame(true,true),observedProfileStrike:true,cameraAxisTurnStrike:true,cameraAxisTurnContactHold:true,events:[{type:'attack',name:'punch_'+turnStraight,timestamp:now,humanId:'human-0',confidence:.86,payload:{side:turnStraight,power:.86,subtype:'punch'}}]};
+    }
+    if(turnStraight)this.turnStraight.cancelContactHold();
+    // Follow-through alone does not change recognizer readiness, reset
+    // normal tracking, or erase events. The adapter retains only a game
+    // admission already accepted for this observed strike.
     // A briefly turned, one-glove close profile can have real visible
     // shoulders but virtually zero projected shoulder width. Use only the
     // narrow independent upper-body proof, never an invented pelvis or
