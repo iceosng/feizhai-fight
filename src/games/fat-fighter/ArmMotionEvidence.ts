@@ -1765,6 +1765,97 @@ export function observedDownwardExtendedCross(frames:readonly Observation[],side
  Math.abs(d(p,e,'rawShoulder','x'))<=.11&&Math.abs(d(q,z,'rawShoulder','x'))<=.08&&
  a.slice(1).every((x,i)=>d(a[i],x,'rawWrist','y')>=-.002)&&b.slice(1).every((x,i)=>d(b[i],x,'rawWrist','y')>0);
 }
+/** Low-cadence crossing exercise: shoulder descent creates apparent lift
+ * of a long arm even though neither actual wrist rises over the interval. */
+export function observedSparseDownwardCross(frames:readonly Observation[],side:Side){
+ if(!measuredDelivery(frames,5,60,75,255,280,35))return false;
+ const pair=measuredPair(frames,side);if(!pair)return false;
+ const {a,b}=pair,p=a[0],e=a[4],q=b[0],z=b[4],u=p.screenSpan,t=Math.sign(p.image.x);
+ if(!t||u<.055||u>.14||a.some(x=>x.rearmQuality||x.segments!.confidence<.65||x.segments!.confidence>.90||x.projectedElbow<160||x.elbow<140||x.image.x*t<1.05)||
+ b.some(x=>x.rearmQuality||x.segments!.confidence<.94)||p.image.y<.65||e.image.y>.08||e.elbow<150||z.elbow<150||
+ e.metric.z-p.metric.z<.60||z.metric.z-q.metric.z<.75||q.image.x*t<.9||z.image.x*t>-.9)return false;
+ const d=(x:Arm,y:Arm,part:'rawWrist'|'rawShoulder',key:'x'|'y')=>(y[part]![key]-x[part]![key])/u;
+ return d(p,e,'rawShoulder','y')>1.25&&d(q,z,'rawShoulder','y')>1.40&&
+ d(p,e,'rawWrist','y')>.30&&d(q,z,'rawWrist','y')>.50&&
+ d(p,e,'rawShoulder','y')-d(p,e,'rawWrist','y')>.85&&
+ d(q,z,'rawShoulder','y')-d(q,z,'rawWrist','y')>.85&&
+ Math.abs(d(p,e,'rawShoulder','x'))<.25&&Math.abs(d(q,z,'rawShoulder','x'))<.18&&
+ Math.min(...a.map(x=>d(p,x,'rawWrist','y')))>-.15;
+}
+/** Projected arm folding during crossing at sparse cadence. Unlike a
+ * hook, the selected arm retracts while the extended opposite arm crosses. */
+export function observedSparseCrossFold(frames:readonly Observation[],side:Side){
+ if(!measuredDelivery(frames,5,60,75,255,280,35))return false;
+ const pair=measuredPair(frames,side);if(!pair)return false;
+ const {a,b}=pair,p=a[0],e=a[4],q=b[0],z=b[4],u=p.screenSpan,t=Math.sign(p.image.x);
+ if(!t||u<.055||u>.14||e.screenSpan/u<.45||e.screenSpan/u>.70||
+ a.some(x=>x.rearmQuality||x.segments!.confidence<.65||x.segments!.confidence>.93||x.image.x*t<.20||x.headScreen<1.5)||
+ b.some(x=>x.rearmQuality||x.segments!.confidence<.95||x.projectedElbow<160||x.elbow<130||x.image.x*t<.95)||
+ p.projectedElbow<160||p.elbow<145||e.projectedElbow>30||p.reach-e.reach<.45||e.metric.z-p.metric.z<.35||z.image.x*t<2.50)return false;
+ const d=(x:Arm,y:Arm,part:'rawWrist'|'rawShoulder',key:'x'|'y')=>(y[part]![key]-x[part]![key])/u;
+ return d(p,e,'rawWrist','x')*t< -1.65&&d(p,e,'rawWrist','y')>.45&&
+ d(p,e,'rawShoulder','y')>.55&&d(q,z,'rawWrist','y')>1.25&&d(q,z,'rawShoulder','y')>.80&&
+ d(q,z,'rawWrist','x')*t>.48&&Math.abs(d(q,z,'rawShoulder','x'))<.14;
+}
+/** Native skater cross-step, low confidence folded balance arm near hip.
+ * The candidate never opens and the other arm is kept low. */
+export function observedFoldedSkaterLift(frames:readonly Observation[],side:Side){
+ if(!measuredDelivery(frames,7,30,37,195,205,35))return false;
+ const pair=measuredPair(frames,side);if(!pair)return false;
+ const {a,b}=pair,p=a[0],e=a[6],q=b[0],z=b[6],u=p.screenSpan;
+ if(u<.055||u>.14||a.some(x=>x.rearmQuality||x.segments!.confidence<.58||x.segments!.confidence>.85||x.elbow>85||x.projectedElbow>78||x.image.y<.12)||
+ b.some(x=>x.rearmQuality||x.segments!.confidence<.70||x.image.y<.48||x.projectedElbow>105)||
+ p.image.y<1.0||e.image.y>.35||e.elbow>70||e.reach>p.reach||e.projectedElbow>25||e.headScreen>1.0)return false;
+ const d=(x:Arm,y:Arm,part:'rawWrist'|'rawShoulder',key:'x'|'y')=>(y[part]![key]-x[part]![key])/u;
+ return d(p,e,'rawWrist','y')<-.75&&Math.abs(d(p,e,'rawWrist','x'))<.32&&
+ Math.abs(d(p,e,'rawShoulder','y'))<.22&&Math.abs(d(q,z,'rawWrist','y'))<.30&&
+ d(q,z,'rawShoulder','x')>-.35&&d(q,z,'rawShoulder','x')<.35;
+}
+/** A low-confidence folded joint suddenly opens as the wrist drops
+ * during the skater step. Positive metric depth indicates retraction. */
+export function observedSkaterFoldReacquisition(frames:readonly Observation[],side:Side){
+ if(!measuredDelivery(frames,4,30,37,96,105,35))return false;
+ const pair=measuredPair(frames,side);if(!pair)return false;
+ const {a,b}=pair,[p,m,k,e]=a,q=b[0],z=b[3],u=p.screenSpan;
+ if(u<.055||u>.14||!e.rearmQuality||!z.rearmQuality||a.slice(0,3).some(x=>x.rearmQuality)||b.slice(0,3).some(x=>x.rearmQuality)||a.some(x=>x.segments!.confidence<.55||x.segments!.confidence>.75||x.image.y<.20)||
+ b.some(x=>x.segments!.confidence<.72||x.image.y<.60||x.projectedElbow>100)||
+ [p,m,k].some(x=>x.elbow>45||x.projectedElbow>35)||e.elbow<100||e.projectedElbow<80||e.metric.z<.30||e.metric.z-k.metric.z<.30||
+ e.image.y<.50||e.headScreen<1.10)return false;
+ const d=(x:Arm,y:Arm,part:'rawWrist'|'rawShoulder',key:'x'|'y')=>(y[part]![key]-x[part]![key])/u;
+ return d(p,e,'rawWrist','y')>.20&&d(k,e,'rawWrist','y')>.20&&Math.abs(d(p,e,'rawShoulder','y'))<.12&&Math.abs(d(q,z,'rawWrist','x'))<.20;
+}
+/** Lateral transport plus a downward wrist placement, not a hook. Both
+ * shoulders travel together while the opposite wrist descends too. */
+export function observedSkaterDownwardPlacement(frames:readonly Observation[],side:Side){
+ if(!measuredDelivery(frames,6,30,37,163,172,35))return false;
+ const pair=measuredPair(frames,side);if(!pair)return false;
+ const {a,b}=pair,p=a[0],e=a[5],q=b[0],z=b[5],u=p.screenSpan;
+ if(u<.055||u>.15||a.slice(-3).some(x=>x.rearmQuality)||b.slice(-3).some(x=>x.rearmQuality)||a.some((x,i)=>x.rearmQuality!==b[i].rearmQuality||x.segments!.confidence<.60||x.segments!.confidence>.90||x.image.y<.45)||
+ b.some(x=>x.segments!.confidence<.86||x.projectedElbow>65||x.image.y<-.10)||
+ e.image.y<1.0||e.headScreen<1.7||e.elbow<115||e.metric.z-p.metric.z<.50||e.screenSpan/u>.94)return false;
+ const d=(x:Arm,y:Arm,part:'rawWrist'|'rawShoulder',key:'x'|'y')=>(y[part]![key]-x[part]![key])/u;
+ const t=Math.sign(d(p,e,'rawShoulder','x'));
+ return !!t&&d(p,e,'rawShoulder','x')*t>.45&&d(q,z,'rawShoulder','x')*t>.55&&
+ d(p,e,'rawWrist','y')>.60&&d(q,z,'rawWrist','y')>.90&&d(p,e,'rawShoulder','y')>.65&&d(q,z,'rawShoulder','y')>.70&&
+ a.slice(1).every((x,i)=>d(a[i],x,'rawShoulder','x')*t>0)&&b.slice(1).every((x,i)=>d(b[i],x,'rawShoulder','x')*t>0);
+}
+
+/** Opposite long arm after a descending crossover. The estimated depth
+ * moves backwards and both actual wrists travel down; a relative rise
+ * caused by dropping shoulders cannot supply a reciprocal straight. */
+export function observedCrossDownwardOpposite(frames:readonly Observation[],side:Side){
+ if(!measuredDelivery(frames,4,60,75,192,210,35))return false;
+ const pair=measuredPair(frames,side);if(!pair)return false;
+ const {a,b}=pair,p=a[0],e=a[3],q=b[0],z=b[3],u=p.screenSpan,t=Math.sign(e.image.x);
+ if(!t||u<.055||u>.14||a.some(x=>x.rearmQuality||x.segments!.confidence<.94)||
+ b.some(x=>x.rearmQuality||x.segments!.confidence<.65||x.segments!.confidence>.90||x.elbow<145||x.projectedElbow<160||x.image.x*t>-.9)||
+ p.projectedElbow>35||e.projectedElbow<165||e.elbow<155||e.metric.z-p.metric.z<.90||e.metric.z<.05||z.metric.z-q.metric.z<.65)return false;
+ const d=(x:Arm,y:Arm,part:'rawWrist'|'rawShoulder',key:'x'|'y')=>(y[part]![key]-x[part]![key])/u;
+ return d(p,e,'rawWrist','x')*t>.9&&d(p,e,'rawWrist','y')>.9&&
+ d(q,z,'rawWrist','y')>.60&&d(p,e,'rawShoulder','y')>1.5&&d(q,z,'rawShoulder','y')>1.4&&
+ a.slice(1).every((x,i)=>d(a[i],x,'rawWrist','y')>0)&&b.slice(1).every((x,i)=>d(b[i],x,'rawWrist','y')>0);
+}
+
 /** A low-confidence long arm collapses in projected scale during
  * repeated crossing exercise, while the opposite long arm stays open.
  * The final folded candidate has not delivered a hook. */
@@ -1821,6 +1912,29 @@ export function observedNativeForwardGuardOpening(frames:readonly Observation[],
  b.every(x=>Math.abs(d(q,x,'rawWrist','x'))<=.05&&Math.abs(d(q,x,'rawWrist','y'))<=.065)&&
  Math.abs(d(q,z,'rawShoulder','y'))<=.035?{rest:p,score:Math.hypot(e.image.x-p.image.x,e.image.y-p.image.y)+.32}:undefined;
 }
+/** A high-confidence frontal guarded opening after an actual independent
+ * wrist advance. Evaluate the same 160–175ms physical interval with
+ * either three or five measured source observations; no interpolated
+ * frames, no screen-size-specific ceiling. */
+export function observedCadenceGuardOpening(frames:readonly Observation[],side:Side){
+ const n=frames.length;
+ if(n!==3&&n!==5||!measuredDelivery(frames,n,n===3?78:38,n===3?90:46,160,175,35))return undefined;
+ const pair=measuredPair(frames,side);if(!pair)return undefined;
+ const {a,b}=pair,p=a[0],e=a[n-1],q=b[0],z=b[n-1],u=p.screenSpan,t=Math.sign(e.image.x);
+ if(!t||u<.055||u>.18||e.screenSpan/u<.89||e.screenSpan/u>1.06||
+ a.some(x=>x.rearmQuality||x.segments!.confidence<.96||x.image.x*t<.18||x.metric.y>.015||x.metric.z>-.85)||
+ b.some(x=>x.rearmQuality||x.segments!.confidence<.96||x.projectedElbow>15||x.elbow<78||x.elbow>111||x.image.y>-.18)||
+ a.slice(0,-1).some(x=>x.projectedElbow>17)||p.elbow<84||p.elbow>98||e.elbow<116||e.elbow-p.elbow<23||e.projectedElbow<100||
+ p.headScreen<.62||p.headScreen>.84||e.headScreen>.31||e.image.y>-.40||e.reach-p.reach<.085||e.metric.z-p.metric.z>-.07)return undefined;
+ const d=(x:Arm,y:Arm,part:'rawWrist'|'rawShoulder',key:'x'|'y')=>(y[part]![key]-x[part]![key])/u;
+ return d(p,e,'rawWrist','y')<-.48&&d(p,e,'rawWrist','x')*t>.18&&
+ Math.abs(d(p,e,'rawShoulder','x'))<.13&&d(p,e,'rawShoulder','y')>-.32&&d(p,e,'rawShoulder','y')<-.10&&
+ d(p,e,'rawWrist','y')-d(p,e,'rawShoulder','y')<-.25&&
+ a.slice(1).every((x,i)=>d(a[i],x,'rawWrist','y')<-.045)&&
+ b.every(x=>Math.abs(d(q,x,'rawWrist','x'))<.05&&Math.abs(d(q,x,'rawWrist','y'))<.065)&&
+ Math.abs(d(q,z,'rawShoulder','y'))<.09?{rest:p,score:Math.hypot(e.image.x-p.image.x,e.image.y-p.image.y)+.32}:undefined;
+}
+
 /** A sparsely sampled closer guarded opening. Three actual observations
  * corroborate a forward excursion and stable opposite wrist. */
 export function observedVerySparseForwardGuardOpening(frames:readonly Observation[],side:Side){
@@ -6847,7 +6961,7 @@ export class ArmMotionEvidence {
         if(!this.closeMode&&observedMidCadenceSidePreparation(frontalFrames.slice(-3),s)){delete this.pending[s];continue;}
         const recovered=this.closeMode&&trackingReturn?.[s]?observedCloseReacquiredOutwardPunch(frontalFrames.slice(-3),s):undefined;
         const shortPulse=this.closeMode&&this.closeCandidate&&trackingReturn?.[s]!==undefined?observedCloseShortVisiblePulse(frontalFrames.slice(-3),s):undefined;
-        const proof=shortPulse??recovered??(!this.closeMode?(observedSparseScaleGuardStraight(this.waveHistory.slice(-4),s)??observedNativeGuardOpening(this.waveHistory.slice(-5),s)??observedVerySparseGuardOpening(this.waveHistory.slice(-3),s)??observedNativeForwardGuardOpening(this.waveHistory.slice(-5),s)??observedVerySparseForwardGuardOpening(this.waveHistory.slice(-3),s)):undefined)??(!this.closeMode&&this.closeCandidate?(observedDistantProjectedGuardStraight([...this.history.slice(-5),{at:now,sourceAt:this.currentSourceAt,arms}],s)??observedDistantDepthFinishStraight(frontalFrames.slice(-4),s)):undefined)??observedFrontalStraightProof(frontalFrames,s)??observedFrontalStraightProof(frontalFrames.slice(-3),s)??
+        const proof=shortPulse??recovered??(!this.closeMode?(observedSparseScaleGuardStraight(this.waveHistory.slice(-4),s)??observedNativeGuardOpening(this.waveHistory.slice(-5),s)??observedVerySparseGuardOpening(this.waveHistory.slice(-3),s)??observedNativeForwardGuardOpening(this.waveHistory.slice(-5),s)??observedVerySparseForwardGuardOpening(this.waveHistory.slice(-3),s)??observedCadenceGuardOpening(this.waveHistory.slice(-5),s)??observedCadenceGuardOpening(this.waveHistory.slice(-3),s)):undefined)??(!this.closeMode&&this.closeCandidate?(observedDistantProjectedGuardStraight([...this.history.slice(-5),{at:now,sourceAt:this.currentSourceAt,arms}],s)??observedDistantDepthFinishStraight(frontalFrames.slice(-4),s)):undefined)??observedFrontalStraightProof(frontalFrames,s)??observedFrontalStraightProof(frontalFrames.slice(-3),s)??
           observedReciprocalFrontalStraight(frontalFrames,s)??observedReciprocalFrontalStraight(frontalFrames.slice(-3),s)??
           observedFrontalOpeningWithGuardLift(frontalFrames,s)??observedFrontalOpeningWithGuardLift(frontalFrames.slice(-3),s)??
           observedFrontalLineOpening(frontalFrames,s)??observedFrontalLineOpening(frontalFrames.slice(-3),s)??
@@ -7464,7 +7578,7 @@ export class ArmMotionEvidence {
   reserveObservedReciprocalWave(side:Side,now:number,hook=false){
     if(this.closeMode||this.teacher||this.currentSourceInvalid)return false;
     const f=this.waveHistory;
-    if(![4,5].some(n=>observedObliqueReciprocalWave(f.slice(-n),side))&&![4,9].some(n=>observedCadenceReciprocalWave(f.slice(-n),side))&&![3,4].some(n=>observedPhaseReciprocalWave(f.slice(-n),side))&&!observedMixedReciprocalWave(f.slice(-5),side)&&!observedExtendedLateralTransport(f.slice(-4),side)&&!observedLowShufflePinnedArm(f.slice(-5),side)&&!observedNativeShuffleTransport(f.slice(-6),side)&&!observedNativeLowFoldReturn(f.slice(-7),side)&&!observedLateralCrossSwing(f.slice(-5),side)&&!observedNativeCrossSwingRise(f.slice(-10),side)&&!observedDownwardExtendedCross(f.slice(-5),side)&&!observedCollapsingCrossHook(f.slice(-8),side)&&!observedSparseExtendedCross(f.slice(-4),side)&&!(hook&&observedObliqueWaveSettledReturn(f.slice(-5),side)))return false;
+    if(![4,5].some(n=>observedObliqueReciprocalWave(f.slice(-n),side))&&![4,9].some(n=>observedCadenceReciprocalWave(f.slice(-n),side))&&![3,4].some(n=>observedPhaseReciprocalWave(f.slice(-n),side))&&!observedMixedReciprocalWave(f.slice(-5),side)&&!observedExtendedLateralTransport(f.slice(-4),side)&&!observedLowShufflePinnedArm(f.slice(-5),side)&&!observedNativeShuffleTransport(f.slice(-6),side)&&!observedNativeLowFoldReturn(f.slice(-7),side)&&!observedLateralCrossSwing(f.slice(-5),side)&&!observedNativeCrossSwingRise(f.slice(-10),side)&&!observedDownwardExtendedCross(f.slice(-5),side)&&!observedCollapsingCrossHook(f.slice(-8),side)&&!observedSparseExtendedCross(f.slice(-4),side)&&!observedSparseDownwardCross(f.slice(-5),side)&&!observedSparseCrossFold(f.slice(-5),side)&&!observedCrossDownwardOpposite(f.slice(-4),side)&&!observedFoldedSkaterLift(f.slice(-7),side)&&!observedSkaterFoldReacquisition(f.slice(-4),side)&&!observedSkaterDownwardPlacement(f.slice(-6),side)&&!(hook&&observedObliqueWaveSettledReturn(f.slice(-5),side)))return false;
     const rest=this.references[side]??f.find(h=>!!h.arms[side])?.arms[side],strike=f[f.length-1]?.arms[side];
     if(!rest||!strike)return false;
     this.used[side]={at:now,rest,strike};delete this.pending[side];delete this.references[side];delete this.strikePeaks[side];this.arms[side]=empty();return true;
@@ -7521,7 +7635,7 @@ export class ArmMotionEvidence {
   confirmsSparseRearStraightReturn(side:Side){
     return !this.closeMode&&!this.teacher&&!this.currentSourceInvalid&&!this.used[side]&&
       this.arms[side].kind==='punch'&&!this.canPush()&&this.canHit(side)&&
-      (observedSparseRearStraightReturn(this.history.slice(-4),side)||!!observedSparseScaleGuardStraight(this.waveHistory.slice(-4),side)||!!observedNativeGuardOpening(this.waveHistory.slice(-5),side)||!!observedVerySparseGuardOpening(this.waveHistory.slice(-3),side)||!!observedNativeForwardGuardOpening(this.waveHistory.slice(-5),side)||!!observedVerySparseForwardGuardOpening(this.waveHistory.slice(-3),side));
+      (observedSparseRearStraightReturn(this.history.slice(-4),side)||!!observedSparseScaleGuardStraight(this.waveHistory.slice(-4),side)||!!observedNativeGuardOpening(this.waveHistory.slice(-5),side)||!!observedVerySparseGuardOpening(this.waveHistory.slice(-3),side)||!!observedNativeForwardGuardOpening(this.waveHistory.slice(-5),side)||!!observedVerySparseForwardGuardOpening(this.waveHistory.slice(-3),side)||!!observedCadenceGuardOpening(this.waveHistory.slice(-5),side)||!!observedCadenceGuardOpening(this.waveHistory.slice(-3),side));
   }
   reserveOppositeGuardScaleRebound(side:Side,now:number){
     const other=side==='left'?'right':'left',last=this.lastHit;
