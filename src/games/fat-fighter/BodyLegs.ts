@@ -449,6 +449,46 @@ export function observedSparseRoundSweepApproach(frames:readonly FastSideFrame[]
       Math.abs(f.feet[side].y-frames[i-1].feet[side].y)<=.57*u);
 }
 
+/** At the slower genuine 8Hz cadence the compact observation may not
+ * itself pass the ordinary chamber admission. Require an observed
+ * near-ground preparation, a folded outward excursion, then independently
+ * measured inward foot lift and projected opening. Never fill gaps. */
+export function observedVerySparseRoundSweep(frames:readonly FastSideFrame[],side:Side):boolean{
+ if(frames.length!==4||!frames.every(f=>f.fromSource))return false;
+ const [p,,k,e]=frames,other=side==='left'?'right':'left',u=Math.min(...frames.map(f=>f.torso));
+ if(!Number.isFinite(u)||u<.16||u>.19||Math.max(...frames.map(f=>f.torso))>1.28*u||!p.compactGuard||
+    e.at-p.at<350||e.at-p.at>400||frames.some((f,i)=>!Number.isFinite(f.at)||!Number.isFinite(f.wallAt)||!Number.isFinite(f.profile)||
+      f.profile<.48||f.profile>.70||i>0&&(f.at-frames[i-1].at<115||f.at-frames[i-1].at>135||
+      f.wallAt!-frames[i-1].wallAt!<100||f.wallAt!-frames[i-1].wallAt!>145||
+      Math.abs(f.wallAt!-frames[i-1].wallAt!-(f.at-frames[i-1].at))>24))||
+    Math.abs(e.wallAt!-p.wallAt!-(e.at-p.at))>30||e.profile<.61||e.profile-k.profile<.11)return false;
+ const a=frames.map(f=>f.legs[side]),b=frames.map(f=>f.legs[other]),[r,h,c,last]=a;
+ if(!frames.every((f,i)=>{const x=a[i],y=b[i],q=f.supportPoints;
+  return q&&x.trusted&&y.trusted&&f.supportVisible[side]&&f.supportVisible[other]&&
+    [x.bend,x.projected,x.knee,x.ankle,x.screenKnee,x.screenAnkle,x.lateral,y.bend,y.projected,y.knee,y.ankle,y.screenAnkle,
+      ...BODY_SIDES.flatMap(s=>[f.feet[s].x,f.feet[s].y,q[s].heel.x,q[s].heel.y,q[s].toe.x,q[s].toe.y])].every(Number.isFinite)&&
+    y.bend>=135&&y.projected>=145&&y.knee>=.95&&y.ankle>=2.12&&y.screenAnkle>=1.40&&
+    q[other].toe.y-q[side].toe.y>=([.12,.44,.80,1.25][i])*u;
+ }))return false;
+ const planted=p.supportPoints![other],base=p.feet[other],dir=-Math.sign(r.lateral);
+ if(!dir||!frames.every(f=>{const z=f.supportPoints![other];return Math.abs(f.feet[other].x-base.x)<=.04*u&&
+   Math.abs(f.feet[other].y-base.y)<=.045*u&&Math.abs(z.heel.x-planted.heel.x)<=.055*u&&
+   Math.abs(z.heel.y-planted.heel.y)<=.055*u&&Math.abs(z.toe.x-planted.toe.x)<=.13*u&&Math.abs(z.toe.y-planted.toe.y)<=.065*u;}))return false;
+ if(a.some(x=>x.lateral*dir>=0)||Math.abs(r.lateral)>.36||Math.abs(h.lateral)<.57||Math.abs(c.lateral)<.78||
+   Math.abs(last.lateral)>.60||Math.abs(c.lateral)-Math.abs(last.lateral)<.30||
+   r.projected<145||h.projected<145||c.projected>125||c.bend>115||last.projected<150||last.bend<110||
+   last.projected-c.projected<32||last.bend<c.bend+3||r.screenAnkle<1.12||last.screenAnkle>.62||
+   c.screenAnkle-last.screenAnkle<.14||last.screenKnee>.26||last.knee>.36||last.ankle>.80||
+   r.ankle-last.ankle<1.05||c.ankle-last.ankle<.40||r.knee-last.knee<.52)return false;
+ const sp=p.supportPoints![side],sk=k.supportPoints![side],se=e.supportPoints![side];
+ return p.feet[side].y-k.feet[side].y>=.72*u&&k.feet[side].y-e.feet[side].y>=.28*u&&
+   (p.feet[side].x-k.feet[side].x)*dir>=.18*u&&(e.feet[side].x-k.feet[side].x)*dir>=.28*u&&
+   (se.heel.x-sk.heel.x)*dir>=.28*u&&(se.toe.x-sk.toe.x)*dir>=.42*u&&
+   sk.heel.y-se.heel.y>=.23*u&&sk.toe.y-se.toe.y>=.49*u&&sp.toe.y-se.toe.y>=1.15*u&&
+   frames.every((f,i)=>!i||Math.abs(f.feet[side].x-frames[i-1].feet[side].x)<=.38*u&&
+    f.feet[side].y<frames[i-1].feet[side].y&&frames[i-1].feet[side].y-f.feet[side].y<=.52*u);
+}
+
 /** Sustained sparse camera samples can span a full lateral gesture in
  * four measured observations. This path requires an actual source clock,
  * a steadily sampled compact-to-lateral progression and two distinct
@@ -847,6 +887,13 @@ class MetricLegCue {
     if(!previous||(!samePhysicalSupport&&previous.measuredSide!==side)){
       if(a.bend>125)return {active:false};
       this.phase={side,measuredSide:side,at:now,minAngle:a.bend,minProjected:a.projected,dualExtensionSamples:0,flexFootY:a.ankle,samples:1,fired:false,support:{...feet[other]},before:this.history.filter(f=>f.at<now&&now-f.at<=185)};
+      // An actual sparse preparatory fold and opening can precede the
+      // first eligible chamber. Consume only the proven new same-side
+      // chamber with the independently planted support.
+      if(!previous&&stableSupport[side]&&now>=this.next&&observedVerySparseRoundSweep(this.cadenceHistory.slice(-4),side)){
+        this.phase.fired=true;this.phase.kicked={at:now,bend:a.bend,projected:a.projected,ankle:a.ankle,screenY:feet[side].y};
+        this.next=now+360;return {active:true,side,kind:'kick'};
+      }
       return {active:true};
     }
     const p=this.phase!;const sameMeasuredSide=p.measuredSide===side;p.measuredSide=side;p.samples++;
