@@ -218,7 +218,7 @@ export class BodyRecognition {
     const bothWrists = SIDES.every(wristReady);
     const armReady=(side:typeof SIDES[number])=>wristReady(side)&&!this.armReturn[side]&&!this.legArmReturn[side];
     const returnPulse=(side:typeof SIDES[number])=>wristReady(side)&&this.armReturn[side]&&
-      !this.legArmReturn[side]&&!this.pushLatched&&!legs.active&&legs.status==='ready'&&(this.evidence.confirmsFullTrackingReturnPulse(side)||this.evidence.confirmsSparseUppercutReturn(side));
+      !this.legArmReturn[side]&&!this.pushLatched&&!legs.active&&legs.status==='ready'&&(this.evidence.confirmsFullTrackingReturnPulse(side)||this.evidence.confirmsSparseUppercutReturn(side)||this.evidence.confirmsSparseRearStraightReturn(side));
     const noseReady = this.noseFrames >= 4 && now - this.noseSince >= WARMUP_MS;
     // Let normal duck/slip work with unready gloves; only suppress the
     // downward bob of a cropped-side recovery while both observed feet
@@ -315,6 +315,9 @@ export class BodyRecognition {
         const side = event.payload.side;
         if (side === 'left' || side === 'right') {
           if (now < this.nextArmAt[side]) continue;
+          if(event.name.startsWith('punch_')&&this.evidence.reserveOppositeGuardScaleRebound(side,now)){
+            this.sweeps[side].reset();for(const rule of this.armRules[side])rule.reset();continue;
+          }
           if(/^(punch|uppercut|hook)_/.test(event.name)&&this.evidence.reserveObservedReciprocalWave(side,now,event.name.startsWith('hook_'))){
             this.sweeps[side].reset();for(const rule of this.armRules[side])rule.reset();continue;
           }

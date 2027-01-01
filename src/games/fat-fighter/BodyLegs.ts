@@ -429,6 +429,41 @@ export function observedSparsePlantedLungeLoad(frames:readonly FastSideFrame[],s
  }))return false;
  return before.some(f=>BODY_SIDES.every(s=>Math.hypot(f.feet[s].x-e.feet[s].x,f.feet[s].y-e.feet[s].y)<=.072*u));
 }
+/** Four real source observations of planted lateral loading under sparse
+ * or uneven cadence. Accept only anchored bilateral heel/toe observations
+ * from the sustained knee route, including the pre-chamber stance. */
+export function observedPhasePlantedLunge(frames:readonly FastSideFrame[],side:Side,before:readonly MetricFootFrame[]){
+ if(frames.length!==4||!before.length||!frames.every(f=>f.fromSource))return false;
+ const p=frames[0],e=frames[3],other=side==='left'?'right':'left',u=Math.min(...frames.map(f=>f.torso));
+ const gaps=frames.slice(1).map((f,i)=>f.at-frames[i].at);
+ const wall=frames.slice(1).map((f,i)=>f.wallAt!-frames[i].wallAt!);
+ const sparse=gaps.every((dt,i)=>dt>=128&&dt<=138&&Math.abs(wall[i]-dt)<=18);
+ const mixed=gaps[0]>=90&&gaps[0]<=110&&gaps[1]>=63&&gaps[1]<=72&&gaps[2]>=128&&gaps[2]<=138&&
+    wall.every(dt=>dt>=75&&dt<=92)&&gaps[2]-wall[2]>=44&&gaps[2]-wall[2]<=56&&
+    Math.abs(gaps[0]-wall[0])<=26&&Math.abs(gaps[1]-wall[1])<=26;
+ if(!sparse&&!mixed||!Number.isFinite(u)||u<.135||u>.144||Math.max(...frames.map(f=>f.torso))>(sparse?1.21:1.09)*u||
+   frames.some(f=>!Number.isFinite(f.at)||!Number.isFinite(f.wallAt)||!Number.isFinite(f.profile)||f.profile<.54||f.profile>.71))return false;
+ const hip=(f:FastSideFrame)=>f.feet[side].y-f.legs[side].screenAnkle*f.torso;
+ const rise=hip(e)-hip(p);
+ if(!Number.isFinite(rise)||rise<(sparse?.20:.10)*u||rise>(sparse?.25:.15)*u||
+   p.legs[side].projected-e.legs[side].projected<(sparse?23:17)||e.legs[side].projected>80||
+   e.legs[side].bend>(sparse?82:89)||sparse&&p.legs[side].bend-e.legs[side].bend<17)return false;
+ if(!frames.every(f=>{const a=f.legs[side],b=f.legs[other],q=f.supportPoints;
+  return q&&a.trusted&&b.trusted&&f.supportVisible[side]&&f.supportVisible[other]&&
+    [a.bend,a.projected,a.knee,a.screenKnee,a.screenAnkle,a.lateral,b.bend,b.projected,b.screenAnkle,b.lateral,
+      ...BODY_SIDES.flatMap(s=>[f.feet[s].x,f.feet[s].y,q[s].heel.x,q[s].heel.y,q[s].toe.x,q[s].toe.y])].every(Number.isFinite)&&
+    a.bend>=(sparse?76:80)&&a.bend<=(sparse?100:90)&&a.projected>=73&&a.projected<=(sparse?104:98)&&
+    a.knee<=(sparse?.35:.16)&&a.screenKnee<=(sparse?.18:.03)&&a.screenAnkle>=.78&&a.screenAnkle<=.89&&
+    b.bend>=132&&b.projected>=164&&b.screenAnkle>=1.45&&b.screenAnkle<=1.58&&
+    a.lateral*b.lateral<0&&Math.abs(a.lateral)>=.47&&Math.abs(b.lateral)>=(sparse?.40:.55)&&
+    Math.abs(f.feet[other].x-f.feet[side].x)>=.91*u&&f.feet[other].y-f.feet[side].y>=.65*u&&
+    BODY_SIDES.every(s=>{const z=q[s],v=p.supportPoints?.[s];return v&&
+      Math.hypot(f.feet[s].x-p.feet[s].x,f.feet[s].y-p.feet[s].y)<=(sparse?.037:.053)*u&&
+      Math.hypot(z.heel.x-v.heel.x,z.heel.y-v.heel.y)<=(sparse?.015:.047)*u&&
+      Math.hypot(z.toe.x-v.toe.x,z.toe.y-v.toe.y)<=.036*u;});
+ }))return false;
+ return before.some(f=>BODY_SIDES.every(s=>Math.hypot(f.feet[s].x-e.feet[s].x,f.feet[s].y-e.feet[s].y)<=.048*u));
+}
 export function observedRoundSweepApproach(frames:readonly FastSideFrame[],side:Side):boolean{
   if(frames.length!==6||!frames.every(f=>f.fromSource))return false;
   const p=frames[0],e=frames[5],other=side==='left'?'right':'left',u=Math.min(...frames.map(f=>f.torso));
@@ -778,9 +813,10 @@ class MetricLegCue {
   private sweepHistory:FastSideFrame[]=[];
   private cadenceHistory:FastSideFrame[]=[];
   private kneeDriveHistory:FastSideFrame[]=[];
+  private plantedHistory:FastSideFrame[]=[];
   private phase?:MetricLift;
   private next=-Infinity;
-  reset(){this.history=[];this.fastHistory=[];this.sweepHistory=[];this.cadenceHistory=[];this.kneeDriveHistory=[];this.phase=undefined;this.next=-Infinity;}
+  reset(){this.history=[];this.fastHistory=[];this.sweepHistory=[];this.cadenceHistory=[];this.kneeDriveHistory=[];this.plantedHistory=[];this.phase=undefined;this.next=-Infinity;}
   // A measured contradictory support pose has consumed this candidate,
   // not an attack. Keep the already-fired physical chamber until leg
   // return, without charging the local attack cooldown.
@@ -812,12 +848,12 @@ class MetricLegCue {
     const keys=['left_shoulder','right_shoulder','left_hip','right_hip','left_knee','right_knee','left_ankle','right_ankle'] as const;
     if(!keys.every(n=>w[n]&&w[n].confidence>=.45&&Object.values(w[n].raw).every(Number.isFinite))
       ||!BODY_SIDES.every(s=>bodyPointVisible(j[`${s}_ankle`],.51)&&bodyPointVisible(j[`${s}_knee`],.48))){
-      this.history=[];this.fastHistory=[];this.sweepHistory=[];this.cadenceHistory=[];this.kneeDriveHistory=[];this.phase=undefined;return {active:false};
+      this.history=[];this.fastHistory=[];this.sweepHistory=[];this.cadenceHistory=[];this.kneeDriveHistory=[];this.plantedHistory=[];this.phase=undefined;return {active:false};
     }
     const dist=(a:{x:number;y:number;z:number},b:{x:number;y:number;z:number})=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
     const span=dist(w.left_shoulder.raw,w.right_shoulder.raw);
     if(span<.12||span>.8){
-      this.fastHistory=[];this.sweepHistory=[];this.cadenceHistory=[];this.kneeDriveHistory=[];
+      this.fastHistory=[];this.sweepHistory=[];this.cadenceHistory=[];this.kneeDriveHistory=[];this.plantedHistory=[];
       // A single foreshortened shoulder frame must not erase an already
       // observed chamber; no event may originate from that invalid frame.
       if(this.phase){this.phase.dualExtensionSamples=0;this.phase.rechamber=undefined;}
@@ -826,7 +862,7 @@ class MetricLegCue {
     const hipY=(j.left_hip.raw.y+j.right_hip.raw.y)*.5;
     const torso=Math.max(.065,hipY-(j.left_shoulder.raw.y+j.right_shoulder.raw.y)*.5);
     const feet={left:{x:j.left_ankle.raw.x,y:j.left_ankle.raw.y},right:{x:j.right_ankle.raw.x,y:j.right_ankle.raw.y}};
-    if(this.history.length&&now-this.history[this.history.length-1].at>180){this.history=[];this.fastHistory=[];this.sweepHistory=[];this.cadenceHistory=[];this.kneeDriveHistory=[];this.phase=undefined;}
+    if(this.history.length&&now-this.history[this.history.length-1].at>180){this.history=[];this.fastHistory=[];this.sweepHistory=[];this.cadenceHistory=[];this.kneeDriveHistory=[];this.plantedHistory=[];this.phase=undefined;}
     this.history=this.history.filter(f=>now-f.at<=220);
     const data=(s:Side)=>{
       const h=w[`${s}_hip`].raw,k=w[`${s}_knee`].raw,a=w[`${s}_ankle`].raw;
@@ -884,6 +920,10 @@ class MetricLegCue {
       if(!fromSource||priorKnee&&(observationAt-priorKnee.at<27||observationAt-priorKnee.at>55||now-(priorKnee.wallAt??priorKnee.at)>85))this.kneeDriveHistory=[];
       if(fromSource){this.kneeDriveHistory=this.kneeDriveHistory.filter(f=>observationAt-f.at<=465);this.kneeDriveHistory.push(observation);}
       if(fromSource){this.cadenceHistory=this.cadenceHistory.filter(f=>observationAt-f.at<=440);this.cadenceHistory.push(observation);}
+      const plantedPrior=this.plantedHistory[this.plantedHistory.length-1];
+      if(!fromSource||plantedPrior&&(observationAt<=plantedPrior.at||observationAt-plantedPrior.at<60||observationAt-plantedPrior.at>140||now-plantedPrior.wallAt!>155||Math.abs(now-plantedPrior.wallAt!-(observationAt-plantedPrior.at))>56))this.plantedHistory=[];
+      if(fromSource){this.plantedHistory=this.plantedHistory.filter(f=>observationAt-f.at<=470);this.plantedHistory.push(observation);}
+
       if(now>=this.next){
         const straightSides=BODY_SIDES.filter(s=>observedLongLegCardioKick(this.sweepHistory.slice(-4),s));
         if(straightSides.length===1){
@@ -908,7 +948,7 @@ class MetricLegCue {
           return {active:true,side,kind:'kick',fast:true};
         }
       }
-    }else {this.fastHistory=[];this.sweepHistory=[];this.cadenceHistory=[];this.kneeDriveHistory=[];}
+    }else {this.fastHistory=[];this.sweepHistory=[];this.cadenceHistory=[];this.kneeDriveHistory=[];this.plantedHistory=[];}
     const stableSupport:Record<Side,boolean>={left:false,right:false};
     const candidates=BODY_SIDES.filter(s=>{
       const o=s==='left'?'right':'left',a=body[s],b=body[o];
@@ -1022,7 +1062,7 @@ class MetricLegCue {
       p.fired=true;this.next=now+360;return {active:true,side,kind:'knee'};
     }
     if(!p.repeatOnly&&now>=this.next&&p.samples>=4&&(stableSupport[side]||translatedKneeSupport)&&p.highSince!==undefined&&now-p.highSince>=200&&now-p.at>=320){
-      if(sameMeasuredSide&&p.measuredSide===p.side&&(observedPlantedLungeKnee(this.cadenceHistory.slice(-5),side,p.before)||observedSparsePlantedLungeLoad(this.cadenceHistory.slice(-5),side,p.before)||observedMidCadencePlantedLunge(this.sweepHistory.slice(-4),side,p.before))){p.fired=true;return {active:true};}
+      if(sameMeasuredSide&&p.measuredSide===p.side&&(observedPlantedLungeKnee(this.cadenceHistory.slice(-5),side,p.before)||observedSparsePlantedLungeLoad(this.cadenceHistory.slice(-5),side,p.before)||observedPhasePlantedLunge(this.plantedHistory.slice(-4),side,p.before)||observedMidCadencePlantedLunge(this.sweepHistory.slice(-4),side,p.before))){p.fired=true;return {active:true};}
       p.fired=true;this.next=now+360;return {active:true,side:this.strikeSide(p,side,feet[other],torso),kind:'knee',reserveReturn:translatedKneeSupport&&!stableSupport[side]};
     }
     return {active:true};

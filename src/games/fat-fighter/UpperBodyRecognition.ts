@@ -290,7 +290,7 @@ export class UpperBodyRecognition {
         // Only a measured compact three-observation pulse may admit a first
         // visible strike before ordinary warm-up; this is not general per-arm readiness.
         const shortPulse=a.count>=3&&now-a.since>=45&&this.evidence.confirmsShortVisiblePulse(side);
-        ready[side]=(tracking[side]&&(!a.returnRequired||this.evidence.recoveredStraight(side)||this.evidence.confirmsSparseTrackingReturnPulse(side)||this.evidence.confirmsNearCadenceGuardPulse(side)||this.evidence.confirmsFarObliqueCompactPulse(side)||this.evidence.confirmsSparseUppercutReturn(side)))||shortPulse;
+        ready[side]=(tracking[side]&&(!a.returnRequired||this.evidence.recoveredStraight(side)||this.evidence.confirmsSparseTrackingReturnPulse(side)||this.evidence.confirmsNearCadenceGuardPulse(side)||this.evidence.confirmsFarObliqueCompactPulse(side)||this.evidence.confirmsSparseUppercutReturn(side)||this.evidence.confirmsSparseRearStraightReturn(side)))||shortPulse;
       }else{
         if(a.count>=3)a.returnRequired=true;
         a.count=0;
@@ -406,7 +406,7 @@ export class UpperBodyRecognition {
         continue;
       }
       const priority=(e:GameEvent)=>/^(uppercut|hook|slash)_/.test(e.name)?1:0;
-      const strike=events.filter(e=>e.type==='attack'&&e.payload.side===side&&(!this.arms[side].returnRequired||!this.evidence.confirmsSparseUppercutReturn(side)||e.name===`uppercut_${side}`)&&!this.proneArm.blocksLowAngle(side)&&
+      const strike=events.filter(e=>e.type==='attack'&&e.payload.side===side&&(!this.arms[side].returnRequired||!this.evidence.confirmsSparseUppercutReturn(side)||e.name===`uppercut_${side}`)&&(!this.arms[side].returnRequired||!this.evidence.confirmsSparseRearStraightReturn(side)||e.name===`punch_${side}`)&&!this.proneArm.blocksLowAngle(side)&&
         (!/^(punch|hook)_/.test(e.name)||!this.evidence.lowReciprocalTransport(side))&&
         (!e.name.startsWith('hook_')||!this.evidence.lowPairedHookRetreat(side)&&!this.evidence.distantCrossedWristHook(side))&&
         (!e.name.startsWith('uppercut_')||!rearwardSwing)&&
@@ -420,7 +420,7 @@ export class UpperBodyRecognition {
           const obs=repeatRecoveryObservation(sample,now,ref.unit);
           if(obs)this.repeatRecovery={start:obs,previous:obs,unit:ref.unit,turned:false};
         }
-        if(this.evidence.recoveredStraight(side)||this.evidence.confirmsShortVisiblePulse(side)||this.evidence.confirmsSparseTrackingReturnPulse(side)||this.evidence.confirmsFarObliqueCompactPulse(side)||strike.name===`uppercut_${side}`&&this.evidence.confirmsSparseUppercutReturn(side))this.arms[side].returnRequired=false;
+        if(this.evidence.recoveredStraight(side)||this.evidence.confirmsShortVisiblePulse(side)||this.evidence.confirmsSparseTrackingReturnPulse(side)||this.evidence.confirmsFarObliqueCompactPulse(side)||strike.name===`uppercut_${side}`&&this.evidence.confirmsSparseUppercutReturn(side)||strike.name===`punch_${side}`&&this.evidence.confirmsSparseRearStraightReturn(side))this.arms[side].returnRequired=false;
         accepted.push(strike);this.arms[side].next=now+205;this.evidence.consume(side,now);
       }
     }
