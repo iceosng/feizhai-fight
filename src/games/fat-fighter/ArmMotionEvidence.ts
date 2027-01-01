@@ -38,6 +38,57 @@ function measuredPair(frames:readonly Observation[],side:Side){
   return a.every(measuredArmGeometry)&&b.every(measuredArmGeometry)?{a:a as Arm[],b:b as Arm[],sign:side==='left'?1:-1}:undefined;
 }
 const measuredRange=(a:number[])=>Math.max(...a)-Math.min(...a);
+/** Distinguish a non-guarded shelf lift from an uppercut. The wrist travels
+ * upward across its shoulder in the real image while the other arm is
+ * visibly long below the trunk. Require observed elbow opening and a
+ * downward/static opposite wrist (not a compact guard). */
+export function observedShelfReachWithLowCounterarm(frames:readonly Observation[],side:Side){
+ if(!measuredDelivery(frames,3,78,96,160,192,38))return false;
+ const pair=measuredPair(frames,side);if(!pair)return false;const {a,b}=pair,[p,q,r]=a,[u,,w]=b;
+ const dx=(x:Arm)=>x.rawWrist!.x-x.rawShoulder!.x,dy=(x:Arm)=>x.rawWrist!.y-x.rawShoulder!.y,dir=Math.sign(dx(r));
+ if(!dir||!a.every(x=>x.screenSpan>=.050&&x.screenSpan<=.12&&x.segments!.confidence>=.53&&x.elbow>=48&&x.elbow<=146&&dir*dx(x)>=.012)||
+    !b.every(x=>x.segments!.confidence>=.47&&x.elbow>=134&&x.projectedElbow>=139&&x.image.y>=1.39&&dy(x)>=.109))return false;
+ return dy(p)-dy(q)>=.033&&dy(q)-dy(r)>=.036&&dy(r)<=-.039&&dir*(dx(r)-dx(p))>=.012&&r.image.y<=-.65&&p.image.y-r.image.y>=.98&&
+   r.projectedElbow>=110&&r.projectedElbow-Math.min(p.projectedElbow,q.projectedElbow)>=23&&r.elbow>=122&&r.headScreen<=1.33&&
+   w.image.y>=1.85&&dy(w)>=dy(u)-.023&&w.screenSpan<=u.screenSpan*1.04;
+}
+/** The low arm travels sideways in a placement while the opposite wrist
+ * lifts: the supposedly striking hand remains well below its shoulder in
+ * all samples. A true reaching/forward low punch still needs evidence. */
+export function observedLowArmDuringOppositeLift(frames:readonly Observation[],side:Side){
+ if(!measuredDelivery(frames,3,78,96,160,192,38))return false;
+ const pair=measuredPair(frames,side);if(!pair)return false;const {a,b,sign}=pair,[p,q,r]=a,[u,v,w]=b;
+ const dx=(x:Arm)=>x.rawWrist!.x-x.rawShoulder!.x,dy=(x:Arm)=>x.rawWrist!.y-x.rawShoulder!.y;
+ if(!a.every(x=>x.screenSpan>=.065&&x.screenSpan<=.125&&x.segments!.confidence>=.85&&x.image.y>=1.35&&dy(x)>=.13&&x.elbow>=112)||
+ !b.every(x=>x.segments!.confidence>=.48&&x.segments!.confidence<=.72))return false;
+ return measuredRange(a.map(dy))<=.024&&sign*(dx(r)-dx(p))>=.026&&sign*(dx(q)-dx(p))>=.017&&r.projectedElbow>=167&&r.elbow>=150&&
+  dy(u)-dy(w)>=.075&&dy(u)>dy(v)&&dy(v)>dy(w)&&u.image.y-w.image.y>=.80&&w.image.y<=.81;
+}
+/** Low hanging arm remains next to the hip while the other arm is already
+ * fully lifted above shoulder. No substantial independent forward advance. */
+export function observedLowHeldArmUnderShelfReach(frames:readonly Observation[],side:Side){
+ if(!measuredDelivery(frames,3,78,96,160,192,38))return false;
+ const pair=measuredPair(frames,side);if(!pair)return false;const {a,b,sign}=pair,[p,,r]=a;
+ const dx=(x:Arm)=>x.rawWrist!.x-x.rawShoulder!.x,dy=(x:Arm)=>x.rawWrist!.y-x.rawShoulder!.y;
+ if(!a.every(x=>x.screenSpan>=.05&&x.screenSpan<=.075&&x.segments!.confidence>=.80&&x.image.y>=2.1&&dy(x)>=.14&&x.elbow>=131&&x.projectedElbow>=134)||
+ !b.every(x=>x.segments!.confidence>=.87&&x.elbow>=155&&x.projectedElbow>=165&&x.image.y<=-1.5&&dy(x)<=-.095))return false;
+ return measuredRange(a.map(dy))<=.012&&measuredRange(a.map(x=>x.metric.z))<=.12&&sign*(dx(r)-dx(p))>=.014&&
+  r.projectedElbow-p.projectedElbow>=14&&r.elbow>=150&&r.screenSpan>=p.screenSpan*1.08;
+}
+/** Both hands carry/transport down and sideways as shoulder span contracts.
+ * Independent hook geometry is absent in the other arm, so reserve the
+ * candidate only with four real paired measurements. */
+export function observedDistantPairedCarryRetreat(frames:readonly Observation[],side:Side){
+ if(!measuredDelivery(frames,4,78,96,240,288,38))return false;
+ const pair=measuredPair(frames,side);if(!pair)return false;const {a,b,sign}=pair,[p,,,r]=a,[u,,,w]=b;
+ const dx=(x:Arm)=>x.rawWrist!.x-x.rawShoulder!.x,dy=(x:Arm)=>x.rawWrist!.y-x.rawShoulder!.y;
+ const dir=-sign;
+ if(![...a,...b].every(x=>x.screenSpan>=.043&&x.screenSpan<=.082&&x.segments!.confidence>=.59&&x.image.y>=1.15&&dy(x)>=.09&&x.elbow>=106&&x.elbow<=125&&x.projectedElbow>=85&&x.projectedElbow<=115&&dir*dx(x)>=.026))return false;
+ return r.screenSpan<=p.screenSpan*.67&&a.every((x,i)=>!i||x.screenSpan<=a[i-1].screenSpan+.002)&&
+  dir*(dx(r)-dx(p))>=.036&&dir*(dx(w)-dx(u))>=.009&&r.image.y-p.image.y>=1.05&&w.image.y-u.image.y>=1.10&&
+  measuredRange(a.map(dy))<=.012&&w.metric.z-u.metric.z>=.14&&r.metric.z-p.metric.z<=-.20;
+}
+
 /** Low box/shelf placement can open the projected elbow as both wrists
  * descend and the shoulder span expands, without forward reach. Require
  * three consecutive observed samples and both arms; do not reject a low
@@ -8136,7 +8187,7 @@ export class ArmMotionEvidence {
   reserveObservedBalanceArm(side:Side,kind:'punch'|'slash'|'uppercut',now:number){
     if(this.closeMode||this.teacher||this.currentSourceInvalid||this.used[side])return false;
     const f=this.history;
-    if(!(kind!=='slash'&&(observedDistantShelfLift(f.slice(-3),side)||observedDistantShelfLift(f.slice(-4),side)))&&!(kind==='slash'&&observedWeakRearRowSlash(f.slice(-4),side))&&!observedSparseBalanceArm(f.slice(-4),side,kind)&&!observedSparseBalanceArm(f.slice(-5),side,kind)&&
+    if(!(kind!=='slash'&&observedShelfReachWithLowCounterarm(f.slice(-3),side))&&!(kind==='punch'&&(observedLowArmDuringOppositeLift(f.slice(-3),side)||observedLowHeldArmUnderShelfReach(f.slice(-3),side)))&&!(kind!=='slash'&&(observedDistantShelfLift(f.slice(-3),side)||observedDistantShelfLift(f.slice(-4),side)))&&!(kind==='slash'&&observedWeakRearRowSlash(f.slice(-4),side))&&!observedSparseBalanceArm(f.slice(-4),side,kind)&&!observedSparseBalanceArm(f.slice(-5),side,kind)&&
       !(kind==='uppercut'&&(observedFoldedBalanceLift(f.slice(-4),side)||observedRearwardSquatRelease(f.slice(-4),side)||observedNativeReciprocalSkipLift(f.slice(-7),side)))&&
       !(kind==='punch'&&(observedNativeSkipHangingTransport(f.slice(-6),side)||observedCadenceReciprocalLowArmTransport(this.skipProofHistory.slice(-4),side)||observedCadenceReciprocalLowArmTransport(this.skipProofHistory.slice(-5),side)||observedRearwardHangingCross15Hz(f.slice(-3),side)||observedSparsePinnedGuardAcrossGap(f.slice(-3),side)))&&
       !(kind!=='slash'&&(observedReciprocalLocomotionLift(f.slice(-8),side)||observedReciprocalLocomotionLift(f.slice(-3),side)))&&
@@ -8164,8 +8215,8 @@ export class ArmMotionEvidence {
     const handleTransport=!this.closeCandidate&&!this.closeMode&&observedDistantPairedHandleTransport(f.slice(-4),side);
     const seatedSlide=kind==='hook'&&this.closeCandidate&&!this.closeMode&&observedSparseSeatedHandleSlide(f.slice(-4),side);
     const seatedPaired=!this.closeMode&&observedBilateralSeatedHandleDrop(f.slice(-4),side);
-    const lowPlacement=kind==='punch'&&!this.closeMode&&observedSparseLowPlacementCross(f.slice(-3),side);
-    const pairedLowPlacement=kind==='hook'&&!this.closeMode&&observedDistantPairedLowPlacement(f.slice(-4),side);
+    const lowPlacement=kind==='punch'&&!this.closeMode&&(observedSparseLowPlacementCross(f.slice(-3),side)||observedLowArmDuringOppositeLift(f.slice(-3),side)||observedLowHeldArmUnderShelfReach(f.slice(-3),side));
+    const pairedLowPlacement=kind==='hook'&&!this.closeMode&&(observedDistantPairedLowPlacement(f.slice(-4),side)||observedDistantPairedCarryRetreat(f.slice(-4),side));
     if(!proof&&!handleTransport&&!seatedSlide&&!seatedPaired&&!highFold&&!borderReturn&&!lowPlacement&&!pairedLowPlacement)return false;
     const rest=this.references[side]??f.find(h=>!!h.arms[side])?.arms[side],strike=f[f.length-1]?.arms[side];
     if(!rest||!strike)return false;
