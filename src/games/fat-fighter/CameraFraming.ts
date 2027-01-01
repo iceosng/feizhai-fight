@@ -16,6 +16,7 @@ export function cameraFraming(profile:PoseProfile, sample:PoseSample|null, frame
   if(frame.discontinuity)return result('unstable-subject',frame.discontinuity==='peripheral'?'识别到了画面边缘的小幅人体。请让玩家回到中央，避免旁人干扰。':'追踪位置突然变化。请保持画面中只有一位玩家，站稳或坐稳，识别稳定后继续。');
   if(!upper&&fullCropWaiting)return result('hips','已看到人体，但实验裁剪还没拍清完整双腿。请站直并后退，让双膝和脚踝都入镜后再开打，或选择上半身模式。');
   if(!sample)return result('empty',upper?'没看到人。坐稳或站稳，把脸和双肩移到画面中央。':'没看到人。正对镜头站稳，把身体移到画面中央。');
+  if(!upper&&frame.closeFullCrop)return result('invalid-full-geometry','全身模式没拍清双脚。请后退，让头、髋、双膝和双脚都入镜；坐着打拳可以选择上半身模式。');
   if(!upper&&frame.invalidFullGeometry)return result('invalid-full-geometry','没有可靠的直立全身姿势。请正对镜头站稳，确保脸、髋部、双膝和双脚都入镜，避免遮挡。');
   if(!upper&&frame.supportedHorizontal)return result('horizontal-stance','检测到身体横向支撑姿势。请站起来，双脚着地、双手抬到胸前，再继续全身格斗。');
   const j=sample.joints;

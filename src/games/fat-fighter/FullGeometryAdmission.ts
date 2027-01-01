@@ -107,3 +107,39 @@ export function unsupportedCloseHorizontalTorso(sample:PoseSample,continuation=f
     sides.some(side=>low(`${side}_wrist`,.50))&&weakShoe(continuation?.55:.48);
   return early||tipped||narrow;
 }
+
+/** Full mode cannot establish a standing camera view from a close
+ * head-to-hip portrait with neither shoe visible. Require a measured
+ * large upright torso, head at the top edge and both ankle/heel/toe
+ * streams weak at the bottom. A single occluded leg, a distant user, or
+ * a temporary crouch with a reliable shoe is not the same contradiction. */
+export function unsupportedCloseFootCrop(sample:PoseSample):boolean{
+  const j=sample.joints,w=sample.worldJoints,a=sample.imageAspect;
+  if(!sample.metricExpected||!w||!a||!Number.isFinite(a)||a<.4||a>3)return false;
+  const trusted=(n:JointName)=>{
+    const x=j[n],y=w[n];return !!x&&!!y&&Number.isFinite(x.confidence)&&Number.isFinite(y.confidence)&&
+      x.confidence>=.80&&y.confidence>=.80&&finite(x.raw)&&finite(y.raw)&&
+      x.raw.x>.015&&x.raw.x<.985&&x.raw.y>.015&&x.raw.y<.985;
+  };
+  if(!torso.every(trusted)||!trusted('nose'))return false;
+  const s=midpoint(j.left_shoulder.raw,j.right_shoulder.raw),h=midpoint(j.left_hip.raw,j.right_hip.raw);
+  const sm=midpoint(w.left_shoulder.raw,w.right_shoulder.raw),hm=midpoint(w.left_hip.raw,w.right_hip.raw);
+  const t=h.y-s.y,tm=Math.hypot(hm.x-sm.x,hm.y-sm.y,hm.z-sm.z);
+  const span=Math.hypot((j.left_shoulder.raw.x-j.right_shoulder.raw.x)*a,j.left_shoulder.raw.y-j.right_shoulder.raw.y);
+  if(t<.43||t>.67||h.y<.72||j.nose.raw.y>.09||h.y-j.nose.raw.y<.66||span<.35||
+      tm<.37||tm>.60||hm.y-sm.y<.58*tm||Math.abs((h.x-s.x)*a)>.35*t)return false;
+  // Specifically the detector still asserts knee observations despite
+  // a close portrait crop (the lower limbs cannot corroborate them).
+  // Purely weak-leg silhouettes have a separate tracking lifecycle;
+  // abruptly resetting those on a fluctuating scale can manufacture an
+  // arm motion on re-entry, so keep their existing treatment.
+  const knees=sides.map(side=>{const k=`${side}_knee` as JointName,x=j[k],y=w[k];
+    return x&&y&&finite(x.raw)&&finite(y.raw)&&Number.isFinite(x.confidence)&&Number.isFinite(y.confidence)
+      ?Math.min(x.confidence,y.confidence):0;});
+  if(Math.min(...knees)<.48||Math.max(...knees)<.78)return false;
+  return sides.every(side=>(['ankle','heel','foot'] as const).every(part=>{
+    const k=`${side}_${part}` as JointName,x=j[k],y=w[k];
+    return !!x&&!!y&&Number.isFinite(x.confidence)&&Number.isFinite(y.confidence)&&finite(x.raw)&&finite(y.raw)&&
+      x.confidence<.33&&y.confidence<.33&&x.raw.y>=(part==='foot'?.94:part==='heel'?.83:.85);
+  }));
+}
