@@ -201,6 +201,32 @@ export function observedSuspendedKneeFold(frames:readonly FastSideFrame[],side:S
  * observed active leg is already long while rising from a compact real
  * fist guard. Two high extension observations and planted opposing shoe
  * are required. Keep this distinct from ordinary low unsupported swings. */
+/** At a steep side-view of a high leg, a small measured pivot can
+ * move the support ankle just beyond the ordinary stability threshold.
+ * Require all five actual dual-stream high-leg and shoe observations,
+ * a real folded-to-open transition, and bounded heel/toe/ankle transport.
+ * Only corroborates an existing unconsumed same-side metric chamber. */
+export function observedHighProfilePivotRelease(frames:readonly FastSideFrame[],side:Side):boolean{
+ if(frames.length!==5)return false;
+ const [p,m,,,e]=frames,o=side==='left'?'right':'left',u=Math.min(...frames.map(f=>f.torso)),a=frames.map(f=>f.legs[side]),b=frames.map(f=>f.legs[o]);
+ if(u<.19||u>.24||Math.max(...frames.map(f=>f.torso))>1.13*u||e.at-p.at<220||e.at-p.at>250||Math.abs(e.wallAt!-p.wallAt!-(e.at-p.at))>35||
+   frames.slice(1).filter((f,i)=>f.at-frames[i].at<=40).length!==1||
+   !frames.every((f,i)=>f.fromSource&&Number.isFinite(f.at)&&Number.isFinite(f.wallAt)&&f.profile>=.13&&f.profile<=.43&&
+   (!i||f.at-frames[i-1].at>=29&&f.at-frames[i-1].at<=75&&Math.abs(f.wallAt!-frames[i-1].wallAt!-(f.at-frames[i-1].at))<=35)&&
+   f.supportVisible[o]&&f.supportPoints&&f.legs[side].trusted&&f.legs[o].trusted))return false;
+ if(!a.every(v=>v.knee<=-.72&&v.ankle<=-1.0&&v.screenKnee<=-.44&&v.screenAnkle<=-.70&&v.bend>=115&&v.projected>=105)||
+    !b.every(v=>v.bend>=155&&v.projected>=155&&v.knee>=1.0&&v.ankle>=1.9&&v.screenAnkle>=1.60)||
+    m.legs[side].bend>121||m.legs[side].projected>114||a[4].bend<149||a[4].projected<160||
+    a[4].bend-a[1].bend<30||a[4].projected-a[1].projected<45||a[4].lateral*a[0].lateral<=0)return false;
+ const sh=p.supportPoints![o],foot=p.feet[o];
+ return frames.every(f=>{
+   const q=f.supportPoints![o],v=f.feet[o];
+   return [q.heel,q.toe,v].every(x=>Number.isFinite(x.x)&&Number.isFinite(x.y))&&
+     Math.abs(v.x-foot.x)<=.15*u&&Math.abs(v.y-foot.y)<=.17*u&&
+     Math.abs(q.heel.x-sh.heel.x)<=.16*u&&Math.abs(q.heel.y-sh.heel.y)<=.17*u&&
+     Math.abs(q.toe.x-sh.toe.x)<=.15*u&&Math.abs(q.toe.y-sh.toe.y)<=.17*u;
+ });
+}
 export function observedLongLegCardioKick(frames:readonly FastSideFrame[],side:Side){
   if(frames.length!==4)return false;
   const [p,q,a,e]=frames,other=side==='left'?'right':'left',u=Math.min(...frames.map(f=>f.torso));
@@ -1100,7 +1126,8 @@ class MetricLegCue {
     p.dualExtensionSamples=dual?p.dualExtensionSamples+1:0;
     const observedPivot=extend&&p.minAngle<=65&&p.minProjected<=65&&plantedPivotKickProof(this.fastHistory.slice(-5),side);
     const sparseRound=stableSupport[side]&&p.samples>=2&&sameMeasuredSide&&p.measuredSide===p.side&&observedSparseRoundSweepApproach(this.cadenceHistory.slice(-4),side);
-    const observedLateral=sparseRound||stableSupport[side]&&p.samples>=3&&sameMeasuredSide&&p.measuredSide===p.side&&
+    const profileHighRelease=extend&&p.samples>=4&&sameMeasuredSide&&p.measuredSide===p.side&&observedHighProfilePivotRelease(this.sweepHistory.slice(-5),side);
+    const observedLateral=profileHighRelease||sparseRound||stableSupport[side]&&p.samples>=3&&sameMeasuredSide&&p.measuredSide===p.side&&
       (this.fastHistory.some((_,i)=>lateralSweepKickProof(this.fastHistory.slice(i),side))||this.sweepHistory.some((_,i)=>lateralSweepKickProof(this.sweepHistory.slice(i),side,true))||observedRoundSweepApproach(this.sweepHistory.slice(-6),side)||cadenceSweepProof(this.cadenceHistory.slice(-4),side)||observedObliqueCadenceKick(this.cadenceHistory.slice(-4),side)||cadenceReturnSweepProof(this.cadenceHistory.slice(-5),side));
     if(extend&&!dual&&!observedLateral&&observedSuspendedKneeFold(this.sweepHistory.slice(-4),side)){
       // Reserve this physical chamber, but do not charge hit cooldown.

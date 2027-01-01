@@ -1,0 +1,7 @@
+# Phase 151 source attribution and restrictions
+The three target repairs reuse licensed measured numerical observations from Phase 149–150, not fresh subjects. Prior source attribution remains in the corresponding phase documents.
+- [Muay Thai in Lamai.webm](https://commons.wikimedia.org/wiki/File:Muay_Thai_in_Lamai.webm), Christophe95, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), visual-only original source screening; wide ring, ropes, multiple people, exploratory only.
+- [BoiseIdahoCapoeira.ogv](https://commons.wikimedia.org/wiki/File:BoiseIdahoCapoeira.ogv), Kencf0618, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), paired outdoor demonstrations, exploratory only; source repeats/obstructions are not independent positive events.
+- [Fit for Duty: Calisthenics & Stretching, 154450](https://www.dvidshub.net/video/154450/fit-duty-calisthenics-stretching), US Government public domain, 60-second seek excerpt, adult instructor speaking and group exercise; same historical source, not new independently identified person.
+- [1019056](https://www.dvidshub.net/video/1019056/air-university-takes-heritage-workout-1-birth-air-force-b-roll), PD 4K group exercise footage screened as potential but do not count if not captured. 71088 and 109649 direct visual source inaccessible, do not claim test.
+No source photos, video or audio retained in checkpoints or distributed; source transformations and measured numeric reports explicitly preserve actual timestamps. Original visual sources remain under their respective licenses.
