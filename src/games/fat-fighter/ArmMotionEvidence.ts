@@ -1547,6 +1547,62 @@ export function observedExtendedLateralTransport(frames:readonly Observation[],s
   b.every(x=>Math.abs(raw(q,x,'x'))<=.32&&Math.abs(raw(q,x,'y'))<=.31)&&
   a.every((x,i)=>i===0||shift(a[i-1],x,'x')*t>0)&&b.every((x,i)=>i===0||shift(b[i-1],x,'x')*t>0);
 }
+/** During a low lateral shuffle one wrist is fixed in screen space
+ * as the shoulders and other wrist translate past it. The apparent
+ * arm-length/depth rebound cannot be interpreted as a new forward drive. */
+export function observedLowShufflePinnedArm(frames:readonly Observation[],side:Side){
+ if(!measuredDelivery(frames,5,63,72,260,275,30))return false;
+ const pair=measuredPair(frames,side);if(!pair)return false;
+ const {a,b}=pair,[p,,k,m,e]=a,q=b[0],z=b[4],u=p.screenSpan,dir=Math.sign(e.image.x);
+ if(!dir||u<.072||u>.085||Math.max(...a.map(x=>x.screenSpan))>1.15*u||
+  a.some(x=>x.rearmQuality||x.segments!.confidence<.92||x.image.y<1.43||x.headScreen<2.17||x.metric.y<.72)||
+  b.some(x=>x.rearmQuality||x.segments!.confidence<.95||x.image.y<.88||x.headScreen<1.60||x.projectedElbow>87||x.elbow>112)||
+  p.image.x*dir>=-.06||e.image.x*dir<.60||p.projectedElbow<87||p.projectedElbow>106||
+  e.projectedElbow<142||e.elbow<133||e.reach-p.reach<.39||k.metric.z<.18||m.metric.z<.10||
+  e.metric.z>-.20||k.metric.z-e.metric.z<.45||e.metric.z-p.metric.z<.20||
+  e.segments!.upper-p.segments!.upper<.17||e.segments!.fore-k.segments!.fore<.27||
+  k.segments!.fore>.42||e.segments!.fore<.66)return false;
+ const d=(x:Arm,y:Arm,part:'rawWrist'|'rawShoulder',key:'x'|'y')=>(y[part]![key]-x[part]![key])/u;
+ const t=Math.sign(d(p,e,'rawShoulder','x'));
+ return !!t&&d(p,e,'rawShoulder','x')*t>=.82&&d(q,z,'rawShoulder','x')*t>=.88&&d(q,z,'rawWrist','x')*t>=.77&&
+  a.every(x=>Math.abs(d(p,x,'rawWrist','x'))<=.075)&&
+  Math.abs(d(m,e,'rawWrist','x'))<=.085&&Math.abs(d(m,e,'rawWrist','y'))<=.04&&
+  Math.abs(d(p,e,'rawShoulder','y'))<=.11&&
+  Math.abs(d(q,z,'rawWrist','x')-d(q,z,'rawShoulder','x'))<=.18&&
+  d(q,z,'rawWrist','y')<=-.12&&d(q,z,'rawWrist','y')>=-.24&&
+  d(q,z,'rawWrist','y')-d(q,z,'rawShoulder','y')<=-.35&&d(q,z,'rawWrist','y')-d(q,z,'rawShoulder','y')>=-.48&&
+  a.every((x,i)=>!i||d(a[i-1],x,'rawShoulder','x')*t>0)&&b.every((x,i)=>!i||d(b[i-1],x,'rawShoulder','x')*t>0);
+}
+/** Sparse frontal opening when monocular metric reach shrinks during
+ * a shoulder scale change. Two independently observed projected opening
+ * frames, an actual wrist excursion and a compact stationary other
+ * glove establish a guarded straight. No interpolated depth is used. */
+export function observedSparseScaleGuardStraight(frames:readonly Observation[],side:Side){
+ if(!measuredDelivery(frames,4,78,90,245,255,30))return undefined;
+ const pair=measuredPair(frames,side);if(!pair)return undefined;
+ const {a,b}=pair,[p,m,k,e]=a,[q,,w,z]=b,u=p.screenSpan,dir=Math.sign(e.image.x);
+ if(!dir||u<.091||u>.106||m.screenSpan/u<.99||m.screenSpan/u>1.06||
+  k.screenSpan/u<.81||k.screenSpan/u>.90||e.screenSpan/u<.64||e.screenSpan/u>.73||
+  a.some(x=>x.rearmQuality||x.segments!.confidence<.96||x.image.x*dir<.21||x.metric.y>.02)||
+  b.some(x=>x.rearmQuality||x.segments!.confidence<.92||x.projectedElbow>28||x.elbow<86||x.elbow>111||x.image.y>-.20)||
+  p.elbow<89||p.elbow>99||m.elbow<91||m.elbow>102||p.projectedElbow>15||m.projectedElbow>13||
+  k.projectedElbow<108||e.projectedElbow<142||e.projectedElbow-k.projectedElbow<27||
+  k.elbow<98||k.elbow>110||e.elbow<97||e.elbow>110||e.elbow-p.elbow<6||
+  p.metric.z>-.96||k.metric.z-p.metric.z<.27||e.metric.z-p.metric.z<.28||
+  p.reach-k.reach<.21||p.reach-e.reach<.21||k.reach<.73||k.reach>.84||e.reach<.73||e.reach>.84||
+  p.headScreen<.65||p.headScreen>.82||m.headScreen>.46||k.headScreen>.22||e.headScreen>.22||
+  e.image.y>-.98||k.image.y>-.53||p.image.y<-.24||p.image.y>-.10)return undefined;
+ const d=(x:Arm,y:Arm,key:'x'|'y')=>((y.rawWrist![key]-y.rawShoulder![key])-(x.rawWrist![key]-x.rawShoulder![key]))/u;
+ const raw=(x:Arm,y:Arm,part:'rawWrist'|'rawShoulder',key:'x'|'y')=>(y[part]![key]-x[part]![key])/u;
+ if(raw(p,k,'rawWrist','y')>-.51||raw(p,e,'rawWrist','y')>-.51||
+  raw(p,k,'rawWrist','x')*dir<.29||raw(p,e,'rawWrist','x')*dir<.29||
+  Math.abs(raw(p,e,'rawShoulder','y'))>.10||Math.abs(raw(p,e,'rawShoulder','x'))>.17||
+  Math.abs(raw(k,e,'rawWrist','y'))>.045||Math.abs(raw(k,e,'rawWrist','x'))>.045||
+  d(p,k,'y')>-.30||d(p,e,'y')>-.55||d(p,e,'x')*dir<.16||
+  b.some(x=>Math.abs(raw(q,x,'rawWrist','x'))>.06||Math.abs(raw(q,x,'rawWrist','y'))>.08)||
+  Math.abs(d(q,z,'y'))>.09||Math.abs(d(q,w,'y'))>.06)return undefined;
+ return {rest:p,score:Math.hypot(e.image.x-p.image.x,e.image.y-p.image.y)+.30};
+}
 /** A straight from an already high compact guard. The terminal
  * projected forearm opens while the wrist approaches the head's screen
  * position; the opposite guard remains compact. A low rising chamber
@@ -6553,7 +6609,7 @@ export class ArmMotionEvidence {
         if(!this.closeMode&&observedMidCadenceSidePreparation(frontalFrames.slice(-3),s)){delete this.pending[s];continue;}
         const recovered=this.closeMode&&trackingReturn?.[s]?observedCloseReacquiredOutwardPunch(frontalFrames.slice(-3),s):undefined;
         const shortPulse=this.closeMode&&this.closeCandidate&&trackingReturn?.[s]!==undefined?observedCloseShortVisiblePulse(frontalFrames.slice(-3),s):undefined;
-        const proof=shortPulse??recovered??(!this.closeMode&&this.closeCandidate?(observedDistantProjectedGuardStraight([...this.history.slice(-5),{at:now,sourceAt:this.currentSourceAt,arms}],s)??observedDistantDepthFinishStraight(frontalFrames.slice(-4),s)):undefined)??observedFrontalStraightProof(frontalFrames,s)??observedFrontalStraightProof(frontalFrames.slice(-3),s)??
+        const proof=shortPulse??recovered??(!this.closeMode?observedSparseScaleGuardStraight(this.waveHistory.slice(-4),s):undefined)??(!this.closeMode&&this.closeCandidate?(observedDistantProjectedGuardStraight([...this.history.slice(-5),{at:now,sourceAt:this.currentSourceAt,arms}],s)??observedDistantDepthFinishStraight(frontalFrames.slice(-4),s)):undefined)??observedFrontalStraightProof(frontalFrames,s)??observedFrontalStraightProof(frontalFrames.slice(-3),s)??
           observedReciprocalFrontalStraight(frontalFrames,s)??observedReciprocalFrontalStraight(frontalFrames.slice(-3),s)??
           observedFrontalOpeningWithGuardLift(frontalFrames,s)??observedFrontalOpeningWithGuardLift(frontalFrames.slice(-3),s)??
           observedFrontalLineOpening(frontalFrames,s)??observedFrontalLineOpening(frontalFrames.slice(-3),s)??
@@ -7170,7 +7226,7 @@ export class ArmMotionEvidence {
   reserveObservedReciprocalWave(side:Side,now:number,hook=false){
     if(this.closeMode||this.teacher||this.currentSourceInvalid)return false;
     const f=this.waveHistory;
-    if(![4,5].some(n=>observedObliqueReciprocalWave(f.slice(-n),side))&&![4,9].some(n=>observedCadenceReciprocalWave(f.slice(-n),side))&&![3,4].some(n=>observedPhaseReciprocalWave(f.slice(-n),side))&&!observedMixedReciprocalWave(f.slice(-5),side)&&!observedExtendedLateralTransport(f.slice(-4),side)&&!(hook&&observedObliqueWaveSettledReturn(f.slice(-5),side)))return false;
+    if(![4,5].some(n=>observedObliqueReciprocalWave(f.slice(-n),side))&&![4,9].some(n=>observedCadenceReciprocalWave(f.slice(-n),side))&&![3,4].some(n=>observedPhaseReciprocalWave(f.slice(-n),side))&&!observedMixedReciprocalWave(f.slice(-5),side)&&!observedExtendedLateralTransport(f.slice(-4),side)&&!observedLowShufflePinnedArm(f.slice(-5),side)&&!(hook&&observedObliqueWaveSettledReturn(f.slice(-5),side)))return false;
     const rest=this.references[side]??f.find(h=>!!h.arms[side])?.arms[side],strike=f[f.length-1]?.arms[side];
     if(!rest||!strike)return false;
     this.used[side]={at:now,rest,strike};delete this.pending[side];delete this.references[side];delete this.strikePeaks[side];this.arms[side]=empty();return true;
@@ -7227,7 +7283,7 @@ export class ArmMotionEvidence {
   confirmsSparseRearStraightReturn(side:Side){
     return !this.closeMode&&!this.teacher&&!this.currentSourceInvalid&&!this.used[side]&&
       this.arms[side].kind==='punch'&&!this.canPush()&&this.canHit(side)&&
-      observedSparseRearStraightReturn(this.history.slice(-4),side);
+      (observedSparseRearStraightReturn(this.history.slice(-4),side)||!!observedSparseScaleGuardStraight(this.waveHistory.slice(-4),side));
   }
   reserveOppositeGuardScaleRebound(side:Side,now:number){
     const other=side==='left'?'right':'left',last=this.lastHit;
