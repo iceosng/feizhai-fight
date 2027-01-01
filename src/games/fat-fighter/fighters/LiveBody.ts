@@ -1,10 +1,11 @@
-import { MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
+import { Euler, MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
 import type { PoseSample } from '../../../core/runtime/HumanRuntime';
 import type { JointName } from '../../../core/types';
 import { cuffPoint, pinCuff, type BoxerModel } from '../characters/BoxerModel';
 
 const SIDES = ['left', 'right'] as const;
 const DOWN = new Vector3(0, -1, 0);
+const UP = new Vector3(0, 1, 0);
 const range = MathUtils.clamp;
 type Mark = { point: Vector3; at: number };
 const BODY_POINTS: JointName[] = ['nose','left_eye','right_eye',
@@ -36,6 +37,11 @@ export class LiveBody {
   private readonly handY = new Vector3();
   private readonly handZ = new Vector3();
   private readonly facingZ = new Vector3(0,0,1);
+  private readonly arenaYaw = new Quaternion();
+  private readonly localTilt = new Quaternion();
+  private readonly localEuler = new Euler(0,0,0,'YXZ');
+  private readonly lateralOffset = new Vector3();
+  private readonly rootTarget = new Vector3();
 
   clear(): void {
     this.marks = {};
@@ -132,12 +138,19 @@ export class LiveBody {
     const torso = shoulder.clone().sub(hip).multiplyScalar(scale);
     const across=this.scratch.copy(this.marks.right_shoulder!.point).sub(this.marks.left_shoulder!.point);
     const yaw = range(-across.z / Math.max(Math.abs(across.x),this.torso*.48), -.42, .42);
-    // Locomotion moves the root; the retarget layer adds only a small balance shift.
-    rig.root.position.x = MathUtils.lerp(rig.root.position.x, groundX+range(slide*.21,-.18,.18)*(1-walkBlend*.72)-hurt*.24,w);
-    rig.root.position.z *= 1 - w;
-    rig.root.rotation.x = MathUtils.lerp(rig.root.rotation.x,-range(torso.z*.50,-.33,.33)-hurt*.10,w);
-    rig.root.rotation.y = MathUtils.lerp(rig.root.rotation.y,facing+yaw*.68,w);
-    rig.root.rotation.z = MathUtils.lerp(rig.root.rotation.z,-range(torso.x*.76,-.46,.46)+hurt*.18,w);
+    // Body axes are camera-derived local axes: +Z forward toward the lens,
+    // +X anatomical right. Rotate these once by the arena heading. A camera
+    // sidestep must not move the fighter toward/away from the BOSS.
+    this.arenaYaw.setFromAxisAngle(UP,facing);
+    this.lateralOffset.set(range(slide*.21,-.18,.18)*(1-walkBlend*.72),0,0).applyQuaternion(this.arenaYaw);
+    this.rootTarget.set(groundX-hurt*.24,rig.root.position.y,0).add(this.lateralOffset);
+    rig.root.position.lerp(this.rootTarget,w);
+    // Apply pitch/roll in the rig's local frame *before* the fixed heading.
+    // Forward lean tilts the local up vector toward local +Z. Do not apply
+    // camera-space pitch as a world X rotation after the 90-degree yaw.
+    this.localEuler.set(range(torso.z*.50,-.33,.33)-hurt*.10,yaw*.68,-range(torso.x*.76,-.46,.46)+hurt*.18);
+    this.localTilt.setFromEuler(this.localEuler).premultiply(this.arenaYaw);
+    rig.root.quaternion.slerp(this.localTilt,w);
     rig.body.scale.lerp(this.targetScale.set(...normalScale),w);
     const leftEye = this.get('left_eye'), rightEye = this.get('right_eye');
     const nose = this.get('nose');

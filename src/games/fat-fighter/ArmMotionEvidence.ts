@@ -114,6 +114,31 @@ export function observedCloseHighDiagonalOpening(frames:readonly Observation[],s
   Math.abs(w.metric.z-u.metric.z)<=.15?{rest:p,score:Math.hypot(e.image.x-p.image.x,e.image.y-p.image.y)+.32}:undefined;
 }
 
+/** Very close camera, one newly visible glove moves along the depth axis
+ * while the other glove visibly drops back towards the chest. A compact-to-
+ * extended world elbow and successive projected opening corroborate the
+ * independent stroke; never infer a missing wrist or reopen a used glove. */
+export function observedCloseReciprocalDepthReacquire(frames:readonly Observation[],side:Side){
+ const n=frames.length;if(n!==3&&n!==4||!measuredDelivery(frames,n,38,46,n===3?78:118,n===3?90:134,36))return undefined;
+ const pair=measuredPair(frames,side);if(!pair)return undefined;
+ const {a,b,sign}=pair,p=a[0],e=a[n-1],q=b[0],w=b[n-1],u=p.screenSpan;
+ if(u<.50||u>.59||[...a,...b].some(v=>v.screenSpan<.90*u||v.screenSpan>1.06*u)||
+  !a.every(v=>v.segments!.confidence>=.90)||!b.every(v=>v.segments!.confidence>=.96&&v.projectedElbow<=45)||
+  p.elbow<83||p.elbow>100||p.projectedElbow>35||p.reach<.85||p.reach>.99||
+  e.elbow<130||e.elbow>139||e.projectedElbow<60||e.projectedElbow>75||e.elbow-p.elbow<33||
+  e.reach-p.reach<.38||e.metric.z-p.metric.z>-.38||e.metric.z> -1.28||
+  !a.every((v,i)=>!i||v.elbow>a[i-1].elbow+7&&v.projectedElbow>a[i-1].projectedElbow+6&&v.reach>a[i-1].reach+.035)||
+  p.headScreen<.60||p.headScreen>.83||e.headScreen<.63||e.headScreen>.84||Math.abs(e.image.y-p.image.y)>.15||
+  e.image.x*sign<.31||e.image.x*sign>.50||
+  q.projectedElbow>20||w.projectedElbow>42||w.image.y-q.image.y<.30||
+  p.metric.z-e.metric.z-(q.metric.z-w.metric.z)<.13||e.reach-p.reach-(w.reach-q.reach)<.09)return undefined;
+ const rel=(v:Arm,key:'x'|'y')=>(v.rawWrist![key]-v.rawShoulder![key])/u;
+ return sign*(rel(e,'x')-rel(p,'x'))>=.065&&Math.abs(rel(e,'y')-rel(p,'y'))<=.17&&
+   rel(w,'y')-rel(q,'y')>=.32&&rel(w,'y')>=.44&&
+   a.every((v,i)=>!i||v.metric.z<a[i-1].metric.z-.032)?
+   {rest:p,peak:e,score:Math.hypot(e.reach-p.reach,e.metric.z-p.metric.z,e.image.x-p.image.x)+.25}:undefined;
+}
+
 /** Low box/shelf placement can open the projected elbow as both wrists
  * descend and the shoulder span expands, without forward reach. Require
  * three consecutive observed samples and both arms; do not reject a low
@@ -7581,8 +7606,8 @@ export class ArmMotionEvidence {
           this.references[s]=midSide.rest;this.strikePeaks[s]=a;delete this.pending[s];continue;
         }
         if(!this.closeMode&&observedMidCadenceSidePreparation(frontalFrames.slice(-3),s)){delete this.pending[s];continue;}
-        const recovered=this.closeMode&&trackingReturn?.[s]?observedCloseReacquiredOutwardPunch(frontalFrames.slice(-3),s):undefined;
-        const shortPulse=this.closeMode&&this.closeCandidate&&trackingReturn?.[s]!==undefined?observedCloseShortVisiblePulse(frontalFrames.slice(-3),s):undefined;
+        const recovered=this.closeMode&&trackingReturn?.[s]?(observedCloseReacquiredOutwardPunch(frontalFrames.slice(-3),s)??observedCloseReciprocalDepthReacquire(frontalFrames,s)??observedCloseReciprocalDepthReacquire(frontalFrames.slice(-3),s)):undefined;
+        const shortPulse=this.closeMode&&this.closeCandidate&&trackingReturn?.[s]!==undefined?(observedCloseShortVisiblePulse(frontalFrames.slice(-3),s)??(trackingReturn?.[s]?observedCloseReciprocalDepthReacquire(frontalFrames.slice(-3),s):undefined)):undefined;
         const initialLowGuard=this.closeMode&&trackingReturn?.[s]&&!this.lastHit?observedCloseInitialLowGuardLaunch(frontalFrames,s):undefined;
         const proof=shortPulse??recovered??initialLowGuard??(!this.closeMode?(observedSparseScaleGuardStraight(this.waveHistory.slice(-4),s)??observedNativeGuardOpening(this.waveHistory.slice(-5),s)??observedVerySparseGuardOpening(this.waveHistory.slice(-3),s)??observedNativeForwardGuardOpening(this.waveHistory.slice(-5),s)??observedVerySparseForwardGuardOpening(this.waveHistory.slice(-3),s)??observedCadenceGuardOpening(this.waveHistory.slice(-5),s)??observedCadenceGuardOpening(this.waveHistory.slice(-3),s)??observedMovingCameraCompactStraight(this.waveHistory.slice(-4),s)):undefined)??(!this.closeMode&&this.closeCandidate?(observedDistantProjectedGuardStraight([...this.history.slice(-5),{at:now,sourceAt:this.currentSourceAt,arms}],s)??observedDistantDepthFinishStraight(frontalFrames.slice(-4),s)):undefined)??observedFrontalStraightProof(frontalFrames,s)??observedFrontalStraightProof(frontalFrames.slice(-3),s)??
           observedReciprocalFrontalStraight(frontalFrames,s)??observedReciprocalFrontalStraight(frontalFrames.slice(-3),s)??

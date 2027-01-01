@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
+import { Euler, Quaternion, Vector3 } from 'three';
 import { BodyPosePipeline } from '../src/games/fat-fighter/BodyPosePipeline';
 import { BodyFootwork } from '../src/games/fat-fighter/BodyFootwork';
 import type { PoseProfile } from '../src/games/fat-fighter/PoseProfile';
@@ -92,9 +93,16 @@ function replay(c:Case, seed:number, harsh:boolean) {
   let origin: number[]=[];
   let move: number[]=[];
   let previousSample:PoseSample|null=null;
+  // The fixture is deliberately yawed .78 rad. For lateral dodge follow,
+  // measure position and roll in the same local frame as the tracked body,
+  // not world X/roll (those depend on the arena camera angle).
+  const fixtureYaw=.78, inverseHeading=new Quaternion().setFromAxisAngle(new Vector3(0,1,0),-fixtureYaw);
+  const relativeRotation=new Quaternion(), relativeEuler=new Euler(0,0,0,'YXZ'), localPosition=new Vector3();
   const pointArray=()=>[
     ...rig.root.position.toArray(), ...rig.head.rotation.toArray().slice(0,3) as number[],
-    ...rig.gloves.flatMap(g=>g.position.toArray()),...rig.feet.flatMap(f=>f.position.toArray()), rig.root.rotation.z
+    ...rig.gloves.flatMap(g=>g.position.toArray()),...rig.feet.flatMap(f=>f.position.toArray()), rig.root.rotation.z,
+    localPosition.copy(rig.root.position).applyQuaternion(inverseHeading).x,
+    relativeEuler.setFromQuaternion(relativeRotation.copy(rig.root.quaternion).premultiply(inverseHeading),'YXZ').z
   ];
   const tracking = (sample:PoseSample|null, dt:number) => {
     const out=body.step(sample,time);
@@ -126,7 +134,7 @@ function replay(c:Case, seed:number, harsh:boolean) {
     if(origin.length && w>.75){
       const indices=c.kind==='kick'||c.kind==='knee'?[12,13,14,15,16,17]:c.kind==='duck'||c.kind==='jump'?[1]:
         // A held dodge shifts/leans the torso, not necessarily the gloves.
-        c.kind==='opposite-return'?[0,18]:c.kind==='slip'?[0,3,4,5]:[6,7,8,9,10,11];
+        c.kind==='opposite-return'?[19,20]:c.kind==='slip'?[0,3,4,5]:[6,7,8,9,10,11];
       maxRedirect=Math.max(maxRedirect,...indices.map(i=>Math.abs(pts[i]-origin[i])));
       motion ||= maxRedirect>(c.kind==='slip'?.085:.065);
     }
