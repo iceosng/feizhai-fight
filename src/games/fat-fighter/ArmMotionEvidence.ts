@@ -38,6 +38,50 @@ function measuredPair(frames:readonly Observation[],side:Side){
   return a.every(measuredArmGeometry)&&b.every(measuredArmGeometry)?{a:a as Arm[],b:b as Arm[],sign:side==='left'?1:-1}:undefined;
 }
 const measuredRange=(a:number[])=>Math.max(...a)-Math.min(...a);
+/** Paired high folded arms near the image border. A seated/reclined
+ * body motion can rotate both shoulder-relative wrist vectors without an
+ * independently extended arm. Demand all four measured observations. */
+export function observedCloseHighFoldedPair(frames:readonly Observation[],side:Side){
+  if(!measuredDelivery(frames,4,65,95,225,255,35))return false;
+  const pair=measuredPair(frames,side);if(!pair)return false;
+  const {a,b}=pair,all=[...a,...b],u=Math.min(...all.map(v=>v.screenSpan));
+  if(u<.19||Math.max(...all.map(v=>v.screenSpan))>.29||Math.max(...all.map(v=>v.screenSpan))>1.22*u)return false;
+  if(!all.every(v=>v.segments!.confidence>=.81&&v.borderY>=.025&&v.borderY<=.17&&
+      v.headScreen>=.52&&v.headScreen<=.83&&v.elbow>=76&&v.elbow<=125&&v.projectedElbow<=82&&
+      v.reach>=.75&&v.reach<=1.33&&v.metric.z<=-.57&&v.image.y<=-.18))return false;
+  if(!a.every((v,i)=>v.image.x*b[i].image.x>0&&Math.abs(v.image.x)>=.03&&Math.abs(b[i].image.x)>=.03&&
+      Math.abs(Math.hypot(v.rawShoulder!.x-b[i].rawShoulder!.x,v.rawShoulder!.y-b[i].rawShoulder!.y)-v.screenSpan)<=.025*v.screenSpan))return false;
+  // A final frontal alignment marker may appear as the torso settles.
+  // Permit that one endpoint only when both actual wrists are pinned and
+  // the candidate arm has no additional extension.
+  if(all.some(v=>v.rearmQuality)&&!(a.slice(0,3).concat(b.slice(0,3)).every(v=>!v.rearmQuality)&&
+    a[3].rearmQuality&&b[3].rearmQuality&&[a,b].every(xs=>Math.hypot(xs[3].rawWrist!.x-xs[2].rawWrist!.x,xs[3].rawWrist!.y-xs[2].rawWrist!.y)<=.085*u)&&
+    a[3].elbow<=a[2].elbow&&a[3].reach<=a[2].reach))return false;
+  const folded=[a,b].find(xs=>xs.every(v=>v.projectedElbow<=45)&&xs[3].projectedElbow<=12&&xs[3].reach<=1.08);
+  if(!folded||a[3].reach>1.25||a[3].elbow>115)return false;
+  return folded.every((v,i)=>!i||Math.abs(v.rawWrist!.x-folded[i-1].rawWrist!.x)<=.27*u&&
+      Math.abs(v.rawWrist!.y-folded[i-1].rawWrist!.y)<=.27*u)&&
+    (a[3].projectedElbow<=12||a[3].projectedElbow-a[1].projectedElbow<=7)&&
+    (a[3].elbow-a[1].elbow<=15||a[3].projectedElbow<=12);
+}
+/** A far weak projected slash from a wrist that reverses its image path
+ * behind the shoulder while the independently visible counterpart holds
+ * its position. No inferred missing joint or generalized slash ban. */
+export function observedWeakRearRowSlash(frames:readonly Observation[],side:Side){
+  if(!measuredDelivery(frames,4,60,75,185,215,30))return false;
+  const pair=measuredPair(frames,side);if(!pair)return false;
+  const {a,b}=pair,[p,m,n,e]=a,u=Math.min(...a.map(v=>v.screenSpan));
+  if(u<.053||Math.max(...a.map(v=>v.screenSpan))>.082||Math.max(...a.map(v=>v.screenSpan))>1.25*u)return false;
+  if(!a.every(v=>v.segments!.confidence>=.43&&v.segments!.confidence<=.60&&!v.rearmQuality&&v.metric.z>=.20&&
+    v.elbow>=135&&v.reach>=1.10&&v.reach<=1.55)||!b.every(v=>v.segments!.confidence>=.90&&v.image.y>=1.55&&
+      v.elbow>=76&&v.elbow<=102&&v.projectedElbow>=62&&v.projectedElbow<=85&&v.metric.z>=.15))return false;
+  const fixed=b[0].rawWrist!;
+  return b.every(v=>Math.abs(v.rawWrist!.x-fixed.x)<=.06*u&&Math.abs(v.rawWrist!.y-fixed.y)<=.14*u)&&
+    p.projectedElbow>=140&&m.projectedElbow>=155&&n.projectedElbow>=155&&e.projectedElbow<=95&&
+    p.image.y<=-.25&&m.image.y>=.55&&n.image.y<=m.image.y-.18&&e.image.y>=.75&&
+    Math.sign(p.image.x)===Math.sign(n.image.x)&&n.image.x*p.image.x>0&&e.image.x*p.image.x<0&&
+    e.metric.z>=p.metric.z+.35&&e.elbow-p.elbow<=10;
+}
 /** A sparse observed balancing excursion may produce phantom arm extension.
  * Require actual paired observations and a physical contradiction, rather
  * than infer legs or reject every lateral movement. No future frames. */
@@ -6807,7 +6851,7 @@ export class ArmMotionEvidence {
   reserveObservedBalanceArm(side:Side,kind:'punch'|'slash'|'uppercut',now:number){
     if(this.closeMode||this.teacher||this.currentSourceInvalid||this.used[side])return false;
     const f=this.history;
-    if(!observedSparseBalanceArm(f.slice(-4),side,kind)&&!observedSparseBalanceArm(f.slice(-5),side,kind)&&
+    if(!(kind==='slash'&&observedWeakRearRowSlash(f.slice(-4),side))&&!observedSparseBalanceArm(f.slice(-4),side,kind)&&!observedSparseBalanceArm(f.slice(-5),side,kind)&&
       !(kind==='uppercut'&&(observedFoldedBalanceLift(f.slice(-4),side)||observedRearwardSquatRelease(f.slice(-4),side)))&&
       !(kind!=='slash'&&(observedFarHandlePressReturn(f.slice(-5),side,kind)||observedFarHandlePressReturn(f.slice(-4),side,kind)||observedFarHandlePressReturn(f.slice(-3),side,kind)||observedPairedSuspensionTransport(f.slice(-4),side,kind)||observedPairedSuspensionTransport(f.slice(-3),side,kind))))return false;
     const rest=this.references[side]??f.find(h=>!!h.arms[side])?.arms[side],strike=f[f.length-1]?.arms[side];
@@ -6821,6 +6865,7 @@ export class ArmMotionEvidence {
     const transport=kind==='hook'&&!this.closeCandidate&&!this.closeMode&&observedPairedObjectTransportFinish(f.slice(-8),side);
     const complementaryReturn=kind==='punch'&&!this.closeCandidate&&!this.closeMode&&opposite?.ordinaryTransport===true&&
       now>opposite.at&&now-opposite.at<=150&&observedPairedOutwardReturn(f.slice(-4),side);
+    const highFold=kind==='punch'&&this.closeMode&&observedCloseHighFoldedPair(f.slice(-4),side);
     const proof=kind==='hook'
       ?this.closeCandidate&&!this.closeMode&&observedSparseCrossedDescent(f.slice(-3),side)||transport||this.distantFoldedPlacementHook(side)||!this.closeMode&&observedHipPinnedTrunkHook(f.slice(-4),side)||!this.closeMode&&(observedPairedFoldedBalanceHook(f.slice(-4),side)||observedLateralRetreatHook(f.slice(-4),side))
       :!this.closeCandidate&&!this.closeMode&&(observedDistantTorsoLiftReturn(f.slice(-4),side)||observedUnpairedScaleCollapse(f.slice(-6),side)||observedSparseOverheadPairedMotion(f.slice(-4),side)||observedLowBalanceArmDrop(f.slice(-5),side)||observedWeakPairedLowTransport(f.slice(-7),side)||observedDistantOutwardCircle(f.slice(-4),side))||!this.closeMode&&observedWeakCrossSweepPunch(f.slice(-4),side)||observedPairedBandOpening(f.slice(-4),side)||!this.closeMode&&(observedReciprocalMarchArm(f.slice(-4),side)||observedLongReciprocalSwing(f.slice(-4),side)||observedLateralRearwardReturn(f.slice(-4),side)||observedLateralCompactReassociation(f.slice(-4),side))||
@@ -6828,7 +6873,7 @@ export class ArmMotionEvidence {
     const handleTransport=!this.closeCandidate&&!this.closeMode&&observedDistantPairedHandleTransport(f.slice(-4),side);
     const seatedSlide=kind==='hook'&&this.closeCandidate&&!this.closeMode&&observedSparseSeatedHandleSlide(f.slice(-4),side);
     const seatedPaired=!this.closeMode&&observedBilateralSeatedHandleDrop(f.slice(-4),side);
-    if(!proof&&!handleTransport&&!seatedSlide&&!seatedPaired)return false;
+    if(!proof&&!handleTransport&&!seatedSlide&&!seatedPaired&&!highFold)return false;
     const rest=this.references[side]??f.find(h=>!!h.arms[side])?.arms[side],strike=f[f.length-1]?.arms[side];
     if(!rest||!strike)return false;
     this.used[side]={at:now,rest,strike,...(transport?{ordinaryTransport:true as const}:{})};delete this.pending[side];delete this.references[side];delete this.strikePeaks[side];

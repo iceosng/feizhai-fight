@@ -351,6 +351,27 @@ export function lateralSweepKickProof(frames:readonly FastSideFrame[],side:Side,
  * a real folded chamber. Use the opposite planted heel/toe and the
  * independently observed active heel, toe and ankle trajectory. Only
  * the existing same-side metric chamber can consume this proof. */
+/** A slow apparent high knee while both measured shoes remain pinned
+ * at their pre-chamber positions is not a new leg drive. Narrowly reject
+ * the sustained metric-knee route, not short knees or side kicks. */
+export function observedPlantedLungeKnee(frames:readonly FastSideFrame[],side:Side,before:readonly MetricFootFrame[]){
+ const n=frames.length;if(n!==5||!before.length||!frames.every(f=>f.fromSource))return false;
+ const p=frames[0],e=frames[n-1],other=side==='left'?'right':'left',u=Math.min(...frames.map(f=>f.torso));
+ if(!Number.isFinite(u)||u<.14||u>.19||Math.max(...frames.map(f=>f.torso))>1.17*u||
+   e.at-p.at<380||e.at-p.at>420||frames.some((f,i)=>!Number.isFinite(f.at)||!Number.isFinite(f.wallAt)||
+    i>0&&(f.at-frames[i-1].at<90||f.at-frames[i-1].at>110||Math.abs(f.wallAt!-frames[i-1].wallAt!-(f.at-frames[i-1].at))>30)))return false;
+ if(!frames.every(f=>{const a=f.legs[side],b=f.legs[other],q=f.supportPoints;
+  return q&&a.trusted&&b.trusted&&f.supportVisible[side]&&f.supportVisible[other]&&
+    [a.bend,a.projected,a.knee,a.screenKnee,b.bend,b.projected,b.screenAnkle].every(Number.isFinite)&&
+    a.bend<=75&&a.projected<=75&&a.knee<=.25&&a.screenKnee<=.17&&b.bend>=130&&b.projected>=170&&
+    Math.abs(f.feet[other].x-f.feet[side].x)>=.95*u&&f.feet[other].y-f.feet[side].y>=.45*u&&
+    BODY_SIDES.every(s=>{const z=q[s],v=p.supportPoints?.[s];return v&&
+      Math.hypot(f.feet[s].x-p.feet[s].x,f.feet[s].y-p.feet[s].y)<=.035*u&&
+      Math.hypot(z.heel.x-v.heel.x,z.heel.y-v.heel.y)<=.04*u&&
+      Math.hypot(z.toe.x-v.toe.x,z.toe.y-v.toe.y)<=.095*u;});
+ }))return false;
+ return before.some(f=>BODY_SIDES.every(s=>Math.hypot(f.feet[s].x-e.feet[s].x,f.feet[s].y-e.feet[s].y)<=.075*u));
+}
 export function observedRoundSweepApproach(frames:readonly FastSideFrame[],side:Side):boolean{
   if(frames.length!==6||!frames.every(f=>f.fromSource))return false;
   const p=frames[0],e=frames[5],other=side==='left'?'right':'left',u=Math.min(...frames.map(f=>f.torso));
@@ -897,6 +918,7 @@ class MetricLegCue {
       p.fired=true;this.next=now+360;return {active:true,side,kind:'knee'};
     }
     if(!p.repeatOnly&&now>=this.next&&p.samples>=4&&(stableSupport[side]||translatedKneeSupport)&&p.highSince!==undefined&&now-p.highSince>=200&&now-p.at>=320){
+      if(sameMeasuredSide&&p.measuredSide===p.side&&observedPlantedLungeKnee(this.cadenceHistory.slice(-5),side,p.before)){p.fired=true;return {active:true};}
       p.fired=true;this.next=now+360;return {active:true,side:this.strikeSide(p,side,feet[other],torso),kind:'knee',reserveReturn:translatedKneeSupport&&!stableSupport[side]};
     }
     return {active:true};
