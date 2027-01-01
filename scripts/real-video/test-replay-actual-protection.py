@@ -42,4 +42,23 @@ with tempfile.TemporaryDirectory() as tmp:
     rejects(prepare)
     model.write_bytes(b'fixture-model')
     assert len(prepare())==1
+    # Exceed the bounded report cache and revisit the first source. The
+    # returned manifests must preserve exact report identity after eviction.
+    sources={};many=[]
+    for i in range(20):
+        new_report=root/f'cache-source-{i}.json'
+        new_report.write_text(json.dumps({**data,'test_report_id':i}))
+        report_hash=m.sha(new_report);sources[report_hash]=new_report.name
+        name=f'cache-case-{i}.log';case_log=root/name
+        payload={**q,'browserObservations':dict(report_sha256=report_hash,index=0,quality='lite')}
+        case_log.write_text(json.dumps(payload,indent=2)+'\nBROWSER PRESENTED GAME PASS\n')
+        many.append(dict(file=name,log=name,observations=2,sha256=m.sha(case_log)))
+    first=root/'cache-source-0.json';last=root/'revisited.log'
+    last.write_text(json.dumps({**q,'browserObservations':dict(report_sha256=m.sha(first),index=0,quality='lite')},indent=2)+'\nBROWSER PRESENTED GAME PASS\n')
+    many.append(dict(file=last.name,log=last.name,observations=2,sha256=m.sha(last)))
+    index.write_text(json.dumps(sources));summary.write_text(json.dumps({'rows':many}))
+    prepared=prepare();assert len(prepared)==21
+    assert prepared[0]['env']['PTS_BROWSER_REPORT']==prepared[-1]['env']['PTS_BROWSER_REPORT']==str(first)
+    first.write_text(first.read_text()+' ')
+    rejects(prepare)
 print('exact replay preparation contract PASS: input hashes, model hash, unique case and complete harness')

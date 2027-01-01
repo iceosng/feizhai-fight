@@ -1312,6 +1312,7 @@ export class BodyLegs {
     this.support = { left: undefined, right: undefined };
   }
 
+  reserveObservedHingedExtension(now:number){this.nextAt=Math.max(this.nextAt,now+360);this.phases={};this.metricLeg.reset();this.highLegUntil=Math.max(this.highLegUntil,now+160);}
   update(sample: PoseSample, now: number): { status: 'feet' | 'stand' | 'ready'; event?: GameEvent; active?: boolean; croppedHigh?:boolean; fastSide?:boolean; reserveReturn?:boolean } {
     const j = sample.joints;
     this.supineKnee.update(sample,now);

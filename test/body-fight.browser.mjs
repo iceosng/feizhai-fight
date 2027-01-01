@@ -17,6 +17,14 @@ const app = await createServer({
           return onAttack.call(this,e);
         };
       `;
+      if(process.env.BODY_PREVIEW_MIRROR && id.endsWith('/fighters/PlayerFighter.ts'))return _source+`
+        const oldUpdate=PlayerFighter.prototype.update;
+        PlayerFighter.prototype.update=function(...args){
+          const contact=oldUpdate.apply(this,args);
+          if(contact)(window.previewContacts??=[]).push({name:contact.event.name,point:contact.point.toArray()});
+          return contact;
+        };
+      `;
       if((process.env.BODY_REAL_COMBO||process.env.BODY_REAL_SINGLE) && id.endsWith('/fighters/PlayerFighter.ts'))return _source+`
         const oldUpdate=PlayerFighter.prototype.update;
         PlayerFighter.prototype.update=function(...args){
@@ -329,6 +337,38 @@ try {
     const saved=await page.evaluate(()=>localStorage.getItem('fat-fighter.become-yourself.v1'));
     assert.equal(saved,null);
     console.log('UPPER GAME: all 9 attacks and 4 defenses in training; first real fight uses the same cropped landmarks, kicks do not damage and jab does.');
+  } else if (process.env.BODY_PREVIEW_MIRROR) {
+    // Change only the visible CSS preview, never the incoming landmark data.
+    // Both modes must recognize the same anatomical side and produce a
+    // forward world-space contact with the same damage.
+    for(const profile of ['body','upper']){
+      const results=[];
+      for(const flip of [true,false]){
+        await page.goto(url+(profile==='upper'?'?upper':''));
+        await page.click('button[data-mode="'+profile+'"]');
+        await confirmBodyCamera();
+        await page.waitForFunction(()=>document.querySelector('#game').dataset.phase==='fight',{timeout:10000,polling:50});
+        const transforms=await page.evaluate(m=>{
+          const elements=[...document.querySelectorAll('#cam-mini video,#cam-mini canvas')];
+          for(const el of elements)el.style.transform=m?'scaleX(-1)':'none';
+          window.previewContacts=[];
+          return elements.map(el=>getComputedStyle(el).transform);
+        },flip);
+        assert(transforms.length>=2&&transforms.every(v=>flip?v==='matrix(-1, 0, 0, 1, 0, 0)':v==='none'));
+        await tick(550,33);
+        const before=Number.parseInt(await text('#npc-hp-value'));
+        await tick(430,33,'punch','left');await tick(550,33);
+        await tick(430,33,'punch','right');await tick(250,33);
+        const contacts=await page.evaluate(()=>window.previewContacts);
+        const damage=before-Number.parseInt(await text('#npc-hp-value'));
+        assert.deepEqual(contacts.map(c=>c.name),['punch_left','punch_right']);
+        assert(contacts.every(c=>c.point[0]>.65),'contact toward BOSS, not the preview plane');
+        assert.equal(damage,16);
+        results.push({names:contacts.map(c=>c.name),damage});
+      }
+      assert.deepEqual(results[0],results[1]);
+      console.log('CSS PREVIEW MIRROR PASS',profile,results[0]);
+    }
   } else if (process.env.BODY_SUBJECT) {
     const dt=33;
     for(const profile of ['upper','body']){

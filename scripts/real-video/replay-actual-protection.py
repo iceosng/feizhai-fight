@@ -7,6 +7,7 @@ manifest written by --prepare-only can also be inspected before running.
 """
 import argparse
 import concurrent.futures
+from collections import OrderedDict
 import hashlib
 import importlib.util
 import json
@@ -29,20 +30,33 @@ def sha(p):
 def prepare(workspace, checkout, baseline_root, summary, index, output):
     rows = json.loads(summary.read_text())['rows']
     by_hash = json.loads(index.read_text())
-    cache = {}
+    # Browser reports contain many decoded landmark dictionaries. A large
+    # regression suite must not retain every loaded report while browser
+    # tests run: keep an LRU bound on encoded input size and report count.
+    cache = OrderedDict()
+    cache_bytes = 0
+    max_cache_bytes = 128 * 1024 * 1024
+    max_cache_reports = 16
     model_cache = {}
 
     def source(h, i, quality, source_hash):
+        nonlocal cache_bytes
         if not isinstance(i, int) or i < 0:
             raise ValueError('invalid report run index')
         if h not in cache:
             path = (workspace / by_hash[h]).resolve()
             if not path.is_relative_to(workspace):
                 raise ValueError('report index escapes workspace')
+            size=path.stat().st_size
+            while cache and (len(cache)>=max_cache_reports or cache_bytes+size>max_cache_bytes):
+                _, (_, _, evicted_size)=cache.popitem(last=False)
+                cache_bytes-=evicted_size
             if sha(path) != h:
                 raise ValueError(f'report checksum differs: {path}')
-            cache[h] = path, json.loads(path.read_text())
-        path, data = cache[h]
+            cache[h] = path, json.loads(path.read_text()), size
+            cache_bytes+=size
+        cache.move_to_end(h)
+        path, data, _ = cache[h]
         result = data['results'][i]
         if (result['sourceSha256'] != source_hash or result['actualQuality'] != quality or
             result['format'] != 'feizhai-browser-actual-pixels-v1' or

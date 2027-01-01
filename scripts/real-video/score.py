@@ -57,12 +57,56 @@ def raw_video_evidence(trace):
     return all(trace.get(k)==v for k,v in cadence_summary(ts,'source-pts').items())
 
 
+def release_lineage_evidence(case, trace):
+    """Require explicitly reviewed participant and original recording lineage.
+    A manifest assertion is a review record, not automatic identity detection.
+    A cropped or trimmed child needs the verified parent hash from extraction;
+    an original whole recording can bind directly to its source hash.
+    """
+    parent=case.get('source_recording_sha256')
+    subject=case.get('participant_id')
+    window=case.get('source_window_ms')
+    if not isinstance(parent,str) or not re.fullmatch(r'[0-9a-f]{64}',parent):
+        return False
+    if not isinstance(subject,str) or not subject.strip() or subject!=case.get('group'):
+        return False
+    if case.get('subject_reviewed') is not True or case.get('labels_reviewed') is not True:
+        return False
+    if not isinstance(window,list) or len(window)!=2 or any(type(x) is not int for x in window):
+        return False
+    if not trace.get('records') or window[0]<0 or window[1]<=window[0]:
+        return False
+    if parent!=trace.get('source_sha256') and parent!=trace.get('source_parent_sha256'):
+        return False
+    last=trace['records'][-1].get('t')
+    return type(last) is int and 0<last<=window[1]-window[0]+1
+
+
 def validate_independence(cases, traces):
     """Disallow duplicate validation counting across models, crops, or aliases.
     Development comparisons of the same clip are deliberately supported.
     """
-    seen=set();source_groups={};dev_hashes={t.get('source_sha256') for c,t in zip(cases,traces) if c['split']=='development'}
+    seen=set();source_groups={};parent_groups={};parent_splits={};parent_windows=collections.defaultdict(list);subject_splits={};dev_hashes={t.get('source_sha256') for c,t in zip(cases,traces) if c['split']=='development'}
     for c,t in zip(cases,traces):
+        subject=c.get('participant_id',c['group'])
+        parent=c.get('source_recording_sha256') or t.get('source_parent_sha256') or t.get('source_sha256')
+        if subject in subject_splits and subject_splits[subject]!=c['split']:
+            raise ValueError('Recorded participant leakage between development and validation: '+str(subject))
+        subject_splits[subject]=c['split']
+        if parent:
+            if parent in parent_splits and parent_splits[parent]!=c['split']:
+                raise ValueError('Original recording leakage between development and validation: '+c['trace'])
+            parent_splits[parent]=c['split']
+            if c['split']=='validation':
+                if parent in parent_groups and parent_groups[parent]!=subject:
+                    raise ValueError('One original recording assigned to different validation participants: '+c['trace'])
+                parent_groups[parent]=subject
+                w=c.get('source_window_ms')
+                if isinstance(w,list) and len(w)==2 and all(type(x) is int for x in w):
+                    key=(c['profile'],parent)
+                    if any(w[0]<b and a<w[1] for a,b in parent_windows[key]):
+                        raise ValueError('Overlapping validation windows from one original recording: '+c['trace'])
+                    parent_windows[key].append(tuple(w))
         if c['split']!='validation':continue
         source=t.get('source_sha256') or c['trace']
         key=(c['profile'],source)
@@ -87,6 +131,7 @@ def release_gate(report):
             if row['negative_clips']<20 or (row.get('negative_ready_pass_rate') or 0)<.95:issues.append('Need >=20 negative clips and >=95% negative pass')
             if row.get('raw_video_clips',0)!=row['clips']:issues.append('Landmark-only traces are not raw-video inference')
             if row.get('verified_pts_clips',0)!=row['clips']:issues.append('Every release clip requires source hash, model hash and verified source-PTS timing')
+            if row.get('verified_lineage_clips',0)!=row['clips']:issues.append('Every release clip requires reviewed subject, original recording lineage and reviewed labels')
             if len(row.get('model_hashes',[]))!=1:issues.append('Every release profile must use one fixed pose model hash')
             for action in actions:
                 m=row['by_action'].get(action)
@@ -113,7 +158,7 @@ def main():
     validation={c['group'] for c in cases if c['split']=='validation'}
     if development&validation:raise ValueError('group leakage between development and validation')
     suffix='.baseline.json' if args.baseline else '.classified.json'
-    totals=collections.defaultdict(lambda:{'counts':collections.defaultdict(lambda:[0,0,0]),'strict':0,'cases':0,'negative':0,'negative_correct':0,'groups':set(),'raw_video_clips':0,'verified_pts_clips':0,'model_hashes':set(),'negative_ready_correct':0,'negative_low_quality':0,'action_groups':collections.defaultdict(set)})
+    totals=collections.defaultdict(lambda:{'counts':collections.defaultdict(lambda:[0,0,0]),'strict':0,'cases':0,'negative':0,'negative_correct':0,'groups':set(),'raw_video_clips':0,'verified_pts_clips':0,'verified_lineage_clips':0,'model_hashes':set(),'negative_ready_correct':0,'negative_low_quality':0,'action_groups':collections.defaultdict(set)})
     details=[]
     traces=[]
     for c in cases:
@@ -138,6 +183,7 @@ def main():
         verified=raw_video_evidence(trace)
         v['verified_pts_clips']+=int(verified)
         if verified:v['model_hashes'].add(trace['model_sha256'])
+        v['verified_lineage_clips']+=int(verified and release_lineage_evidence(c,trace))
         v['cases']+=1;v['strict']+=int(fp==0 and fn==0);v['groups'].add(c['group'])
         if not expected:
             v['negative']+=1;v['negative_correct']+=int(fp==0)
@@ -155,7 +201,7 @@ def main():
         micro=metrics(*(sum(x[i] for x in v['counts'].values()) for i in range(3)))
         macro=[x['f1'] for x in per.values() if x['f1'] is not None]
         report.append({'split':split,'profile':profile,'scope':scope,'groups':len(v['groups']),
-            'clips':v['cases'],'raw_video_clips':v['raw_video_clips'],'verified_pts_clips':v['verified_pts_clips'],'model_hashes':sorted(v['model_hashes']),'strict_clip_rate':v['strict']/v['cases'],
+            'clips':v['cases'],'raw_video_clips':v['raw_video_clips'],'verified_pts_clips':v['verified_pts_clips'],'verified_lineage_clips':v['verified_lineage_clips'],'model_hashes':sorted(v['model_hashes']),'strict_clip_rate':v['strict']/v['cases'],
             'negative_clips':v['negative'],'negative_pass_rate':v['negative_correct']/v['negative'] if v['negative'] else None,
             'negative_ready_pass_rate':v['negative_ready_correct']/v['negative'] if v['negative'] else None,'negative_low_quality':v['negative_low_quality'],
             'macro_f1':sum(macro)/len(macro) if macro else None,'micro':micro,'by_action':per})

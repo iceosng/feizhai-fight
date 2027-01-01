@@ -1,3 +1,4 @@
+import {ObservedHingedLegExtension} from './ObservedHingedLegExtension';
 import {ObservedForeshortenedTurnStraight} from './ObservedForeshortenedTurnStraight';
 import {ObservedRearTurnKick} from './ObservedRearTurnKick';
 import {SupportedArmTransition} from './SupportedArmTransition';
@@ -69,6 +70,7 @@ export class BodyRecognition {
   private motion = new MotionAnalyzer();
   private legs = new BodyLegs();
   private readonly rearTurnKick=new ObservedRearTurnKick();
+  private readonly hingedLeg=new ObservedHingedLegExtension();
   // Accept a steady forehead/shoulder-height guard even if torso-normalized
   // points are noisy. The SDK defaults and the hands-only mode are unchanged.
   private block = new BlockRecognizer({ raise: .035, speed: 1.65, settleMs: 115 });
@@ -158,6 +160,17 @@ export class BodyRecognition {
     const hanging=this.lowArmTranslation.update(sample,now);
     const legs = this.legs.update(sample, now);
     if(legs.event?.type==='attack'){if(this.rearTurnKick.suppressNormal(now))legs.event=undefined;else this.rearTurnKick.normalLeg(now);}
+    const legWarm=this.announced&&this.frames>=4&&now-this.since>=WARMUP_MS;
+    const hinged=this.hingedLeg.update(sample,now,legWarm&&!legs.event&&legs.status!=='feet');
+    if(legs.event?.type==='attack'){
+      const side=legs.event.payload.side;
+      if(legWarm&&legs.event.name.startsWith('kick_')&&(side==='left'||side==='right'))this.hingedLeg.normalLeg(sample,now,side);
+    }else if(hinged){
+      this.legs.reserveObservedHingedExtension(now);
+      this.rearTurnKick.normalLeg(now);
+      legs.event={type:'attack',name:'kick_'+hinged,timestamp:now,humanId:'human-0',confidence:.85,payload:{side:hinged,subtype:'kick'}};
+      legs.active=true;legs.reserveReturn=true;
+    }
     const splitLanding=this.splitLanding.update(sample,now);
     // Once an actual high leg has been observed with a cropped support,
     // don't let the next out-of-frame lower-body swing become a punch.
@@ -391,6 +404,7 @@ export class BodyRecognition {
   }
 
   private resetObservation(shortGap:boolean): void {
+    this.hingedLeg.reset();
     this.invertedArmFrames=[];
     this.turnStraight.reset();
     // Do not reinterpret a held side slip's return as a new opposite dodge

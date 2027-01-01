@@ -1,3 +1,4 @@
+import {ObservedCroppedFaceTurn} from './ObservedCroppedFaceTurn';
 import {ObservedForeshortenedTurnStraight} from './ObservedForeshortenedTurnStraight';
 import {SupportedArmTransition} from './SupportedArmTransition';
 import {OrdinarySupportEvidence} from './OrdinarySupportEvidence';
@@ -150,6 +151,7 @@ export class UpperBodyRecognition {
   private readonly rearwardSwing=new UpperRearwardArmEvidence();
   private readonly profileStraight=new UpperProfileStraight();
   private readonly observedSide=new ObservedSideStraight();
+  private readonly croppedFaceTurn=new ObservedCroppedFaceTurn();
   private readonly turnStraight=new ObservedForeshortenedTurnStraight();
   private readonly useProfileStraight:boolean;
   private profileUnit?:number;
@@ -196,6 +198,7 @@ export class UpperBodyRecognition {
   update(sample:PoseSample|null,now:number,observedHold?:HeldSlip):BodyFrame {
     const heldGap=observedHold??(sample&&now-this.lastGood>=WINDOW?this.slip.heldAcrossGap(now):undefined);
     if(now-this.lastGood>=WINDOW)this.reset();
+    this.croppedFaceTurn.update(sample,now);
     const ref=sample?this.torso.measure(sample,now):null;
     const facing=!!sample&&!!ref&&!bodyFacingAway(sample.joints,ref.unit);
     let repeatHolding=false;
@@ -219,7 +222,7 @@ export class UpperBodyRecognition {
     if(!sample||ref&&!facing){
       this.profileStraight.reset();this.observedSide.reset();this.profileUnit=this.profileRenderUnit=undefined;this.profileUnitAt=this.lastNormalReady=-Infinity;
     }
-    if(!sample||ref&&!facing)this.turnStraight.reset();
+    if(!sample||ref&&!facing){this.turnStraight.reset();this.croppedFaceTurn.reset();}
     if(ref&&facing){this.profileUnit=ref.unit;this.profileUnitAt=now;}
     const turnStraight=this.useProfileStraight?this.turnStraight.update(ref&&!facing?null:sample,now):undefined;
     if(sample&&turnStraight&&this.profileUnit!==undefined&&now-this.lastNormalReady<=390&&now>=this.arms[turnStraight].next){
@@ -406,6 +409,9 @@ export class UpperBodyRecognition {
         this.sweeps[side].reset();for(const r of this.cues[side])r.reset();continue;
       }
       const observedCandidate=events.find(e=>e.type==='attack'&&e.payload.side===side&&/^(hook|punch)_/.test(e.name));
+      if(observedCandidate?.name.startsWith('punch_')&&this.croppedFaceTurn.blocks(side)){
+        this.evidence.discardPinnedScaleAssociation(side);this.arms[side].returnRequired=true;this.sweeps[side].reset();for(const r of this.cues[side])r.reset();continue;
+      }
       if(observedCandidate&&this.ordinarySupport.croppedDescent(side)){
         // New evidence of an ordinary excursion invalidates only this
         // arm's pending association, without an attack/cooldown.
