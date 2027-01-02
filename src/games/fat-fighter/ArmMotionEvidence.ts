@@ -38,6 +38,34 @@ function measuredPair(frames:readonly Observation[],side:Side){
   return a.every(measuredArmGeometry)&&b.every(measuredArmGeometry)?{a:a as Arm[],b:b as Arm[],sign:side==='left'?1:-1}:undefined;
 }
 const measuredRange=(a:number[])=>Math.max(...a)-Math.min(...a);
+/** After an actual tracking return, a compact close arm may visibly
+ * cross the torso while the shoulders rotate. The independently measured
+ * projected AND metric elbow opening, reach and transverse wrist motion
+ * describe a new extension, not an isolated lateral velocity cue.
+ * No interpolated joints, only a contiguous four-observation proof. */
+export function observedCloseReentryCrossExtension(frames:readonly Observation[],side:Side){
+ if(!measuredDelivery(frames,4,60,75,180,225,40))return;
+ const aa=frames.map(f=>f.arms[side]);if(!aa.every(measuredArmGeometry))return;
+ const a=aa as Arm[],[r,u,v,p]=a,sign=side==='left'?1:-1;
+ if(!a.every(x=>x.segments!.confidence>=.84&&x.screenSpan>=.39&&x.screenSpan<=.58&&x.image.y>=.045&&x.image.y<=.25&&x.metric.z<=-.84&&x.rawWrist!.x>=.10&&x.rawWrist!.x<=1.25))return;
+ if(r.elbow<70||r.elbow>95||r.projectedElbow>60||r.reach>1.10||r.image.x*sign<-.80||r.image.x*sign>-.30||
+  p.elbow<134||p.projectedElbow<130||p.reach<1.40||p.image.x*sign> -1.43||
+  r.elbow+43>p.elbow||r.projectedElbow+70>p.projectedElbow||p.reach-r.reach<.39||
+  (p.metric.x-r.metric.x)*sign>-.60||p.metric.z-r.metric.z>.025||
+  (p.rawWrist!.x-r.rawWrist!.x)*sign>-.29||Math.abs(p.rawWrist!.y-r.rawWrist!.y)>.040||
+  p.screenSpan/r.screenSpan<.77||p.screenSpan/r.screenSpan>.85||!a.slice(1).every((x,i)=>x.screenSpan<a[i].screenSpan)||
+  Math.abs(p.rawShoulder!.x-r.rawShoulder!.x)>.075||Math.abs(p.rawShoulder!.y-r.rawShoulder!.y)>.055||
+  u.projectedElbow-r.projectedElbow<28||v.projectedElbow<u.projectedElbow||p.projectedElbow-v.projectedElbow<12||
+  p.reach<v.reach+.055||u.reach-r.reach<.19||v.reach<u.reach-.015)return;
+ // The counterpart need not be visible after cropping, but a measured
+ // synchronous forward push, large upward motion or shoulder translation
+ // cannot supply this unilateral crossing proof.
+ const other=side==='left'?'right':'left',b=frames.map(f=>f.arms[other]);
+ if(b.every(measuredArmGeometry)){
+  const q=b[3] as Arm,o=b[0] as Arm;if(q.metric.z-o.metric.z<-.15&&q.reach-o.reach>.18)return;
+ }
+ return {rest:r,peak:p,score:Math.abs(p.image.x-r.image.x)+p.reach-r.reach};
+}
 /** Two measured compact arms exchange height in front of the face/chest.
  * The active forearm remains folded with no independent forward extension;
  * both wrists travel inward, the opposite wrist lowers, and both metric
@@ -7925,7 +7953,7 @@ export class ArmMotionEvidence {
           this.references[s]=midSide.rest;this.strikePeaks[s]=a;delete this.pending[s];continue;
         }
         if(!this.closeMode&&observedMidCadenceSidePreparation(frontalFrames.slice(-3),s)){delete this.pending[s];continue;}
-        const recovered=this.closeMode&&trackingReturn?.[s]?(observedCloseReacquiredOutwardPunch(frontalFrames.slice(-3),s)??observedCloseReciprocalDepthReacquire(frontalFrames,s)??observedCloseReciprocalDepthReacquire(frontalFrames.slice(-3),s)):undefined;
+        const recovered=this.closeMode&&trackingReturn?.[s]?(observedCloseReentryCrossExtension(frontalFrames,s)??observedCloseReacquiredOutwardPunch(frontalFrames.slice(-3),s)??observedCloseReciprocalDepthReacquire(frontalFrames,s)??observedCloseReciprocalDepthReacquire(frontalFrames.slice(-3),s)):undefined;
         const shortPulse=this.closeMode&&this.closeCandidate&&trackingReturn?.[s]!==undefined?(observedCloseShortVisiblePulse(frontalFrames.slice(-3),s)??(trackingReturn?.[s]?observedCloseReciprocalDepthReacquire(frontalFrames.slice(-3),s):undefined)):undefined;
         const initialLowGuard=this.closeMode&&trackingReturn?.[s]&&!this.lastHit?observedCloseInitialLowGuardLaunch(frontalFrames,s):undefined;
         const inwardCross=this.closeMode&&this.pending[s]?observedCloseInwardGuardCross([...this.history.slice(-5),{at:now,sourceAt:this.currentSourceAt,sourceInvalid:this.currentSourceInvalid,arms}],s,this.lastHit?.side!==s&&this.lastHit?.single&&this.lastHit?.kind==='punch'?this.lastHit.sourceAt:undefined):undefined;
