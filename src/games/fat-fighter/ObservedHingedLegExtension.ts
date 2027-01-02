@@ -45,9 +45,31 @@ export function hingedLegExtensionProof(f:readonly HingedLegFrame[],side:Side,pr
  if(range(support.map(x=>x.ankle.x))>.025||range(support.map(x=>x.ankle.y))>.018||range(support.map(x=>x.heel.x))>.025||range(support.map(x=>x.heel.y))>.024||range(support.map(x=>x.toe.x))>.044||range(support.map(x=>x.toe.y))>.023)return false;
  return Math.abs(r[6].ankle.x-r[5].ankle.x)<.04&&q.torso/start.torso>=.66&&q.torso/start.torso<=1.35;
 }
+/** Measured return from an already observed rear leg extension. This
+ * reserves limb association only; seeing the descent cannot create an
+ * attack (the extension onset may have occurred during occlusion). */
+export function observedHingedRecovery(f:readonly HingedLegFrame[],side:Side){
+ if(f.length!==4)return false;
+ const other=side==='left'?'right':'left';
+ const [a]=f, r=f.map(x=>x.legs[side]),s=f.map(x=>x.legs[other]);
+ const direction=Math.sign(r[0].ankle.x-r[0].hip.x);
+ if(!direction||f.some((x,i)=>![x.source,x.wall,x.torso,x.hip.x,x.hip.y,x.shoulder.x,x.shoulder.y].every(Number.isFinite)||i>0&&
+   (x.source-f[i-1].source<60||x.source-f[i-1].source>75||x.wall-f[i-1].wall<40||x.wall-f[i-1].wall>100||
+    Math.abs(x.wall-f[i-1].wall-(x.source-f[i-1].source))>30)))return false;
+ if(!r.every(x=>x.confidence>=.83&&x.bend>=130&&x.projected>=140&&x.length>=.48&&x.length<=.90)||
+    !s.every(x=>x.confidence>=.79&&x.bend>=130&&x.projected>=155&&x.vertical>=.82)||
+    !f.every(x=>direction*(x.hip.x-x.shoulder.x)>=x.torso*.50))return false;
+ return r[0].horiz>=.87&&r[0].vertical<=.36&&s[0].ankle.y-r[0].ankle.y>=.19&&
+   direction*(r[0].ankle.x-r[0].hip.x)>=a.torso&&r[1].horiz<=.75&&r[1].vertical>=.60&&
+   r.slice(1).every((x,i)=>x.ankle.y-r[i].ankle.y>=.045)&&r[3].ankle.y-r[0].ankle.y>=.19&&
+   r[3].vertical>=.85&&r[3].horiz<=.28&&Math.abs(r[3].ankle.y-s[3].ankle.y)<=.06&&
+   Math.abs(s[1].ankle.x-s[0].ankle.x)<=.025&&Math.abs(s[1].ankle.y-s[0].ankle.y)<=.020&&
+   Math.abs(s[1].heel.x-s[0].heel.x)<=.025&&Math.abs(s[1].heel.y-s[0].heel.y)<=.020;
+}
 export class ObservedHingedLegExtension{
  private frames:HingedLegFrame[]=[];private prior?:{source:number;wall:number;side:Side};
  reset(){this.frames=[];this.prior=undefined;}
+ recovering(side:Side){return observedHingedRecovery(this.frames.slice(-4),side);}
  normalLeg(sample:PoseSample,now:number,side:Side){if(sample.observationTimeInvalid||!Number.isFinite(sample.observationTime)){this.reset();return;}this.prior={source:sample.observationTime!,wall:now,side};}
  update(sample:PoseSample,now:number,allow:boolean):Side|undefined{
   const q=hingedLegFrame(sample,now);if(!q){this.frames=[];this.prior=undefined;return;}

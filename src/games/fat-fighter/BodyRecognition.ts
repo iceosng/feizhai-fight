@@ -352,6 +352,9 @@ export class BodyRecognition {
         const side = event.payload.side;
         if (side === 'left' || side === 'right') {
           if (now < this.nextArmAt[side]) continue;
+          if(event.name.startsWith('uppercut_')&&this.hingedLeg.recovering(side)&&this.evidence.rearwardRecoveryArm(side)){
+            this.evidence.discardPinnedScaleAssociation(side);this.sweeps[side].reset();for(const rule of this.armRules[side])rule.reset();continue;
+          }
           if(event.name.startsWith('uppercut_')&&observedInvertedWeakArmLift(this.invertedArmFrames,side)){
             this.evidence.discardPinnedScaleAssociation(side);this.sweeps[side].reset();for(const rule of this.armRules[side])rule.reset();continue;
           }
