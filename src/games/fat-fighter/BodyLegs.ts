@@ -71,6 +71,33 @@ export function plantedPivotJumpVeto(frame:JumpFrame,history:readonly JumpFrame[
 }
 
 
+/** A narrowly observed turn with feet merging in projection is ambiguous, not
+ * bilateral flight. Two earlier source shoes must independently show a
+ * planted contact and the opposite shoe must be approaching it. The final
+ * overlapping shoes may have swapped association. Only use source cadence;
+ * never infer missing contacts or award an attack from this proof. */
+export function observedCrossingStepJumpVeto(frame:JumpFrame,history:readonly JumpFrame[],scale:number){
+ const valid=(f:JumpFrame)=>!!f.contacts&&!f.sourceInvalid&&[f.sourceAt,f.at,f.hip,f.spread,f.legReach,...f.feet,...f.knees,...f.contacts.flatMap(c=>[c.toe.x,c.toe.y,c.heel.x,c.heel.y])].every(Number.isFinite);
+ if(!frame.contacts||!valid(frame)||!Number.isFinite(scale)||scale<=0||frame.spread>.70||frame.knees.some(x=>x<125))return false;
+ for(let i=0;i<history.length-1;i++){
+  const p=history[i],m=history[i+1];
+  if(!p.contacts||!m.contacts||!valid(p)||!valid(m))continue;
+  const dt=frame.sourceAt!-p.sourceAt!,adj=m.sourceAt!-p.sourceAt!,wall=frame.at-p.at;
+  if(wall<=0||m.at<=p.at||m.at>=frame.at)continue;
+  if(dt<95||dt>170||adj<25||adj>75||Math.abs(wall-dt)>35||Math.abs(m.at-p.at-adj)>35||p.spread<1.8||p.spread-frame.spread<1.35||frame.spread>p.spread*.30)continue;
+  const sep=(f:JumpFrame)=>Math.abs(f.contacts![0].toe.x-f.contacts![1].toe.x);
+  if(sep(p)<.60*scale||sep(frame)>.16*scale||sep(frame)>sep(p)*.22)continue;
+  for(let s=0;s<2;s++){
+   const a=p.contacts[s],b=m.contacts[s],x=p.contacts[1-s],y=m.contacts[1-s];
+   const close=(u:JumpFoot,v:JumpFoot)=>Math.abs(u.toe.x-v.toe.x)<=.045*scale&&Math.abs(u.toe.y-v.toe.y)<=.04*scale&&Math.abs(u.heel.x-v.heel.x)<=.05*scale&&Math.abs(u.heel.y-v.heel.y)<=.05*scale;
+   if(!close(a,b)||Math.abs(x.toe.x-a.toe.x)-Math.abs(y.toe.x-b.toe.x)<.04*scale)continue;
+   const match=frame.contacts.some(c=>{const dx=Math.abs(c.toe.x-b.toe.x)/scale,dy=Math.abs(c.toe.y-b.toe.y)/scale;return dx<=.33&&dy<=.31&&(dx<=.10||dy<=.10);});
+   if(match&&frame.contacts.every(c=>Math.abs(c.toe.x-a.toe.x)<.44*scale))return true;
+  }
+ }
+ return false;
+}
+
 /** An ordinary opening step can appear as a bilateral ankle rise when
  * the camera or subject moves. Only veto when a measured same-side shoe
  * stays nearly fixed in all three consecutive source observations while
@@ -1465,7 +1492,7 @@ export class BodyLegs {
               Math.abs(frame.legReach-p.legReach)>.10;
             return up>.09&&foot.every(x=>x>.055)&&Math.abs(foot[0]-foot[1])<.14&&moving;
           });
-          const pivotPlanted=plantedPivotJumpVeto(frame,this.jumps,scale)||observedOpeningStepJumpVeto(frame,this.jumps,scale)||abruptPlantedScaleJumpVeto(frame,this.jumps,scale);
+          const pivotPlanted=plantedPivotJumpVeto(frame,this.jumps,scale)||observedOpeningStepJumpVeto(frame,this.jumps,scale)||abruptPlantedScaleJumpVeto(frame,this.jumps,scale)||observedCrossingStepJumpVeto(frame,this.jumps,scale);
           this.jumps.push(frame);
           const symmetricLegs=Math.abs(knees[0]-knees[1])<30&&
             Math.abs(q('left_ankle').y-q('right_ankle').y)<.40*width;
