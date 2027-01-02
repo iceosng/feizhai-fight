@@ -199,6 +199,7 @@ type FastSideFrame={at:number;wallAt?:number;fromSource?:boolean;torso:number;pr
   legs:Record<Side,FastSideLeg>;supportVisible:Record<Side,boolean>;
   supportPoints?:Record<Side,{heel:{x:number;y:number};toe:{x:number;y:number}}>;compactGuard?:boolean;
   frontDepth?:Partial<Record<Side,{rawShin:number;rawToe:number;worldShin:number;confidence:number}>>;
+  shinDrive?:Partial<Record<Side,{imageX:number;imageY:number;worldX:number;worldY:number;worldZ:number;confidence:number}>>;
   suspension?:{depth:number;hands:Record<Side,{x:number;y:number;offsetX:number;offsetY:number;depth:number;confidence:number}>}};
 /** A supported sprinter-row raises a deeply folded leg toward the
  * chest. Metric knee opening alone can arise from monocular reassociation;
@@ -826,6 +827,28 @@ export function observedObliqueCadenceKick(frames:readonly FastSideFrame[],side:
     a.bend-h.bend>=62&&a.projected-h.projected>=65&&b.bend-h.bend>=65&&
     Math.abs(a.lateral-b.lateral)<=.24;
 }
+/** A foreshortened high front extension during a measured pivot can be
+ * visibly extended while the estimated knee never straightens fully. Both
+ * image and metric lower-leg vectors must rotate outward from an observed
+ * bent chamber, with two consecutive high-foot peaks and a vertically
+ * stable supporting heel/toe pair. The support may translate laterally
+ * coherently; this is not inferred from a single knee rise. */
+export function observedPivotSnapExtension(frames:readonly FastSideFrame[],side:Side):boolean{
+ if(frames.length!==4||!frames.every(f=>f.fromSource))return false;
+ const [p,m,q,e]=frames,o=side==='left'?'right':'left',u=p.torso;
+ if(!Number.isFinite(u)||u<.18||u>.30||frames.some((f,i)=>!Number.isFinite(f.at)||!Number.isFinite(f.wallAt)||!Number.isFinite(f.profile)||!Number.isFinite(f.torso)||f.torso<.94*u||f.torso>1.07*u||f.profile<.40||f.profile>.80||i>0&&(f.at-frames[i-1].at<60||f.at-frames[i-1].at>75||f.wallAt!-frames[i-1].wallAt!<40||f.wallAt!-frames[i-1].wallAt!>95||Math.abs(f.wallAt!-frames[i-1].wallAt!-(f.at-frames[i-1].at))>25)))return false;
+ const st=p.supportPoints?.[o],foot=p.feet[o];if(!st)return false;
+ if(!frames.every(f=>{const a=f.legs[side],b=f.legs[o],s=f.shinDrive?.[side],z=f.shinDrive?.[o],shoe=f.supportPoints?.[o];return !!shoe&&!!s&&!!z&&a.trusted&&b.trusted&&f.supportVisible[side]&&f.supportVisible[o]&&[a.bend,a.projected,a.knee,a.ankle,a.screenKnee,a.screenAnkle,a.lateral,b.bend,b.projected,b.knee,b.ankle,b.screenAnkle,s.imageX,s.imageY,s.worldX,s.worldY,s.worldZ,s.confidence,z.worldY,z.confidence,shoe.toe.x,shoe.toe.y,shoe.heel.x,shoe.heel.y,f.feet[o].x,f.feet[o].y].every(Number.isFinite)&&s.confidence>=.84&&z.confidence>=.84&&b.bend>=125&&b.projected>=120&&b.knee>=.70&&b.ankle>=1.60&&b.screenAnkle>=1.25&&z.worldY>=.86&&Math.abs(f.feet[o].y-foot.y)<=.055*u&&Math.abs(shoe.heel.y-st.heel.y)<=.06*u&&Math.abs(shoe.toe.y-st.toe.y)<=.065*u;}))return false;
+ const a=p.legs[side],b=m.legs[side],c=q.legs[side],d=e.legs[side];const V=frames.map(f=>f.shinDrive![side]!);const sgn=Math.sign(V[2].imageX);
+ if(!sgn)return false;
+ const supportDx=(f:FastSideFrame)=>f.feet[o].x-foot.x;
+ if(!frames.slice(1).every((f,i)=>((f.feet[o].x-frames[i].feet[o].x)*sgn<=.015*u)&&Math.abs(supportDx(f))<=.40*u&&Math.abs((f.supportPoints![o].heel.x-st.heel.x)-supportDx(f))<=.055*u&&Math.abs((f.supportPoints![o].toe.x-st.toe.x)-supportDx(f))<=.11*u))return false;
+ return a.bend<=100&&a.projected<=110&&a.knee>=.12&&a.screenAnkle>=.85&&Math.abs(a.lateral)<.5&&V[0].imageX*sgn<=-.06&&V[0].imageY>=.70&&V[0].worldX*sgn<=-.12&&V[0].worldY>=.80&&
+ b.bend<=115&&b.screenKnee<=-.30&&b.screenAnkle<=.30&&b.lateral*sgn>=.90&&V[1].imageX*sgn>=.40&&V[1].worldX*sgn>=.50&&
+ [c,d].every((v,i)=>v.bend>=100&&v.projected>=108&&v.knee<=-.70&&v.ankle<=-.45&&v.screenKnee<=-.48&&v.screenAnkle<=-.35&&v.lateral*sgn>=1.15&&V[2+i].imageX*sgn>=.65&&V[2+i].imageY<=.30&&V[2+i].worldX*sgn>=.80&&V[2+i].worldY<=.40&&Math.abs(V[2+i].worldZ)<=.16)&&
+ c.projected-b.projected>=24&&c.bend-a.bend>=16&&V[2].worldX*sgn-V[0].worldX*sgn>=1.0&&V[0].worldY-V[2].worldY>=.50;
+}
+
 /** A 10 Hz delivery can observe just one fully opened lateral pose.
  * Accept it only after the subsequent observed partial return corroborates
  * the aperture and lateral displacement; the earlier lift and compact
@@ -1065,6 +1088,11 @@ class MetricLegCue {
         supportPoints:BODY_SIDES.every(s=>bodyPointVisible(j[`${s}_heel`],.60)&&bodyPointVisible(j[`${s}_foot`],.60))?
           {left:{heel:j.left_heel.raw,toe:j.left_foot.raw},right:{heel:j.right_heel.raw,toe:j.right_foot.raw}}:undefined};
       observation.frontDepth={};
+      observation.shinDrive={};
+      for(const s of BODY_SIDES){const k=j[`${s}_knee`],a=j[`${s}_ankle`],wk=w[`${s}_knee`],wa=w[`${s}_ankle`],toe=j[`${s}_foot`],heel=j[`${s}_heel`];
+        if(k&&a&&wk&&wa&&toe&&heel)observation.shinDrive[s]={imageX:(a.raw.x-k.raw.x)*aspect/torso,imageY:(a.raw.y-k.raw.y)/torso,worldX:(wa.raw.x-wk.raw.x)/span,worldY:(wa.raw.y-wk.raw.y)/span,worldZ:(wa.raw.z-wk.raw.z)/span,confidence:Math.min(k.confidence,a.confidence,wk.confidence,wa.confidence,toe.confidence,heel.confidence)};
+      }
+
       for(const s of BODY_SIDES){
         const k=j[`${s}_knee`],a=j[`${s}_ankle`],toe=j[`${s}_foot`],wk=w[`${s}_knee`],wa=w[`${s}_ankle`];
         if(k&&a&&toe&&wk&&wa&&[k.raw.z,a.raw.z,toe.raw.z,wk.raw.z,wa.raw.z].every(Number.isFinite))
@@ -1100,7 +1128,7 @@ class MetricLegCue {
       if(fromSource){this.plantedHistory=this.plantedHistory.filter(f=>observationAt-f.at<=470);this.plantedHistory.push(observation);}
 
       if(now>=this.next){
-        const straightSides=BODY_SIDES.filter(s=>observedLongLegCardioKick(this.sweepHistory.slice(-4),s));
+        const straightSides=BODY_SIDES.filter(s=>observedLongLegCardioKick(this.sweepHistory.slice(-4),s)||observedPivotSnapExtension(this.sweepHistory.slice(-4),s));
         if(straightSides.length===1){
           const side=straightSides[0],other=side==='left'?'right':'left',a=body[side];
           this.next=now+360;
