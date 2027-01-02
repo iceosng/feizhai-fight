@@ -50,7 +50,7 @@ export interface BodyFrame {
   rearTurnContactHold?:boolean;
   rearTurnStrike?:boolean;
   /** Optional advisory for upper mode; never controls battle readiness. */
-  upperArms?: Record<'left'|'right',{tracking:boolean;returnRequired:boolean}>;
+  upperArms?: Record<'left'|'right',{tracking:boolean;returnRequired:boolean;geometry?:'measured'|'missing'|'legacy'}>;
   legs: 'feet' | 'stand' | 'ready' | 'disabled';
   events: GameEvent[];
 }

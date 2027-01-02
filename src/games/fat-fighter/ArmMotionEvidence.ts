@@ -8900,6 +8900,12 @@ export class ArmMotionEvidence {
       if(last)this.anchors[side]=last;
     }
   }
+  /** Advisory only: current observed metric geometry, not a strike
+   * guarantee or a claim that a physically occluded wrist is visible. */
+  hasCurrentMeasuredArm(side:Side,now:number):boolean{
+    const current=this.history[this.history.length-1];
+    return !!current&&current.at===now&&!current.sourceInvalid&&measuredArmGeometry(current.arms[side]);
+  }
   /** Read-only offline replay diagnostics, with no changes to recognizer state. */
   diagnosticSnapshot(now:number){
     const current=this.history[this.history.length-1];

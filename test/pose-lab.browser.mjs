@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {mkdir,writeFile,rm,mkdtemp} from 'node:fs/promises';
+import {mkdir,writeFile,rm,mkdtemp,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import puppeteer from 'puppeteer-core';
@@ -112,6 +112,7 @@ try {
   await p.click('#play');await p.evaluate(()=>window.step(300,true));
   assert.deepEqual((await readEvents()).map(s=>s.split(' · ').at(-1)),['左直拳','右直拳','双手格挡']);
   assert.match(await p.$eval('#joint-meta',e=>e.textContent),/腿脚不参与/);
+  assert.match(await p.$eval('#joint-meta',e=>e.textContent),/无3D证据记录/);
   if(shots)await p.screenshot({path:join(shots,'03-上半身对照台-模拟回放.jpg'),type:'jpeg',quality:94});
   await p.click('#export');
   const upperJSON=await p.evaluate(()=>window.labExport);
@@ -124,6 +125,26 @@ try {
   await p.waitForFunction(()=>document.querySelector('#profile').value==='upper',{polling:25});
   await p.click('#play');await p.evaluate(()=>window.step(310));
   assert.equal((await readEvents()).length,3);
+  // The numeric PTS-bound real adult sample has frames where wrist confidence
+  // is high but metric geometry is unavailable. Verify actual replay UI,
+  // not merely the static message or an invented successful attack.
+  const measured=JSON.parse(await readFile('test/fixtures/measured-pinna-arm-diagnostics.json','utf8'));
+  const names=['nose','left_eye','right_eye','left_ear','right_ear','left_shoulder','right_shoulder','left_elbow','right_elbow','left_wrist','right_wrist','left_hip','right_hip','left_knee','right_knee','left_ankle','right_ankle','left_heel','right_heel','left_foot','right_foot'];
+  const points=(a,ns=names)=>a?ns.flatMap(n=>{
+    const q=a[n];return q?[q.raw.x,q.raw.y,q.raw.z,q.confidence]:[0,0,0,0];
+  }):null;
+  const observedClip={format:'feizhai-body-compare',version:1,kind:'camera',profile:'upper',width:measured.width,height:measured.height,expected:'none',poseQuality:'lite',poseDelegate:'CPU',frames:measured.records.map(r=>({t:r.wall-measured.records[0].wall,ms:r.ms,fresh:true,failed:false,metricExpected:true,observationTime:r.pts,points:points(r.joints),worldPoints:points(r.world),handIndexPoints:points(r.handIndex,['left','right'])}))};
+  await writeFile(join(dir,'measured-arm.json'),JSON.stringify(observedClip));
+  await (await p.$('#file')).uploadFile(join(dir,'measured-arm.json'));
+  await p.waitForFunction(()=>document.querySelector('#status').textContent.includes('已载入关键点录像'),{polling:25});
+  const diagnostics=[];
+  for(let i=0;i<observedClip.frames.length;i++){
+    const label=await p.$eval('#seek',(el,i)=>{el.value=String(i);el.dispatchEvent(new Event('input'));return document.querySelector('#joint-meta').textContent},i);
+    diagnostics.push(label);
+  }
+  assert(diagnostics.some(v=>v.includes('有3D证据')),'measured arm status not presented');
+  assert(diagnostics.some(v=>v.includes('本帧3D证据不足')),'missing current geometry status not presented');
+  console.log('POSE LAB ACTUAL ARM DIAGNOSTIC UI PASS');
   await p.setViewport({width:390,height:790,isMobile:true,hasTouch:true});
   await p.goto(entry);
   await p.click('#example');

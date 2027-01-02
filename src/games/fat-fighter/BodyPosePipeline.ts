@@ -63,7 +63,7 @@ export class BodyPosePipeline {
     if(this.upper){
       const hold=this.heldGap;this.heldGap=undefined;
       const output=this.upper.update(sample,now,sample?hold:undefined);
-      return this.last={...output,...(this.upper.cameraAxisContactHold()?{cameraAxisTurnContactHold:true}:{}),upperArms:output.visible&&sample?this.upper.armAvailability(now):undefined,walk:0,pose:output.visible&&sample?this.upper.avatar(sample):null};
+      return this.last={...output,...(this.upper.cameraAxisContactHold()?{cameraAxisTurnContactHold:true}:{}),upperArms:output.visible&&sample?this.upper.armAvailability(now,!!sample.metricExpected||!!sample.worldJoints):undefined,walk:0,pose:output.visible&&sample?this.upper.avatar(sample):null};
     }
     const output=this.full!.update(sample,now);
     const walk=this.footwork.update(output.visible?sample:null,now,

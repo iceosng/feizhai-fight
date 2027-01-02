@@ -4,6 +4,7 @@ import type { PoseSample } from '../../core/runtime/HumanRuntime';
 import { Arena } from './Arena';
 import type { PoseProfile } from './PoseProfile';
 import { BodyPosePipeline } from './BodyPosePipeline';
+import { upperArmDiagnosticText, upperArmDiagnosticHint } from './PoseArmDiagnostics';
 import { ProjectedArmTracker } from './ProjectedArmTracker';
 import { ValidationCollection,GUIDED_CUES,GUIDED_END,guidedCue } from './ValidationCollection';
 import { PersonalCalibrationSession, PERSONAL_ACTIONS, type Metrics } from './PersonalCalibrationSession';
@@ -326,13 +327,15 @@ function addEvent(name:string, label:string,t:number,replay:boolean){
   events.append(li);
   if(events.childElementCount>100)events.firstElementChild?.remove();
 }
-function analyse(out:ReturnType<BodyPosePipeline['step']>,sample:PoseSample|null){
+function analyse(out:ReturnType<BodyPosePipeline['step']>,sample:PoseSample|null,fresh:boolean){
   let text:string;
   const goal=expected.value as Expected;
   if(out.discontinuity)text=out.discontinuity==='peripheral'?'画面边缘的人体太小或太侧，已停止判招。请让玩家回到中央。':'骨架追踪位置或大小突然变化，已清除旧动作并等待重新校准。';
   else if(!sample) text='这帧没有骨架。先看摄像头画面、遮挡和光线。';
   else if(!out.visible) text='检测到点，但身体没有稳定入镜或朝向不对；这一帧不出招。';
   else if(!out.ready) text='骨架已入镜。先站稳片刻，完成当前模式的校准。';
+  else if(out.upperArms&&!fresh) text='本帧未更新，先等新摄像头观测，不将上一帧当作当前判招证据。';
+  else if(out.upperArms&&upperArmDiagnosticHint(out.upperArms))text=upperArmDiagnosticHint(out.upperArms)!;
   else if(goal!=='none'&&!currentEventNames.has(goal)) {
     text=`待识别 ${EXPECTED[goal]}。若画面和主角都稳定跟上，再看判招时间线。`;
   }else if(goal!=='none')text=`已识别预期动作：${EXPECTED[goal]}。点击回放时间线能跳到对应帧。`;
@@ -381,10 +384,10 @@ function processFrame(sample:PoseSample|null, now:number, delta:number, t:number
     stillFrame!==null&&stillFrame>175?`画面中断 ${Math.round(stillFrame)} ms`:
     `${frame.width||'—'}×${frame.height||'—'} · 帧间 ${captureGap?Math.round(captureGap)+' ms':'—'} · 推理 ${lastInference.toFixed(1)} ms`;
   setDiagnostic(label,
-    `左腕 ${known(sample,'left_wrist')} · 右腕 ${known(sample,'right_wrist')} · ${out.legs==='disabled'?'腿脚不参与':out.legs==='ready'?'双脚就绪':out.legs==='stand'?'双脚先站稳':'双脚未就绪'}`,
+    `左腕 ${known(sample,'left_wrist')} · 右腕 ${known(sample,'right_wrist')} · ${out.upperArms?upperArmDiagnosticText(out.upperArms,frame.fresh)+' · ':''}${out.legs==='disabled'?'腿脚不参与':out.legs==='ready'?'双脚就绪':out.legs==='stand'?'双脚先站稳':'双脚未就绪'}`,
     fighter?`${mappedPreview.checked&&mappedAction?'最近映射：'+mappedAction:'跟随 '+Math.round(fighter.liveWeight*100)+'%'} · ${out.guard?'格挡中':out.ready?'识别就绪':'等待校准'}`:'3D 不可用 · 骨架与判招仍可检查',replay);
   drawPoseSkeleton(skeleton,ctx,sample,Math.max(1,frame.width),Math.max(1,frame.height),out.legs,!!sample);
-  analyse(out,sample);
+  analyse(out,sample,frame.fresh);
 }
 function onFrame(f:CaptureFrame){
   if(active!=='live')return;

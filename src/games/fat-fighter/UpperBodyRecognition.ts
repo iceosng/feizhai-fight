@@ -455,8 +455,12 @@ export class UpperBodyRecognition {
   }
 
   /** Cheap advisory; does not expose candidates, alter evidence, or rearm. */
-  armAvailability(now:number):NonNullable<BodyFrame['upperArms']>{
-    const state=(side:Side)=>{const a=this.arms[side];return {tracking:a.count>=3&&now-a.since>=WARM,returnRequired:a.returnRequired};};
+  armAvailability(now:number,metricExpected=false):NonNullable<BodyFrame['upperArms']>{
+    const state=(side:Side)=>{
+      const a=this.arms[side];
+      const geometry=metricExpected?(this.evidence.hasCurrentMeasuredArm(side,now)?'measured':'missing'):'legacy';
+      return {tracking:a.count>=3&&now-a.since>=WARM,returnRequired:a.returnRequired,geometry} as const;
+    };
     return {left:state('left'),right:state('right')};
   }
 
