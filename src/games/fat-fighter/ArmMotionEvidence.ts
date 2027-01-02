@@ -38,6 +38,61 @@ function measuredPair(frames:readonly Observation[],side:Side){
   return a.every(measuredArmGeometry)&&b.every(measuredArmGeometry)?{a:a as Arm[],b:b as Arm[],sign:side==='left'?1:-1}:undefined;
 }
 const measuredRange=(a:number[])=>Math.max(...a)-Math.min(...a);
+/** Four native, contiguous paired observations of ordinary hand transport.
+ * The active excursion must contradict a strike through independent image
+ * trajectories, folded/settled joints and measured counterpart motion.
+ * A veto only; never infer hand intent from a single pose or missing limb. */
+export function observedConversationalFinish(frames:readonly Observation[],side:Side,kind:'punch'|'hook'|'uppercut'|'slash',peak:Arm,rest:Arm):boolean{
+ if(!measuredDelivery(frames,4,60,74,190,215,35)||!measuredArmGeometry(peak)||!measuredArmGeometry(rest))return false;
+ const pair=measuredPair(frames,side);if(!pair)return false;
+ const {a,b,sign}=pair,[r,m,h,p]=a,[u,v,w,q]=b,span=r.screenSpan;
+ if(span<.25||span>.56||![...a,...b,peak,rest].every(x=>x.segments!.confidence>=.94&&x.screenSpan>=.90*span&&x.screenSpan<=1.10*span))return false;
+ if([...a,...b].some(x=>Math.abs((x.rawWrist!.x-x.rawShoulder!.x)/x.screenSpan-x.image.x)>.05||Math.abs((x.rawWrist!.y-x.rawShoulder!.y)/x.screenSpan-x.image.y)>.05))return false;
+ const stableShoulders=[a,b].every(xs=>measuredRange(xs.map(x=>x.rawShoulder!.x))<=.035&&measuredRange(xs.map(x=>x.rawShoulder!.y))<=.035);
+ if(!stableShoulders)return false;
+ const dx=(x:Arm,y:Arm)=>(x.rawWrist!.x-y.rawWrist!.x)/span,dy=(x:Arm,y:Arm)=>(x.rawWrist!.y-y.rawWrist!.y)/span;
+ const pairedLower=kind==='punch'&&rest.image.y<.36&&peak.image.y>.94&&peak.metric.z-rest.metric.z>.28&&
+   peak.projectedElbow>=112&&peak.elbow>=115&&rest.projectedElbow<=38&&r.projectedElbow>=80&&p.projectedElbow>=95&&
+   a.every(x=>Math.abs(x.image.x)<=.14&&x.image.y>=.78&&x.metric.z>=rest.metric.z+.08&&x.elbow<=140&&x.projectedElbow<=151)&&
+   b.every(x=>x.image.y>=.78&&x.projectedElbow>=75&&x.metric.z>=-.72)&&
+   m.image.y-r.image.y>=.20&&v.image.y-u.image.y>=.14&&p.image.y<h.image.y-.09&&q.image.y<w.image.y-.06&&
+   Math.abs(dx(p,r))<=.07&&Math.abs(dy(p,r)-dy(q,u))<=.12&&p.metric.z>=peak.metric.z-.34;
+ const crossSettle=kind==='hook'&&rest.image.x*sign>=.24&&peak.image.x*sign<=-.30&&peak.image.y-rest.image.y>=.35&&peak.metric.z-rest.metric.z>=.075&&
+   a.every(x=>x.image.x*sign<=-.30&&x.image.y>=.55&&x.projectedElbow>=48&&x.projectedElbow<=83&&x.elbow<=118&&x.metric.z>=-.95)&&
+   Math.abs(dx(p,r))<=.055&&Math.abs(dy(p,r))<=.16&&q.image.y<=.08&&u.image.y-q.image.y>=.22&&
+   b.every(x=>x.image.x*sign>=.19&&x.projectedElbow<=36)&&dy(q,u)<=-.24&&q.metric.z<=u.metric.z-.055;
+ const stationaryHold=kind==='hook'&&rest.image.x*sign<=-.28&&peak.image.x*sign<=-.50&&peak.image.y-rest.image.y>=.43&&
+   peak.metric.z>=rest.metric.z+.045&&peak.reach-rest.reach<=.24&&
+   a.every(x=>x.image.x*sign<=-.53&&x.image.y>=.48&&x.image.y<=.72&&x.projectedElbow>=48&&x.projectedElbow<=76&&x.elbow<=120&&x.metric.z>=-1.05)&&
+   b.every(x=>x.image.x*sign>=.40&&x.image.y>=.67&&x.projectedElbow>=66&&x.projectedElbow<=91&&x.metric.z>=-.52)&&
+   [a,b].every(xs=>measuredRange(xs.map(x=>x.rawWrist!.x))<=.065*span&&measuredRange(xs.map(x=>x.rawWrist!.y))<=.065*span)&&
+   p.reach<=peak.reach-.015;
+ const foldedExchange=kind==='uppercut'&&rest.elbow<=85&&peak.elbow<=87&&peak.projectedElbow<=38&&rest.projectedElbow-peak.projectedElbow>=15&&
+   peak.image.y>=.10&&rest.image.y-peak.image.y>=.40&&peak.reach-rest.reach<=.14&&
+   a.every(x=>x.elbow<=90&&x.projectedElbow<=39&&x.reach<=1.0&&x.metric.z>=-1.1&&x.image.y>=.12&&x.image.x*sign<=-.20)&&
+   b.every(x=>x.elbow<=104&&x.projectedElbow<=50&&x.reach<=1.12)&&
+   (p.image.x-r.image.x)*sign<=-.12&&dx(p,r)*sign<=-.12&&
+   dx(q,u)*sign>=.19&&dy(p,r)<=-.08&&dy(q,u)>=.075&&q.image.x*sign>=.06&&q.metric.z-u.metric.z>=.15;
+ return pairedLower||crossSettle||stationaryHold||foldedExchange;
+}
+/** Distant, independently observed simultaneous folded high-hand lift. Both
+ * limbs are measured and move upwards without forward depth or extending
+ * into a strike. Reserve the paired excursion together. */
+export function observedDistantPairedHighLift(frames:readonly Observation[],side:Side):boolean{
+ if(!measuredDelivery(frames,4,60,74,190,215,35))return false;
+ const pair=measuredPair(frames,side);if(!pair)return false;
+ const {a,b,sign}=pair,[r,,,p]=a,[u,,,q]=b,span=r.screenSpan;
+ if(span<.11||span>.24||![...a,...b].every(x=>x.segments!.confidence>=.95&&x.screenSpan>=.90*span&&x.screenSpan<=1.12*span))return false;
+ if([...a,...b].some(x=>Math.abs((x.rawWrist!.x-x.rawShoulder!.x)/x.screenSpan-x.image.x)>.05||Math.abs((x.rawWrist!.y-x.rawShoulder!.y)/x.screenSpan-x.image.y)>.05))return false;
+ const wrist=(x:Arm,y:Arm,k:'x'|'y')=>(x.rawWrist![k]-y.rawWrist![k])/span;
+ if([a,b].some(xs=>measuredRange(xs.map(x=>x.rawShoulder!.x))>.04||measuredRange(xs.map(x=>x.rawShoulder!.y))>.035))return false;
+ const lift=[...a,...b].every(x=>x.elbow<=102&&x.projectedElbow<=46&&x.reach<=1.06)&&
+   r.image.y>=.12&&u.image.y>=.36&&p.image.y<=-.68&&q.image.y<=-.43&&
+   wrist(p,r,'y')<=-.85&&wrist(q,u,'y')<=-.85&&Math.abs(wrist(p,r,'y')-wrist(q,u,'y'))<=.22&&
+   wrist(p,r,'x')*sign>=.23&&wrist(q,u,'x')*sign<=-.23&&
+   p.metric.z>=r.metric.z-.075&&q.metric.z>=u.metric.z-.075;
+ return lift;
+}
 /** A high rising strike from a folded, measured low-angle guard. Five
  * actual observations show wrist upward travel independent of the
  * shoulder, opening in both spaces and consecutive high extension peaks.
@@ -8002,6 +8057,7 @@ export class ArmMotionEvidence {
         delete this.pending[s];continue;
       }
       if(!used&&!this.teacher&&!this.currentSourceInvalid){
+        if(!this.closeMode&&(observedDistantPairedHighLift(frontalFrames,s)||observedDistantPairedHighLift(frontalFrames,s==='left'?'right':'left'))){this.used[s]={at:now,rest:frontalFrames[0].arms[s]!,strike:a};delete this.pending[s];continue;}
         // Same four actual source observations, before the wall-window trim.
         // A delayed but measured fourth observation may be 267ms apart in
         // wall time; source timing and measuredDelivery still bound the veto.
@@ -8390,7 +8446,7 @@ export class ArmMotionEvidence {
           const observedRowCollapse=kind==='punch'&&!this.currentSourceInvalid&&!this.teacher&&observedReciprocalRowCollapse(frontalFrames,s,pk,rest);
           const rowOpp=this.used[otherSide];
           const observedRowFinish=kind==='hook'&&!this.currentSourceInvalid&&!this.teacher&&rowOpp?.rowTransport===true&&now-rowOpp.at<=300&&observedReciprocalRowFinish(rowFrames,s,pk,rest);
-          const badAssociation=!this.currentSourceInvalid&&!this.teacher&&(kind==='uppercut'&&(observedSparseOuterArcReturn([...sideStepWindow.slice(-3),{at:now,sourceAt:this.currentSourceAt,arms}],s,pk,rest)||observedSeatedVerticalFoldLift([...sideStepWindow.slice(-4),{at:now,sourceAt:this.currentSourceAt,arms}],s,pk,rest))||kind==='hook'&&(observedSparseCompactCrossDown(frontalFrames,s,pk,rest)||this.closeMode&&observedPairedLowPalmRelease([...sideStepWindow.slice(-4),{at:now,sourceAt:this.currentSourceAt,arms}],s,pk,rest))||observedRowCollapse||observedRowFinish||kind==='hook'&&observedLowRowHandleTransport(frontalFrames,s,pk,rest)||observedPendingAssociationOrLowGlove(kind,pk,rest,a,otherArm,s)||kind==='punch'&&(observedLowOutwardReassociation(frontalFrames,s,pk,rest)||this.closeMode&&observedSparseFaceToChestSettle([...sideStepWindow.slice(-4),{at:now,sourceAt:this.currentSourceAt,arms}],s,pk,rest))||observedPendingAssociationFinish(frontalFrames,s,kind,pk,rest)||observedForegroundFinishContradiction(frontalFrames,s,kind,pk,rest)||observedOrdinaryClosePlateau(frontalFrames,s,kind,pk,rest)||kind==='hook'&&this.closeMode&&observedCloseCrossedHandHold(frontalFrames,s,pk,rest)||kind==='hook'&&observedSettledCrossedGesture(this.transportHistory.slice(-7),s,pk,rest)||kind==='hook'&&observedSparseTurningGuardFinish(frontalFrames.slice(-4),s,pk,rest)||kind==='punch'&&observedSparsePairedLoweringFinish(frontalFrames.slice(-4),s,pk,rest)||kind==='hook'&&(observedSettledLowLoweringFinish([...this.history.slice(-6),{at:now,sourceAt:this.currentSourceAt,arms}],s,pk,rest)||observedWeakPairedHookFinish([...this.history.slice(-6),{at:now,sourceAt:this.currentSourceAt,arms}],s,pk,rest)));
+          const badAssociation=!this.currentSourceInvalid&&!this.teacher&&(this.closeMode&&observedConversationalFinish(frontalFrames,s,kind,pk,rest)||kind==='uppercut'&&(observedSparseOuterArcReturn([...sideStepWindow.slice(-3),{at:now,sourceAt:this.currentSourceAt,arms}],s,pk,rest)||observedSeatedVerticalFoldLift([...sideStepWindow.slice(-4),{at:now,sourceAt:this.currentSourceAt,arms}],s,pk,rest))||kind==='hook'&&(observedSparseCompactCrossDown(frontalFrames,s,pk,rest)||this.closeMode&&observedPairedLowPalmRelease([...sideStepWindow.slice(-4),{at:now,sourceAt:this.currentSourceAt,arms}],s,pk,rest))||observedRowCollapse||observedRowFinish||kind==='hook'&&observedLowRowHandleTransport(frontalFrames,s,pk,rest)||observedPendingAssociationOrLowGlove(kind,pk,rest,a,otherArm,s)||kind==='punch'&&(observedLowOutwardReassociation(frontalFrames,s,pk,rest)||this.closeMode&&observedSparseFaceToChestSettle([...sideStepWindow.slice(-4),{at:now,sourceAt:this.currentSourceAt,arms}],s,pk,rest))||observedPendingAssociationFinish(frontalFrames,s,kind,pk,rest)||observedForegroundFinishContradiction(frontalFrames,s,kind,pk,rest)||observedOrdinaryClosePlateau(frontalFrames,s,kind,pk,rest)||kind==='hook'&&this.closeMode&&observedCloseCrossedHandHold(frontalFrames,s,pk,rest)||kind==='hook'&&observedSettledCrossedGesture(this.transportHistory.slice(-7),s,pk,rest)||kind==='hook'&&observedSparseTurningGuardFinish(frontalFrames.slice(-4),s,pk,rest)||kind==='punch'&&observedSparsePairedLoweringFinish(frontalFrames.slice(-4),s,pk,rest)||kind==='hook'&&(observedSettledLowLoweringFinish([...this.history.slice(-6),{at:now,sourceAt:this.currentSourceAt,arms}],s,pk,rest)||observedWeakPairedHookFinish([...this.history.slice(-6),{at:now,sourceAt:this.currentSourceAt,arms}],s,pk,rest)));
           const ruleAllowed=!badAssociation&&!reciprocalReturn&&!scaleReturn&&!collapsedGuard&&!ropeReturn&&!compactClose&&!turnedRise&&!loweredGuard&&!passiveOpposite&&!weakReturnRise&&!foldedStrikeVeto(kind,pk.elbow,pk.projectedElbow,pk.headScreen,true)&&(kind!=='punch'||straightProof&&!nearFaceCover);
           // Optional calibration only sees already tracked, confirmed excursions.
           // The default recognizer and bilateral/presence guards remain unchanged.
