@@ -75,6 +75,25 @@ export function observedConversationalFinish(frames:readonly Observation[],side:
    dx(q,u)*sign>=.19&&dy(p,r)<=-.08&&dy(q,u)>=.075&&q.image.x*sign>=.06&&q.metric.z-u.metric.z>=.15;
  return pairedLower||crossSettle||stationaryHold||foldedExchange;
 }
+/** A measured folded lateral wrist sweep while the other held hand is
+ * elevated. Recover actual central folded rest, not the earlier crossing
+ * pose: otherwise a rejected sweep can prematurely rearm a following rise. */
+export function observedDistantHeldOtherSweep(frames:readonly Observation[],side:Side):Arm|undefined{
+ if(!measuredDelivery(frames,4,60,74,190,215,35))return;
+ const pair=measuredPair(frames,side);if(!pair)return;
+ const {a,b,sign}=pair,[r,m,h,p]=a,[u,,,q]=b,span=r.screenSpan;
+ if(span<.11||span>.24||![...a,...b].every(x=>x.segments!.confidence>=.95&&x.screenSpan>=.90*span&&x.screenSpan<=1.12*span))return;
+ if([...a,...b].some(x=>Math.abs((x.rawWrist!.x-x.rawShoulder!.x)/x.screenSpan-x.image.x)>.05||Math.abs((x.rawWrist!.y-x.rawShoulder!.y)/x.screenSpan-x.image.y)>.05))return;
+ const wrist=(x:Arm,y:Arm,k:'x'|'y')=>(x.rawWrist![k]-y.rawWrist![k])/span;
+ if([a,b].some(xs=>measuredRange(xs.map(x=>x.rawShoulder!.x))>.04||measuredRange(xs.map(x=>x.rawShoulder!.y))>.035))return;
+ const sweep=a.every(x=>x.elbow<=106&&x.projectedElbow<=46&&x.reach<=1.15&&Math.abs(x.image.y)<=.24&&x.metric.z<=-.88)&&
+   r.image.x*sign>=.40&&p.image.x*sign<=-.38&&wrist(p,r,'x')*sign<=-.85&&Math.abs(wrist(p,r,'y'))<=.23&&
+   p.metric.z>=r.metric.z-.06&&b.every(x=>x.image.y>=1.18&&x.projectedElbow>=55&&x.projectedElbow<=86&&x.elbow<=115)&&
+   Math.abs(wrist(q,u,'x'))<=.10&&Math.abs(wrist(q,u,'y'))<=.14&&q.metric.z-u.metric.z>=.15&&
+   m.projectedElbow<=18&&h.projectedElbow<=18&&m.elbow<=95&&h.elbow<=95&&m.image.x*sign>=.08&&h.image.x*sign<=-.08&&
+   m.reach<=1.03&&Math.abs(m.image.y)<=.12;
+ return sweep?m:undefined;
+}
 /** Distant, independently observed simultaneous folded high-hand lift. Both
  * limbs are measured and move upwards without forward depth or extending
  * into a strike. Reserve the paired excursion together. */
@@ -8057,6 +8076,8 @@ export class ArmMotionEvidence {
         delete this.pending[s];continue;
       }
       if(!used&&!this.teacher&&!this.currentSourceInvalid){
+        const heldOtherSweep=!this.closeMode?observedDistantHeldOtherSweep(frontalFrames,s):undefined;
+        if(heldOtherSweep){this.used[s]={at:now,rest:heldOtherSweep,strike:a};delete this.pending[s];continue;}
         if(!this.closeMode&&(observedDistantPairedHighLift(frontalFrames,s)||observedDistantPairedHighLift(frontalFrames,s==='left'?'right':'left'))){this.used[s]={at:now,rest:frontalFrames[0].arms[s]!,strike:a};delete this.pending[s];continue;}
         // Same four actual source observations, before the wall-window trim.
         // A delayed but measured fourth observation may be 267ms apart in
