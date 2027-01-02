@@ -60,6 +60,28 @@ export function observedLowAngleRisingStraightReturn(frames:readonly Observation
   (p.rawWrist!.x-r.rawWrist!.x)*sign<=-.02;
 }
 
+/** A low side-on cross can start with both wrists visually overlapping the
+ * torso. Require five consecutive observed paired frames, physical wrist
+ * displacement independent of shoulder turn, actual elbow reopening from
+ * the folded phase, and the opposite wrist retreat. No interpolated limbs. */
+export function observedSideCrossReopen(frames:readonly Observation[],side:Side){
+ if(!measuredDelivery(frames,5,58,78,250,285,35))return undefined;
+ const pair=measuredPair(frames,side);if(!pair)return undefined;
+ const {a,b,sign}=pair,[r,f,m,h,p]=a,[o,,q,,z]=b;
+ const dx=(p.rawWrist!.x-r.rawWrist!.x)*-sign,ds=(p.rawShoulder!.x-r.rawShoulder!.x)*-sign;
+ const dy=r.rawWrist!.y-p.rawWrist!.y,sy=r.rawShoulder!.y-p.rawShoulder!.y;
+ if(!a.every(x=>x.segments!.confidence>=.92&&x.metric.z<=-.92&&x.metric.z>=-1.45)||
+    !b.every(x=>x.segments!.confidence>=.80)||r.screenSpan<.072||r.screenSpan>.11||p.screenSpan/r.screenSpan>.84||
+    r.image.y<1.15||r.projectedElbow<85||r.projectedElbow>105||f.projectedElbow>82||f.elbow>110||
+    m.projectedElbow<95||m.elbow<113||h.elbow<135||h.projectedElbow<112||h.reach<1.39||
+    p.elbow<140||p.projectedElbow<122||p.reach<1.48||p.image.y<.42||p.image.y>.85||
+    p.elbow-f.elbow<35||p.reach-f.reach<.25||p.metric.z-f.metric.z>-.15||
+    dx<.065||dx-ds<.060||dy<.055||dy-sy<.050||
+    q.metric.z-o.metric.z<.55||z.metric.z-o.metric.z<.23||
+    (z.rawWrist!.x-o.rawWrist!.x)*sign<.018||z.reach>o.reach+.03)return undefined;
+ return {rest:f,score:2.1};
+}
+
 /** The previously extended lead wrist remains in nearly the same image
  * location while a narrow side-on torso turns and the opposite arm begins
  * to move. A shrinking shoulder denominator must not turn the pinned,
@@ -8185,7 +8207,7 @@ export class ArmMotionEvidence {
         const shortPulse=this.closeMode&&this.closeCandidate&&trackingReturn?.[s]!==undefined?(observedCloseShortVisiblePulse(frontalFrames.slice(-3),s)??(trackingReturn?.[s]?observedCloseReciprocalDepthReacquire(frontalFrames.slice(-3),s):undefined)):undefined;
         const initialLowGuard=this.closeMode&&trackingReturn?.[s]&&!this.lastHit?observedCloseInitialLowGuardLaunch(frontalFrames,s):undefined;
         const inwardCross=this.closeMode&&this.pending[s]?observedCloseInwardGuardCross([...this.history.slice(-5),{at:now,sourceAt:this.currentSourceAt,sourceInvalid:this.currentSourceInvalid,arms}],s,this.lastHit?.side!==s&&this.lastHit?.single&&this.lastHit?.kind==='punch'?this.lastHit.sourceAt:undefined):undefined;
-        const proof=shortPulse??recovered??initialLowGuard??inwardCross??(!this.closeMode?(observedSparseScaleGuardStraight(this.waveHistory.slice(-4),s)??observedNativeGuardOpening(this.waveHistory.slice(-5),s)??observedVerySparseGuardOpening(this.waveHistory.slice(-3),s)??observedNativeForwardGuardOpening(this.waveHistory.slice(-5),s)??observedVerySparseForwardGuardOpening(this.waveHistory.slice(-3),s)??observedCadenceGuardOpening(this.waveHistory.slice(-5),s)??observedCadenceGuardOpening(this.waveHistory.slice(-3),s)??observedMovingCameraCompactStraight(this.waveHistory.slice(-4),s)):undefined)??(!this.closeMode&&this.closeCandidate?(observedDistantProjectedGuardStraight([...this.history.slice(-5),{at:now,sourceAt:this.currentSourceAt,arms}],s)??observedDistantDepthFinishStraight(frontalFrames.slice(-4),s)):undefined)??observedFrontalStraightProof(frontalFrames,s)??observedFrontalStraightProof(frontalFrames.slice(-3),s)??
+        const proof=shortPulse??recovered??initialLowGuard??inwardCross??(!this.closeMode?(observedSparseScaleGuardStraight(this.waveHistory.slice(-4),s)??observedNativeGuardOpening(this.waveHistory.slice(-5),s)??observedVerySparseGuardOpening(this.waveHistory.slice(-3),s)??observedNativeForwardGuardOpening(this.waveHistory.slice(-5),s)??observedVerySparseForwardGuardOpening(this.waveHistory.slice(-3),s)??observedCadenceGuardOpening(this.waveHistory.slice(-5),s)??observedCadenceGuardOpening(this.waveHistory.slice(-3),s)??observedMovingCameraCompactStraight(this.waveHistory.slice(-4),s)??observedSideCrossReopen(this.waveHistory.slice(-5),s)):undefined)??(!this.closeMode&&this.closeCandidate?(observedDistantProjectedGuardStraight([...this.history.slice(-5),{at:now,sourceAt:this.currentSourceAt,arms}],s)??observedDistantDepthFinishStraight(frontalFrames.slice(-4),s)):undefined)??observedFrontalStraightProof(frontalFrames,s)??observedFrontalStraightProof(frontalFrames.slice(-3),s)??
           observedReciprocalFrontalStraight(frontalFrames,s)??observedReciprocalFrontalStraight(frontalFrames.slice(-3),s)??
           observedFrontalOpeningWithGuardLift(frontalFrames,s)??observedFrontalOpeningWithGuardLift(frontalFrames.slice(-3),s)??
           observedFrontalLineOpening(frontalFrames,s)??observedFrontalLineOpening(frontalFrames.slice(-3),s)??
@@ -8885,7 +8907,7 @@ export class ArmMotionEvidence {
   confirmsSparseRearStraightReturn(side:Side){
     return !this.closeMode&&!this.teacher&&!this.currentSourceInvalid&&!this.used[side]&&
       this.arms[side].kind==='punch'&&!this.canPush()&&this.canHit(side)&&
-      (observedSparseRearStraightReturn(this.history.slice(-4),side)||!!observedSparseScaleGuardStraight(this.waveHistory.slice(-4),side)||!!observedNativeGuardOpening(this.waveHistory.slice(-5),side)||!!observedVerySparseGuardOpening(this.waveHistory.slice(-3),side)||!!observedNativeForwardGuardOpening(this.waveHistory.slice(-5),side)||!!observedVerySparseForwardGuardOpening(this.waveHistory.slice(-3),side)||!!observedCadenceGuardOpening(this.waveHistory.slice(-5),side)||!!observedCadenceGuardOpening(this.waveHistory.slice(-3),side)||observedLowAngleRisingStraightReturn(this.waveHistory.slice(-5),side));
+      (observedSparseRearStraightReturn(this.history.slice(-4),side)||!!observedSparseScaleGuardStraight(this.waveHistory.slice(-4),side)||!!observedNativeGuardOpening(this.waveHistory.slice(-5),side)||!!observedVerySparseGuardOpening(this.waveHistory.slice(-3),side)||!!observedNativeForwardGuardOpening(this.waveHistory.slice(-5),side)||!!observedVerySparseForwardGuardOpening(this.waveHistory.slice(-3),side)||!!observedCadenceGuardOpening(this.waveHistory.slice(-5),side)||!!observedCadenceGuardOpening(this.waveHistory.slice(-3),side)||observedLowAngleRisingStraightReturn(this.waveHistory.slice(-5),side)||!!observedSideCrossReopen(this.waveHistory.slice(-5),side));
   }
   reserveOppositeGuardScaleRebound(side:Side,now:number){
     const other=side==='left'?'right':'left',last=this.lastHit;
