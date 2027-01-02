@@ -1,0 +1,12 @@
+# Phase 167 source screening
+
+- Carole Bo Ram Autret en Quan Khi Dao, Philippe Saget own work CC BY-SA 3.0: single adult performing a fan form. Visually explicit full-body leg extensions labelled as broad kick windows only; fan-side upper-arm actions and inverted acrobatics exploratory, no exact strike inference. Standstill ending is ordinary control. Derived numerical observations at source-compatible attribution/share-alike; no footage/stills included in game or report bundle.
+- Heian Godan, ColoradoKarateClub (Willy Strohmeier demonstration), CC BY 2.0 as Commons source. Single adult instructional form with visible side/rear arm and leg extensions; broad family windows only, not technique advice or exact subtype. Same instructor series could have been sampled earlier, no independent population/person credit.
+- Haikou Kung Fu had partial (one frame) source despite public CC0 license and Chen Taiji Push Hands returned HTTP 429. Both excluded without circumventing access. Boxing Mitchells Plain source depicts children, excluded from the adult-release benchmark. No unauthorized stock-platform data. All files visually screened and copied as video-only streams; no music/audio retained or used.
+- Source windows frozen before pose inference. Every-second source observation or explicitly native cadence for quick leg extensions, no synthetic frames; preserve PTS. Same adult/crop/profile/segment repetition cannot contribute independent persons or exact release accuracy.
+- Encoded-frame review found rear-view Heian kick foot approaching crop edge: before inference, both mode clips were re-encoded from the same source with the whole original frame (854×480) and re-frozen PTS/labels. All 22 mode clips remain 990 source frames, max 1 ms rounding error, no terminal omissions. Other reviewed source clips contain continuous actions without editing cuts.
+
+- Philippe Saget / Carole Bo Ram Autret, https://commons.wikimedia.org/wiki/File:Carole_Bo_Ram_Autret_en_Quan_Khi_Dao.ogv, CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/.
+- ColoradoKarateClub / Willy Strohmeier, https://commons.wikimedia.org/wiki/File:Heian_Godan.ogv, CC BY 2.0 https://creativecommons.org/licenses/by/2.0/.
+- Anna Frodesiak, https://commons.wikimedia.org/wiki/File:Kung_fu_at_Haikou_People%27s_Park.ogv, CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/.
+- Davidmoerike, https://commons.wikimedia.org/wiki/File:Chen_Taiji_Push_Hands_2.ogv, CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/.

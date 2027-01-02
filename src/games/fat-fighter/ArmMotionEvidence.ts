@@ -38,6 +38,61 @@ function measuredPair(frames:readonly Observation[],side:Side){
   return a.every(measuredArmGeometry)&&b.every(measuredArmGeometry)?{a:a as Arm[],b:b as Arm[],sign:side==='left'?1:-1}:undefined;
 }
 const measuredRange=(a:number[])=>Math.max(...a)-Math.min(...a);
+/** A first visible compact upper-body cross has an independently observed
+ * folded rest, native-cadence opening and forward depth. The opposing wrist
+ * drops instead of moving on the same upward/forward projection; neither a
+ * missing wrist nor motion inferred from a cut supplies this proof. */
+export function observedCloseNativeFirstCrossOpening(frames:readonly Observation[],side:Side){
+ if(!measuredDelivery(frames,4,29,37,95,110,25))return;
+ const pair=measuredPair(frames,side);if(!pair)return;
+ const {a,b,sign}=pair,[r,u,v,p]=a,[o,,,q]=b;
+ if(!a.every(x=>x.segments!.confidence>=.96&&x.screenSpan>=.245&&x.screenSpan<=.322&&x.headScreen<=.56&&x.image.y<=.04)||
+  !b.every(x=>x.segments!.confidence>=.875&&x.screenSpan>=.245&&x.screenSpan<=.322))return;
+ if(r.elbow<60||r.elbow>75||r.projectedElbow>12||r.reach>.76||r.image.x*sign>-.14||
+  p.elbow<130||p.projectedElbow<83||p.reach<1.13||p.image.x*sign> -1.05||
+  p.elbow-r.elbow<62||p.projectedElbow-r.projectedElbow<78||p.reach-r.reach<.44||r.metric.z-p.metric.z<.38||
+  u.elbow<r.elbow||v.elbow-u.elbow<18||p.elbow-v.elbow<35||u.projectedElbow>13||v.projectedElbow>14||
+  !a.slice(1).every((x,i)=>x.reach>a[i].reach)||!a.slice(1).every((x,i)=>x.screenSpan<a[i].screenSpan)||
+  (p.rawWrist!.x-r.rawWrist!.x)*sign>-.205||r.rawWrist!.y-p.rawWrist!.y<.080||
+  Math.abs(p.rawShoulder!.x-r.rawShoulder!.x)>.015||Math.abs(p.rawShoulder!.y-r.rawShoulder!.y)>.039||
+  p.screenSpan/r.screenSpan<.77||p.screenSpan/r.screenSpan>.86)return;
+ if(q.rawWrist!.y-o.rawWrist!.y<.215||Math.abs(q.rawWrist!.x-o.rawWrist!.x)>.030||q.image.y-o.image.y<.70||
+  q.headScreen<1.65||q.rawShoulder!.y-o.rawShoulder!.y<.035)return;
+ return {rest:r,peak:p,score:Math.abs(p.image.x-r.image.x)+p.reach-r.reach};
+}
+
+/** An already extended unilateral low arm has no independently observed
+ * launch: the raw wrist remains almost fixed while shoulder span changes.
+ * The opposite arm is absent, and the active wrist stays far below and
+ * across the torso. Reject only the final distant straight candidate. */
+export function observedFarSinglePinnedAcrossTorso(frames:readonly Observation[],side:Side){
+ if(!measuredDelivery(frames,4,60,75,180,225,40))return false;
+ const other=side==='left'?'right':'left',sign=side==='left'?1:-1;
+ const aa=frames.map(f=>f.arms[side]);if(!aa.every(measuredArmGeometry)||frames.some(f=>!!f.arms[other]))return false;
+ const a=aa as Arm[],[r,,v,p]=a;
+ if(!a.every(x=>x.segments!.confidence>=.83&&x.segments!.confidence<=.90&&x.screenSpan>=.13&&x.screenSpan<=.16&&x.elbow>=125&&x.projectedElbow>=115&&x.reach>=1.48&&x.image.x*sign<=-2.0&&x.image.y>=1.5&&x.headScreen>=3.25&&x.metric.y>=.50&&x.metric.z<=-1.40&&!!x.hipImage&&x.hipImage.x*sign<=-3.8))return false;
+ return measuredRange(a.map(x=>x.rawWrist!.x))<=.007&&measuredRange(a.map(x=>x.rawWrist!.y))<=.048&&
+  measuredRange(a.map(x=>x.rawShoulder!.x))<=.025&&measuredRange(a.map(x=>x.rawShoulder!.y))<=.009&&
+  v.screenSpan>=r.screenSpan*1.10&&p.screenSpan<v.screenSpan&&Math.abs(p.rawWrist!.x-r.rawWrist!.x)<=.006&&
+  p.metric.y>=r.metric.y+.12&&p.elbow>=r.elbow+8;
+}
+/** A weak, dropping, already folded wrist approaches the torso while its
+ * opposite wrist stays pinned low. The projected elbow spike is not
+ * accompanied by independent extension or forward depth. Reject only
+ * the final proposed close straight, preserving independent arm tracking. */
+export function observedCloseWeakInwardWristSettle(frames:readonly Observation[],side:Side){
+ if(!measuredDelivery(frames,5,29,37,125,144,25))return false;
+ const pair=measuredPair(frames,side);if(!pair)return false;
+ const {a,b,sign}=pair,[r,,v,,p]=a;
+ if(!a.every(x=>x.segments!.confidence>=.60&&x.segments!.confidence<=.74&&x.screenSpan>=.40&&x.screenSpan<=.42&&x.elbow>=105&&x.elbow<=128&&x.projectedElbow>=90&&x.reach<=1.03&&x.metric.z>=-.64&&x.image.y>=.21)||
+  !b.every(x=>x.segments!.confidence>=.91&&x.elbow>=106&&x.elbow<=114&&x.projectedElbow>=107&&x.reach>=1.27&&x.rawWrist!.y>=.93&&x.image.y>=1.25))return false;
+ return measuredRange(a.map(x=>x.rawWrist!.y))<=.14&&measuredRange(a.map(x=>x.rawShoulder!.x))<=.007&&measuredRange(a.map(x=>x.rawShoulder!.y))<=.005&&
+  measuredRange(b.map(x=>x.rawWrist!.x))<=.012&&measuredRange(b.map(x=>x.rawWrist!.y))<=.005&&measuredRange(b.map(x=>x.rawShoulder!.y))<=.005&&
+  a.slice(1).every((x,i)=>x.segments!.confidence<a[i].segments!.confidence)&&r.segments!.confidence-p.segments!.confidence>=.07&&
+  r.image.x*sign>=.62&&p.image.x*sign<=.57&&(p.rawWrist!.x-r.rawWrist!.x)*sign<=-.042&&p.rawWrist!.y-r.rawWrist!.y>=.060&&
+  p.reach-r.reach<=.08&&v.reach>=p.reach+.07&&p.metric.z>=r.metric.z&&p.image.y-r.image.y>=.14&&v.projectedElbow>=r.projectedElbow+18&&p.projectedElbow<v.projectedElbow-7;
+}
+
 /** An upper-only distant low guard can re-enter with a genuine newly
  * observed straight drive despite the generic return latch. The existing
  * attack evidence still has to propose a straight and pass canHit.
@@ -8014,6 +8069,18 @@ export class ArmMotionEvidence {
       if(!this.closeMode&&!this.used[s]&&!this.teacher&&!this.currentSourceInvalid&&(observedDistantFirstFoldContinuation(frontalFrames.slice(-4),s)||observedDistantFirstFoldReserve(frontalFrames.slice(-3),s)||observedDistantReciprocalFoldReserve(frontalFrames.slice(-3),s,this.lastHit?.side!==s&&this.lastHit?.single&&this.lastHit?.kind==='punch'?this.lastHit.sourceAt:undefined))){
         delete this.pending[s];continue;
       }
+      // The mode decision itself resets the evidence clock. A measured
+      // native first-cross after >=165ms of real mode-local history can
+      // precede the 250ms generic evidence gate, but the profile still
+      // requires ordinary tracker/face warm-up and its return checks.
+      if(!this.used[s]&&!settledOppositeRecentlyHit&&this.closeCandidate&&this.closeMode&&trackingReturn?.[s]&&!this.lastHit&&!this.teacher&&!this.currentSourceInvalid&&
+        now-this.start>=165&&now>=(this.partialLiftUntil[s]??-Infinity)&&now>=this.shieldUntil&&now>=this.lowExerciseUntil&&!this.isBilateralExercise(now)){
+        const first=observedCloseNativeFirstCrossOpening(frontalFrames,s);
+        if(first){
+          this.arms[s]={eligible:true,forward:false,depth:0,score:first.score,kind:'punch',straightConfirmed:true,sparseKindConfirmed:true,observedFrontal:true,recoveredFrontal:true};
+          this.references[s]=first.rest;this.strikePeaks[s]=first.peak;delete this.pending[s];continue;
+        }
+      }
       // An observed frontal pulse supplies its own measured folded rest
       // and can overcome a missing quiet anchor. No used-hand, cover,
       // exercise, tracking-loss or leg reservation is bypassed.
@@ -8698,7 +8765,7 @@ export class ArmMotionEvidence {
     const foldedHandExchange=kind==='hook'&&!this.closeCandidate&&!this.closeMode&&observedFoldedHandExchange(this.skipProofHistory.slice(-4),side);
     const lowPlacement=kind==='punch'&&!this.closeMode&&(observedSparseLowPlacementCross(f.slice(-3),side)||observedLowArmDuringOppositeLift(f.slice(-3),side)||observedLowHeldArmUnderShelfReach(f.slice(-3),side));
     const pairedLowPlacement=kind==='hook'&&(!this.closeMode&&(observedDistantPairedLowPlacement(f.slice(-4),side)||observedDistantPairedCarryRetreat(f.slice(-4),side))||observedPairedChestReleaseCross(f.slice(-4),side)||observedFoldedCrossDownRelease(f.slice(-4),side));
-    const machineProof=kind==='punch'&&(this.closeMode?observedClosePairedDescendingExtension(f.slice(-4),side):!this.closeCandidate&&observedFarFoldedPairedHandleLift(f.slice(-4),side));
+    const machineProof=kind==='punch'&&(this.closeMode?(observedClosePairedDescendingExtension(f.slice(-4),side)||observedCloseWeakInwardWristSettle(f.slice(-5),side)):!this.closeCandidate&&(observedFarFoldedPairedHandleLift(f.slice(-4),side)||observedFarSinglePinnedAcrossTorso(f.slice(-4),side)));
     if(!machineProof&&!proof&&!handleTransport&&!seatedSlide&&!seatedPaired&&!highFold&&!borderReturn&&!lowPlacement&&!pairedLowPlacement&&!distantHandleRelease&&!foldedHandExchange)return false;
     const rest=this.references[side]??f.find(h=>!!h.arms[side])?.arms[side],strike=f[f.length-1]?.arms[side];
     if(!rest||!strike)return false;
