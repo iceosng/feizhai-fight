@@ -38,6 +38,52 @@ function measuredPair(frames:readonly Observation[],side:Side){
   return a.every(measuredArmGeometry)&&b.every(measuredArmGeometry)?{a:a as Arm[],b:b as Arm[],sign:side==='left'?1:-1}:undefined;
 }
 const measuredRange=(a:number[])=>Math.max(...a)-Math.min(...a);
+/** In a distant side-on handle pull, the candidate wrist is already
+ * projected-straight but its metric reach is short; the opposite wrist stays
+ * low and behind with no forward strike. Require four delivered observations
+ * and the low-confidence, deeply foreshortened association. */
+export function observedRearHandlePullReturn(frames:readonly Observation[],side:Side){
+ if(!measuredDelivery(frames,4,60,75,180,225,35))return false;
+ const pair=measuredPair(frames,side);if(!pair)return false;
+ const {a,b,sign}=pair,[r,,,p]=a,[o,,,q]=b;
+ return a.every(x=>x.segments!.confidence>=.69&&x.segments!.confidence<=.79&&x.screenSpan>=.10&&x.screenSpan<=.13&&x.projectedElbow>=150&&x.elbow>=105&&x.reach<1.07&&x.metric.z>=0&&x.metric.y>=.33&&x.image.x*sign>=.15&&x.image.y>=.27)&&
+  b.every(x=>x.segments!.confidence>=.79&&x.reach>=1.27&&x.metric.z>=.90&&x.metric.y>=.70&&x.image.y>=.90)&&
+  measuredRange(b.map(x=>x.rawWrist!.x))<.013&&measuredRange(b.map(x=>x.rawShoulder!.x))<.009&&
+  measuredRange(a.map(x=>x.rawShoulder!.x))<.012&&measuredRange(a.map(x=>x.rawShoulder!.y))<.016&&
+  Math.abs(p.rawWrist!.x-r.rawWrist!.x)>.038&&p.metric.x*sign-r.metric.x*sign>.24&&
+  (p.rawWrist!.x-r.rawWrist!.x)*sign>.038&&q.rawWrist!.y<o.rawWrist!.y-.015&&p.metric.z-r.metric.z<.25;
+}
+/** A lateral open-hand sweep is returning inward after two observed
+ * extension peaks, while the other arm remains below the chest. Neither
+ * peak gains forward depth; do not release a queued straight on this return. */
+export function observedCloseLateralPalmReturn(frames:readonly Observation[],side:Side){
+ if(!measuredDelivery(frames,4,75,85,225,255,35))return false;
+ const pair=measuredPair(frames,side);if(!pair)return false;
+ const {a,b,sign}=pair,[r,u,v,p]=a;
+ return a.every(x=>x.segments!.confidence>=.88&&x.screenSpan>=.32&&x.screenSpan<=.39&&x.image.y>=-.15&&x.image.y<=.25&&x.metric.z<-.65&&x.metric.z> -1.05)&&
+  b.every(x=>x.segments!.confidence>=.90&&x.image.y>=1.09&&x.metric.y>=.98&&x.metric.z>-.40&&x.elbow>=115)&&
+  measuredRange(b.map(x=>x.rawWrist!.x))<.035&&measuredRange(b.map(x=>x.rawWrist!.y))<.035&&
+  measuredRange(a.map(x=>x.rawShoulder!.x))<.025&&measuredRange(a.map(x=>x.rawShoulder!.y))<.020&&
+  u.projectedElbow>=133&&v.projectedElbow>=130&&p.projectedElbow<100&&v.reach>=r.reach+.09&&v.reach>=p.reach+.15&&
+  u.metric.x*sign>=r.metric.x*sign+.33&&v.metric.x*sign>=r.metric.x*sign+.30&&p.metric.x*sign<=v.metric.x*sign-.28&&
+  u.metric.z>=r.metric.z+.09&&v.metric.z>=r.metric.z+.08&&p.metric.z>=r.metric.z-.04;
+}
+/** A vertically folded seated arm rises from the lap then sweeps while
+ * its opposing wrist is pinned much lower, and the active elbow is still
+ * below the shoulder. This is not a confirmed hook arc at the reference. */
+export function observedFoldedLapPalmLift(frames:readonly Observation[],side:Side){
+ if(!measuredDelivery(frames,4,75,85,225,255,45))return false;
+ const pair=measuredPair(frames,side);if(!pair)return false;
+ const {a,b,sign}=pair,[r,u,v,p]=a;
+ return a.every(x=>x.segments!.confidence>=.94&&x.screenSpan>=.19&&x.screenSpan<=.23&&x.elbow>=65&&x.elbow<105&&x.projectedElbow<75&&x.elbowImage.y>=1.10&&x.metric.z> -1.05)&&
+  b.every(x=>x.segments!.confidence>=.91&&x.image.y>=1.9&&x.headScreen>=2.9&&x.metric.y>=1.0&&x.elbow>=125&&x.projectedElbow>=145)&&
+  measuredRange(b.map(x=>x.rawWrist!.x))<.016&&measuredRange(b.map(x=>x.rawWrist!.y))<.030&&
+  measuredRange(a.map(x=>x.rawShoulder!.x))<.019&&r.rawShoulder!.y-p.rawShoulder!.y>=.04&&
+  r.rawWrist!.y-p.rawWrist!.y>=.155&&p.image.y<=.28&&r.image.y>=.63&&
+  (p.rawWrist!.x-r.rawWrist!.x)*sign<-.105&&p.metric.x*sign<=r.metric.x*sign-.38&&
+  u.elbow<=r.elbow&&v.metric.z<=r.metric.z-.16&&p.metric.z>=v.metric.z+.07;
+}
+
 /** A first visible compact upper-body cross has an independently observed
  * folded rest, native-cadence opening and forward depth. The opposing wrist
  * drops instead of moving on the same upward/forward projection; neither a
@@ -8746,6 +8792,7 @@ export class ArmMotionEvidence {
     this.used[side]={at:now,rest,strike};delete this.pending[side];delete this.references[side];delete this.strikePeaks[side];this.arms[side]=empty();return true;
   }
   reserveObservedNonStrike(side:Side,kind:'punch'|'hook',now:number){
+
     if(this.teacher||this.currentSourceInvalid||this.used[side])return false;
     const f=this.history;
     const opposite=this.used[side==='left'?'right':'left'];
@@ -8766,7 +8813,8 @@ export class ArmMotionEvidence {
     const lowPlacement=kind==='punch'&&!this.closeMode&&(observedSparseLowPlacementCross(f.slice(-3),side)||observedLowArmDuringOppositeLift(f.slice(-3),side)||observedLowHeldArmUnderShelfReach(f.slice(-3),side));
     const pairedLowPlacement=kind==='hook'&&(!this.closeMode&&(observedDistantPairedLowPlacement(f.slice(-4),side)||observedDistantPairedCarryRetreat(f.slice(-4),side))||observedPairedChestReleaseCross(f.slice(-4),side)||observedFoldedCrossDownRelease(f.slice(-4),side));
     const machineProof=kind==='punch'&&(this.closeMode?(observedClosePairedDescendingExtension(f.slice(-4),side)||observedCloseWeakInwardWristSettle(f.slice(-5),side)):!this.closeCandidate&&(observedFarFoldedPairedHandleLift(f.slice(-4),side)||observedFarSinglePinnedAcrossTorso(f.slice(-4),side)));
-    if(!machineProof&&!proof&&!handleTransport&&!seatedSlide&&!seatedPaired&&!highFold&&!borderReturn&&!lowPlacement&&!pairedLowPlacement&&!distantHandleRelease&&!foldedHandExchange)return false;
+    const observedPalms=kind==='punch'?(!this.closeMode&&observedRearHandlePullReturn(f.slice(-4),side)||this.closeMode&&observedCloseLateralPalmReturn(f.slice(-4),side)):!this.closeMode&&observedFoldedLapPalmLift(f.slice(-4),side);
+    if(!observedPalms&&!machineProof&&!proof&&!handleTransport&&!seatedSlide&&!seatedPaired&&!highFold&&!borderReturn&&!lowPlacement&&!pairedLowPlacement&&!distantHandleRelease&&!foldedHandExchange)return false;
     const rest=this.references[side]??f.find(h=>!!h.arms[side])?.arms[side],strike=f[f.length-1]?.arms[side];
     if(!rest||!strike)return false;
     this.used[side]={at:now,rest,strike,...(transport?{ordinaryTransport:true as const}:{})};delete this.pending[side];delete this.references[side];delete this.strikePeaks[side];
