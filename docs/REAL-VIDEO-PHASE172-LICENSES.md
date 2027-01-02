@@ -1,0 +1,6 @@
+# Phase172 sources
+- [Song Chang-ryeol demonstration](https://commons.wikimedia.org/wiki/File:%EC%86%A1%EC%B0%BD%EB%A0%AC%EC%98%B9%EC%8B%9C%EC%97%B0%EB%8C%80%ED%9A%8C.webm) by Jun-ho Song, CC BY 4.0. Four short source intervals, seated and turning form; cannot confidently label combat strike intent, exploratory.
+- [Weng Chun Throw Combination](https://commons.wikimedia.org/wiki/File:Weng_Chun_Throw_Combination.webm) by Docktor No, CC BY-SA 4.0. Two adult performers overlapping, not a controlled single player; exploratory only.
+- [Dynamic Warm Up](https://www.dvidshub.net/video/299165/dynamic-warm-up) by CWO Donnie Brzuska, U.S. Coast Guard, DVIDS public domain; two adult instructors, four non-attack exercise intervals, framing stress only.
+- [Fitness Tips Warm Up](https://www.dvidshub.net/video/991873/fitness-tips-warm-up) by Ricardo Reyes-Guevara, DVIDS public domain; adult speaker, portrait head-only padded without aspect distortion, framing stress only.
+- Silent visual streams only; exact SHA, frame PTS, transforms and frozen visual labels in data manifests; no raw media redistributed. No independent attack participant qualification. A Roboflow/Zenodo image-only data lead cannot benchmark temporal events, and Olympic-derived HF videos are restricted academic/non-commercial.
