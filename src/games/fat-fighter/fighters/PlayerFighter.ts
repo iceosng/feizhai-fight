@@ -436,6 +436,15 @@ export class PlayerFighter {
       // accepted camera event; it still waits for contact + recovery.
       const normal=(e:GameEvent)=>/^(punch|hook|uppercut)_(left|right)$/.test(e.name);
       const gap=event.timestamp-prior.event.timestamp;
+      // A recognized opposite-leg strike may continue an already-contacted
+      // arm animation, but never queue it before contact, shorten the
+      // recovery clock, or re-emit any previous event.
+      if(!this.queued&&!this.bufferedBodyCombo&&prior.event.payload.input==='body'&&prior.kind==='hook'&&/^hook_(left|right)$/.test(prior.event.name)&&
+         /^kick_(left|right)$/.test(event.name)&&side!==prior.side&&Number.isFinite(gap)&&gap>=200&&gap<=300&&
+         prior.time>=prior.contact+COMBO_RECOVERY_S&&Math.abs(gap-prior.time*1000)<=90){
+        this.captureComboRecovery(prior);this.beginStrike(event,kind,side);return true;
+      }
+
       if(this.queued||this.bufferedBodyCombo||prior.event.payload.input!=='body'||!normal(event)||!normal(prior.event)||
         (side===prior.side&&!(event.name.startsWith('punch_')&&event.payload.fastRepeatOf===prior.event.timestamp&&gap>=145&&gap<=230))||
         !Number.isFinite(gap)||gap<75)return false;
