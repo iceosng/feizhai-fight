@@ -129,6 +129,8 @@ def release_gate(report):
         else:
             if row['groups']<5:issues.append('Fewer than 5 validation participants')
             if row['negative_clips']<20 or (row.get('negative_ready_pass_rate') or 0)<.95:issues.append('Need >=20 negative clips and >=95% negative pass')
+            if row.get('negative_participants',0)<20 or (row.get('negative_participant_pass_rate') or 0)<.95:
+                issues.append('Need >=20 distinct negative participants and >=95% participant-level ready/no-error pass')
             if row.get('raw_video_clips',0)!=row['clips']:issues.append('Landmark-only traces are not raw-video inference')
             if row.get('verified_pts_clips',0)!=row['clips']:issues.append('Every release clip requires source hash, model hash and verified source-PTS timing')
             if row.get('verified_lineage_clips',0)!=row['clips']:issues.append('Every release clip requires reviewed subject, original recording lineage and reviewed labels')
@@ -158,7 +160,7 @@ def main():
     validation={c['group'] for c in cases if c['split']=='validation'}
     if development&validation:raise ValueError('group leakage between development and validation')
     suffix='.baseline.json' if args.baseline else '.classified.json'
-    totals=collections.defaultdict(lambda:{'counts':collections.defaultdict(lambda:[0,0,0]),'strict':0,'cases':0,'negative':0,'negative_correct':0,'groups':set(),'raw_video_clips':0,'verified_pts_clips':0,'verified_lineage_clips':0,'model_hashes':set(),'negative_ready_correct':0,'negative_low_quality':0,'action_groups':collections.defaultdict(set)})
+    totals=collections.defaultdict(lambda:{'counts':collections.defaultdict(lambda:[0,0,0]),'strict':0,'cases':0,'negative':0,'negative_correct':0,'groups':set(),'raw_video_clips':0,'verified_pts_clips':0,'verified_lineage_clips':0,'model_hashes':set(),'negative_ready_correct':0,'negative_low_quality':0,'negative_participants':{},'action_groups':collections.defaultdict(set)})
     details=[]
     traces=[]
     for c in cases:
@@ -188,8 +190,14 @@ def main():
         if not expected:
             v['negative']+=1;v['negative_correct']+=int(fp==0)
             usable=sum(bool(r[c['profile']].get('visible') and r[c['profile']].get('ready')) for r in trace['records'])
+            ready_correct=usable/len(trace['records'])>=.5 and fp==0
             if usable/len(trace['records'])<.5:v['negative_low_quality']+=1
             elif fp==0:v['negative_ready_correct']+=1
+            # All negative intervals from the same participant must pass. A
+            # hundred easy clips cannot dilute one participant's failure or
+            # substitute for independent people. Mode-specific tally.
+            participant=c.get('participant_id',c['group'])
+            v['negative_participants'][participant]=v['negative_participants'].get(participant,True) and ready_correct
         for label in expected:v['action_groups'][label['name']].add(c['group'])
         for n,values in counts.items():
             for i in range(3):v['counts'][n][i]+=values[i]
@@ -204,6 +212,9 @@ def main():
             'clips':v['cases'],'raw_video_clips':v['raw_video_clips'],'verified_pts_clips':v['verified_pts_clips'],'verified_lineage_clips':v['verified_lineage_clips'],'model_hashes':sorted(v['model_hashes']),'strict_clip_rate':v['strict']/v['cases'],
             'negative_clips':v['negative'],'negative_pass_rate':v['negative_correct']/v['negative'] if v['negative'] else None,
             'negative_ready_pass_rate':v['negative_ready_correct']/v['negative'] if v['negative'] else None,'negative_low_quality':v['negative_low_quality'],
+            'negative_participants':len(v['negative_participants']),
+            'negative_participants_passed':sum(v['negative_participants'].values()),
+            'negative_participant_pass_rate':sum(v['negative_participants'].values())/len(v['negative_participants']) if v['negative_participants'] else None,
             'macro_f1':sum(macro)/len(macro) if macro else None,'micro':micro,'by_action':per})
     gate=release_gate(report)
     if args.tolerance_ms!=0:

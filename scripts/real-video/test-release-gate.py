@@ -3,13 +3,26 @@ from score import release_gate, release_lineage_evidence, raw_video_evidence, va
 from video_timing import cadence_summary
 from copy import deepcopy
 def row(profile,actions):
-    return {'split':'validation','profile':profile,'scope':'all','groups':5,'negative_clips':20,
+    return {'split':'validation','profile':profile,'scope':'all','groups':5,'negative_clips':20,'negative_participants':20,'negative_participant_pass_rate':.95,
             'negative_pass_rate':.95,'negative_ready_pass_rate':.95,'clips':60,'raw_video_clips':60,'verified_pts_clips':60,'verified_lineage_clips':60,'model_hashes':['a'*64],
             'micro':{'precision':.95,'recall':.95,'f1':.95},'macro_f1':.95,
             'by_action':{a:{'tp':95,'fn':5,'groups_with_expected':5,'precision':.95,'recall':.95,'f1':.95} for a in actions}}
 assert not release_gate([])['event_gate_passed']
 rows=[row('full',FULL_ACTIONS),row('upper',UPPER_ACTIONS)]
 assert release_gate(rows)['event_gate_passed']
+# Clip count and clip average cannot substitute for independent people.
+rows[0]['negative_clips']=1000
+rows[0]['negative_ready_pass_rate']=.999
+rows[0]['negative_participants']=1
+assert not release_gate(rows)['event_gate_passed']
+rows[0]['negative_participants']=20
+rows[0]['negative_participant_pass_rate']=.9
+assert not release_gate(rows)['event_gate_passed']
+rows[0]['negative_participant_pass_rate']=.95
+assert release_gate(rows)['event_gate_passed']
+del rows[0]['negative_participants']
+assert not release_gate(rows)['event_gate_passed']
+rows[0]['negative_participants']=20
 rows[0]['model_hashes']=['a'*64,'b'*64]
 assert not release_gate(rows)['event_gate_passed']
 rows[0]['model_hashes']=['a'*64]
